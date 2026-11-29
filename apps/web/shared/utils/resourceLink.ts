@@ -4,11 +4,12 @@ const CODE_PATTERNS = [
   /pwd\s*[：:=]\s*([a-zA-Z0-9]+)/gi
 ]
 
-const FALLBACK_CODE_PATTERN = /密码\s*[：:]\s*([a-zA-Z0-9]+)/g
+const FALLBACK_CODE_PATTERN =
+  /(?<!解压缩?|压缩包?)密码\s*[：:]\s*([a-zA-Z0-9]+)/g
 
 const PASSWORD_PATTERNS = [
   /解压码\s*[：:]\s*([^\s,，]+)/g,
-  /解压密码\s*[：:]\s*([^\s,，]+)/g,
+  /(?:解压缩?|压缩包?)密码\s*[：:]\s*([^\s,，]+)/g,
   /unzip(?:\s*code|\s*password)?\s*[：:=]\s*([^\s,，]+)/gi
 ]
 
@@ -132,6 +133,7 @@ export interface ApplyResourceLinkPasteResult {
   password: string
   providers: string[]
   notify: string
+  warning: string
 }
 
 const unique = (values: string[]): string[] => {
@@ -188,10 +190,13 @@ export const isQRCodeShareLink = (raw: string): boolean => {
   }
 }
 
+// The code of cloud.189.cn/web/share?code= is the share id, not its 访问码.
 const parseCodeFromSearchParams = (url: URL): string =>
   url.searchParams.get('pwd') ||
   url.searchParams.get('password') ||
-  url.searchParams.get('code') ||
+  (detectProviderKeyFromURL(url.hostname) === 'tianyiyun'
+    ? ''
+    : url.searchParams.get('code')) ||
   ''
 
 export const splitResourceLinkText = (raw: string): string[] =>
@@ -273,64 +278,111 @@ const buildNotify = (opts: {
   return `已自动识别：${bits.join('、')}${pan}`
 }
 
+// Keeping the field's code dropped the pasted one silently: a resource edited
+// to a new Quark link was saved with the old link's code (#369).
+type SecretMode = 'replace' | 'append' | 'keep'
+
+interface ResolvedSecret {
+  value: string
+  changed: boolean
+  ignored: string[]
+}
+
+const SECRET_SEPARATOR = /[\s,，、;；|]+/
+
+const resolveSecret = (
+  existing: string,
+  incoming: string,
+  mode: SecretMode
+): ResolvedSecret => {
+  if (!incoming || incoming === existing) {
+    return { value: existing, changed: false, ignored: [] }
+  }
+  if (!existing || mode === 'replace') {
+    return { value: incoming, changed: true, ignored: [] }
+  }
+  const held = new Set(existing.split(SECRET_SEPARATOR))
+  const fresh = incoming.split(', ').filter((secret) => !held.has(secret))
+  if (!fresh.length) {
+    return { value: existing, changed: false, ignored: [] }
+  }
+  if (mode === 'append') {
+    return {
+      value: [existing, ...fresh].join(', '),
+      changed: true,
+      ignored: []
+    }
+  }
+  return { value: existing, changed: false, ignored: fresh }
+}
+
+const buildWarning = (code: ResolvedSecret, password: ResolvedSecret): string =>
+  [
+    code.ignored.length
+      ? `提取码仍是 ${code.value}，粘贴的文本里是 ${code.ignored.join(', ')}`
+      : '',
+    password.ignored.length
+      ? `解压码仍是 ${password.value}，粘贴的文本里是 ${password.ignored.join(', ')}`
+      : ''
+  ]
+    .filter(Boolean)
+    .map((line) => `${line}，请确认`)
+    .join('；')
+
 export const applyResourceLinkPaste = (
   opts: ApplyResourceLinkPasteInput
 ): ApplyResourceLinkPasteResult => {
   const parsed = parseResourceLinks(opts.pasted)
-  const filledCode = Boolean(parsed.code && !opts.existingCode)
-  const filledPassword = Boolean(parsed.password && !opts.existingPassword)
+  const incoming = parsed.links
+  const replacing =
+    incoming.length > 0 && opts.replaceAll && opts.existingLinks.length > 0
+  const merged =
+    !opts.replaceAll &&
+    incoming.some((link) => !opts.existingLinks.includes(link))
+  const mode: SecretMode = replacing ? 'replace' : merged ? 'append' : 'keep'
+  const code = resolveSecret(opts.existingCode, parsed.code, mode)
+  const password = resolveSecret(opts.existingPassword, parsed.password, mode)
+  const warning = buildWarning(code, password)
 
-  if (!parsed.links.length) {
-    if (!filledCode && !filledPassword) {
-      return {
-        applied: false,
-        links: opts.existingLinks,
-        code: opts.existingCode,
-        password: opts.existingPassword,
-        providers: [],
-        notify: ''
-      }
-    }
+  if (!incoming.length) {
+    const applied = code.changed || password.changed || Boolean(warning)
     return {
-      applied: true,
+      applied,
       links: opts.existingLinks,
-      code: filledCode ? parsed.code : opts.existingCode,
-      password: filledPassword ? parsed.password : opts.existingPassword,
+      code: code.value,
+      password: password.value,
       providers: [],
       notify: buildNotify({
-        filledCode,
-        filledPassword,
+        filledCode: code.changed,
+        filledPassword: password.changed,
         cleaned: false,
         merged: false,
         linkCount: 0,
         providers: []
-      })
+      }),
+      warning
     }
   }
 
-  const incoming = unique(parsed.links)
   const links = opts.replaceAll
     ? incoming
     : unique([...opts.existingLinks, ...incoming])
-  const cleaned = !isCleanLinkDump(opts.pasted, parsed)
-  const merged =
-    !opts.replaceAll &&
-    incoming.some((link) => !opts.existingLinks.includes(link))
 
   return {
     applied: true,
     links,
-    code: filledCode ? parsed.code : opts.existingCode,
-    password: filledPassword ? parsed.password : opts.existingPassword,
+    code: code.value,
+    password: password.value,
     providers: parsed.providers,
     notify: buildNotify({
-      filledCode,
-      filledPassword,
-      cleaned,
+      filledCode: code.changed,
+      filledPassword: password.changed,
+      cleaned: !isCleanLinkDump(opts.pasted, parsed),
       merged,
       linkCount: incoming.length,
       providers: parsed.providers
-    })
+    }),
+    warning
   }
 }
 
@@ -347,30 +399,32 @@ export const applyResourceLinkBlur = (
       code: existingCode,
       password: existingPassword,
       providers: [],
-      notify: ''
+      notify: '',
+      warning: ''
     }
   }
 
-  const filledCode = Boolean(parsed.code && !existingCode)
-  const filledPassword = Boolean(parsed.password && !existingPassword)
+  const code = resolveSecret(existingCode, parsed.code, 'keep')
+  const password = resolveSecret(existingPassword, parsed.password, 'keep')
   const cleaned = !isCleanLinkDump(raw, parsed)
-  const applied = cleaned || filledCode || filledPassword
+  const applied = cleaned || code.changed || password.changed
 
   return {
     applied,
     links: parsed.links,
-    code: filledCode ? parsed.code : existingCode,
-    password: filledPassword ? parsed.password : existingPassword,
+    code: code.value,
+    password: password.value,
     providers: parsed.providers,
     notify: applied
       ? buildNotify({
-          filledCode,
-          filledPassword,
+          filledCode: code.changed,
+          filledPassword: password.changed,
           cleaned,
           merged: false,
           linkCount: parsed.links.length,
           providers: parsed.providers
         })
-      : ''
+      : '',
+    warning: applied ? buildWarning(code, password) : ''
   }
 }

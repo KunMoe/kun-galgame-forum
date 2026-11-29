@@ -116,6 +116,32 @@ describe('parseResourceLinks', () => {
     ])
   })
 
+  it('does not read the share id of a 天翼云盘 link as its code', () => {
+    expect(
+      parseResourceLinks('https://cloud.189.cn/web/share?code=aBcDeF').code
+    ).toBe('')
+    expect(
+      parseResourceLinks(
+        'https://cloud.189.cn/web/share?code=aBcDeF（访问码：Ab12）'
+      ).code
+    ).toBe('Ab12')
+    expect(parseResourceLinks('https://example.com/s/1?code=Ab12').code).toBe(
+      'Ab12'
+    )
+  })
+
+  it.each([
+    ['解压密码：kungal', 'kungal'],
+    ['解压缩密码：kungal', 'kungal'],
+    ['压缩密码：kungal', 'kungal'],
+    ['压缩包密码：kungal', 'kungal'],
+    ['压缩密码：kungal 解压密码：kun@2023', 'kungal, kun@2023']
+  ])('reads %j as the unzip password only', (text, password) => {
+    const parsed = parseResourceLinks(`https://pan.quark.cn/s/new ${text}`)
+    expect(parsed.code).toBe('')
+    expect(parsed.password).toBe(password)
+  })
+
   it('returns nothing when there is no URL', () => {
     expect(parseResourceLinks('提取码: ab12')).toEqual({
       links: [],
@@ -223,6 +249,138 @@ describe('applyResourceLinkPaste', () => {
     expect(result.code).toBe('old1')
   })
 
+  const pasteOver = (
+    pasted: string,
+    {
+      existingLinks = ['https://pan.quark.cn/s/old'],
+      existingCode = 'old1',
+      existingPassword = '',
+      replaceAll = true
+    } = {}
+  ) =>
+    applyResourceLinkPaste({
+      pasted,
+      existingLinks,
+      existingCode,
+      existingPassword,
+      replaceAll
+    })
+
+  it('takes the pasted code when the paste replaces every link', () => {
+    for (const pasted of [
+      '链接：https://pan.quark.cn/s/new\n提取码：Ab12',
+      'https://pan.quark.cn/s/new?pwd=Ab12',
+      'https://wwx.lanzoux.com/new 密码:Ab12',
+      '下载后解压\n密码:Ab12\nhttps://wwx.lanzoux.com/new',
+      'https://cloud.189.cn/web/share?code=aBcDeF（访问码：Ab12）'
+    ]) {
+      const result = pasteOver(pasted)
+      expect(result.code).toBe('Ab12')
+      expect(result.notify).toContain('提取码')
+      expect(result.warning).toBe('')
+    }
+  })
+
+  it('narrows a multi-link code when one link replaces them all', () => {
+    const result = pasteOver('https://pan.quark.cn/s/new 提取码：abcd', {
+      existingCode: 'abcd, efgh'
+    })
+    expect(result.code).toBe('abcd')
+  })
+
+  it('takes the pasted unzip password when the paste replaces every link', () => {
+    const result = pasteOver(
+      'https://pan.quark.cn/s/new 提取码：Ab12 解压码：newpw',
+      { existingPassword: 'oldpw' }
+    )
+    expect(result.code).toBe('Ab12')
+    expect(result.password).toBe('newpw')
+  })
+
+  it('keeps the code when a replacing paste states none', () => {
+    for (const pasted of [
+      'https://pan.quark.cn/s/new',
+      'https://pan.quark.cn/s/new 解压密码：kungal',
+      'https://pan.quark.cn/s/new 压缩包密码：kungal',
+      'https://cloud.189.cn/web/share?code=aBcDeF'
+    ]) {
+      const result = pasteOver(pasted)
+      expect(result.code).toBe('old1')
+      expect(result.warning).toBe('')
+    }
+  })
+
+  it('appends the codes of merged links', () => {
+    const result = pasteOver('https://pan.baidu.com/s/2 提取码：efgh', {
+      existingCode: 'abcd',
+      existingPassword: 'kungal',
+      replaceAll: false
+    })
+    expect(result.links).toEqual([
+      'https://pan.quark.cn/s/old',
+      'https://pan.baidu.com/s/2'
+    ])
+    expect(result.code).toBe('abcd, efgh')
+    expect(result.password).toBe('kungal')
+    expect(result.warning).toBe('')
+  })
+
+  it('does not append a code the field already holds', () => {
+    const pasted =
+      'https://pan.baidu.com/s/1 提取码：abcd https://pan.quark.cn/s/2 提取码：efgh'
+    const options = {
+      existingLinks: ['https://x.example/a'],
+      replaceAll: false
+    }
+    expect(
+      pasteOver(pasted, { ...options, existingCode: '百度 abcd 夸克 efgh' })
+        .code
+    ).toBe('百度 abcd 夸克 efgh')
+    expect(pasteOver(pasted, { ...options, existingCode: 'abcd' }).code).toBe(
+      'abcd, efgh'
+    )
+    expect(pasteOver(pasted, { ...options, existingCode: 'abcd12' }).code).toBe(
+      'abcd12, abcd, efgh'
+    )
+  })
+
+  it('keeps a typed code and warns when the paste states another', () => {
+    const result = pasteOver('https://pan.quark.cn/s/new 提取码：Ab12', {
+      existingLinks: []
+    })
+    expect(result.links).toEqual(['https://pan.quark.cn/s/new'])
+    expect(result.code).toBe('old1')
+    expect(result.warning).toBe('提取码仍是 old1，粘贴的文本里是 Ab12，请确认')
+  })
+
+  it('warns when a re-pasted link states another code', () => {
+    const result = pasteOver('https://pan.quark.cn/s/old 提取码：Ab12', {
+      replaceAll: false
+    })
+    expect(result.code).toBe('old1')
+    expect(result.warning).toContain('粘贴的文本里是 Ab12')
+  })
+
+  it('warns about a kept unzip password too', () => {
+    const result = pasteOver('https://pan.quark.cn/s/new 解压码：newpw', {
+      existingLinks: [],
+      existingCode: '',
+      existingPassword: 'oldpw'
+    })
+    expect(result.password).toBe('oldpw')
+    expect(result.warning).toBe(
+      '解压码仍是 oldpw，粘贴的文本里是 newpw，请确认'
+    )
+  })
+
+  it('warns instead of inserting a code-only paste that conflicts', () => {
+    const result = pasteOver('提取码：Ab12', { replaceAll: false })
+    expect(result.applied).toBe(true)
+    expect(result.links).toEqual(['https://pan.quark.cn/s/old'])
+    expect(result.code).toBe('old1')
+    expect(result.warning).toContain('Ab12')
+  })
+
   it('rescues a code-only paste into the link field', () => {
     const result = applyResourceLinkPaste({
       pasted: '提取码: ab12',
@@ -269,6 +427,27 @@ describe('applyResourceLinkBlur', () => {
     expect(result.applied).toBe(true)
     expect(result.links).toEqual(['https://pan.baidu.com/s/aaa?pwd=ab12'])
     expect(result.code).toBe('ab12')
+  })
+
+  it('keeps the code and warns when a typed dump states another', () => {
+    const result = applyResourceLinkBlur(
+      '链接：https://pan.quark.cn/s/new 提取码：Ab12',
+      'old1',
+      ''
+    )
+    expect(result.applied).toBe(true)
+    expect(result.code).toBe('old1')
+    expect(result.warning).toBe('提取码仍是 old1，粘贴的文本里是 Ab12，请确认')
+  })
+
+  it('does not warn again about clean links with a query code', () => {
+    const result = applyResourceLinkBlur(
+      'https://pan.baidu.com/s/aaa?pwd=Ab12',
+      'old1',
+      ''
+    )
+    expect(result.applied).toBe(false)
+    expect(result.warning).toBe('')
   })
 
   it('is a no-op for already-clean links', () => {

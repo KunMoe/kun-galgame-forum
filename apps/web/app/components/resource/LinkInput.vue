@@ -72,6 +72,7 @@ const onPaste = (event: ClipboardEvent) => {
   code.value = result.code
   password.value = result.password
   if (result.notify) useMessage(result.notify, 'success')
+  if (result.warning) useMessage(result.warning, 'warn', 6000)
 }
 
 const onBlur = () => {
@@ -85,6 +86,7 @@ const onBlur = () => {
   code.value = result.code
   password.value = result.password
   if (result.notify) useMessage(result.notify, 'success')
+  if (result.warning) useMessage(result.warning, 'warn', 6000)
 }
 </script>
 
