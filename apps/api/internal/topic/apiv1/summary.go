@@ -42,7 +42,7 @@ type TopicSummary struct {
 	HasBestAnswer bool            `json:"has_best_answer" doc:"Whether a best-answer reply is set."`
 	MiniApps      []MiniAppKind   `json:"mini_apps" maxItems:"2" doc:"Mini-apps attached to the topic, in registry order. Empty array if none."`
 	IsNSFW        bool            `json:"is_nsfw" doc:"Whether the topic is marked NSFW."`
-	BumpedAt      repr.DateTime   `json:"bumped_at" doc:"Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time."`
+	BumpedAt      repr.DateTime   `json:"bumped_at" doc:"Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time."`
 	CreatedAt     repr.DateTime   `json:"created_at" doc:"Creation time."`
 	EditedAt      *repr.DateTime  `json:"edited_at" doc:"Time of the latest edit. null when never edited."`
 	UpvotedAt     *repr.DateTime  `json:"upvoted_at" doc:"Time of the latest upvote. null when the topic has never been upvoted."`

@@ -43,7 +43,7 @@ type Settings struct {
 
 	NotificationRetentionDays int `json:"notification_retention_days" minimum:"0" maximum:"3650" doc:"Days a read notification is kept before the daily job deletes it; unread ones are never deleted. 0 keeps them all."`
 
-	TopicBumpWindowMonths int `json:"topic_bump_window_months" minimum:"1" maximum:"1200" doc:"A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago."`
+	TopicBumpWindowMonths int `json:"topic_bump_window_months" minimum:"0" maximum:"1200" doc:"A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago. 0 has no limit."`
 	QuizBumpWindowDays    int `json:"quiz_bump_window_days" minimum:"1" maximum:"36500" doc:"An answer moves a quiz up the list only while it was created less than this many days ago."`
 
 	DlsiteLinkTemplate string `json:"dlsite_link_template" maxLength:"512" pattern:"^(https://\\S*\\{workno\\}\\S*)?$" doc:"DLsite affiliate link with {workno} in place of the work number, used until a short link is minted; empty turns the purchase link off."`
@@ -75,7 +75,7 @@ type SettingsPatch struct {
 
 	NotificationRetentionDays *int `json:"notification_retention_days,omitempty" minimum:"0" maximum:"3650" doc:"New value."`
 
-	TopicBumpWindowMonths *int `json:"topic_bump_window_months,omitempty" minimum:"1" maximum:"1200" doc:"New value."`
+	TopicBumpWindowMonths *int `json:"topic_bump_window_months,omitempty" minimum:"0" maximum:"1200" doc:"New value."`
 	QuizBumpWindowDays    *int `json:"quiz_bump_window_days,omitempty" minimum:"1" maximum:"36500" doc:"New value."`
 
 	DlsiteLinkTemplate *string `json:"dlsite_link_template,omitempty" maxLength:"512" pattern:"^(https://\\S*\\{workno\\}\\S*)?$" doc:"New value."`

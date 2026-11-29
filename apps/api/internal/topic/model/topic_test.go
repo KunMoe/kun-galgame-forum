@@ -33,3 +33,14 @@ func TestBumpCutoff(t *testing.T) {
 		})
 	}
 }
+
+func TestBumpCutoffWithoutLimit(t *testing.T) {
+	now := time.Date(2026, time.July, 16, 12, 0, 0, 0, time.UTC)
+	cutoff := BumpCutoff(now, 0)
+	if !cutoff.IsZero() {
+		t.Fatalf("BumpCutoff(now, 0) = %v, want the zero time", cutoff)
+	}
+	if created := time.Date(2001, time.January, 1, 0, 0, 0, 0, time.UTC); !created.After(cutoff) {
+		t.Fatalf("a topic from %v is outside an unlimited window", created)
+	}
+}

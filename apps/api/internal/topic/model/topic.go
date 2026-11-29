@@ -43,7 +43,11 @@ type Topic struct {
 
 func (Topic) TableName() string { return "topic" }
 
+// A window of 0 has no limit: the zero time is older than every topic.
 func BumpCutoff(now time.Time, windowMonths int) time.Time {
+	if windowMonths <= 0 {
+		return time.Time{}
+	}
 	return now.AddDate(0, -windowMonths, 0)
 }
 

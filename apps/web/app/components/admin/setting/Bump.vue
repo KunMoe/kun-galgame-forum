@@ -18,12 +18,12 @@ const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
     <KunInput
       v-model="form.topic_bump_window_months"
       type="number"
-      label="话题顶帖时限 (月, 1-1200)"
+      label="话题顶帖时限 (月, 0 为不限时)"
     />
     <KunInput
       v-model="form.quiz_bump_window_days"
       type="number"
-      label="题目顶帖时限 (天, 1-36500)"
+      label="题目顶帖时限 (天)"
     />
   </AdminSettingSection>
 </template>

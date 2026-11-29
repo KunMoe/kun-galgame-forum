@@ -13720,7 +13720,7 @@ export interface components {
             topic_ai_timeout_ms: number;
             /**
              * Format: int64
-             * @description A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago.
+             * @description A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago. 0 has no limit.
              */
             topic_bump_window_months: number;
             /**
@@ -15015,7 +15015,7 @@ export interface components {
             best_answer: components["schemas"]["Reply"] | null;
             /**
              * Format: date-time
-             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.
+             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time.
              */
             bumped_at: string;
             /** @description Deprecated: read section instead. The legacy category of the topic's section. */
@@ -15604,7 +15604,7 @@ export interface components {
             author: components["schemas"]["UserRef"];
             /**
              * Format: date-time
-             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.
+             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time.
              */
             bumped_at: string;
             /** @description Deprecated: read section instead. The legacy category of the topic's section. */

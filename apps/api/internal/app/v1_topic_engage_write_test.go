@@ -382,20 +382,24 @@ func TestV1TopicUpvoteForbiddenAndIdempotency(t *testing.T) {
 }
 
 func TestV1TopicUpvoteBumpWindowFromSettings(t *testing.T) {
-	f := newEngageFix(t)
-	if err := f.db.Exec(`INSERT INTO site_setting (key, value, updated) VALUES (?, '24', now())
-		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, setting.TopicBumpWindowMonths).Error; err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Exec(`DELETE FROM site_setting WHERE key = ?`, setting.TopicBumpWindowMonths).Error })
-	sess := f.asBob(t)
-	before := f.topicTime(t, e1TopicOld, "status_update_time")
-	resp, body := f.do(t, http.MethodPost, "/api/v1/topics/"+strID(e1TopicOld)+"/upvotes", sess, "/topics/{topic_id}/upvotes", upvoteJSON(nil), idemKey("00000000-0000-4000-8000-000000000032"))
-	if resp.StatusCode != 201 {
-		t.Fatalf("old %d %s", resp.StatusCode, body)
-	}
-	if after := f.topicTime(t, e1TopicOld, "status_update_time"); !after.After(before) {
-		t.Fatalf("a 24-month window did not bump the old topic: %v -> %v", before, after)
+	for _, months := range []string{"24", "0"} {
+		t.Run(months, func(t *testing.T) {
+			f := newEngageFix(t)
+			if err := f.db.Exec(`INSERT INTO site_setting (key, value, updated) VALUES (?, ?, now())
+				ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, setting.TopicBumpWindowMonths, months).Error; err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = f.db.Exec(`DELETE FROM site_setting WHERE key = ?`, setting.TopicBumpWindowMonths).Error })
+			sess := f.asBob(t)
+			before := f.topicTime(t, e1TopicOld, "status_update_time")
+			resp, body := f.do(t, http.MethodPost, "/api/v1/topics/"+strID(e1TopicOld)+"/upvotes", sess, "/topics/{topic_id}/upvotes", upvoteJSON(nil), idemKey("00000000-0000-4000-8000-000000000032"))
+			if resp.StatusCode != 201 {
+				t.Fatalf("old %d %s", resp.StatusCode, body)
+			}
+			if after := f.topicTime(t, e1TopicOld, "status_update_time"); !after.After(before) {
+				t.Fatalf("a %s-month window did not bump the old topic: %v -> %v", months, before, after)
+			}
+		})
 	}
 }
 

@@ -46,7 +46,7 @@ type Topic struct {
 	BestAnswer           *Reply                  `json:"best_answer" doc:"The reply marked as the best answer. null when none is marked or it is not visible. It also appears in the replies collection at its floor."`
 	CreatedAt            repr.DateTime           `json:"created_at" doc:"Creation time."`
 	EditedAt             *repr.DateTime          `json:"edited_at" doc:"Time of the latest edit of the title or body. null when never edited."`
-	BumpedAt             repr.DateTime           `json:"bumped_at" doc:"Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time."`
+	BumpedAt             repr.DateTime           `json:"bumped_at" doc:"Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time."`
 	UpvotedAt            *repr.DateTime          `json:"upvoted_at" doc:"Time of the latest upvote. null when the topic has never been upvoted."`
 	Viewer               *TopicViewer            `json:"viewer" doc:"The caller's own state on this topic. null for an anonymous caller."`
 }

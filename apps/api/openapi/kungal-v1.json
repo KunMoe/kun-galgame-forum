@@ -20183,10 +20183,10 @@
             "type": "integer"
           },
           "topic_bump_window_months": {
-            "description": "A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago.",
+            "description": "A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago. 0 has no limit.",
             "format": "int64",
             "maximum": 1200,
-            "minimum": 1,
+            "minimum": 0,
             "type": "integer"
           },
           "topic_summary_min_length": {
@@ -20361,7 +20361,7 @@
             "description": "New value.",
             "format": "int64",
             "maximum": 1200,
-            "minimum": 1,
+            "minimum": 0,
             "type": "integer"
           },
           "topic_summary_min_length": {
@@ -23551,7 +23551,7 @@
             "description": "The reply marked as the best answer. null when none is marked or it is not visible. It also appears in the replies collection at its floor."
           },
           "bumped_at": {
-            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.",
+            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,
@@ -25223,7 +25223,7 @@
             "description": "Topic author."
           },
           "bumped_at": {
-            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.",
+            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,
