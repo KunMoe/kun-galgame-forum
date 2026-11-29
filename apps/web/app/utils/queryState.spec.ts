@@ -8,6 +8,7 @@ import {
   queryInt,
   queryPage,
   queryString,
+  trackNavigations,
   type QueryRoute
 } from './queryState'
 
@@ -189,5 +190,46 @@ describe('createQueryState', () => {
     q.platform.value = 'win'
     await settle()
     expect(router.currentRoute.value.fullPath).toBe('/detail')
+  })
+
+  describe('while the next page is still loading', () => {
+    const slowSetup = async () => {
+      const ctx = await setup('/list?page=2')
+      let load = () => {}
+      ctx.router.addRoute({
+        path: '/slow',
+        component: () =>
+          new Promise((resolve) => {
+            load = () => resolve(stub)
+          })
+      })
+      trackNavigations(ctx.router)
+      const opened = ctx.router.push('/slow')
+      await settle()
+      return { ...ctx, opened, load: () => load() }
+    }
+
+    it('drops a write instead of cancelling the navigation', async () => {
+      const { router, replaces, q, opened, load } = await slowSetup()
+      q.platform.value = 'win'
+      await settle()
+      expect(replaces).toHaveLength(0)
+      load()
+      expect(await opened).toBeUndefined()
+      expect(router.currentRoute.value.fullPath).toBe('/slow')
+    })
+
+    it('writes again once that navigation has failed', async () => {
+      const { router, q } = await setup('/list')
+      router.addRoute({
+        path: '/broken',
+        component: () => Promise.reject(new Error('chunk'))
+      })
+      trackNavigations(router)
+      await router.push('/broken').catch(() => {})
+      q.platform.value = 'win'
+      await settle()
+      expect(queryOf(router)).toEqual({ platform: 'win' })
+    })
   })
 })

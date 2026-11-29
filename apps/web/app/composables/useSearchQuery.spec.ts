@@ -9,10 +9,11 @@ import { useSearchQuery } from './useSearchQuery'
 
 let search: ReturnType<typeof useSearchQuery>
 let wrapper: { unmount: () => void }
+let options: Parameters<typeof useSearchQuery>[0]
 
 const Probe = defineComponent({
   setup: () => {
-    search = useSearchQuery()
+    search = useSearchQuery(options)
     return () => h('div')
   }
 })
@@ -35,6 +36,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  options = undefined
   wrapper.unmount()
   vi.useRealTimers()
 })
@@ -196,5 +198,41 @@ describe('useSearchQuery', () => {
       await pause(500)
       expect(query()).toEqual({ q: 'soft' })
     })
+  })
+
+  it('takes another key and sends the list back to its first page', async () => {
+    options = { key: 'keywords', pageKey: 'page' }
+    await open('/website?page=3&sort=new')
+    search.keyword.value = 'soft'
+    await pause(500)
+    expect(query()).toEqual({ sort: 'new', keywords: 'soft' })
+  })
+
+  it('writes words not yet in the URL into the entry it leaves', async () => {
+    await open('/website?page=3')
+    const replace = vi.spyOn(useRouter().options.history, 'replace')
+    search.keyword.value = 'soft '
+    await pause(100)
+    await useRouter().push('/')
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/website?page=3&q=soft')
+    replace.mockRestore()
+  })
+
+  it('comes back to those words', async () => {
+    await open('/website')
+    search.keyword.value = 'soft'
+    await pause(100)
+    await useRouter().push('/')
+    useRouter().back()
+    await pause(0)
+    expect(useRouter().currentRoute.value.fullPath).toBe('/website?q=soft')
+  })
+
+  it('leaves the entry alone when the URL already has the words', async () => {
+    await open('/website?q=soft')
+    const replace = vi.spyOn(useRouter().options.history, 'replace')
+    await useRouter().push('/')
+    expect(replace).not.toHaveBeenCalled()
+    replace.mockRestore()
   })
 })

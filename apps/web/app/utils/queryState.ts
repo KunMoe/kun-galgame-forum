@@ -4,7 +4,7 @@ import {
   type ComputedRef,
   type WritableComputedRef
 } from 'vue'
-import type { LocationQuery, Router } from 'vue-router'
+import type { LocationQuery, RouteLocationNormalized, Router } from 'vue-router'
 
 export interface QueryField<T> {
   parse: (raw: string | undefined) => T
@@ -94,6 +94,28 @@ const firstValue = (value: LocationQuery[string] | undefined) =>
 
 const queued = new WeakMap<Router, QueryPatch>()
 const inFlight = new WeakMap<Router, LocationQuery>()
+const pending = new WeakMap<Router, RouteLocationNormalized>()
+
+// While the next page's code loads, the route still shows the page being left,
+// and a write from it is a newer navigation that cancels the one to that page:
+// a search result opened as the debounced search was written never opened.
+export const trackNavigations = (router: Router) => {
+  const settle = (to: RouteLocationNormalized) => {
+    if (pending.get(router) === to) {
+      pending.delete(router)
+    }
+  }
+  router.beforeEach((to) => {
+    pending.set(router, to)
+  })
+  router.afterEach(settle)
+  router.onError((_error, to) => settle(to))
+}
+
+export const isLeaving = (router: Router, path: string) => {
+  const to = pending.get(router)
+  return Boolean(to && to.path !== path)
+}
 
 // Every write on a page lands in one replace per tick, built on the query the
 // last replace asked for rather than the one the route still shows: two
@@ -114,7 +136,10 @@ export const writeQuery = (
   nextTick(() => {
     const merged = queued.get(router) ?? {}
     queued.delete(router)
-    if (router.currentRoute.value.path !== route.path) {
+    if (
+      router.currentRoute.value.path !== route.path ||
+      isLeaving(router, route.path)
+    ) {
       return
     }
     const query = Object.fromEntries(

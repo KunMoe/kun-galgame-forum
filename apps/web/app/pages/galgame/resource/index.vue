@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
 import type { PageListGalgameResource } from '#shared/utils/api/schemas'
 import { problemMessage } from '#shared/utils/api/message'
 
 const LIMIT = 50
 
-const { page, keywords, set } = useQueryState(
-  { page: queryPage(), keywords: queryString() },
-  { pageKey: 'page' }
-)
-const input = ref(keywords.value)
+const page = usePageQuery()
+const { keyword: input, q: keywords } = useSearchQuery({
+  key: 'keywords',
+  pageKey: 'page'
+})
 const { allowsNsfw, stanceKey } = useContentStance()
 
 const { data, status, problem, pending } = useKunApi<PageListGalgameResource>(
@@ -26,18 +25,6 @@ const { data, status, problem, pending } = useKunApi<PageListGalgameResource>(
       },
       signal
     })
-)
-
-watchDebounced(
-  input,
-  () => {
-    const next = input.value.trim()
-    if (next === keywords.value) {
-      return
-    }
-    set({ keywords: next })
-  },
-  { debounce: 500, maxWait: 1000 }
 )
 
 const resources = computed(() => data.value?.items ?? [])
