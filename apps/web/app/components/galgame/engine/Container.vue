@@ -27,11 +27,13 @@ const { data: engines, pending } = useKunApi<Engine[]>(
   }
 )
 
-const searchQuery = ref('')
-const sort = ref('popularity')
+const { keyword } = useSearchQuery()
+const { sort } = useQueryState({
+  sort: queryEnum(['popularity', 'count'] as const, 'popularity')
+})
 
 const data = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
+  const q = keyword.value.trim().toLowerCase()
   const items = engines.value ?? []
   const matched = q
     ? items.filter((e) => {
@@ -57,7 +59,7 @@ const data = computed(() => {
       <template #endContent>
         <div>
           <KunInput
-            v-model="searchQuery"
+            v-model="keyword"
             type="text"
             placeholder="搜索引擎名称或别名..."
           />
@@ -73,7 +75,7 @@ const data = computed(() => {
           </p>
           <div class="text-default-600 mt-4 text-sm">
             {{
-              searchQuery.trim()
+              keyword.trim()
                 ? `搜索结果: ${data.length} 个引擎`
                 : `总计 ${data.length} 个引擎`
             }}

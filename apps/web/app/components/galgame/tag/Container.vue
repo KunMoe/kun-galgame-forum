@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
 import { TAG_FILTER_MAX } from '~/components/search/items'
-import type { TagPage, WorkPage } from '#shared/utils/api/schemas'
+import type { TagPage, TagSummary, WorkPage } from '#shared/utils/api/schemas'
 import { settle, type ApiResult } from '#shared/utils/api/problem'
 import { tagItemOf } from '~/utils/galgame/entityCards'
 
@@ -17,7 +16,6 @@ const {
   { pageKey: 'page' }
 )
 const tagsLimit = 100
-const api = useApiClient()
 
 // Pinned to page 1 while tags are picked, because the tag grid is not on screen
 // then: paging the Galgame results would otherwise refetch 100 tags from catalog
@@ -43,39 +41,20 @@ const { data, status, pending } = useKunApi<TagPage>(
     })
 )
 
-const searchResult = ref<GalgameTagItem[]>([])
-const searchQuery = ref('')
-const isSearching = ref(false)
-
-const tagsPending = computed(() => pending.value && !searchQuery.value.trim())
-const displayTags = computed(() =>
-  searchQuery.value.trim()
-    ? searchResult.value
-    : (data.value?.items ?? []).map(tagItemOf)
+const { keyword, q } = useSearchQuery()
+const { results, searching } = useSearchResults<TagSummary>(
+  () => `tags-search:${stanceKey.value}`,
+  q,
+  (client, q, signal) =>
+    client.GET('/tags', {
+      params: { query: { q, limit: 20, include_nsfw: allowsNsfw.value } },
+      signal
+    })
 )
 
-const handleSearch = async () => {
-  const q = searchQuery.value.trim()
-  if (!q) {
-    searchResult.value = []
-    return
-  }
-  isSearching.value = true
-  const res = await settle(
-    api.GET('/tags', {
-      params: { query: { q, limit: 20, include_nsfw: allowsNsfw.value } }
-    })
-  )
-  isSearching.value = false
-  searchResult.value = res.ok ? res.data.items.map(tagItemOf) : []
-}
-
-watchDebounced(
-  () => searchQuery.value,
-  () => {
-    handleSearch()
-  },
-  { debounce: 500, maxWait: 1000 }
+const tagsPending = computed(() => pending.value && !q.value)
+const displayTags = computed(() =>
+  (q.value ? results.value : (data.value?.items ?? [])).map(tagItemOf)
 )
 
 const entityNames = useEntityNames()
@@ -151,7 +130,9 @@ const revealList = useRevealListStart(listStart, page, () =>
       name="Galgame 标签资料库"
       description="这里展示了绝大多数 Galgame 的标签, 并附带有标签的别名, 您可以点击标签以查看所有含有这个标签的 Galgame"
     >
-      <template #title><KunPageLabel :page="page" /></template>
+      <template #title
+        ><KunPageLabel :page="q && isBrowsing ? 1 : page"
+      /></template>
       <template #endContent>
         <div class="space-y-3">
           <p class="text-default-500">
@@ -161,7 +142,7 @@ const revealList = useRevealListStart(listStart, page, () =>
           </p>
 
           <KunInput
-            v-model="searchQuery"
+            v-model="keyword"
             type="text"
             placeholder="输入以搜索标签, 点击卡片查看该标签下的 Galgame"
           />
@@ -206,7 +187,7 @@ const revealList = useRevealListStart(listStart, page, () =>
         <GalgameTagCard v-for="tag in displayTags" :key="tag.id" :tag="tag" />
       </div>
 
-      <KunLoading v-if="isSearching" />
+      <KunLoading v-if="searching" />
 
       <KunNull
         v-else-if="!displayTags.length && !tagsPending"
@@ -218,7 +199,7 @@ const revealList = useRevealListStart(listStart, page, () =>
       />
 
       <KunPagination
-        v-if="!searchQuery.trim() && data && data.total > tagsLimit"
+        v-if="!q && data && data.total > tagsLimit"
         v-model:current-page="page"
         :total-page="pageCountOf(data.total, tagsLimit)"
         :is-loading="status === 'pending'"
