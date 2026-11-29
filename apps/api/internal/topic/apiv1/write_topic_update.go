@@ -197,7 +197,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 			}
 		}
 		if textChanged {
-			if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now()); err != nil {
+			if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
 				return err
 			}
 		}

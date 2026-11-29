@@ -311,6 +311,19 @@ func TestV1AdminSettings(t *testing.T) {
 		got["notification_retention_days"] != float64(0) {
 		t.Fatalf("patch moved settings %d %v", resp.StatusCode, got)
 	}
+	if got["topic_bump_window_months"] != float64(3) || got["quiz_bump_window_days"] != float64(3) {
+		t.Fatalf("bump window defaults %v", got)
+	}
+	resp, got = f.callJSON(t, http.MethodPatch, "/api/v1/admin/settings", "/admin/settings", "sess-admin", "",
+		map[string]any{"topic_bump_window_months": 6, "quiz_bump_window_days": 7})
+	if resp.StatusCode != http.StatusOK || got["topic_bump_window_months"] != float64(6) || got["quiz_bump_window_days"] != float64(7) {
+		t.Fatalf("patch bump windows %d %v", resp.StatusCode, got)
+	}
+	resp, _ = f.callJSON(t, http.MethodPatch, "/api/v1/admin/settings", "/admin/settings", "sess-admin", "",
+		map[string]any{"topic_bump_window_months": 0})
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("zero bump window: %d", resp.StatusCode)
+	}
 	resp, _ = f.callJSON(t, http.MethodPatch, "/api/v1/admin/settings", "/admin/settings", "sess-admin", "",
 		map[string]any{"dlsite_link_template": "https://dlaf.jp/no-placeholder"})
 	if resp.StatusCode != http.StatusUnprocessableEntity {

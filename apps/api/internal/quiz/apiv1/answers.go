@@ -179,7 +179,7 @@ func (s *Service) createQuizAnswer(ctx context.Context, in *createAnswerInput) (
 		if err := s.store.InsertAnswer(tx, ans); err != nil {
 			return err
 		}
-		if err := s.store.BumpAnswerStats(tx, row.ID, correct); err != nil {
+		if err := s.store.BumpAnswerStats(tx, row.ID, correct, s.bumpCutoff()); err != nil {
 			return err
 		}
 		return s.store.NotifyAnswered(tx, user.ID, row.UserID, ans, repository.AnswerNotice(row.Type, choices, toInts(in.Body.ChoiceIndexes), in.Body.JudgeChoice, correct))

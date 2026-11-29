@@ -10,6 +10,7 @@ import (
 
 	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/setting"
 	"kun-galgame-api/internal/topic/model"
 	"kun-galgame-api/pkg/problem"
 )
@@ -380,11 +381,29 @@ func TestV1TopicUpvoteForbiddenAndIdempotency(t *testing.T) {
 	}
 }
 
+func TestV1TopicUpvoteBumpWindowFromSettings(t *testing.T) {
+	f := newEngageFix(t)
+	if err := f.db.Exec(`INSERT INTO site_setting (key, value, updated) VALUES (?, '24', now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, setting.TopicBumpWindowMonths).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.db.Exec(`DELETE FROM site_setting WHERE key = ?`, setting.TopicBumpWindowMonths).Error })
+	sess := f.asBob(t)
+	before := f.topicTime(t, e1TopicOld, "status_update_time")
+	resp, body := f.do(t, http.MethodPost, "/api/v1/topics/"+strID(e1TopicOld)+"/upvotes", sess, "/topics/{topic_id}/upvotes", upvoteJSON(nil), idemKey("00000000-0000-4000-8000-000000000032"))
+	if resp.StatusCode != 201 {
+		t.Fatalf("old %d %s", resp.StatusCode, body)
+	}
+	if after := f.topicTime(t, e1TopicOld, "status_update_time"); !after.After(before) {
+		t.Fatalf("a 24-month window did not bump the old topic: %v -> %v", before, after)
+	}
+}
+
 func TestV1TopicUpvoteBumpCutoff(t *testing.T) {
 	f := newEngageFix(t)
 	sess := f.asBob(t)
 	created := f.topicTime(t, e1TopicOld, "created")
-	if !created.Before(model.BumpCutoff(time.Now())) {
+	if !created.Before(model.BumpCutoff(time.Now(), 3)) {
 		t.Fatal("fixture old topic is inside the 3-month bump window")
 	}
 	before := f.topicTime(t, e1TopicOld, "status_update_time")

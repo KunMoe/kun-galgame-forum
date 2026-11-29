@@ -76,7 +76,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 	err = x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
 		id := reply.ID
-		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, &id, true, time.Now()); err != nil {
+		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, &id, true, time.Now(), x.reads.bumpCutoff()); err != nil {
 			return err
 		}
 		if reply.UserID != topic.UserID {
@@ -126,7 +126,7 @@ func (x *Interactions) clearBestAnswer(ctx context.Context, in *clearTopicReplyI
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, nil, false, time.Time{}); err != nil {
+		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, nil, false, time.Time{}, time.Time{}); err != nil {
 			return err
 		}
 		if prev != nil && prev.UserID != topic.UserID {

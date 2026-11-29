@@ -112,7 +112,7 @@ func newFixture(t *testing.T) *fixture {
 		},
 		Search: searchRepo.NewSearchRepository(db),
 		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(db), topicRepo.NewTopicTaxonomyRepository(db),
-			topicRepo.NewReplyRepository(db), nil, uc, &content.Converter{}, "https://image.test.example"),
+			topicRepo.NewReplyRepository(db), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
 		Rows:     topicRepo.NewTopicRepository(db),
 		Taxonomy: topicRepo.NewTopicTaxonomyRepository(db),
 		Replies:  topicRepo.NewReplyRepository(db),

@@ -149,6 +149,7 @@ func (a *App) newTopicV1() *topicapiv1.Service {
 		topicRepo.NewCommentRepository(a.DB),
 		a.UserClient,
 		a.contentConverter(cdn),
+		a.settingsStore(),
 		cdn,
 	)
 }

@@ -12029,7 +12029,7 @@ export interface components {
             author: components["schemas"]["UserRef"];
             /**
              * Format: date-time
-             * @description Time of the latest bump: an answer inside the three-day window, or an edit.
+             * @description Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit.
              */
             bumped_at: string;
             /** @description Option texts of a single or multiple choice quiz, without the answer key. Empty array for a judge quiz. Never null. */
@@ -12313,7 +12313,7 @@ export interface components {
             author: components["schemas"]["UserRef"];
             /**
              * Format: date-time
-             * @description Time of the latest bump: an answer inside the three-day window, or an edit.
+             * @description Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit.
              */
             bumped_at: string;
             /**
@@ -13704,6 +13704,11 @@ export interface components {
              * @description Days a read notification is kept before the daily job deletes it; unread ones are never deleted. 0 keeps them all.
              */
             notification_retention_days: number;
+            /**
+             * Format: int64
+             * @description An answer moves a quiz up the list only while it was created less than this many days ago.
+             */
+            quiz_bump_window_days: number;
             /** @description Model or gateway scene that picks a topic's section. */
             topic_ai_classify_model: string;
             /** @description Model or gateway scene that writes topic summaries. */
@@ -13713,6 +13718,11 @@ export interface components {
              * @description How long publishing waits for the model before it falls back to the author's section.
              */
             topic_ai_timeout_ms: number;
+            /**
+             * Format: int64
+             * @description A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago.
+             */
+            topic_bump_window_months: number;
             /**
              * Format: int64
              * @description A body needs at least this many characters of text to get a summary.
@@ -13765,6 +13775,11 @@ export interface components {
              * @description New value.
              */
             notification_retention_days?: number;
+            /**
+             * Format: int64
+             * @description New value.
+             */
+            quiz_bump_window_days?: number;
             /** @description New value. */
             topic_ai_classify_model?: string;
             /** @description New value. */
@@ -13774,6 +13789,11 @@ export interface components {
              * @description New value.
              */
             topic_ai_timeout_ms?: number;
+            /**
+             * Format: int64
+             * @description New value.
+             */
+            topic_bump_window_months?: number;
             /**
              * Format: int64
              * @description New value.
@@ -14995,7 +15015,7 @@ export interface components {
             best_answer: components["schemas"]["Reply"] | null;
             /**
              * Format: date-time
-             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the last 3 months. Casting a vote and entering a lottery do not. It is not a last-activity time.
+             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.
              */
             bumped_at: string;
             /** @description Deprecated: read section instead. The legacy category of the topic's section. */
@@ -15584,7 +15604,7 @@ export interface components {
             author: components["schemas"]["UserRef"];
             /**
              * Format: date-time
-             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the last 3 months. Casting a vote and entering a lottery do not. It is not a last-activity time.
+             * @description Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.
              */
             bumped_at: string;
             /** @description Deprecated: read section instead. The legacy category of the topic's section. */

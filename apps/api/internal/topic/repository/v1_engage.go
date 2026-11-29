@@ -3,8 +3,6 @@ package repository
 import (
 	"time"
 
-	"kun-galgame-api/internal/topic/model"
-
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -101,7 +99,7 @@ func (r *TopicRepository) LockMoemoepoint(tx *gorm.DB, userID int) (int, error) 
 	return row.Moemoepoint, err
 }
 
-func (r *TopicRepository) SetBestAnswerID(tx *gorm.DB, topicID int, replyID *int, bump bool, now time.Time) error {
+func (r *TopicRepository) SetBestAnswerID(tx *gorm.DB, topicID int, replyID *int, bump bool, now, cutoff time.Time) error {
 	if replyID == nil {
 		return tx.Exec(`UPDATE topic SET best_answer_id = NULL WHERE id = ?`, topicID).Error
 	}
@@ -112,7 +110,7 @@ func (r *TopicRepository) SetBestAnswerID(tx *gorm.DB, topicID int, replyID *int
 		UPDATE topic SET
 			best_answer_id = ?,
 			status_update_time = CASE WHEN created > ? THEN ? ELSE status_update_time END
-		WHERE id = ?`, *replyID, model.BumpCutoff(now), now, topicID).Error
+		WHERE id = ?`, *replyID, cutoff, now, topicID).Error
 }
 
 func (r *TopicRepository) SetPinnedReplyID(tx *gorm.DB, topicID int, replyID *int) error {

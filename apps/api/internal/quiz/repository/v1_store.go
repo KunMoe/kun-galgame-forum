@@ -332,8 +332,7 @@ func (s *Store) InsertAnswer(tx *gorm.DB, a *model.GalgameQuizAnswer) error {
 	return err
 }
 
-func (s *Store) BumpAnswerStats(tx *gorm.DB, quizID int, correct bool) error {
-	cutoff := model.QuizBumpCutoff(time.Now())
+func (s *Store) BumpAnswerStats(tx *gorm.DB, quizID int, correct bool, cutoff time.Time) error {
 	sql := `UPDATE galgame_quiz SET
 		answer_count = answer_count + 1,
 		correct_count = correct_count + ?,

@@ -43,10 +43,8 @@ type Topic struct {
 
 func (Topic) TableName() string { return "topic" }
 
-const topicBumpWindowMonths = 3
-
-func BumpCutoff(now time.Time) time.Time {
-	return now.AddDate(0, -topicBumpWindowMonths, 0)
+func BumpCutoff(now time.Time, windowMonths int) time.Time {
+	return now.AddDate(0, -windowMonths, 0)
 }
 
 type TopicSection struct {

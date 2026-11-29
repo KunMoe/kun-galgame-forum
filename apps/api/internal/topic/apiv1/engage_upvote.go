@@ -59,7 +59,7 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 			return err
 		}
 		rowID, created = id, at
-		if err := x.reads.topics.ApplyUpvoteCountAndTime(tx, topic.ID, time.Now()); err != nil {
+		if err := x.reads.topics.ApplyUpvoteCountAndTime(tx, topic.ID, time.Now(), x.reads.bumpCutoff()); err != nil {
 			return err
 		}
 		ref := moemoepoint.Ref("topic_upvote", id)

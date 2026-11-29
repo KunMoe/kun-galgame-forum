@@ -43,6 +43,9 @@ type Settings struct {
 
 	NotificationRetentionDays int `json:"notification_retention_days" minimum:"0" maximum:"3650" doc:"Days a read notification is kept before the daily job deletes it; unread ones are never deleted. 0 keeps them all."`
 
+	TopicBumpWindowMonths int `json:"topic_bump_window_months" minimum:"1" maximum:"1200" doc:"A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago."`
+	QuizBumpWindowDays    int `json:"quiz_bump_window_days" minimum:"1" maximum:"36500" doc:"An answer moves a quiz up the list only while it was created less than this many days ago."`
+
 	DlsiteLinkTemplate string `json:"dlsite_link_template" maxLength:"512" pattern:"^(https://\\S*\\{workno\\}\\S*)?$" doc:"DLsite affiliate link with {workno} in place of the work number, used until a short link is minted; empty turns the purchase link off."`
 	DlsiteCouponURL    string `json:"dlsite_coupon_url" maxLength:"512" pattern:"^(https://\\S+)?$" doc:"Standing coupon landing page, shown while the store face reports no campaign; empty for none."`
 }
@@ -71,6 +74,9 @@ type SettingsPatch struct {
 	IsTrustScanEnabled  *bool `json:"is_trust_scan_enabled,omitempty" doc:"New value."`
 
 	NotificationRetentionDays *int `json:"notification_retention_days,omitempty" minimum:"0" maximum:"3650" doc:"New value."`
+
+	TopicBumpWindowMonths *int `json:"topic_bump_window_months,omitempty" minimum:"1" maximum:"1200" doc:"New value."`
+	QuizBumpWindowDays    *int `json:"quiz_bump_window_days,omitempty" minimum:"1" maximum:"36500" doc:"New value."`
 
 	DlsiteLinkTemplate *string `json:"dlsite_link_template,omitempty" maxLength:"512" pattern:"^(https://\\S*\\{workno\\}\\S*)?$" doc:"New value."`
 	DlsiteCouponURL    *string `json:"dlsite_coupon_url,omitempty" maxLength:"512" pattern:"^(https://\\S+)?$" doc:"New value."`
@@ -144,6 +150,8 @@ func (s *Service) current() Settings {
 		IsTrustCheckEnabled:       s.store.Bool(setting.TrustCheckEnabled),
 		IsTrustScanEnabled:        s.store.Bool(setting.TrustScanEnabled),
 		NotificationRetentionDays: s.store.Int(setting.NotificationRetentionDays),
+		TopicBumpWindowMonths:     s.store.Int(setting.TopicBumpWindowMonths),
+		QuizBumpWindowDays:        s.store.Int(setting.QuizBumpWindowDays),
 		DlsiteLinkTemplate:        s.store.String(setting.DlsiteLinkTemplate),
 		DlsiteCouponURL:           s.store.String(setting.DlsiteCouponURL),
 
@@ -199,6 +207,8 @@ func (s *Service) patchSettings(ctx context.Context, in *patchSettingsInput) (*s
 	put(setting.TrustCheckEnabled, deref(b.IsTrustCheckEnabled), b.IsTrustCheckEnabled != nil)
 	put(setting.TrustScanEnabled, deref(b.IsTrustScanEnabled), b.IsTrustScanEnabled != nil)
 	put(setting.NotificationRetentionDays, deref(b.NotificationRetentionDays), b.NotificationRetentionDays != nil)
+	put(setting.TopicBumpWindowMonths, deref(b.TopicBumpWindowMonths), b.TopicBumpWindowMonths != nil)
+	put(setting.QuizBumpWindowDays, deref(b.QuizBumpWindowDays), b.QuizBumpWindowDays != nil)
 	put(setting.DlsiteLinkTemplate, deref(b.DlsiteLinkTemplate), b.DlsiteLinkTemplate != nil)
 	put(setting.DlsiteCouponURL, deref(b.DlsiteCouponURL), b.DlsiteCouponURL != nil)
 	if p := checkRelease(mergeRelease(s.store.AppRelease(), b)); p != nil {

@@ -42,7 +42,7 @@ type QuizSummary struct {
 	CommentCount   int                     `json:"comment_count" minimum:"0" doc:"Comments on the quiz's wall."`
 	CreatedAt      repr.DateTime           `json:"created_at" doc:"Creation time."`
 	UpdatedAt      repr.DateTime           `json:"updated_at" doc:"Time of the latest write to the row."`
-	BumpedAt       repr.DateTime           `json:"bumped_at" doc:"Time of the latest bump: an answer inside the three-day window, or an edit."`
+	BumpedAt       repr.DateTime           `json:"bumped_at" doc:"Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit."`
 	Viewer         *QuizSummaryViewer      `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
 }
 
@@ -64,7 +64,7 @@ type Quiz struct {
 	CommentCount   int                     `json:"comment_count" minimum:"0" doc:"Comments on the quiz's wall."`
 	CreatedAt      repr.DateTime           `json:"created_at" doc:"Creation time."`
 	UpdatedAt      repr.DateTime           `json:"updated_at" doc:"Time of the latest write to the row."`
-	BumpedAt       repr.DateTime           `json:"bumped_at" doc:"Time of the latest bump: an answer inside the three-day window, or an edit."`
+	BumpedAt       repr.DateTime           `json:"bumped_at" doc:"Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit."`
 	Content        content.ContentDocument `json:"content" doc:"Description as a Markdown document. An empty document when there is no description."`
 	Choices        []QuizChoice            `json:"choices" maxItems:"20" doc:"Option texts of a single or multiple choice quiz, without the answer key. Empty array for a judge quiz. Never null."`
 	Solution       *QuizSolution           `json:"solution" doc:"The answer key and explanation. null when the caller may not see them."`

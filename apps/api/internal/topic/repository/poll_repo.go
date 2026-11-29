@@ -38,9 +38,9 @@ func (r *PollRepository) FindOptionsByPollID(pollID int) ([]model.TopicPollOptio
 	return options, err
 }
 
-func (r *PollRepository) TouchTopicStatusUpdateTime(tx *gorm.DB, topicID int, t time.Time) error {
+func (r *PollRepository) TouchTopicStatusUpdateTime(tx *gorm.DB, topicID int, t, cutoff time.Time) error {
 	return tx.Model(&model.Topic{}).
-		Where("id = ? AND created > ?", topicID, model.BumpCutoff(t)).
+		Where("id = ? AND created > ?", topicID, cutoff).
 		Updates(map[string]any{"status_update_time": t}).Error
 }
 

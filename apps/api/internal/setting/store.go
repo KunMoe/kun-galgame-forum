@@ -36,6 +36,9 @@ const (
 
 	NotificationRetentionDays = "notification.retention_days"
 
+	TopicBumpWindowMonths = "topic.bump_window_months"
+	QuizBumpWindowDays    = "quiz.bump_window_days"
+
 	DlsiteLinkTemplate = "dlsite.link_template"
 	DlsiteCouponURL    = "dlsite.coupon_url"
 )
@@ -64,6 +67,9 @@ var defaults = map[string]any{
 	TrustScanEnabled:  false,
 
 	NotificationRetentionDays: 365,
+
+	TopicBumpWindowMonths: 3,
+	QuizBumpWindowDays:    3,
 
 	DlsiteLinkTemplate: "https://dlaf.jp/soft/dlaf/=/t/s/link/work/aid/kungal/locale/zh_CN/id/{workno}.html/?locale=zh_CN",
 	DlsiteCouponURL:    "",

@@ -33,10 +33,8 @@ type GalgameQuiz struct {
 
 func (GalgameQuiz) TableName() string { return "galgame_quiz" }
 
-const quizBumpWindowDays = 3
-
-func QuizBumpCutoff(now time.Time) time.Time {
-	return now.AddDate(0, 0, -quizBumpWindowDays)
+func QuizBumpCutoff(now time.Time, windowDays int) time.Time {
+	return now.AddDate(0, 0, -windowDays)
 }
 
 type GalgameQuizAnswer struct {

@@ -73,17 +73,17 @@ func (r *TopicRepository) UpdateTopicFields(tx *gorm.DB, topicID int, fields map
 	return tx.Model(&model.Topic{}).Where("id = ?", topicID).Updates(fields).Error
 }
 
-func (r *TopicRepository) TouchStatusUpdateTime(tx *gorm.DB, topicID int, t time.Time) error {
+func (r *TopicRepository) TouchStatusUpdateTime(tx *gorm.DB, topicID int, t, cutoff time.Time) error {
 	return tx.Model(&model.Topic{}).
-		Where("id = ? AND created > ?", topicID, model.BumpCutoff(t)).
+		Where("id = ? AND created > ?", topicID, cutoff).
 		Updates(map[string]any{"status_update_time": t}).Error
 }
 
-func (r *TopicRepository) ApplyUpvoteCountAndTime(tx *gorm.DB, topicID int, t time.Time) error {
+func (r *TopicRepository) ApplyUpvoteCountAndTime(tx *gorm.DB, topicID int, t, cutoff time.Time) error {
 	return tx.Model(&model.Topic{}).Where("id = ?", topicID).Updates(map[string]any{
 		"upvote_count": gorm.Expr("upvote_count + 1"),
 		"upvote_time":  &t,
 		"status_update_time": gorm.Expr(
-			"CASE WHEN created > ? THEN ? ELSE status_update_time END", model.BumpCutoff(t), t),
+			"CASE WHEN created > ? THEN ? ELSE status_update_time END", cutoff, t),
 	}).Error
 }

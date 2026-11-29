@@ -51,7 +51,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		if err := w.reads.replies.CreateReply(tx, row); err != nil {
 			return err
 		}
-		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now()); err != nil {
+		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
 			return err
 		}
 		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {

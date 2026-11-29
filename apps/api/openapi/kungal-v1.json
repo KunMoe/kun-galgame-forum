@@ -15444,7 +15444,7 @@
             "description": "Author of the quiz."
           },
           "bumped_at": {
-            "description": "Time of the latest bump: an answer inside the three-day window, or an edit.",
+            "description": "Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,
@@ -16241,7 +16241,7 @@
             "description": "Author of the quiz."
           },
           "bumped_at": {
-            "description": "Time of the latest bump: an answer inside the three-day window, or an edit.",
+            "description": "Time of the latest bump: an answer while the quiz is inside the quiz_bump_window_days site setting (3 days by default), or an edit.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,
@@ -20156,6 +20156,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "quiz_bump_window_days": {
+            "description": "An answer moves a quiz up the list only while it was created less than this many days ago.",
+            "format": "int64",
+            "maximum": 36500,
+            "minimum": 1,
+            "type": "integer"
+          },
           "topic_ai_classify_model": {
             "description": "Model or gateway scene that picks a topic's section.",
             "maxLength": 120,
@@ -20173,6 +20180,13 @@
             "format": "int64",
             "maximum": 60000,
             "minimum": 1000,
+            "type": "integer"
+          },
+          "topic_bump_window_months": {
+            "description": "A reply, comment, upvote, best answer, edit, poll or lottery moves a topic up the list only while it was created less than this many months ago.",
+            "format": "int64",
+            "maximum": 1200,
+            "minimum": 1,
             "type": "integer"
           },
           "topic_summary_min_length": {
@@ -20212,6 +20226,8 @@
           "is_trust_check_enabled",
           "is_trust_scan_enabled",
           "notification_retention_days",
+          "topic_bump_window_months",
+          "quiz_bump_window_days",
           "dlsite_link_template",
           "dlsite_coupon_url"
         ],
@@ -20313,6 +20329,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "quiz_bump_window_days": {
+            "description": "New value.",
+            "format": "int64",
+            "maximum": 36500,
+            "minimum": 1,
+            "type": "integer"
+          },
           "topic_ai_classify_model": {
             "description": "New value.",
             "maxLength": 120,
@@ -20332,6 +20355,13 @@
             "format": "int64",
             "maximum": 60000,
             "minimum": 1000,
+            "type": "integer"
+          },
+          "topic_bump_window_months": {
+            "description": "New value.",
+            "format": "int64",
+            "maximum": 1200,
+            "minimum": 1,
             "type": "integer"
           },
           "topic_summary_min_length": {
@@ -23521,7 +23551,7 @@
             "description": "The reply marked as the best answer. null when none is marked or it is not visible. It also appears in the replies collection at its floor."
           },
           "bumped_at": {
-            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the last 3 months. Casting a vote and entering a lottery do not. It is not a last-activity time.",
+            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,
@@ -25193,7 +25223,7 @@
             "description": "Topic author."
           },
           "bumped_at": {
-            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the last 3 months. Casting a vote and entering a lottery do not. It is not a last-activity time.",
+            "description": "Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default). Casting a vote and entering a lottery do not. It is not a last-activity time.",
             "format": "date-time",
             "maxLength": 20,
             "minLength": 20,

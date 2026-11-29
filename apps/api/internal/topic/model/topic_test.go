@@ -8,7 +8,7 @@ import (
 func TestBumpCutoff(t *testing.T) {
 	now := time.Date(2026, time.July, 16, 12, 0, 0, 0, time.UTC)
 
-	got := BumpCutoff(now)
+	got := BumpCutoff(now, 3)
 	want := now.AddDate(0, -3, 0)
 	if !got.Equal(want) {
 		t.Fatalf("BumpCutoff(%v) = %v, want %v", now, got, want)

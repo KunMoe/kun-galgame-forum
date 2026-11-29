@@ -10,6 +10,8 @@ import (
 	"kun-galgame-api/internal/apiv1/collect"
 	"kun-galgame-api/internal/apiv1/content"
 	"kun-galgame-api/internal/apiv1/repr"
+	"kun-galgame-api/internal/setting"
+	"kun-galgame-api/internal/topic/model"
 	"kun-galgame-api/internal/topic/repository"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -23,7 +25,12 @@ type Service struct {
 	comments *repository.CommentRepository
 	users    *userclient.Client
 	convert  *content.Converter
+	settings *setting.Store
 	cdn      string
+}
+
+func (s *Service) bumpCutoff() time.Time {
+	return model.BumpCutoff(time.Now(), s.settings.Int(setting.TopicBumpWindowMonths))
 }
 
 func New(
@@ -34,12 +41,13 @@ func New(
 	comments *repository.CommentRepository,
 	users *userclient.Client,
 	convert *content.Converter,
+	settings *setting.Store,
 	cdn string,
 ) *Service {
 	return &Service{
 		list: list, topics: topics, taxonomy: taxonomy,
 		replies: replies, comments: comments, users: users,
-		convert: convert, cdn: cdn,
+		convert: convert, settings: settings, cdn: cdn,
 	}
 }
 

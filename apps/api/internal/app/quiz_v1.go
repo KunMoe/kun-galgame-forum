@@ -29,6 +29,7 @@ func (a *App) newQuizV1() *quizapiv1.Service {
 		a.TrustScan,
 		award,
 		func() quizapiv1.Catalog { return a.QuizCatalog },
+		a.settingsStore(),
 		cdn,
 	)
 }

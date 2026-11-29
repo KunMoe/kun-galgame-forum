@@ -119,7 +119,7 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 			return err
 		}
 		commentID = id
-		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now()); err != nil {
+		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
 			return err
 		}
 		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {

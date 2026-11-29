@@ -120,9 +120,9 @@ func (r *LotteryRepository) MoveFulfillment(tx *gorm.DB, entryID int, from []str
 	return res.RowsAffected > 0, res.Error
 }
 
-func (r *LotteryRepository) TouchTopic(tx *gorm.DB, topicID int, now time.Time) error {
+func (r *LotteryRepository) TouchTopic(tx *gorm.DB, topicID int, now, cutoff time.Time) error {
 	return tx.Model(&model.Topic{}).
-		Where("id = ? AND created > ?", topicID, model.BumpCutoff(now)).
+		Where("id = ? AND created > ?", topicID, cutoff).
 		Updates(map[string]any{"status_update_time": now}).Error
 }
 

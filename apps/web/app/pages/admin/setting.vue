@@ -28,6 +28,7 @@ const activeTab = ref('runtime')
       <AdminSettingAppRelease />
       <AdminSettingTrust />
       <AdminSettingNotification />
+      <AdminSettingBump />
       <AdminSettingDlsite />
     </template>
     <AdminSettingEnvVariables v-else-if="activeTab === 'env'" />

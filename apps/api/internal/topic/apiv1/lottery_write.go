@@ -430,7 +430,7 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 		if err := l.writePrizes(tx, row.ID, prizes); err != nil {
 			return err
 		}
-		return l.lots.TouchTopic(tx, topic.ID, now)
+		return l.lots.TouchTopic(tx, topic.ID, now, l.reads.bumpCutoff())
 	})
 	if err != nil {
 		return nil, mapEngageErr(err)

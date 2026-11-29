@@ -179,7 +179,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 		if err := p.polls.InsertPollOptions(tx, id, texts); err != nil {
 			return err
 		}
-		return p.polls.TouchTopicStatusUpdateTime(tx, topic.ID, time.Now())
+		return p.polls.TouchTopicStatusUpdateTime(tx, topic.ID, time.Now(), p.reads.bumpCutoff())
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

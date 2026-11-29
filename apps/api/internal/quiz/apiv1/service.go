@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"time"
 
 	v1 "kun-galgame-api/internal/apiv1"
 	"kun-galgame-api/internal/apiv1/content"
@@ -16,6 +17,7 @@ import (
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/moemoepoint"
 	"kun-galgame-api/internal/quiz/repository"
+	"kun-galgame-api/internal/setting"
 	"kun-galgame-api/internal/trust/gate"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
@@ -47,7 +49,12 @@ type Service struct {
 	scan       *gate.ScanService
 	award      AwardFunc
 	getCatalog func() Catalog
+	settings   *setting.Store
 	cdn        string
+}
+
+func (s *Service) bumpCutoff() time.Time {
+	return model.QuizBumpCutoff(time.Now(), s.settings.Int(setting.QuizBumpWindowDays))
 }
 
 func New(
@@ -58,6 +65,7 @@ func New(
 	scan *gate.ScanService,
 	award AwardFunc,
 	getCatalog func() Catalog,
+	settings *setting.Store,
 	cdn string,
 ) *Service {
 	if check == nil {
@@ -72,7 +80,7 @@ func New(
 	return &Service{
 		store: store, users: users, convert: convert,
 		check: check, scan: scan, award: award,
-		getCatalog: getCatalog, cdn: cdn,
+		getCatalog: getCatalog, settings: settings, cdn: cdn,
 	}
 }
 
