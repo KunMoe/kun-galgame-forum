@@ -6,6 +6,8 @@ const CODE_PATTERNS = [
 
 const FALLBACK_CODE_PATTERN = /密码\s*[：:]\s*([a-zA-Z0-9]+)/g
 
+const OTHER_CODE_LABEL = /(?:解压|压缩包?)密码|[?&]code=/g
+
 const PASSWORD_PATTERNS = [
   /解压码\s*[：:]\s*([^\s,，]+)/g,
   /解压密码\s*[：:]\s*([^\s,，]+)/g,
@@ -132,6 +134,7 @@ export interface ApplyResourceLinkPasteResult {
   password: string
   providers: string[]
   notify: string
+  warning: string
 }
 
 const unique = (values: string[]): string[] => {
@@ -273,6 +276,15 @@ const buildNotify = (opts: {
   return `已自动识别：${bits.join('、')}${pan}`
 }
 
+const buildCodeWarning = (pasted: string, existingCode: string): string => {
+  if (!existingCode) return ''
+  const codes = parseResourceLinks(pasted.replace(OTHER_CODE_LABEL, ' '))
+    .code.split(', ')
+    .filter((code) => !existingCode.includes(code))
+  if (!codes.length) return ''
+  return `提取码仍是 ${existingCode}，粘贴的文本里是 ${codes.join(', ')}，请确认`
+}
+
 export const applyResourceLinkPaste = (
   opts: ApplyResourceLinkPasteInput
 ): ApplyResourceLinkPasteResult => {
@@ -288,7 +300,8 @@ export const applyResourceLinkPaste = (
         code: opts.existingCode,
         password: opts.existingPassword,
         providers: [],
-        notify: ''
+        notify: '',
+        warning: ''
       }
     }
     return {
@@ -304,7 +317,8 @@ export const applyResourceLinkPaste = (
         merged: false,
         linkCount: 0,
         providers: []
-      })
+      }),
+      warning: ''
     }
   }
 
@@ -330,7 +344,8 @@ export const applyResourceLinkPaste = (
       merged,
       linkCount: incoming.length,
       providers: parsed.providers
-    })
+    }),
+    warning: buildCodeWarning(opts.pasted, opts.existingCode)
   }
 }
 
@@ -347,7 +362,8 @@ export const applyResourceLinkBlur = (
       code: existingCode,
       password: existingPassword,
       providers: [],
-      notify: ''
+      notify: '',
+      warning: ''
     }
   }
 
@@ -371,6 +387,7 @@ export const applyResourceLinkBlur = (
           linkCount: parsed.links.length,
           providers: parsed.providers
         })
-      : ''
+      : '',
+    warning: ''
   }
 }

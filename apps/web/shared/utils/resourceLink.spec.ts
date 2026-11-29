@@ -223,6 +223,70 @@ describe('applyResourceLinkPaste', () => {
     expect(result.code).toBe('old1')
   })
 
+  const warningFor = (
+    pasted: string,
+    existingCode = 'old1',
+    replaceAll = true
+  ) => {
+    const result = applyResourceLinkPaste({
+      pasted,
+      existingLinks: ['https://pan.quark.cn/s/old'],
+      existingCode,
+      existingPassword: '',
+      replaceAll
+    })
+    expect(result.code).toBe(existingCode || 'Ab12')
+    return result.warning
+  }
+
+  it('warns that the code it kept differs from the pasted one', () => {
+    const warning = '提取码仍是 old1，粘贴的文本里是 Ab12，请确认'
+    const pasted = 'https://pan.quark.cn/s/new 提取码：Ab12'
+    expect(warningFor(pasted)).toBe(warning)
+    expect(warningFor(pasted, 'old1', false)).toBe(warning)
+    expect(warningFor('https://pan.quark.cn/s/new?pwd=Ab12')).toBe(warning)
+    expect(warningFor(`${pasted} 解压密码：kungal`)).toBe(warning)
+    expect(warningFor(`${pasted} 解压密码：Ab12`)).toBe(warning)
+    expect(
+      warningFor('https://pan.quark.cn/s/new?pwd=Ab12 解压密码：Ab12')
+    ).toBe(warning)
+    expect(warningFor('https://wwx.lanzoux.com/new 密码:Ab12')).toBe(warning)
+    expect(
+      warningFor('下载后解压\n密码:Ab12\nhttps://wwx.lanzoux.com/new')
+    ).toBe(warning)
+    expect(
+      warningFor('https://cloud.189.cn/web/share?code=aBcDeF（访问码：Ab12）')
+    ).toBe(warning)
+  })
+
+  it('names only the pasted codes the form does not hold', () => {
+    const pasted =
+      'https://pan.baidu.com/s/1 提取码：abcd https://pan.quark.cn/s/2 提取码：efgh'
+    expect(warningFor(pasted, 'abcd, efgh')).toBe('')
+    expect(warningFor(pasted, '百度 abcd 夸克 efgh')).toBe('')
+    expect(warningFor(pasted, 'abcd')).toContain('文本里是 efgh，')
+    expect(warningFor(pasted, 'old1')).toContain('文本里是 abcd, efgh，')
+  })
+
+  it.each([
+    'https://pan.quark.cn/s/new',
+    'https://pan.quark.cn/s/new 提取码：old1',
+    'https://pan.quark.cn/s/new 解压密码：kungal',
+    'https://pan.quark.cn/s/new 解压密码：www.example.com',
+    'https://pan.quark.cn/s/new 解压缩密码：kungal。',
+    'https://pan.quark.cn/s/new 压缩包密码：kungal',
+    'https://pan.quark.cn/s/new 压缩密码：kungal 解压密码：kun@2023',
+    'https://cloud.189.cn/web/share?code=aBcDeF',
+    'https://cloud.189.cn/web/share?id=1&code=aBcDeF（访问码：old1）',
+    '提取码：Ab12 解压码：kungal'
+  ])('does not warn when %j states no other code', (pasted) => {
+    expect(warningFor(pasted)).toBe('')
+  })
+
+  it('does not warn about a code it fills in', () => {
+    expect(warningFor('https://pan.quark.cn/s/new 提取码：Ab12', '')).toBe('')
+  })
+
   it('rescues a code-only paste into the link field', () => {
     const result = applyResourceLinkPaste({
       pasted: '提取码: ab12',
