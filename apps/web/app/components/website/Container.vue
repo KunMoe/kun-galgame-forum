@@ -10,13 +10,13 @@ const { data: categories, pending: categoriesPending } = useWebsiteCategories()
 
 const canCreateWebsite = useCan('website.create')
 const canManageTaxonomy = useCan('website.edit')
-const searchQuery = ref('')
+const { keyword } = useSearchQuery()
 const showWebsiteModal = ref(false)
 const isSubmitting = ref(false)
 
 const matchedWebsites = computed(() => {
   const sites = data.value ?? []
-  const query = searchQuery.value.toLowerCase()
+  const query = keyword.value.trim().toLowerCase()
   if (query === '') {
     return sites
   }
@@ -102,7 +102,7 @@ const handleCreateWebsite = async (form: WebsiteForm) => {
             <KunLink to="/doc/contact"> 联系我们 </KunLink>。
           </p>
           <KunInput
-            v-model="searchQuery"
+            v-model="keyword"
             type="text"
             placeholder="搜索 Galgame 网站"
           />

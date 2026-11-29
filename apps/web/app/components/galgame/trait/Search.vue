@@ -1,52 +1,30 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
 import type { TraitSummary } from '#shared/utils/api/schemas'
-import { settle } from '#shared/utils/api/problem'
 import { traitContext } from '~/utils/galgame/trait'
 
-const query = ref('')
-const results = ref<TraitSummary[]>([])
-const answered = ref('')
-const failed = ref(false)
-const api = useApiClient()
-const { allowsNsfw } = useContentStance()
+const { allowsNsfw, stanceKey } = useContentStance()
 
-let latest = 0
-
-watchDebounced(
-  query,
-  async (raw) => {
-    const current = ++latest
-    const q = raw.trim()
-    if (!q) {
-      results.value = []
-      answered.value = ''
-      return
-    }
-    const res = await settle(
-      api.GET('/traits', {
-        params: { query: { q, limit: 30, include_nsfw: allowsNsfw.value } }
-      })
-    )
-    if (current !== latest) {
-      return
-    }
-    failed.value = !res.ok
-    results.value = res.ok ? res.data.items : []
-    answered.value = q
-  },
-  { debounce: 300 }
+const { keyword, q } = useSearchQuery()
+const { results, searching, problem } = useSearchResults<TraitSummary>(
+  () => `trait-search:${stanceKey.value}`,
+  q,
+  (client, q, signal) =>
+    client.GET('/traits', {
+      params: { query: { q, limit: 30, include_nsfw: allowsNsfw.value } },
+      signal
+    })
 )
 
-const loading = computed(
-  () => !!query.value.trim() && answered.value !== query.value.trim()
-)
+const loading = computed(() => {
+  const typed = keyword.value.trim()
+  return !!typed && (typed !== q.value || searching.value)
+})
 </script>
 
 <template>
   <div class="space-y-3">
     <KunInput
-      v-model="query"
+      v-model="keyword"
       type="search"
       placeholder="搜索属性, 例如 黑长直、傲娇、眼镜、女仆装"
       aria-label="搜索角色属性"
@@ -89,9 +67,9 @@ const loading = computed(
       </KunCard>
     </div>
 
-    <p v-else-if="query.trim()" class="text-default-500 text-sm">
+    <p v-else-if="q" class="text-default-500 text-sm">
       {{
-        failed
+        problem
           ? '属性搜索没能完成, 请稍后重试'
           : allowsNsfw
             ? '没有找到匹配的属性'

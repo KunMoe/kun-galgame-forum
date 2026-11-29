@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
-import type { SeriesPage } from '#shared/utils/api/schemas'
-import { settle } from '#shared/utils/api/problem'
+import type { SeriesPage, SeriesSummary } from '#shared/utils/api/schemas'
 import { seriesCardOf } from '~/utils/galgame/entityCards'
 
 const page = usePageQuery()
@@ -34,34 +32,21 @@ const data = computed(() =>
     : undefined
 )
 
-const api = useApiClient()
-const searchQuery = ref('')
-const searchResult = ref<ReturnType<typeof seriesCardOf>[]>([])
-const isSearching = ref(false)
-const isSearchMode = computed(() => Boolean(searchQuery.value.trim()))
-const displaySeries = computed(() =>
-  isSearchMode.value ? searchResult.value : (data.value?.series ?? [])
-)
-
-const handleSearch = async () => {
-  const q = searchQuery.value.trim()
-  if (!q) {
-    searchResult.value = []
-    return
-  }
-  isSearching.value = true
-  const res = await settle(
-    api.GET('/series', {
-      params: { query: { q, limit: 100, include_nsfw: allowsNsfw.value } }
+const { keyword, q } = useSearchQuery()
+const { results, searching } = useSearchResults<SeriesSummary>(
+  () => `series-search:${stanceKey.value}`,
+  q,
+  (client, q, signal) =>
+    client.GET('/series', {
+      params: { query: { q, limit: 100, include_nsfw: allowsNsfw.value } },
+      signal
     })
-  )
-  isSearching.value = false
-  searchResult.value = res.ok
-    ? res.data.items.map((s) => seriesCardOf(s, nameOf))
-    : []
-}
-
-watchDebounced(searchQuery, handleSearch, { debounce: 500, maxWait: 1000 })
+)
+const displaySeries = computed(() =>
+  q.value
+    ? results.value.map((s) => seriesCardOf(s, nameOf))
+    : (data.value?.series ?? [])
+)
 
 const listStart = useTemplateRef('listStart')
 const revealList = useRevealListStart(
@@ -79,18 +64,18 @@ const revealList = useRevealListStart(
       name="Galgame 系列"
       description="Galgame 全系列所有 Galgame 作品。例如美少女万华镜 1, 2, 3, 4, 5, 雪女, 外传 就是一个 Galgame 系列。某个会社制作的所有 Galgame 并不算系列, 请到 Galgame 会社页面中查看"
     >
-      <template #title><KunPageLabel :page="page" /></template>
+      <template #title><KunPageLabel :page="q ? 1 : page" /></template>
       <template #endContent>
         <div>
           <KunInput
-            v-model="searchQuery"
+            v-model="keyword"
             type="text"
             placeholder="搜索系列名称..."
           />
           <div class="text-default-600 mt-4 text-sm">
             {{
-              isSearchMode
-                ? `搜索结果: ${searchResult.length} 个系列`
+              q
+                ? `搜索结果: ${results.length} 个系列`
                 : `总计 ${data?.total || 0} 个系列`
             }}
           </div>
@@ -105,7 +90,7 @@ const revealList = useRevealListStart(
       description="当前为 SFW 模式, 只列出全部作品均为全年龄的系列。本站收录的 Galgame 系列绝大多数含有 R18 作品, 如需查看, 请在设置面板开启 NSFW 开关。"
     />
 
-    <GalgameSeriesCardSkeleton v-if="pending && !isSearchMode" />
+    <GalgameSeriesCardSkeleton v-if="pending && !q" />
 
     <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <GalgameSeriesCard
@@ -116,12 +101,12 @@ const revealList = useRevealListStart(
       />
     </div>
 
-    <KunNull v-if="isSearchMode && !isSearching && !searchResult.length" />
+    <KunNull v-if="q && !searching && !results.length" />
 
-    <KunLoading v-if="isSearching" />
+    <KunLoading v-if="searching" />
 
     <KunPagination
-      v-if="data && data.total > limit && !isSearchMode"
+      v-if="data && data.total > limit && !q"
       v-model:current-page="page"
       :total-page="pageCountOf(data.total, limit)"
       :is-loading="status === 'pending'"
