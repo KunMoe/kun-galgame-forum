@@ -50,6 +50,7 @@ const (
 	KindCollection    = "collection"
 	KindLottery       = "lottery"
 	KindPoll          = "poll"
+	KindPollOption    = "poll_option"
 	KindEditProposal  = "edit_proposal"
 	KindCommunityPost = "community_post"
 	KindUser          = "user"
@@ -96,6 +97,10 @@ func LotteryRef(lotteryID, topicID int) Ref {
 
 func PollRef(pollID, topicID int) Ref {
 	return Of(KindPoll, int64(pollID)).Under(KindTopic, int64(topicID))
+}
+
+func PollOptionRef(optionID, topicID int) Ref {
+	return Of(KindPollOption, int64(optionID)).Under(KindTopic, int64(topicID))
 }
 
 func CommunityPostRef(postID int64, wall Ref) Ref {

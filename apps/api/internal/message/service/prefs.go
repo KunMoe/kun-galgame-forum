@@ -12,6 +12,7 @@ var LocalNotificationTypes = []string{
 	string(NotifyRequested), string(NotifyMerged), string(NotifyDeclined),
 	string(NotifyLotteryWon), string(NotifyLotteryClosed),
 	string(NotifyLotteryExpired), string(NotifyLotteryReturned), string(NotifyPollClosed),
+	string(NotifyPollOptionGone),
 	"quiz-answered",
 	string(NotifyUserFollowed), string(NotifyFolloweeTopic), string(NotifyFolloweeActivity),
 	string(NotifySubscribedTopic),

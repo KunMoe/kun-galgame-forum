@@ -289,7 +289,7 @@ func TestV1UpdatePollIsPartial(t *testing.T) {
 	}
 }
 
-func TestV1UpdatePollRejectsForeignAndVotedOptions(t *testing.T) {
+func TestV1UpdatePollRejectsForeignOptionsAndGuardsVotedLabels(t *testing.T) {
 	f := newPollFix(t, nil)
 
 	resp, out := f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
@@ -308,19 +308,24 @@ func TestV1UpdatePollRejectsForeignAndVotedOptions(t *testing.T) {
 	if resp, out := f.voteSet(t, w5bPollAlways, "sess-bob", []string{strconv.Itoa(w5bOptAlwaysA)}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("vote %d %+v", resp.StatusCode, out)
 	}
-	resp, out = f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
+	relabel := map[string]any{
 		"option_changes": map[string]any{
 			"update": []map[string]any{{"option_id": strconv.Itoa(w5bOptAlwaysA), "text": "renamed"}},
 		},
-	})
-	if resp.StatusCode != http.StatusUnprocessableEntity || firstError(t, out)["reason"] != "IMMUTABLE" {
-		t.Fatalf("relabelling a voted option %d %+v", resp.StatusCode, out)
 	}
-	resp, out = f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
-		"option_changes": map[string]any{"remove": []string{strconv.Itoa(w5bOptAlwaysA)}},
-	})
-	if resp.StatusCode != http.StatusUnprocessableEntity || firstError(t, out)["reason"] != "IMMUTABLE" {
-		t.Fatalf("removing a voted option %d %+v", resp.StatusCode, out)
+	resp, out = f.pollPatch(t, w5bPollAlways, "sess-alice", relabel)
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("the author relabelling a voted option %d %+v", resp.StatusCode, out)
+	}
+	if e := firstError(t, out); e["pointer"] != "/option_changes/update/0/text" || e["reason"] != "IMMUTABLE" {
+		t.Fatalf("errors[0] %v", e)
+	}
+	resp, poll := f.pollPatch(t, w5bPollAlways, "sess-staff", relabel)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("staff relabelling a voted option %d %+v", resp.StatusCode, poll)
+	}
+	if texts := pollOptionTexts(t, poll); texts[0] != "renamed" {
+		t.Fatalf("staff relabel %v", texts)
 	}
 	resp, out = f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
 		"option_changes": map[string]any{"remove": []string{
@@ -328,6 +333,149 @@ func TestV1UpdatePollRejectsForeignAndVotedOptions(t *testing.T) {
 	})
 	if resp.StatusCode != http.StatusUnprocessableEntity || firstError(t, out)["reason"] != "TOO_FEW_ITEMS" {
 		t.Fatalf("leaving one option %d %+v", resp.StatusCode, out)
+	}
+}
+
+// A redundant option that already held votes could be neither removed nor
+// renamed, so the author was stuck with it. Removing it takes its votes along.
+func TestV1UpdatePollRemovesAVotedOptionWithItsVotes(t *testing.T) {
+	f := newPollFix(t, nil)
+	a, b := strconv.Itoa(w5bOptAlwaysA), strconv.Itoa(w5bOptAlwaysB)
+	if resp, out := f.voteSet(t, w5bPollAlways, "sess-bob", []string{a, b}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("bob votes %d %+v", resp.StatusCode, out)
+	}
+	if resp, out := f.voteSet(t, w5bPollAlways, "sess-staff", []string{a}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("staff votes %d %+v", resp.StatusCode, out)
+	}
+
+	resp, poll := f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
+		"option_changes": map[string]any{"remove": []string{a}},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("removing a voted option %d %+v", resp.StatusCode, poll)
+	}
+	if ids := pollOptionIDs(t, poll); len(ids) != 2 || ids[0] != b {
+		t.Fatalf("options %v", ids)
+	}
+	results := pollResultsOf(t, poll)
+	if asInt(results["total_vote_count"]) != 1 || asInt(results["voter_count"]) != 1 {
+		t.Fatalf("results after removal %+v", results)
+	}
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_vote WHERE option_id = ?`, w5bOptAlwaysA); n != 0 {
+		t.Fatalf("%d votes outlived their option", n)
+	}
+
+	_, poll = f.pollGet(t, w5bPollAlways, "sess-bob")
+	if viewer, _ := poll["viewer"].(map[string]any); fmt.Sprint(viewer["chosen_option_ids"]) != "["+b+"]" {
+		t.Fatalf("bob keeps his other pick: %v", poll["viewer"])
+	}
+	_, poll = f.pollGet(t, w5bPollAlways, "sess-staff")
+	if viewer, _ := poll["viewer"].(map[string]any); viewer["has_voted"] != false || viewer["can_vote"] != true {
+		t.Fatalf("a voter whose only pick was removed may vote again: %v", poll["viewer"])
+	}
+
+	notices := map[int]string{}
+	var rows []struct {
+		ReceiverID int
+		Content    string
+		SubjectID  int
+	}
+	if err := f.db.Raw(`SELECT receiver_id, content, subject_id FROM message
+		WHERE type = 'poll-option-removed' AND sender_id = ? AND subject_kind = 'poll_option'`, w3UserAlice).
+		Scan(&rows).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.SubjectID != w5bOptAlwaysA {
+			t.Errorf("notice to %d names option %d", r.ReceiverID, r.SubjectID)
+		}
+		notices[r.ReceiverID] = r.Content
+	}
+	if len(notices) != 2 {
+		t.Fatalf("notices %v, want one each to bob and staff", notices)
+	}
+	if got := notices[w3UserBob]; !strings.Contains(got, "「o1」") || !strings.Contains(got, "其余选择仍然有效") {
+		t.Errorf("bob's notice %q", got)
+	}
+	if got := notices[w3UserStaff]; !strings.Contains(got, "可以重新投票") {
+		t.Errorf("staff's notice %q", got)
+	}
+}
+
+func TestV1UpdatePollOptionsListSetsTheOrder(t *testing.T) {
+	f := newPollFix(t, nil)
+	a, c := strconv.Itoa(w5bOptAlwaysA), strconv.Itoa(w5bOptAlwaysC)
+	if resp, out := f.voteSet(t, w5bPollAlways, "sess-bob", []string{a}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("vote %d %+v", resp.StatusCode, out)
+	}
+
+	resp, poll := f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
+		"options": []map[string]any{{"option_id": c, "text": "o3"}, {"text": " fresh "}, {"option_id": a, "text": "o1"}},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("options list %d %+v", resp.StatusCode, poll)
+	}
+	if got := strings.Join(pollOptionTexts(t, poll), ","); got != "o3,fresh,o1" {
+		t.Fatalf("order %s", got)
+	}
+	if ids := pollOptionIDs(t, poll); ids[0] != c || ids[2] != a {
+		t.Fatalf("a kept option keeps its id: %v", ids)
+	}
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_option WHERE id = ?`, w5bOptAlwaysB); n != 0 {
+		t.Fatal("an option left out of the list was kept")
+	}
+	if got := pollVoteCounts(t, poll)[a]; got != 1 {
+		t.Fatalf("moving a voted option keeps its votes: %d", got)
+	}
+	_, list := f.pollList(t, w3TopicPub, "sess-alice")
+	for _, item := range list["items"].([]any) {
+		row, _ := item.(map[string]any)
+		if strID(row["id"]) == strconv.Itoa(w5bPollAlways) {
+			if got := strings.Join(pollOptionTexts(t, row), ","); got != "o3,fresh,o1" {
+				t.Fatalf("listTopicPolls order %s", got)
+			}
+		}
+	}
+
+	resp, poll = f.pollPatch(t, w5bPollAlways, "sess-alice", map[string]any{
+		"option_changes": map[string]any{"add": []map[string]any{{"text": "tail"}}},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("option_changes add %d %+v", resp.StatusCode, poll)
+	}
+	if got := strings.Join(pollOptionTexts(t, poll), ","); got != "o3,fresh,o1,tail" {
+		t.Fatalf("option_changes appends and keeps the order: %s", got)
+	}
+
+	cases := []struct {
+		name    string
+		body    map[string]any
+		pointer string
+		reason  string
+	}{
+		{"duplicate", map[string]any{"options": []map[string]any{{"option_id": c, "text": "o3"}, {"option_id": c, "text": "o3"}}},
+			"/options/1/option_id", "DUPLICATE_ITEM"},
+		{"foreign", map[string]any{"options": []map[string]any{{"option_id": strconv.Itoa(w5bOptSingleA), "text": "x"}, {"text": "y"}}},
+			"/options/0/option_id", "UNKNOWN_REFERENCE"},
+		{"voted relabel", map[string]any{"options": []map[string]any{{"option_id": c, "text": "o3"}, {"option_id": a, "text": "renamed"}}},
+			"/options/1/text", "IMMUTABLE"},
+		{"both forms", map[string]any{
+			"options":        []map[string]any{{"option_id": c, "text": "o3"}, {"option_id": a, "text": "o1"}},
+			"option_changes": map[string]any{"add": []map[string]any{{"text": "z"}}},
+		}, "/options", "INCONSISTENT_WITH"},
+	}
+	for _, tc := range cases {
+		resp, out := f.pollPatch(t, w5bPollAlways, "sess-alice", tc.body)
+		if resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Fatalf("%s %d %+v", tc.name, resp.StatusCode, out)
+		}
+		if e := firstError(t, out); e["pointer"] != tc.pointer || e["reason"] != tc.reason {
+			t.Fatalf("%s errors[0] %v", tc.name, e)
+		}
+	}
+	_, poll = f.pollGet(t, w5bPollAlways, "sess-alice")
+	if got := strings.Join(pollOptionTexts(t, poll), ","); got != "o3,fresh,o1,tail" {
+		t.Fatalf("a refused patch changed the options: %s", got)
 	}
 }
 

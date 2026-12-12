@@ -6,7 +6,8 @@ import { TOPIC_POLL_VISIBILITY_OPTIONS } from '~/constants/topic'
 import { closesAtFromPicker, deadlineToPicker } from '../miniapp/deadline'
 import {
   clonePlain,
-  pendingPollIssue
+  pendingPollIssue,
+  pollFormOption
 } from '~/composables/topic/pendingMiniApps'
 import type { PollFormData } from './types'
 
@@ -29,21 +30,39 @@ const isEditing = computed(
 )
 const { createPoll, updatePoll } = usePoll(() => props.topicId ?? '')
 const isLoading = ref(false)
+const canRelabelVoted = useCan('poll.edit_any')
+
+const voteCounts = computed(
+  () =>
+    new Map(
+      (props.initialData?.results?.options ?? []).map((item) => [
+        item.option_id,
+        item.vote_count
+      ])
+    )
+)
+const hasVotes = computed(
+  () => (props.initialData?.results?.total_vote_count ?? 0) > 0
+)
 
 const getInitialFormData = (): PollFormData => {
   if (props.initialForm) {
-    return clonePlain(props.initialForm)
+    const form = clonePlain(props.initialForm)
+    return {
+      ...form,
+      options: form.options.map((option) =>
+        pollFormOption(option.text, option.id)
+      )
+    }
   }
   const initial = props.initialData
   if (initial) {
     return {
       title: initial.title,
       description: initial.description,
-      options: initial.options.map((option) => ({
-        id: option.id,
-        text: option.text,
-        _status: 'existing'
-      })),
+      options: initial.options.map((option) =>
+        pollFormOption(option.text, option.id)
+      ),
       choice_type: initial.choice_type,
       min_choice: initial.min_choice,
       max_choice: initial.max_choice,
@@ -57,14 +76,14 @@ const getInitialFormData = (): PollFormData => {
   return {
     title: '',
     description: '',
-    options: [{ text: '' }, { text: '' }],
+    options: [pollFormOption(), pollFormOption()],
     choice_type: 'single',
     min_choice: 1,
     max_choice: 1,
     closes_at: undefined,
     result_visibility: 'always',
     is_anonymous: false,
-    can_change_vote: false
+    can_change_vote: true
   }
 }
 
@@ -89,34 +108,6 @@ watch(
   }
 )
 
-const liveOptions = computed(() =>
-  formData.options.filter((option) => option._status !== 'deleted')
-)
-
-const addOption = () => {
-  if (liveOptions.value.length >= 20) {
-    useMessage('最多添加20个选项', 'warn')
-    return
-  }
-  formData.options.push({ text: '', _status: 'new' })
-}
-
-const removeOption = (index: number) => {
-  if (liveOptions.value.length <= 2) {
-    useMessage('至少需要2个选项', 'warn')
-    return
-  }
-  const option = formData.options[index]
-  if (!option) {
-    return
-  }
-  if (option.id) {
-    option._status = 'deleted'
-  } else {
-    formData.options.splice(index, 1)
-  }
-}
-
 const warnFirstIssue = (message: string) => {
   useMessage(formatKunZodIssue(JSON.parse(message)[0]), 'warn')
 }
@@ -133,31 +124,30 @@ const commonFields = (closesAt: string | undefined) => ({
   can_change_vote: formData.can_change_vote
 })
 
-const plannedOptionChanges = (initial: Poll) => {
-  const storedText = new Map(
-    initial.options.map((option) => [option.id, option.text])
+const optionList = () =>
+  formData.options.map((option) =>
+    option.id
+      ? { option_id: option.id, text: option.text }
+      : { text: option.text }
   )
-  return {
-    add: formData.options
-      .filter((option) => !option.id && option._status !== 'deleted')
-      .map((option) => ({ text: option.text })),
-    update: formData.options
-      .filter(
-        (option) =>
-          option.id &&
-          option._status !== 'deleted' &&
-          storedText.get(option.id) !== option.text
-      )
-      .map((option) => ({ option_id: option.id!, text: option.text })),
-    remove: formData.options
-      .filter((option) => option.id && option._status === 'deleted')
-      .map((option) => option.id!)
-  }
-}
+
+const changesOptions = (
+  initial: Poll,
+  options: ReturnType<typeof optionList>
+) =>
+  options.length !== initial.options.length ||
+  options.some((option, index) => {
+    const stored = initial.options[index]
+    return (
+      !('option_id' in option) ||
+      option.option_id !== stored?.id ||
+      option.text !== stored?.text
+    )
+  })
 
 const createBody = (closesAt: string | undefined) => ({
   ...commonFields(closesAt),
-  options: liveOptions.value.map((option) => ({ text: option.text }))
+  options: formData.options.map((option) => ({ text: option.text }))
 })
 
 const submitSaveOnly = (closesAt: string | undefined) => {
@@ -195,24 +185,19 @@ const submitCreate = async (closesAt: string | undefined) => {
 }
 
 const submitPatch = async (initial: Poll, closesAt: string | undefined) => {
-  const optionChanges = plannedOptionChanges(initial)
+  const options = optionList()
   const parsed = updatePollSchema.safeParse({
     ...commonFields(closesAt),
-    option_changes: optionChanges
+    options
   })
   if (!parsed.success) {
     warnFirstIssue(parsed.error.message)
     return false
   }
-  const touchesOptions =
-    optionChanges.add.length +
-      optionChanges.update.length +
-      optionChanges.remove.length >
-    0
   const body: PollPatch = {
     ...commonFields(closesAt),
     closes_at: closesAt ?? null,
-    ...(touchesOptions ? { option_changes: optionChanges } : {})
+    ...(changesOptions(initial, options) ? { options } : {})
   }
   const result = await updatePoll(initial.id, body)
   if (!result.ok) {
@@ -279,40 +264,11 @@ const handleSubmit = async () => {
           :rows="2"
         />
 
-        <div>
-          <label class="mb-1 block text-sm font-medium">选项设置</label>
-          <div class="flex flex-col gap-2">
-            <template v-for="(option, index) in formData.options" :key="index">
-              <div
-                v-if="option._status !== 'deleted'"
-                class="flex items-center gap-2"
-              >
-                <KunInput
-                  v-model="option.text"
-                  :placeholder="`选项 ${index + 1}`"
-                  class-name="flex-grow"
-                />
-                <KunButton
-                  variant="light"
-                  color="danger"
-                  :is-icon-only="true"
-                  @click="removeOption(index)"
-                >
-                  <KunIcon name="lucide:trash-2" />
-                </KunButton>
-              </div>
-            </template>
-          </div>
-          <KunButton
-            variant="light"
-            size="sm"
-            class-name="mt-2"
-            @click="addOption"
-          >
-            <KunIcon name="lucide:plus" class="mr-1" />
-            增加选项
-          </KunButton>
-        </div>
+        <TopicPollOptionsEditor
+          v-model="formData.options"
+          :vote-counts="voteCounts"
+          :can-relabel-voted="canRelabelVoted"
+        />
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
@@ -322,15 +278,20 @@ const handleSubmit = async () => {
                 :model-value="formData.choice_type === 'single'"
                 label="单选"
                 color="primary"
+                :disabled="hasVotes"
                 @update:model-value="formData.choice_type = 'single'"
               />
               <KunCheckBox
                 :model-value="formData.choice_type === 'multiple'"
                 label="多选"
                 color="primary"
+                :disabled="hasVotes"
                 @update:model-value="formData.choice_type = 'multiple'"
               />
             </div>
+            <p v-if="hasVotes" class="text-default-500 mt-1 text-xs">
+              已有人投票, 不能再更改投票类型
+            </p>
           </div>
 
           <div
@@ -348,7 +309,7 @@ const handleSubmit = async () => {
               label="至多选"
               type="number"
               :min="formData.min_choice"
-              :max="liveOptions.length"
+              :max="formData.options.length"
             />
           </div>
         </div>
@@ -363,7 +324,16 @@ const handleSubmit = async () => {
         </div>
 
         <div class="flex flex-col gap-2">
-          <KunSwitch v-model="formData.is_anonymous" label="匿名投票" />
+          <KunSwitch
+            v-model="formData.is_anonymous"
+            label="匿名投票"
+            :disabled="hasVotes && !!initialData?.is_anonymous"
+            :description="
+              hasVotes && initialData?.is_anonymous
+                ? '已有人在匿名的前提下投票, 不能再改为实名'
+                : ''
+            "
+          />
           <KunSwitch v-model="formData.can_change_vote" label="允许修改投票" />
         </div>
       </div>

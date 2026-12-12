@@ -26,6 +26,7 @@ const (
 	LotteryCodeExpired        Type = "lottery_code_expired"
 	LotteryPrizesReturned     Type = "lottery_prizes_returned"
 	PollClosed                Type = "poll_closed"
+	PollOptionRemoved         Type = "poll_option_removed"
 	UserFollowed              Type = "user_followed"
 	FolloweeTopicCreated      Type = "followee_topic_created"
 	FolloweeActivityPublished Type = "followee_activity_published"
@@ -56,6 +57,7 @@ var all = []Type{
 	LotteryCodeExpired,
 	LotteryPrizesReturned,
 	PollClosed,
+	PollOptionRemoved,
 	UserFollowed,
 	FolloweeTopicCreated,
 	FolloweeActivityPublished,
@@ -84,6 +86,7 @@ var toDB = map[Type]string{
 	LotteryCodeExpired:        "lottery-expired",
 	LotteryPrizesReturned:     "lottery-returned",
 	PollClosed:                "poll-closed",
+	PollOptionRemoved:         "poll-option-removed",
 	UserFollowed:              "user-followed",
 	FolloweeTopicCreated:      "followee-topic",
 	FolloweeActivityPublished: "followee-activity",

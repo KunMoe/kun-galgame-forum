@@ -23,6 +23,7 @@ const ALL_TYPES = {
   lottery_code_expired: true,
   lottery_prizes_returned: true,
   poll_closed: true,
+  poll_option_removed: true,
   user_followed: true,
   followee_topic_created: true,
   followee_activity_published: true,

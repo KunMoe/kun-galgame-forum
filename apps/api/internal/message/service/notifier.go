@@ -33,6 +33,7 @@ const (
 	NotifyLotteryExpired  NotifyKind = "lottery-expired"
 	NotifyLotteryReturned NotifyKind = "lottery-returned"
 	NotifyPollClosed      NotifyKind = "poll-closed"
+	NotifyPollOptionGone  NotifyKind = "poll-option-removed"
 
 	NotifyUserFollowed     NotifyKind = "user-followed"
 	NotifyFolloweeTopic    NotifyKind = "followee-topic"

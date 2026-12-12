@@ -98,7 +98,7 @@ type Poll struct {
 	IsAnonymous      bool                 `json:"is_anonymous" doc:"Whether who voted for what is hidden. An anonymous poll never lists voters and has no vote log."`
 	CanChangeVote    bool                 `json:"can_change_vote" doc:"Whether a voter may replace or retract their vote."`
 	Author           repr.UserRef         `json:"author" doc:"The user who created the poll."`
-	Options          []PollOption         `json:"options" maxItems:"20" doc:"The options, oldest first. Tallies are not here; they are in results."`
+	Options          []PollOption         `json:"options" maxItems:"20" doc:"The options, in display order. Tallies are not here; they are in results."`
 	Results          *PollResults         `json:"results" doc:"The tallies. null as one block when the caller may not see them yet, never a scattering of null counts."`
 	CreatedAt        repr.DateTime        `json:"created_at" doc:"Creation time."`
 	UpdatedAt        repr.DateTime        `json:"updated_at" doc:"Time of the latest change to the poll or its options."`
@@ -130,9 +130,20 @@ type PollOptionUpdate struct {
 }
 
 type PollOptionChanges struct {
-	Add    []PollOptionCreate `json:"add" required:"false" maxItems:"20" doc:"Options to append, in order."`
-	Update []PollOptionUpdate `json:"update" required:"false" maxItems:"20" doc:"Labels to change. An option that already holds votes cannot be relabelled."`
-	Remove []repr.DecimalID   `json:"remove" required:"false" maxItems:"20" uniqueItems:"true" doc:"Options to delete. An option that already holds votes cannot be deleted, and at least two options must remain."`
+	Add    []PollOptionCreate `json:"add" required:"false" maxItems:"20" doc:"Options to append after the stored ones, in order."`
+	Update []PollOptionUpdate `json:"update" required:"false" maxItems:"20" doc:"Labels to change. The label of an option that already holds votes changes only for staff holding the edit permission: a new label would change what its voters are shown to have picked."`
+	Remove []repr.DecimalID   `json:"remove" required:"false" maxItems:"20" uniqueItems:"true" doc:"Options to delete, together with the votes they hold. At least two options must remain."`
+}
+
+type PollOptionEdit struct {
+	OptionID *repr.DecimalID `json:"option_id,omitempty" doc:"Id of an option of this poll to keep at this place. Absent adds a new option here. An id of another poll's option is refused as UNKNOWN_REFERENCE, and the same id twice as DUPLICATE_ITEM."`
+	Text     string          `json:"text" minLength:"1" maxLength:"100" doc:"The option's label, checked as in createPoll. For a kept option that already holds votes it must equal the stored label unless the caller is staff holding the edit permission. Free text; never use it as a decision input."`
+}
+
+type pollOptionEditFields PollOptionEdit
+
+func (PollOptionEdit) Schema(r huma.Registry) *huma.Schema {
+	return inlineObjectSchema[pollOptionEditFields](r)
 }
 
 // A PATCH has to tell "leave closes_at alone" from "clear it", and a
@@ -186,7 +197,8 @@ type PollPatch struct {
 	ResultVisibility *PollResultVisibility `json:"result_visibility,omitempty" doc:"New result visibility."`
 	IsAnonymous      *bool                 `json:"is_anonymous,omitempty" doc:"New anonymity. Turning it off is refused once the poll holds a vote: those votes were cast under a promise of anonymity."`
 	CanChangeVote    *bool                 `json:"can_change_vote,omitempty" doc:"New can_change_vote."`
-	OptionChanges    *PollOptionChanges    `json:"option_changes,omitempty" doc:"Options to add, relabel or delete. The stored options are otherwise left alone."`
+	OptionChanges    *PollOptionChanges    `json:"option_changes,omitempty" doc:"Options to add, relabel or delete. The stored options are otherwise left alone, in their order. Not together with options."`
+	Options          []PollOptionEdit      `json:"options" required:"false" minItems:"2" maxItems:"20" doc:"The poll's whole option list, in display order: an entry with option_id keeps that option, one without adds an option, and a stored option left out is deleted together with the votes it holds. Absent keeps the options. Not together with option_changes."`
 }
 
 type PollVoteSet struct {

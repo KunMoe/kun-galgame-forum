@@ -6,8 +6,12 @@ import type { Poll, PollViewer, UserRef } from '#shared/utils/api/schemas'
 import TopicPollList from './List.vue'
 import TopicPollLog from './Log.vue'
 
-const { reportProblem } = vi.hoisted(() => ({ reportProblem: vi.fn() }))
+const { reportProblem, useMessage } = vi.hoisted(() => ({
+  reportProblem: vi.fn(),
+  useMessage: vi.fn()
+}))
 mockNuxtImport('reportProblem', () => reportProblem)
+mockNuxtImport('useMessage', () => useMessage)
 
 // A signed-in store starts the cloud-preferences sync, and through the typed
 // client its GET /me/preferences lands in this spec's fetch stub first.
@@ -112,8 +116,83 @@ afterEach(() => {
   wrapper = undefined
   vi.unstubAllGlobals()
   reportProblem.mockClear()
+  useMessage.mockClear()
   usePersistUserStore().resetUser()
   clearNuxtData()
+})
+
+describe('a multiple-choice poll', () => {
+  const multiple = () =>
+    poll({
+      choice_type: 'multiple',
+      max_choice: 2,
+      options: [
+        { object: 'poll_option', id: '11', text: '拉面' },
+        { object: 'poll_option', id: '12', text: '咖喱' },
+        {
+          object: 'poll_option',
+          id: '13',
+          text: '一个很长很长的选项'.repeat(8)
+        }
+      ],
+      results: {
+        total_vote_count: 4,
+        voter_count: 2,
+        options: [
+          { option_id: '11', vote_count: 2 },
+          { option_id: '12', vote_count: 1 },
+          { option_id: '13', vote_count: 1 }
+        ],
+        sample_voters: [user('3')]
+      }
+    })
+
+  it('refuses a pick past max_choice instead of dropping an earlier one', async () => {
+    usePersistUserStore().id = 1
+    captureFetch(multiple())
+    wrapper = await mountSuspended(TopicPollList, {
+      props: { poll: multiple() }
+    })
+    const rows = wrapper.findAll('div.overflow-hidden.rounded-lg')
+    await rows[0]!.trigger('click')
+    await rows[1]!.trigger('click')
+    const boxes = () => wrapper!.findAllComponents({ name: 'KunCheckBox' })
+    expect(boxes().map((box) => box.props('modelValue'))).toEqual([
+      true,
+      true,
+      false
+    ])
+    expect(boxes()[2]!.props('disabled')).toBe(true)
+
+    expect(rows[2]!.classes()).toContain('opacity-60')
+    await rows[2]!.trigger('click')
+    expect(useMessage).toHaveBeenCalledWith(
+      expect.stringContaining('最多只能选择 2 项'),
+      'warn'
+    )
+    expect(boxes().map((box) => box.props('modelValue'))).toEqual([
+      true,
+      true,
+      false
+    ])
+  })
+
+  it('counts each option against the voters and wraps a long label', async () => {
+    usePersistUserStore().id = 1
+    captureFetch(multiple())
+    wrapper = await mountSuspended(TopicPollList, {
+      props: { poll: multiple() }
+    })
+    const text = wrapper.text()
+    expect(text).toContain('100.0%')
+    expect(text).toContain('50.0%')
+    expect(text).toContain('共 2 人参与')
+    const label = wrapper
+      .findAll('span')
+      .find((span) => span.text().startsWith('一个很长'))!
+    expect(label.classes()).not.toContain('truncate')
+    expect(label.classes()).toContain('wrap-anywhere')
+  })
 })
 
 describe('a poll vote is a slot, not a toggle', () => {

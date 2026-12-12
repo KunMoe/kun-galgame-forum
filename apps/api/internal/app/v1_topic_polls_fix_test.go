@@ -228,6 +228,17 @@ func pollOptionIDs(t *testing.T, poll map[string]any) []string {
 	return out
 }
 
+func pollOptionTexts(t *testing.T, poll map[string]any) []string {
+	t.Helper()
+	raw, _ := poll["options"].([]any)
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		opt, _ := item.(map[string]any)
+		out = append(out, fmt.Sprint(opt["text"]))
+	}
+	return out
+}
+
 func pollResultsOf(t *testing.T, poll map[string]any) map[string]any {
 	t.Helper()
 	results, ok := poll["results"].(map[string]any)

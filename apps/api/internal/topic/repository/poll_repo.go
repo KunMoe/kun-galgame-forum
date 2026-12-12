@@ -34,7 +34,7 @@ func (r *PollRepository) CountByTopicID(topicID int) (int64, error) {
 
 func (r *PollRepository) FindOptionsByPollID(pollID int) ([]model.TopicPollOption, error) {
 	var options []model.TopicPollOption
-	err := r.db.Where("poll_id = ?", pollID).Order("id ASC").Find(&options).Error
+	err := r.db.Where("poll_id = ?", pollID).Order("position ASC, id ASC").Find(&options).Error
 	return options, err
 }
 

@@ -209,6 +209,7 @@ type TopicPollOption struct {
 	Text   string `gorm:"type:varchar(100);not null" json:"text"`
 	PollID int    `gorm:"column:poll_id;not null" json:"poll_id"`
 
+	Position  int `gorm:"column:position;not null;default:0" json:"position"`
 	VoteCount int `gorm:"column:vote_count;default:0" json:"vote_count"`
 
 	CreatedAt time.Time `gorm:"column:created" json:"created"`

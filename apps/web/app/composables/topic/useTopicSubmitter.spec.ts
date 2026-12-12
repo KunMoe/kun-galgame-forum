@@ -283,7 +283,10 @@ describe('useTopicSubmitter', () => {
       {
         title: 'Route',
         description: '',
-        options: [{ text: 'a' }, { text: 'b' }],
+        options: [
+          { key: 'k1', text: 'a' },
+          { key: 'k2', text: 'b' }
+        ],
         choice_type: 'single',
         min_choice: 1,
         max_choice: 1,

@@ -3,7 +3,10 @@ import type {
   TopicDraftLottery,
   TopicDraftPoll
 } from '#shared/utils/api/schemas'
-import type { PollFormData } from '~/components/topic/poll/types'
+import type {
+  PollFormData,
+  PollFormOption
+} from '~/components/topic/poll/types'
 import type {
   LotteryFormData,
   LotteryPrizeFormData
@@ -18,6 +21,14 @@ import { imageTokenUrl } from '~/utils/imageSrc'
 export const clonePlain = <T>(value: T): T =>
   JSON.parse(JSON.stringify(toRaw(value)))
 
+let pollOptionSeq = 0
+
+export const pollFormOption = (text = '', id?: string): PollFormOption => ({
+  key: `poll-option-${++pollOptionSeq}`,
+  id,
+  text
+})
+
 export const pollFormToDraft = (form: PollFormData): TopicDraftPoll => ({
   title: form.title,
   description: form.description,
@@ -28,9 +39,7 @@ export const pollFormToDraft = (form: PollFormData): TopicDraftPoll => ({
   result_visibility: form.result_visibility,
   is_anonymous: form.is_anonymous,
   can_change_vote: form.can_change_vote,
-  options: form.options
-    .filter((option) => option._status !== 'deleted')
-    .map((option) => ({ text: option.text }))
+  options: form.options.map((option) => ({ text: option.text }))
 })
 
 export const pollFormToCreate = (form: PollFormData): PollCreate =>
@@ -39,7 +48,7 @@ export const pollFormToCreate = (form: PollFormData): PollCreate =>
 export const pollFormFromDraft = (poll: TopicDraftPoll): PollFormData => ({
   title: poll.title,
   description: poll.description,
-  options: poll.options.map((option) => ({ text: option.text })),
+  options: poll.options.map((option) => pollFormOption(option.text)),
   choice_type: poll.choice_type,
   min_choice: poll.min_choice,
   max_choice: poll.max_choice,
