@@ -4,7 +4,6 @@ import {
   GALGAME_RESOURCE_PLATFORM_ICON_MAP
 } from '~/constants/galgameResource'
 import { KUN_USER_TEXT_CHIP_CLASS } from '~/constants/galgame'
-import { settle } from '#shared/utils/api/problem'
 import type { GalgameResource } from '#shared/utils/api/schemas'
 import { contentPlainText } from '~/utils/contentPlainText'
 import { toKunUser } from '~/utils/userRef'
@@ -20,9 +19,7 @@ const props = defineProps<{
   refresh: () => void
 }>()
 
-const isFetching = ref(false)
 const { id } = usePersistUserStore()
-const api = useApiClient()
 
 const isExpired = computed(() => props.resource.state === 'expired')
 const isOwner = computed(() => Number(props.resource.author.id) === id)
@@ -93,28 +90,9 @@ const openDetail = async () => {
   }
 }
 
+const { isMarking, markValid } = useMarkResourceValid()
 const handleMarkValid = async () => {
-  const res = await useComponentMessageStore().alert(
-    '您确定重新标记资源链接有效吗？',
-    '资源链接修复后, 或核实过链接依然可用时, 可以重新标记为有效。'
-  )
-  if (!res) return
-
-  isFetching.value = true
-  const result = await settle(
-    api.PATCH('/galgame-resources/{resource_id}', {
-      params: { path: { resource_id: props.resource.id } },
-      body: { state: 'valid' }
-    })
-  )
-  isFetching.value = false
-
-  if (!result.ok) {
-    reportProblem(result.problem)
-    return
-  }
-  useMessage(10548, 'success')
-  props.refresh()
+  if (await markValid(props.resource.id)) props.refresh()
 }
 </script>
 
@@ -249,7 +227,7 @@ const handleMarkValid = async () => {
           size="sm"
           variant="flat"
           color="success"
-          :loading="isFetching"
+          :loading="isMarking"
           @click="handleMarkValid"
         >
           重新标记有效

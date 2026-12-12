@@ -74,6 +74,18 @@ const handleReportExpire = () =>
     props.refresh()
   })
 
+const hasExpiredLinks = computed(
+  () =>
+    isResourceExpired.value ||
+    (download.value?.expired_download_urls.length ?? 0) > 0
+)
+const { isMarking, markValid } = useMarkResourceValid()
+const handleMarkValid = async () => {
+  if (!(await markValid(props.resource.id))) return
+  if (download.value) download.value.expired_download_urls = []
+  props.refresh()
+}
+
 const handleGetResourceLink = async () => {
   if (download.value) return
 
@@ -252,6 +264,16 @@ const handleEditDone = () => {
       >
         编辑资源
         <KunIcon name="lucide:pencil" />
+      </KunButton>
+      <KunButton
+        v-if="canEdit && hasExpiredLinks"
+        variant="flat"
+        color="success"
+        :loading="isMarking"
+        @click="handleMarkValid"
+      >
+        重新标记有效
+        <KunIcon name="lucide:circle-check" />
       </KunButton>
       <KunButton
         color="danger"

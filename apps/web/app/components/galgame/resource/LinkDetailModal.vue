@@ -123,6 +123,17 @@ const handleReportExpire = () =>
     props.refresh()
   })
 
+const hasExpiredLinks = computed(
+  () =>
+    isExpired.value || (download.value?.expired_download_urls.length ?? 0) > 0
+)
+const { isMarking, markValid } = useMarkResourceValid()
+const handleMarkValid = async () => {
+  if (!(await markValid(props.resource.id))) return
+  if (download.value) download.value.expired_download_urls = []
+  props.refresh()
+}
+
 const handleDelete = async () => {
   const res = await useComponentMessageStore().alert(
     '您确定删除 Galgame 资源链接吗？',
@@ -380,6 +391,16 @@ const handleEditDone = () => {
             >
               <KunIcon name="lucide:pencil" />
               编辑
+            </KunButton>
+            <KunButton
+              v-if="canEdit && hasExpiredLinks"
+              variant="light"
+              color="success"
+              :loading="isMarking"
+              @click="handleMarkValid"
+            >
+              <KunIcon name="lucide:circle-check" />
+              重新标记有效
             </KunButton>
             <KunButton
               v-if="canDelete"
