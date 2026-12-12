@@ -389,6 +389,29 @@ func TestPurgeRestoreAbortsOnAMissingParent(t *testing.T) {
 	}
 }
 
+func TestPurgeRestoreFillsColumnsAddedSinceThePurge(t *testing.T) {
+	w := newPurgeWorld(t)
+	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.seed.run(`UPDATE user_purge_archive SET row_data = row_data - 'ai_summary_drift' - 'ai_summary_model'
+		WHERE purge_id = ? AND table_name = 'topic' AND operation = 'delete'`, receipt.PurgeID)
+	w.seed.run(`UPDATE user_purge_archive SET row_data = row_data - 'position'
+		WHERE purge_id = ? AND table_name = 'topic_poll_option' AND operation = 'delete'`, receipt.PurgeID)
+
+	if _, err := w.restore(receipt.PurgeID); err != nil {
+		t.Fatalf("restoring an archive older than a NOT NULL column: %v", err)
+	}
+	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = ? AND ai_summary_drift = 0 AND ai_summary_model = ''`, pwTopicT); n != 1 {
+		t.Error("the restored topic did not take the new columns' defaults")
+	}
+	if n := w.scalar(t, `SELECT count(*) FROM topic_poll_option o JOIN topic_poll p ON p.id = o.poll_id
+		WHERE p.topic_id = ? AND o.position = 0`, pwTopicT); n != 1 {
+		t.Errorf("restored options at position 0: %d, want 1", n)
+	}
+}
+
 func TestPurgeRestoreRunsOnce(t *testing.T) {
 	w := newPurgeWorld(t)
 	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
