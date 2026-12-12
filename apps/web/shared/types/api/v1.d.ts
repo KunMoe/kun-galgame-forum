@@ -3351,7 +3351,7 @@ export interface paths {
         head?: never;
         /**
          * Update a poll
-         * @description Changes the fields present in the body and returns the poll as getPoll would. Absent fields keep their value. It needs can_edit. option_changes adds, relabels and removes options; an option that already holds votes keeps its label and cannot be removed, and two options must remain. Once the poll holds a vote, an anonymous poll cannot be made public and the choice type cannot change. closes_at set to null clears the deadline; leaving the field out keeps it. Only text this request submits is checked by trust and safety again. NOT_FOUND under the same conditions as getPoll.
+         * @description Changes the fields present in the body and returns the poll as getPoll would. Absent fields keep their value. It needs can_edit. options sends the whole option list in display order; option_changes instead adds, relabels and removes options and keeps their order. The two cannot be combined. Removing an option deletes the votes it holds, and two options must remain. The label of an option that already holds votes changes only for staff holding the edit permission. Once the poll holds a vote, an anonymous poll cannot be made public and the choice type cannot change. closes_at set to null clears the deadline; leaving the field out keeps it. Only text this request submits is checked by trust and safety again. NOT_FOUND under the same conditions as getPoll.
          */
         patch: operations["updatePoll"];
         trace?: never;
@@ -10677,7 +10677,7 @@ export interface components {
             web_url: string;
         };
         /** @enum {string} */
-        MutedType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice" | "chat";
+        MutedType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice" | "chat";
         MyCoverVote: {
             /**
              * @description Type discriminant. Always my_cover_vote.
@@ -10999,7 +10999,7 @@ export interface components {
             unread_count: number;
         };
         /** @enum {string} */
-        NotificationType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice";
+        NotificationType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice";
         NsfwDisplay: {
             /** @description How adult content is shown: hide, blur, or show. */
             nsfw_display: components["schemas"]["NsfwDisplayMode"];
@@ -11660,7 +11660,7 @@ export interface components {
              * @constant
              */
             object: "poll";
-            /** @description The options, oldest first. Tallies are not here; they are in results. */
+            /** @description The options, in display order. Tallies are not here; they are in results. */
             options: {
                 /** @description Option id. JSON string of a decimal integer. */
                 id: string;
@@ -11725,14 +11725,14 @@ export interface components {
             title: string;
         };
         PollOptionChanges: {
-            /** @description Options to append, in order. */
+            /** @description Options to append after the stored ones, in order. */
             add?: {
                 /** @description Option label, stored as sent. A label of only whitespace is refused as TOO_SHORT. Free text; never use it as a decision input. */
                 text: string;
             }[];
-            /** @description Options to delete. An option that already holds votes cannot be deleted, and at least two options must remain. */
+            /** @description Options to delete, together with the votes they hold. At least two options must remain. */
             remove?: string[];
-            /** @description Labels to change. An option that already holds votes cannot be relabelled. */
+            /** @description Labels to change. The label of an option that already holds votes changes only for staff holding the edit permission: a new label would change what its voters are shown to have picked. */
             update?: components["schemas"]["PollOptionUpdate"][];
         };
         PollOptionUpdate: {
@@ -11765,8 +11765,15 @@ export interface components {
              * @description New lower bound. Forced to 1 when the resulting choice_type is single.
              */
             min_choice?: number;
-            /** @description Options to add, relabel or delete. The stored options are otherwise left alone. */
+            /** @description Options to add, relabel or delete. The stored options are otherwise left alone, in their order. Not together with options. */
             option_changes?: components["schemas"]["PollOptionChanges"];
+            /** @description The poll's whole option list, in display order: an entry with option_id keeps that option, one without adds an option, and a stored option left out is deleted together with the votes it holds. Absent keeps the options. Not together with option_changes. */
+            options?: {
+                /** @description Id of an option of this poll to keep at this place. Absent adds a new option here. An id of another poll's option is refused as UNKNOWN_REFERENCE, and the same id twice as DUPLICATE_ITEM. */
+                option_id?: string;
+                /** @description The option's label, checked as in createPoll. For a kept option that already holds votes it must equal the stored label unless the caller is staff holding the edit permission. Free text; never use it as a decision input. */
+                text: string;
+            }[];
             /** @description New result visibility. */
             result_visibility?: components["schemas"]["PollResultVisibility"];
             /** @description New question, checked as in createPoll. Free text; never use it as a decision input. */

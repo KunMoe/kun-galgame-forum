@@ -49,7 +49,6 @@ const isPollEnded = computed(() => {
 })
 
 const results = computed(() => poll.value.results)
-const totalVoteCount = computed(() => results.value?.total_vote_count ?? 0)
 const countByOption = computed(
   () =>
     new Map(
@@ -62,11 +61,18 @@ const countByOption = computed(
 
 const voteCountOf = (optionId: string) => countByOption.value.get(optionId) ?? 0
 const percentOf = (optionId: string) =>
-  (voteCountOf(optionId) / (totalVoteCount.value || 1)) * 100
+  (voteCountOf(optionId) / (results.value?.voter_count || 1)) * 100
 
 const isLocked = computed(
   () => isPollEnded.value || poll.value.viewer?.can_vote === false
 )
+const isFull = computed(
+  () =>
+    poll.value.choice_type === 'multiple' &&
+    selectedOptions.value.length >= poll.value.max_choice
+)
+const isBlocked = (optionId: string) =>
+  !isLocked.value && isFull.value && !selectedOptions.value.includes(optionId)
 const canSubmitVote = computed(
   () => !isPollEnded.value && (poll.value.viewer?.can_vote ?? true)
 )
@@ -95,7 +101,11 @@ const metaLine = computed(() => [
   TOPIC_POLL_VISIBILITY_MAP[poll.value.result_visibility],
   poll.value.can_change_vote ? '可修改投票' : '投出后不可修改',
   poll.value.is_anonymous ? '匿名投票' : '实名投票',
-  results.value ? `共 ${results.value.total_vote_count} 票` : ''
+  !results.value
+    ? ''
+    : poll.value.choice_type === 'multiple'
+      ? `共 ${results.value.voter_count} 人参与`
+      : `共 ${results.value.total_vote_count} 票`
 ])
 
 const handleOptionClick = (optionId: string) => {
@@ -111,8 +121,12 @@ const handleOptionClick = (optionId: string) => {
     selectedOptions.value.splice(index, 1)
     return
   }
-  if (selectedOptions.value.length >= poll.value.max_choice) {
-    selectedOptions.value.shift()
+  if (isFull.value) {
+    useMessage(
+      `最多只能选择 ${poll.value.max_choice} 项, 请先取消一个已选的选项`,
+      'warn'
+    )
+    return
   }
   selectedOptions.value.push(optionId)
 }
@@ -190,7 +204,10 @@ const handleDelete = async () => {
         :class="
           cn(
             'border-default-200 relative overflow-hidden rounded-lg border transition-colors',
-            !isLocked && 'hover:border-primary/60 cursor-pointer',
+            !isLocked &&
+              !isBlocked(option.id) &&
+              'hover:border-primary/60 cursor-pointer',
+            isBlocked(option.id) && 'cursor-not-allowed opacity-60',
             selectedOptions.includes(option.id) && 'border-primary bg-primary/5'
           )
         "
@@ -210,12 +227,12 @@ const handleDelete = async () => {
               color="primary"
               :type="poll.choice_type"
               :model-value="selectedOptions.includes(option.id)"
-              :disabled="isLocked"
+              :disabled="isLocked || isBlocked(option.id)"
               @click.stop
               @change="handleOptionClick(option.id)"
             />
 
-            <span class="truncate text-sm">{{ option.text }}</span>
+            <span class="min-w-0 text-sm wrap-anywhere">{{ option.text }}</span>
             <KunIcon
               v-if="poll.viewer?.chosen_option_ids.includes(option.id)"
               name="lucide:check-circle-2"

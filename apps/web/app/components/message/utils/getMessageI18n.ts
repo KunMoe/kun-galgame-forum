@@ -20,6 +20,7 @@ const messageTemplates: Record<NotificationType, string> = {
   lottery_code_expired: ' 的抽奖兑换码已过领取期限',
   lottery_prizes_returned: '抽奖奖品退回通知',
   poll_closed: ' 的投票已经截止',
+  poll_option_removed: ' 删除了您投票的选项',
   user_followed: ' 关注了您!',
   followee_topic_created: ' 发布了新话题!',
   followee_activity_published: ' 发布了新内容!',

@@ -9,8 +9,8 @@ import (
 
 func TestV1TokensRoundTripAndMatchLocalNotificationTypes(t *testing.T) {
 	all := notifytype.All()
-	if len(all) != 25 {
-		t.Fatalf("All() length %d, want 25", len(all))
+	if len(all) != 26 {
+		t.Fatalf("All() length %d, want 26", len(all))
 	}
 	dbSet := map[string]struct{}{}
 	seen := map[notifytype.Type]struct{}{}

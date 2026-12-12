@@ -61,8 +61,9 @@ func RegisterPolls(p *Polls) func(huma.API) {
 			Path:        "/polls/{poll_id}",
 			Summary:     "Update a poll",
 			Description: "Changes the fields present in the body and returns the poll as getPoll would. Absent fields keep their value. " +
-				"It needs can_edit. option_changes adds, relabels and removes options; an option that already holds votes " +
-				"keeps its label and cannot be removed, and two options must remain. " +
+				"It needs can_edit. options sends the whole option list in display order; option_changes instead adds, relabels " +
+				"and removes options and keeps their order. The two cannot be combined. Removing an option deletes the votes it holds, " +
+				"and two options must remain. The label of an option that already holds votes changes only for staff holding the edit permission. " +
 				"Once the poll holds a vote, an anonymous poll cannot be made public and the choice type cannot change. " +
 				"closes_at set to null clears the deadline; leaving the field out keeps it. " +
 				"Only text this request submits is checked by trust and safety again. " +

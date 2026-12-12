@@ -8,6 +8,7 @@ import (
 
 	"kun-galgame-api/internal/apiv1/collect"
 	"kun-galgame-api/internal/apiv1/repr"
+	msgService "kun-galgame-api/internal/message/service"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/topic/model"
 	"kun-galgame-api/internal/topic/repository"
@@ -18,13 +19,14 @@ import (
 )
 
 type Polls struct {
-	reads *Service
-	polls *repository.PollRepository
-	check *gate.CheckService
-	scan  *gate.ScanService
+	reads  *Service
+	polls  *repository.PollRepository
+	check  *gate.CheckService
+	scan   *gate.ScanService
+	notify msgService.Notifier
 }
 
-func NewPolls(reads *Service, polls *repository.PollRepository, check *gate.CheckService, scan *gate.ScanService) *Polls {
+func NewPolls(reads *Service, polls *repository.PollRepository, check *gate.CheckService, scan *gate.ScanService, notify msgService.Notifier) *Polls {
 	if check == nil {
 		check = gate.NewCheckService(nil)
 	}
@@ -34,7 +36,7 @@ func NewPolls(reads *Service, polls *repository.PollRepository, check *gate.Chec
 	if polls == nil && reads != nil && reads.topics != nil {
 		polls = repository.NewPollRepository(reads.topics.DB())
 	}
-	return &Polls{reads: reads, polls: polls, check: check, scan: scan}
+	return &Polls{reads: reads, polls: polls, check: check, scan: scan, notify: notify}
 }
 
 func (p *Polls) ready() *problem.Problem {

@@ -34,11 +34,8 @@ export const createPollSchema = pollSchema.extend({
 })
 
 export const updatePollSchema = pollSchema.extend({
-  option_changes: z.object({
-    add: z.array(z.object({ text: optionText })).max(20),
-    update: z
-      .array(z.object({ option_id: optionId, text: optionText }))
-      .max(20),
-    remove: z.array(optionId).max(20)
-  })
+  options: z
+    .array(z.object({ option_id: optionId.optional(), text: optionText }))
+    .min(2, '投票至少需要2个选项')
+    .max(20, '投票最多只能有20个选项')
 })

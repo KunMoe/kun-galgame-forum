@@ -10,6 +10,7 @@ import (
 	"kun-galgame-api/internal/apiv1/repr"
 	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/topic/model"
+	"kun-galgame-api/internal/topic/repository"
 	"kun-galgame-api/internal/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -33,16 +34,16 @@ func pollTooManyPolls() *problem.Problem {
 		"this topic already holds as many polls as it may", &problem.FieldParams{MaxItems: &max}))
 }
 
-func pollOptionCountFields(n int) []problem.FieldError {
+func pollOptionCount(pointer string, n int) *problem.Problem {
 	switch {
 	case n < pollMinOptions:
 		min := pollMinOptions
-		return []problem.FieldError{problem.AtPointer("/option_changes", problem.ReasonTooFewItems,
-			"a poll keeps at least two options", &problem.FieldParams{MinItems: &min})}
+		return validationFailed(problem.AtPointer(pointer, problem.ReasonTooFewItems,
+			"a poll keeps at least two options", &problem.FieldParams{MinItems: &min}))
 	case n > pollMaxOptions:
 		max := pollMaxOptions
-		return []problem.FieldError{problem.AtPointer("/option_changes", problem.ReasonTooManyItems,
-			"a poll holds at most twenty options", &problem.FieldParams{MaxItems: &max})}
+		return validationFailed(problem.AtPointer(pointer, problem.ReasonTooManyItems,
+			"a poll holds at most twenty options", &problem.FieldParams{MaxItems: &max}))
 	default:
 		return nil
 	}
@@ -196,61 +197,163 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 	}, nil
 }
 
-type pollOptionPlan struct {
-	add    []string
-	rename map[int]string
-	remove []int
-	count  int
+type plannedOption struct {
+	text   string
+	stored *model.TopicPollOption
 }
 
-func (p *Polls) planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChanges) (pollOptionPlan, *problem.Problem) {
-	plan := pollOptionPlan{rename: map[int]string{}, count: len(stored)}
-	if changes == nil {
-		return plan, nil
+func (o plannedOption) newLabel() bool {
+	return o.stored == nil || o.stored.Text != o.text
+}
+
+type pollOptionPlan struct {
+	final  []plannedOption
+	remove []int
+}
+
+func keptOptions(stored []model.TopicPollOption) pollOptionPlan {
+	plan := pollOptionPlan{final: make([]plannedOption, len(stored))}
+	for i := range stored {
+		plan.final[i] = plannedOption{text: stored[i].Text, stored: &stored[i]}
 	}
-	byID := map[int]model.TopicPollOption{}
+	return plan
+}
+
+func indexOptions(stored []model.TopicPollOption) map[int]*model.TopicPollOption {
+	byID := make(map[int]*model.TopicPollOption, len(stored))
+	for i := range stored {
+		byID[stored[i].ID] = &stored[i]
+	}
+	return byID
+}
+
+func refuseRelabel(opt *model.TopicPollOption, text, pointer string, relabelVoted bool) *problem.Problem {
+	if opt.VoteCount > 0 && opt.Text != text && !relabelVoted {
+		return validationFailed(problem.AtPointer(pointer, problem.ReasonImmutable,
+			"an option that already holds votes keeps its label", nil))
+	}
+	return nil
+}
+
+func planPollOptions(stored []model.TopicPollOption, body PollPatch, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+	switch {
+	case body.Options != nil && body.OptionChanges != nil:
+		return pollOptionPlan{}, validationFailed(problem.AtPointer("/options", problem.ReasonInconsistentWith,
+			"/option_changes", nil))
+	case body.Options != nil:
+		return planOptionList(stored, body.Options, relabelVoted)
+	case body.OptionChanges != nil:
+		return planOptionChanges(stored, body.OptionChanges, relabelVoted)
+	default:
+		return keptOptions(stored), nil
+	}
+}
+
+func planOptionList(stored []model.TopicPollOption, list []PollOptionEdit, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+	byID := indexOptions(stored)
+	kept := map[int]bool{}
+	var plan pollOptionPlan
+	for i, entry := range list {
+		pointer := fmt.Sprintf("/options/%d", i)
+		text := strings.TrimSpace(entry.Text)
+		if text == "" {
+			return plan, validationFailed(tooShort(pointer + "/text"))
+		}
+		if entry.OptionID == nil {
+			plan.final = append(plan.final, plannedOption{text: text})
+			continue
+		}
+		id, ok := repr.ParseID(*entry.OptionID)
+		opt, known := byID[id]
+		if !ok || !known {
+			return plan, validationFailed(pollUnknownOption(pointer + "/option_id"))
+		}
+		if kept[id] {
+			return plan, validationFailed(problem.AtPointer(pointer+"/option_id", problem.ReasonDuplicateItem,
+				"duplicate of an earlier item", nil))
+		}
+		kept[id] = true
+		if prob := refuseRelabel(opt, text, pointer+"/text", relabelVoted); prob != nil {
+			return plan, prob
+		}
+		plan.final = append(plan.final, plannedOption{text: text, stored: opt})
+	}
 	for _, opt := range stored {
-		byID[opt.ID] = opt
+		if !kept[opt.ID] {
+			plan.remove = append(plan.remove, opt.ID)
+		}
 	}
-	texts, prob := trimPollTexts(changes.Add, "/option_changes/add")
+	return plan, pollOptionCount("/options", len(plan.final))
+}
+
+func planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChanges, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+	byID := indexOptions(stored)
+	var plan pollOptionPlan
+	added, prob := trimPollTexts(changes.Add, "/option_changes/add")
 	if prob != nil {
 		return plan, prob
 	}
-	plan.add = texts
-
+	labels := map[int]string{}
 	for i, u := range changes.Update {
+		pointer := fmt.Sprintf("/option_changes/update/%d", i)
 		id, ok := repr.ParseID(u.OptionID)
 		opt, known := byID[id]
 		if !ok || !known {
-			return plan, validationFailed(pollUnknownOption(fmt.Sprintf("/option_changes/update/%d/option_id", i)))
+			return plan, validationFailed(pollUnknownOption(pointer + "/option_id"))
 		}
 		text := strings.TrimSpace(u.Text)
 		if text == "" {
-			return plan, validationFailed(tooShort(fmt.Sprintf("/option_changes/update/%d/text", i)))
+			return plan, validationFailed(tooShort(pointer + "/text"))
 		}
-		if opt.VoteCount > 0 && opt.Text != text {
-			return plan, validationFailed(problem.AtPointer(fmt.Sprintf("/option_changes/update/%d/text", i),
-				problem.ReasonImmutable, "an option that already holds votes keeps its label", nil))
+		if prob := refuseRelabel(opt, text, pointer+"/text", relabelVoted); prob != nil {
+			return plan, prob
 		}
-		plan.rename[id] = text
+		labels[id] = text
 	}
+	removed := map[int]bool{}
 	for i, raw := range changes.Remove {
 		id, ok := repr.ParseID(raw)
-		opt, known := byID[id]
-		if !ok || !known {
+		if _, known := byID[id]; !ok || !known {
 			return plan, validationFailed(pollUnknownOption(fmt.Sprintf("/option_changes/remove/%d", i)))
 		}
-		if opt.VoteCount > 0 {
-			return plan, validationFailed(problem.AtPointer(fmt.Sprintf("/option_changes/remove/%d", i),
-				problem.ReasonImmutable, "an option that already holds votes cannot be removed", nil))
-		}
+		removed[id] = true
 		plan.remove = append(plan.remove, id)
 	}
-	plan.count = len(stored) + len(plan.add) - len(plan.remove)
-	if fields := pollOptionCountFields(plan.count); fields != nil {
-		return plan, validationFailed(fields...)
+	for i := range stored {
+		opt := &stored[i]
+		if removed[opt.ID] {
+			continue
+		}
+		text := opt.Text
+		if label, ok := labels[opt.ID]; ok {
+			text = label
+		}
+		plan.final = append(plan.final, plannedOption{text: text, stored: opt})
 	}
-	return plan, nil
+	for _, text := range added {
+		plan.final = append(plan.final, plannedOption{text: text})
+	}
+	return plan, pollOptionCount("/option_changes", len(plan.final))
+}
+
+func (p *Polls) writeOptionPlan(tx *gorm.DB, pollID int, plan pollOptionPlan) ([]repository.DroppedVote, error) {
+	dropped, err := p.polls.DeletePollOptions(tx, pollID, plan.remove)
+	if err != nil {
+		return nil, err
+	}
+	for i, opt := range plan.final {
+		switch {
+		case opt.stored == nil:
+			if err := p.polls.InsertPollOption(tx, pollID, i, opt.text); err != nil {
+				return nil, err
+			}
+		case opt.stored.Text != opt.text || opt.stored.Position != i:
+			if err := p.polls.UpdatePollOption(tx, opt.stored.ID, i, opt.text); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return dropped, nil
 }
 
 func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutput, error) {
@@ -312,26 +415,28 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 	if body.ResultVisibility != nil {
 		fields["result_visibility"] = string(*body.ResultVisibility)
 	}
+	deadline := poll.Deadline
 	if body.ClosesAt.Present {
-		deadline, prob := parsePollDeadline(body.ClosesAt)
+		deadline, prob = parsePollDeadline(body.ClosesAt)
 		if prob != nil {
 			return nil, prob
 		}
 		fields["deadline"] = deadline
 	}
 
-	plan, prob := p.planOptionChanges(stored, body.OptionChanges)
+	plan, prob := planPollOptions(stored, body, user.Can(perm.PollEditAny))
 	if prob != nil {
 		return nil, prob
 	}
-	lo, hi := poll.MinChoice, min(poll.MaxChoice, plan.count)
+	count := len(plan.final)
+	lo, hi := poll.MinChoice, min(poll.MaxChoice, count)
 	if body.MinChoice != nil {
 		lo = *body.MinChoice
 	}
 	if body.MaxChoice != nil {
 		hi = *body.MaxChoice
 	}
-	bounds, prob := resolvePollChoice(choiceType, &lo, &hi, plan.count)
+	bounds, prob := resolvePollChoice(choiceType, &lo, &hi, count)
 	if prob != nil {
 		return nil, prob
 	}
@@ -346,9 +451,10 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 	if body.Description != nil && description != poll.Description {
 		submitted = append(submitted, description)
 	}
-	submitted = append(submitted, plan.add...)
-	for _, text := range plan.rename {
-		submitted = append(submitted, text)
+	for _, opt := range plan.final {
+		if opt.newLabel() {
+			submitted = append(submitted, opt.text)
+		}
 	}
 	verdict := gate.Allowed
 	moderation := ""
@@ -364,15 +470,12 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 		if err := p.polls.UpdatePollRow(tx, poll.ID, fields); err != nil {
 			return err
 		}
-		if err := p.polls.InsertPollOptions(tx, poll.ID, plan.add); err != nil {
+		dropped, err := p.writeOptionPlan(tx, poll.ID, plan)
+		if err != nil {
 			return err
 		}
-		for id, text := range plan.rename {
-			if err := p.polls.UpdatePollOptionText(tx, id, text); err != nil {
-				return err
-			}
-		}
-		return p.polls.DeletePollOptions(tx, plan.remove)
+		open := deadline == nil || deadline.After(time.Now())
+		return p.notifyDroppedVotes(tx, user.ID, poll, title, open, stored, dropped)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

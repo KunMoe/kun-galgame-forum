@@ -1,9 +1,9 @@
 import type { Poll } from '#shared/utils/api/schemas'
 
 export interface PollFormOption {
+  key: string
   id?: string
   text: string
-  _status?: 'new' | 'existing' | 'deleted'
 }
 
 export interface PollFormData {

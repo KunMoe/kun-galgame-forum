@@ -45,7 +45,7 @@ func (r *PollRepository) ListPollOptions(pollIDs []int) ([]model.TopicPollOption
 	}
 	var rows []model.TopicPollOption
 	err := r.db.Where("poll_id IN ?", pollIDs).
-		Order("poll_id ASC, id ASC").
+		Order("poll_id ASC, position ASC, id ASC").
 		Find(&rows).Error
 	return rows, err
 }
@@ -137,14 +137,18 @@ func (r *PollRepository) InsertPoll(tx *gorm.DB, p *model.TopicPoll) (int, time.
 }
 
 func (r *PollRepository) InsertPollOptions(tx *gorm.DB, pollID int, texts []string) error {
-	for _, text := range texts {
-		if err := tx.Exec(`
-			INSERT INTO topic_poll_option (text, poll_id, vote_count, created, updated)
-			VALUES (?, ?, 0, now(), now())`, text, pollID).Error; err != nil {
+	for i, text := range texts {
+		if err := r.InsertPollOption(tx, pollID, i, text); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (r *PollRepository) InsertPollOption(tx *gorm.DB, pollID, position int, text string) error {
+	return tx.Exec(`
+		INSERT INTO topic_poll_option (text, poll_id, position, vote_count, created, updated)
+		VALUES (?, ?, ?, 0, now(), now())`, text, pollID, position).Error
 }
 
 func (r *PollRepository) UpdatePollRow(tx *gorm.DB, pollID int, fields map[string]any) error {
@@ -155,15 +159,34 @@ func (r *PollRepository) UpdatePollRow(tx *gorm.DB, pollID int, fields map[strin
 	return tx.Table("topic_poll").Where("id = ?", pollID).Updates(fields).Error
 }
 
-func (r *PollRepository) UpdatePollOptionText(tx *gorm.DB, optionID int, text string) error {
-	return tx.Exec(`UPDATE topic_poll_option SET text = ?, updated = now() WHERE id = ?`, text, optionID).Error
+func (r *PollRepository) UpdatePollOption(tx *gorm.DB, optionID, position int, text string) error {
+	return tx.Exec(`UPDATE topic_poll_option SET text = ?, position = ?, updated = now() WHERE id = ?`,
+		text, position, optionID).Error
 }
 
-func (r *PollRepository) DeletePollOptions(tx *gorm.DB, optionIDs []int) error {
+type DroppedVote struct {
+	UserID   int
+	OptionID int
+	Kept     bool
+}
+
+func (r *PollRepository) DeletePollOptions(tx *gorm.DB, pollID int, optionIDs []int) ([]DroppedVote, error) {
 	if len(optionIDs) == 0 {
-		return nil
+		return nil, nil
 	}
-	return tx.Exec(`DELETE FROM topic_poll_option WHERE id IN ?`, optionIDs).Error
+	var dropped []DroppedVote
+	if err := tx.Raw(`
+		WITH gone AS (
+			DELETE FROM topic_poll_vote WHERE option_id IN ? RETURNING user_id, option_id
+		)
+		SELECT g.user_id, g.option_id,
+			EXISTS (SELECT 1 FROM topic_poll_vote v
+				WHERE v.poll_id = ? AND v.user_id = g.user_id AND v.option_id NOT IN ?) AS kept
+		FROM gone g
+		ORDER BY g.user_id, g.option_id`, optionIDs, pollID, optionIDs).Scan(&dropped).Error; err != nil {
+		return nil, err
+	}
+	return dropped, tx.Exec(`DELETE FROM topic_poll_option WHERE id IN ?`, optionIDs).Error
 }
 
 func (r *PollRepository) LockUserVotes(tx *gorm.DB, pollID, userID int) ([]int, error) {

@@ -77,7 +77,8 @@ export const notificationCategoryGroups: NotificationCategoryGroup[] = [
       { key: 'lottery_drawn', label: '参与的抽奖开奖' },
       { key: 'lottery_code_expired', label: '兑换码过期作废' },
       { key: 'lottery_prizes_returned', label: '我的抽奖有奖品退回' },
-      { key: 'poll_closed', label: '参与的投票截止' }
+      { key: 'poll_closed', label: '参与的投票截止' },
+      { key: 'poll_option_removed', label: '我投票的选项被删除' }
     ]
   },
   {

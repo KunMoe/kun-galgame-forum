@@ -111,5 +111,6 @@ describe('creating a poll folds the topic into the idempotency key', () => {
     expect(body).not.toHaveProperty('status')
     expect(body).not.toHaveProperty('topic_id')
     expect(body.options).toEqual([{ text: '拉面' }, { text: '咖喱' }])
+    expect(body.can_change_vote).toBe(true)
   })
 })

@@ -19,7 +19,10 @@ const HASH = 'ab'.repeat(32)
 const poll = (over: Partial<PollFormData> = {}): PollFormData => ({
   title: 'Route',
   description: '',
-  options: [{ text: 'a' }, { text: 'b', _status: 'deleted' }, { text: 'c' }],
+  options: [
+    { key: 'k1', text: 'a' },
+    { key: 'k2', text: 'c' }
+  ],
   choice_type: 'multiple',
   min_choice: 1,
   max_choice: 2,
@@ -73,15 +76,17 @@ const lottery = (over: Partial<LotteryFormData> = {}): LotteryFormData => ({
 })
 
 describe('pending mini-apps', () => {
-  it('round-trips a poll through the draft shape, dropping deleted options', () => {
+  it('round-trips a poll through the draft shape in option order', () => {
     const draft = pollFormToDraft(poll())
     expect(draft.options).toEqual([{ text: 'a' }, { text: 'c' }])
     expect(draft.closes_at).toMatch(/^2099-12-31T|^2100-01-01T/)
-    expect(pollFormFromDraft(draft)).toMatchObject({
+    const back = pollFormFromDraft(draft)
+    expect(back).toMatchObject({
       title: 'Route',
       closes_at: '2099-12-31',
       options: [{ text: 'a' }, { text: 'c' }]
     })
+    expect(new Set(back.options.map((option) => option.key)).size).toBe(2)
   })
 
   it('never puts codes into the draft shape and restores everything else', () => {

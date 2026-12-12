@@ -12096,6 +12096,7 @@
           "lottery_code_expired",
           "lottery_prizes_returned",
           "poll_closed",
+          "poll_option_removed",
           "user_followed",
           "followee_topic_created",
           "followee_activity_published",
@@ -12865,7 +12866,7 @@
               "$ref": "#/components/schemas/MutedType",
               "description": "Notification type the caller has muted. Closed vocabulary of v1 tokens plus chat for private messages."
             },
-            "maxItems": 26,
+            "maxItems": 27,
             "type": "array",
             "uniqueItems": true
           },
@@ -13002,6 +13003,7 @@
           "lottery_code_expired",
           "lottery_prizes_returned",
           "poll_closed",
+          "poll_option_removed",
           "user_followed",
           "followee_topic_created",
           "followee_activity_published",
@@ -14464,7 +14466,7 @@
             "type": "string"
           },
           "options": {
-            "description": "The options, oldest first. Tallies are not here; they are in results.",
+            "description": "The options, in display order. Tallies are not here; they are in results.",
             "items": {
               "properties": {
                 "id": {
@@ -14660,7 +14662,7 @@
       "PollOptionChanges": {
         "properties": {
           "add": {
-            "description": "Options to append, in order.",
+            "description": "Options to append after the stored ones, in order.",
             "items": {
               "properties": {
                 "text": {
@@ -14679,7 +14681,7 @@
             "type": "array"
           },
           "remove": {
-            "description": "Options to delete. An option that already holds votes cannot be deleted, and at least two options must remain.",
+            "description": "Options to delete, together with the votes they hold. At least two options must remain.",
             "items": {
               "maxLength": 20,
               "minLength": 1,
@@ -14691,7 +14693,7 @@
             "uniqueItems": true
           },
           "update": {
-            "description": "Labels to change. An option that already holds votes cannot be relabelled.",
+            "description": "Labels to change. The label of an option that already holds votes changes only for staff holding the edit permission: a new label would change what its voters are shown to have picked.",
             "items": {
               "$ref": "#/components/schemas/PollOptionUpdate"
             },
@@ -14769,7 +14771,34 @@
           },
           "option_changes": {
             "$ref": "#/components/schemas/PollOptionChanges",
-            "description": "Options to add, relabel or delete. The stored options are otherwise left alone."
+            "description": "Options to add, relabel or delete. The stored options are otherwise left alone, in their order. Not together with options."
+          },
+          "options": {
+            "description": "The poll's whole option list, in display order: an entry with option_id keeps that option, one without adds an option, and a stored option left out is deleted together with the votes it holds. Absent keeps the options. Not together with option_changes.",
+            "items": {
+              "properties": {
+                "option_id": {
+                  "description": "Id of an option of this poll to keep at this place. Absent adds a new option here. An id of another poll's option is refused as UNKNOWN_REFERENCE, and the same id twice as DUPLICATE_ITEM.",
+                  "maxLength": 20,
+                  "minLength": 1,
+                  "pattern": "^[0-9]+$",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "The option's label, checked as in createPoll. For a kept option that already holds votes it must equal the stored label unless the caller is staff holding the edit permission. Free text; never use it as a decision input.",
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "type": "array"
           },
           "result_visibility": {
             "$ref": "#/components/schemas/PollResultVisibility",
@@ -15331,7 +15360,7 @@
               "$ref": "#/components/schemas/MutedType",
               "description": "Notification type the caller has muted. Closed vocabulary of v1 tokens plus chat for private messages."
             },
-            "maxItems": 26,
+            "maxItems": 27,
             "type": "array",
             "uniqueItems": true
           }
@@ -57413,7 +57442,7 @@
         ]
       },
       "patch": {
-        "description": "Changes the fields present in the body and returns the poll as getPoll would. Absent fields keep their value. It needs can_edit. option_changes adds, relabels and removes options; an option that already holds votes keeps its label and cannot be removed, and two options must remain. Once the poll holds a vote, an anonymous poll cannot be made public and the choice type cannot change. closes_at set to null clears the deadline; leaving the field out keeps it. Only text this request submits is checked by trust and safety again. NOT_FOUND under the same conditions as getPoll.",
+        "description": "Changes the fields present in the body and returns the poll as getPoll would. Absent fields keep their value. It needs can_edit. options sends the whole option list in display order; option_changes instead adds, relabels and removes options and keeps their order. The two cannot be combined. Removing an option deletes the votes it holds, and two options must remain. The label of an option that already holds votes changes only for staff holding the edit permission. Once the poll holds a vote, an anonymous poll cannot be made public and the choice type cannot change. closes_at set to null clears the deadline; leaving the field out keeps it. Only text this request submits is checked by trust and safety again. NOT_FOUND under the same conditions as getPoll.",
         "operationId": "updatePoll",
         "parameters": [
           {
