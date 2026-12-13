@@ -11011,6 +11011,8 @@ export interface components {
         };
         /** @enum {string} */
         NsfwDisplayMode: "hide" | "blur" | "show";
+        /** @enum {string} */
+        OriginalLanguage: "ja" | "zh-hans" | "zh-hant" | "en" | "ko" | "ru";
         OverviewDay: {
             /**
              * Format: date
@@ -27335,6 +27337,22 @@ export interface operations {
                 include_nsfw?: boolean;
                 /** @description When true, works whose original language is neither Japanese nor Chinese are included. Default false. */
                 include_all_original_languages?: boolean;
+                /** @description Only works carrying at least one of these catalog tags. Comma-separated, at most 10. Omitted means no filter. */
+                any_tag_ids?: string[];
+                /** @description Leaves out the works carrying any of these catalog tags. Comma-separated, at most 10. exclude_tag_ids carries the reader's standing tag blocks; this one narrows this list only. Omitted means no filter. */
+                none_tag_ids?: string[];
+                /** @description When true, each tag in tag_ids, any_tag_ids and none_tag_ids also stands for every tag below it in the tag hierarchy. Default false. */
+                include_tag_descendants?: boolean;
+                /** @description Only works by at least one of these catalog companies. Comma-separated, at most 10. With company_id, a work must match both. Omitted means no filter. */
+                company_ids?: string[];
+                /** @description Only works released on any of these platforms, in the resource platform vocabulary. Comma-separated. Omitted means no filter. */
+                platforms?: components["schemas"]["ResourcePlatform"][];
+                /** @description Only works first released in any of these languages. Comma-separated. It narrows include_all_original_languages and never widens it: without that flag only ja, zh-hans and zh-hant can match. Omitted means no filter. */
+                original_languages?: components["schemas"]["OriginalLanguage"][];
+                /** @description Only works whose playtime is at least this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no floor. */
+                min_playtime_minutes?: number;
+                /** @description Only works whose playtime is at most this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no ceiling. */
+                max_playtime_minutes?: number;
                 /** @description Only works by this catalog company. */
                 company_id?: string;
                 /** @description Only works carrying every one of these catalog tags. Comma-separated, at most 10. */

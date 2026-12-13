@@ -167,6 +167,7 @@ type fakeCatalog struct {
 	seriesMem    map[int][]int
 	gotLimits    []string
 	searched     []url.Values
+	filtered     []client.WorksFilter
 	omitIDs      map[int]bool
 	calItems     map[string][]client.CatalogWorkListItem
 	calToday     map[string]string
@@ -577,6 +578,13 @@ func (f *fakeCatalog) CatalogRowsByCatalogIDs(_ context.Context, ids []int64, is
 		}
 	}
 	return out, nil
+}
+
+func (f *fakeCatalog) CatalogWorksFilterSearch(ctx context.Context, q url.Values, filter client.WorksFilter) (*client.CatalogWorksPage, *legacyErrors.AppError) {
+	f.mu.Lock()
+	f.filtered = append(f.filtered, filter)
+	f.mu.Unlock()
+	return f.CatalogWorksSearch(ctx, q)
 }
 
 func (f *fakeCatalog) CatalogWorksSearch(_ context.Context, q url.Values) (*client.CatalogWorksPage, *legacyErrors.AppError) {

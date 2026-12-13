@@ -73,10 +73,14 @@ func (c *GalgameClient) getV2(ctx context.Context, v2Path string, q url.Values) 
 }
 
 func (c *GalgameClient) v2CacheGet(ctx context.Context, v2Path string, q url.Values) ([]byte, bool) {
+	return c.v2CacheGetKey(ctx, v2CacheKey(v2Path, q))
+}
+
+func (c *GalgameClient) v2CacheGetKey(ctx context.Context, key string) ([]byte, bool) {
 	if c.rdb == nil {
 		return nil, false
 	}
-	body, err := c.rdb.Get(ctx, v2CacheKey(v2Path, q)).Bytes()
+	body, err := c.rdb.Get(ctx, key).Bytes()
 	if err != nil {
 		return nil, false
 	}
@@ -84,10 +88,12 @@ func (c *GalgameClient) v2CacheGet(ctx context.Context, v2Path string, q url.Val
 }
 
 func (c *GalgameClient) v2CacheSet(ctx context.Context, v2Path string, q url.Values, body []byte) {
+	c.v2CacheSetKey(ctx, v2CacheKey(v2Path, q), v2CacheTTL(v2Path), body)
+}
+
+func (c *GalgameClient) v2CacheSetKey(ctx context.Context, key string, ttl time.Duration, body []byte) {
 	if c.rdb == nil || len(body) > v2CacheMaxBody {
 		return
 	}
-	if err := c.rdb.Set(ctx, v2CacheKey(v2Path, q), body, v2CacheTTL(v2Path)).Err(); err != nil {
-		return
-	}
+	_ = c.rdb.Set(ctx, key, body, ttl).Err()
 }

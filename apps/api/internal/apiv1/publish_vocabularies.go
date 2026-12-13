@@ -64,6 +64,7 @@ var vocabularies = []vocabulary{
 	{"NotificationOrigin", []string{"local", "community"}},
 	{"NotificationType", []string{"upvoted", "liked", "favorited", "replied", "commented", "mentioned", "followed_thread_activity", "best_answer_chosen", "reply_pinned", "quiz_answered", "resource_link_reported", "edit_requested", "edit_merged", "edit_declined", "lottery_won", "lottery_drawn", "lottery_code_expired", "lottery_prizes_returned", "poll_closed", "poll_option_removed", "user_followed", "followee_topic_created", "followee_activity_published", "subscribed_topic_replied", "resource_relocated", "system_notice"}},
 	{"NsfwDisplayMode", []string{"hide", "blur", "show"}},
+	{"OriginalLanguage", []string{"ja", "zh-hans", "zh-hant", "en", "ko", "ru"}},
 	{"PermissionEffect", []string{"grant", "revoke"}},
 	{"PermissionTargetRole", []string{"creator", "moderator", "admin"}},
 	{"PlayState", []string{"wish", "doing", "done_one_route", "done_main", "done_all", "on_hold", "dropped", "done"}},

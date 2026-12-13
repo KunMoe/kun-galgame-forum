@@ -1,6 +1,7 @@
 package apiv1
 
 import (
+	"kun-galgame-api/internal/apiv1/repr"
 	"kun-galgame-api/internal/galgame/entityapiv1"
 	"kun-galgame-api/internal/galgame/workrepr"
 
@@ -83,8 +84,35 @@ type listLibraryWorksInput struct {
 
 	IncludeAllOriginalLanguages bool `query:"include_all_original_languages" default:"false" doc:"When true, works whose original language is neither Japanese nor Chinese are included. Default false."`
 
+	AnyTagIDs             []repr.DecimalID            `query:"any_tag_ids" maxItems:"10" doc:"Only works carrying at least one of these catalog tags. Comma-separated, at most 10. Omitted means no filter."`
+	NoneTagIDs            []repr.DecimalID            `query:"none_tag_ids" maxItems:"10" doc:"Leaves out the works carrying any of these catalog tags. Comma-separated, at most 10. exclude_tag_ids carries the reader's standing tag blocks; this one narrows this list only. Omitted means no filter."`
+	IncludeTagDescendants bool                        `query:"include_tag_descendants" default:"false" doc:"When true, each tag in tag_ids, any_tag_ids and none_tag_ids also stands for every tag below it in the tag hierarchy. Default false."`
+	CompanyIDs            []repr.DecimalID            `query:"company_ids" maxItems:"10" doc:"Only works by at least one of these catalog companies. Comma-separated, at most 10. With company_id, a work must match both. Omitted means no filter."`
+	Platforms             []workrepr.ResourcePlatform `query:"platforms" maxItems:"48" doc:"Only works released on any of these platforms, in the resource platform vocabulary. Comma-separated. Omitted means no filter."`
+	OriginalLanguages     []OriginalLanguage          `query:"original_languages" maxItems:"6" doc:"Only works first released in any of these languages. Comma-separated. It narrows include_all_original_languages and never widens it: without that flag only ja, zh-hans and zh-hant can match. Omitted means no filter."`
+	MinPlaytimeMinutes    int                         `query:"min_playtime_minutes" minimum:"0" maximum:"100000" doc:"Only works whose playtime is at least this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no floor."`
+	MaxPlaytimeMinutes    int                         `query:"max_playtime_minutes" minimum:"0" maximum:"100000" doc:"Only works whose playtime is at most this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no ceiling."`
+
 	workrepr.EntityFilterInput
 	workrepr.TagExclusionInput
+}
+
+// catalogOriginalLanguages spells each tag as catalog stores it: catalog
+// matches olang exactly, and the forum's vocabulary is lowercase.
+var catalogOriginalLanguages = map[OriginalLanguage]string{
+	"ja": "ja", "zh-hans": "zh-Hans", "zh-hant": "zh-Hant", "en": "en", "ko": "ko", "ru": "ru",
+}
+
+type OriginalLanguage string
+
+func (OriginalLanguage) Schema(huma.Registry) *huma.Schema {
+	n := 7
+	return &huma.Schema{
+		Type:        huma.TypeString,
+		Enum:        []any{"ja", "zh-hans", "zh-hant", "en", "ko", "ru"},
+		MaxLength:   &n,
+		Description: "The language a work was first released in, as a lowercase BCP 47 tag.",
+	}
 }
 
 type listWorkCollectedMonthsInput struct {
