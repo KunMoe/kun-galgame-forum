@@ -20,6 +20,7 @@
   /* kun-ui centres the article column at 40rem; forum content fills its card. */
   max-width: none;
   margin-inline: 0;
+  --kun-prose-img-max-h: min(70svh, 45rem);
 
   /* Heading anchor links stay text-coloured (not link-blue/underlined). */
   & .anchor {
@@ -76,6 +77,20 @@
   & del,
   & s {
     @apply text-default-500 line-through;
+  }
+
+  /* Tall images used to fill several screens. A hosted image carries width
+     and height attributes, so max-height alone would squash it; the box is
+     narrowed by the ratio content/Nodes.ts writes into --kun-img-ratio. */
+  & img:not(.kun-sticker) {
+    max-height: var(--kun-prose-img-max-h);
+    object-fit: contain;
+  }
+  & img[style*='--kun-img-ratio'] {
+    max-width: min(
+      100%,
+      calc(var(--kun-prose-img-max-h) * var(--kun-img-ratio))
+    );
   }
 
   /* Stickers are inline (was a 128px block that hogged a line), at a readable
@@ -161,6 +176,10 @@
     content: attr(line);
     @apply mr-4 -ml-2 inline-block w-4 text-right text-gray-400;
   }
+}
+
+.kun-prose-compact {
+  --kun-prose-img-max-h: min(50svh, 30rem);
 }
 
 /* @mention / quote chips in RENDERED content. Topics render under `.kun-prose`,

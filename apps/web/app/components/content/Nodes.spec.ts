@@ -436,7 +436,7 @@ describe('ContentNodes markup', () => {
       ])
     ).toBe(
       ssr(
-        '<img src="https://cdn.example/small.webp" alt="cover" loading="lazy" decoding="async" data-kun-lazy-image="true" width="800" height="600" data-thumbhash="thumb">'
+        '<img src="https://cdn.example/small.webp" alt="cover" loading="lazy" decoding="async" data-kun-lazy-image="true" width="800" height="600" data-thumbhash="thumb" style="--kun-img-ratio: 800 / 600">'
       )
     )
   })

@@ -222,14 +222,18 @@ const renderImage = (node: ImageNode): Rendered => {
     props.class = 'kun-sticker'
   }
   if (node.image) {
-    if (node.image.width !== null) {
-      props.width = node.image.width
+    const { width, height, thumbhash } = node.image
+    if (width !== null) {
+      props.width = width
     }
-    if (node.image.height !== null) {
-      props.height = node.image.height
+    if (height !== null) {
+      props.height = height
     }
-    if (node.image.thumbhash !== null) {
-      props['data-thumbhash'] = node.image.thumbhash
+    if (thumbhash !== null) {
+      props['data-thumbhash'] = thumbhash
+    }
+    if (!node.is_sticker && width && height) {
+      props.style = `--kun-img-ratio: ${width} / ${height}`
     }
   }
   return h('img', props)
