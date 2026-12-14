@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"kun-galgame-api/internal/apiv1/repr"
@@ -209,7 +210,7 @@ func (s *Service) createGalgameResourceExpiryReport(ctx context.Context, in *exp
 	return report(verdict, state), nil
 }
 
-func (s *Service) putWorkResourcePublishBan(ctx context.Context, in *workIDInput) (*publishBanOutput, error) {
+func (s *Service) putWorkResourcePublishBan(ctx context.Context, in *putPublishBanInput) (*publishBanOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -227,11 +228,17 @@ func (s *Service) putWorkResourcePublishBan(ctx context.Context, in *workIDInput
 	if _, p := s.lookupWork(ctx, workID); p != nil {
 		return nil, p
 	}
-	if err := s.store.PutPublishBan(workID); err != nil {
+	var reason *string
+	if in.Body.Reason != nil {
+		if r := strings.TrimSpace(*in.Body.Reason); r != "" {
+			reason = &r
+		}
+	}
+	if err := s.store.PutPublishBan(workID, reason); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &publishBanOutput{Body: WorkResourcePublishBan{
-		Object: "work_resource_publish_ban", WorkID: repr.ID(workID), IsResourcePublishBanned: true,
+		Object: "work_resource_publish_ban", WorkID: repr.ID(workID), IsResourcePublishBanned: true, ResourcePublishBanReason: reason,
 	}}, nil
 }
 

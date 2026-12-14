@@ -141,6 +141,9 @@ func (s *Service) assembleWork(
 			out.LikeCount = max(local.LikeCount, 0)
 			out.IsPublished = local.Published
 			out.IsResourcePublishBanned = local.ResourcePublishBanned
+			if local.ResourcePublishBanned {
+				out.ResourcePublishBanReason = local.ResourcePublishBanReason
+			}
 			if local.CreatorUserID != nil {
 				creatorID = *local.CreatorUserID
 			}

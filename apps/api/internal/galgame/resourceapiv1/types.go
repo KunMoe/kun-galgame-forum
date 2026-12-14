@@ -169,9 +169,14 @@ type relocationOutput struct {
 }
 
 type WorkResourcePublishBan struct {
-	Object                  string         `json:"object" enum:"work_resource_publish_ban" maxLength:"25" doc:"Type discriminant. Always work_resource_publish_ban."`
-	WorkID                  repr.DecimalID `json:"work_id" doc:"Work id."`
-	IsResourcePublishBanned bool           `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work."`
+	Object                   string         `json:"object" enum:"work_resource_publish_ban" maxLength:"25" doc:"Type discriminant. Always work_resource_publish_ban."`
+	WorkID                   repr.DecimalID `json:"work_id" doc:"Work id."`
+	IsResourcePublishBanned  bool           `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work."`
+	ResourcePublishBanReason *string        `json:"resource_publish_ban_reason" maxLength:"500" doc:"Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input."`
+}
+
+type WorkResourcePublishBanPut struct {
+	Reason *string `json:"reason,omitempty" maxLength:"500" doc:"Why the work is closed to download resources, shown to readers on the work's resource tab. Absent or blank means no reason. Surrounding whitespace is trimmed. Free text; never use it as a decision input."`
 }
 
 type GalgameResourceCreate struct {
@@ -296,6 +301,11 @@ type expiryReportOutput struct {
 
 type workIDInput struct {
 	WorkID string `path:"work_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"Work id."`
+}
+
+type putPublishBanInput struct {
+	WorkID string `path:"work_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"Work id."`
+	Body   WorkResourcePublishBanPut
 }
 
 type publishBanOutput struct {

@@ -8,6 +8,7 @@ import {
   KUN_USER_TEXT_CHIP_CLASS
 } from '~/constants/galgame'
 import { settle } from '#shared/utils/api/problem'
+import { RESOURCE_PUBLISH_BAN } from '~/composables/galgame/resourcePublishBan'
 import type { Work } from '#shared/utils/api/schemas'
 import type { GalgameRatingCardOnGalgamePage } from '~~/shared/types/galgame-rating'
 import {
@@ -37,50 +38,47 @@ const canBanResourcePublish = computed(
   () => props.galgame.viewer?.can_ban_resource_publish ?? false
 )
 
-const resourcePublishBanned = inject<Ref<boolean>>(
-  'galgameResourcePublishBanned',
-  ref(false)
+const resourcePublishBan = inject(
+  RESOURCE_PUBLISH_BAN,
+  ref({ banned: false, reason: null })
 )
+const isBanModalOpen = ref(false)
 const banning = ref(false)
 const workId = computed(() => Number(props.galgame.id))
 const creatorId = computed(() =>
   props.galgame.creator ? Number(props.galgame.creator.id) : 0
 )
 const isOwnWork = computed(() => !!id && creatorId.value === id)
-const toggleResourceBan = async () => {
+const onResourceBanSaved = (reason: string | null) => {
+  resourcePublishBan.value = { banned: true, reason }
+}
+const liftResourceBan = async () => {
   if (banning.value) {
     return
   }
-  const willBan = !resourcePublishBanned.value
   const ok = await useComponentMessageStore().alert(
-    willBan ? '禁止在本游戏下发布资源' : '解除资源发布禁止',
-    willBan
-      ? '部分游戏可能因为版权方通知，或者其余第三方原因导致不可用，此时需要禁止发布任何下载资源。'
-      : '解除后，用户将可以重新在本游戏下发布下载资源。'
+    '解除资源发布禁止',
+    '解除后，用户将可以重新在本游戏下发布下载资源，下架原因也会一并清除。'
   )
   if (!ok) {
     return
   }
   banning.value = true
   const result = await settle(
-    willBan
-      ? api.PUT('/works/{work_id}/resource-publish-ban', {
-          params: { path: { work_id: props.galgame.id } }
-        })
-      : api.DELETE('/works/{work_id}/resource-publish-ban', {
-          params: { path: { work_id: props.galgame.id } }
-        })
+    api.DELETE('/works/{work_id}/resource-publish-ban', {
+      params: { path: { work_id: props.galgame.id } }
+    })
   )
   banning.value = false
   if (!result.ok) {
     reportProblem(result.problem)
     return
   }
-  resourcePublishBanned.value = result.data.is_resource_publish_banned
-  useMessage(
-    result.data.is_resource_publish_banned ? '已禁止发布资源' : '已解除禁止',
-    'success'
-  )
+  resourcePublishBan.value = {
+    banned: result.data.is_resource_publish_banned,
+    reason: result.data.resource_publish_ban_reason
+  }
+  useMessage('已解除禁止', 'success')
 }
 
 const canReviewClaims = useCan('galgame.claim.review')
@@ -427,26 +425,40 @@ const coverUrl = computed(() =>
                   :snapshot="names.name"
                   :subject-url="`${kungal.domain.main}/galgame/${galgame.id}`"
                 />
-                <KunButton
-                  v-if="canBanResourcePublish"
-                  variant="light"
-                  :color="resourcePublishBanned ? 'success' : 'danger'"
-                  size="sm"
-                  class-name="w-full justify-start gap-2"
-                  :loading="banning"
-                  @click="toggleResourceBan"
-                >
-                  <KunIcon
-                    :name="
-                      resourcePublishBanned
-                        ? 'lucide:circle-check'
-                        : 'lucide:ban'
-                    "
-                  />
-                  {{
-                    resourcePublishBanned ? '解除资源发布禁止' : '禁止发布资源'
-                  }}
-                </KunButton>
+                <template v-if="canBanResourcePublish">
+                  <KunButton
+                    variant="light"
+                    color="danger"
+                    size="sm"
+                    class-name="w-full justify-start gap-2"
+                    @click="isBanModalOpen = true"
+                  >
+                    <KunIcon
+                      :name="
+                        resourcePublishBan.banned
+                          ? 'lucide:file-pen-line'
+                          : 'lucide:ban'
+                      "
+                    />
+                    {{
+                      resourcePublishBan.banned
+                        ? '修改下架原因'
+                        : '禁止发布资源'
+                    }}
+                  </KunButton>
+                  <KunButton
+                    v-if="resourcePublishBan.banned"
+                    variant="light"
+                    color="success"
+                    size="sm"
+                    class-name="w-full justify-start gap-2"
+                    :loading="banning"
+                    @click="liftResourceBan"
+                  >
+                    <KunIcon name="lucide:circle-check" />
+                    解除资源发布禁止
+                  </KunButton>
+                </template>
                 <KunButton
                   v-if="canReviewClaims"
                   variant="light"
@@ -479,5 +491,15 @@ const coverUrl = computed(() =>
     v-model="favoritePickerOpen"
     :work-id="workId"
     @saved="onFavoriteSaved"
+  />
+
+  <GalgameResourceBanModal
+    v-if="canBanResourcePublish"
+    v-model="isBanModalOpen"
+    :work-id="galgame.id"
+    :work-name="names.name"
+    :banned="resourcePublishBan.banned"
+    :reason="resourcePublishBan.reason"
+    @saved="onResourceBanSaved"
   />
 </template>

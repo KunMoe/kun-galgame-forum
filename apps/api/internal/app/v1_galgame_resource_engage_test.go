@@ -184,35 +184,50 @@ func TestV1ExpiryReportChecksEachLink(t *testing.T) {
 
 func TestV1WorkResourcePublishBan(t *testing.T) {
 	f := newResourceFix(t, nil)
+	noReason := map[string]any{}
 	resp, got := f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkMiss)+"/resource-publish-ban",
-		"/works/{work_id}/resource-publish-ban", "sess-staff", "", nil)
+		"/works/{work_id}/resource-publish-ban", "sess-staff", "", noReason)
 	wantCode(t, resp, got, http.StatusNotFound, problem.CodeNotFound)
 	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ?`, g3WorkMiss); n != 0 {
 		t.Error("ban PUT seeded an unknown work")
 	}
 
 	resp, got = f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkNoLocal)+"/resource-publish-ban",
-		"/works/{work_id}/resource-publish-ban", "sess-staff", "", nil)
-	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != true {
+		"/works/{work_id}/resource-publish-ban", "sess-staff", "", map[string]any{"reason": "  版权方通知  "})
+	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != true || got["resource_publish_ban_reason"] != "版权方通知" {
 		t.Fatalf("ban no-local %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_banned AND published = false`, g3WorkNoLocal); n != 1 {
-		t.Error("ban insert published the work")
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_banned AND published = false AND resource_publish_ban_reason = '版权方通知'`, g3WorkNoLocal); n != 1 {
+		t.Error("ban insert published the work or lost its reason")
+	}
+	resp, got = f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkNoLocal)+"/resource-publish-ban",
+		"/works/{work_id}/resource-publish-ban", "sess-staff", "", map[string]any{"reason": "   "})
+	if resp.StatusCode != http.StatusOK || got["resource_publish_ban_reason"] != nil {
+		t.Errorf("blank reason %d %+v", resp.StatusCode, got)
+	}
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
+		t.Error("a second PUT did not replace the reason")
 	}
 
+	if err := f.db.Exec(`UPDATE galgame SET resource_publish_ban_reason = 'stale' WHERE id = ?`, g3WorkNoLocal).Error; err != nil {
+		t.Fatal(err)
+	}
 	resp, got = f.rs(t, http.MethodDelete, "/api/v1/works/"+idStr(g3WorkNoLocal)+"/resource-publish-ban",
 		"/works/{work_id}/resource-publish-ban", "sess-staff", "", nil)
-	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != false {
+	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != false || got["resource_publish_ban_reason"] != nil {
 		t.Errorf("unban %d %+v", resp.StatusCode, got)
+	}
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
+		t.Error("unban kept the reason")
 	}
 
 	resp, raw := f.doJSON(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkSFW)+"/resource-publish-ban", "",
 		"/works/{work_id}/resource-publish-ban", "",
-		http.Header{"Authorization": {"Bearer staff-token"}}, nil)
+		http.Header{"Authorization": {"Bearer staff-token"}}, noReason)
 	wantCode(t, resp, problemMap(t, raw), http.StatusForbidden, problem.CodePermissionRequired)
 
 	resp, got = f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkSFW)+"/resource-publish-ban",
-		"/works/{work_id}/resource-publish-ban", "sess-alice", "", nil)
+		"/works/{work_id}/resource-publish-ban", "sess-alice", "", noReason)
 	wantCode(t, resp, got, http.StatusForbidden, problem.CodePermissionRequired)
 
 	resp, got = f.rs(t, http.MethodDelete, "/api/v1/works/"+idStr(g3WorkMiss)+"/resource-publish-ban",

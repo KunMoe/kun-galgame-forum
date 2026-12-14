@@ -29581,6 +29581,14 @@
             },
             "type": "array"
           },
+          "resource_publish_ban_reason": {
+            "description": "Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input.",
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "resource_types": {
             "description": "Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null.",
             "items": {
@@ -29673,6 +29681,7 @@
           "resource_types",
           "favorite_count",
           "is_resource_publish_banned",
+          "resource_publish_ban_reason",
           "creator",
           "contributors",
           "external_ratings",
@@ -31142,6 +31151,14 @@
             "maxLength": 25,
             "type": "string"
           },
+          "resource_publish_ban_reason": {
+            "description": "Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input.",
+            "maxLength": 500,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "work_id": {
             "description": "Work id.",
             "maxLength": 20,
@@ -31153,8 +31170,19 @@
         "required": [
           "object",
           "work_id",
-          "is_resource_publish_banned"
+          "is_resource_publish_banned",
+          "resource_publish_ban_reason"
         ],
+        "type": "object"
+      },
+      "WorkResourcePublishBanPut": {
+        "properties": {
+          "reason": {
+            "description": "Why the work is closed to download resources, shown to readers on the work's resource tab. Absent or blank means no reason. Surrounding whitespace is trimmed. Free text; never use it as a decision input.",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "WorkRevision": {
@@ -81018,7 +81046,7 @@
     },
     "/works/{work_id}/resource-publish-ban": {
       "delete": {
-        "description": "Clears the resource-publish ban. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. A missing local row is 200 with is_resource_publish_banned false.",
+        "description": "Clears the resource-publish ban and its reason. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. A missing local row is 200 with is_resource_publish_banned false.",
         "operationId": "deleteWorkResourcePublishBan",
         "parameters": [
           {
@@ -81120,7 +81148,7 @@
         ]
       },
       "put": {
-        "description": "Sets the resource-publish ban. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. An unknown catalog work is NOT_FOUND and writes no local row.",
+        "description": "Sets the resource-publish ban and replaces its reason; putting it again on a banned work only rewrites the reason. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. An unknown catalog work is NOT_FOUND and writes no local row.",
         "operationId": "putWorkResourcePublishBan",
         "parameters": [
           {
@@ -81136,6 +81164,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkResourcePublishBanPut"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -81186,6 +81224,36 @@
               }
             },
             "description": "NOT_FOUND when the work does not exist or is hidden."
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {

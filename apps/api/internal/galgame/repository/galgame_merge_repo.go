@@ -211,6 +211,7 @@ func (r *GalgameMergeRepository) FoldTx(tx *gorm.DB, oldWorkID, newWorkID int) (
 					view = t.view + s.view,
 					published = t.published OR s.published,
 					resource_publish_banned = t.resource_publish_banned OR s.resource_publish_banned,
+					resource_publish_ban_reason = COALESCE(t.resource_publish_ban_reason, s.resource_publish_ban_reason),
 					creator_user_id = COALESCE(t.creator_user_id, s.creator_user_id),
 					created = LEAST(t.created, s.created),
 					resource_update_time = GREATEST(t.resource_update_time, s.resource_update_time)

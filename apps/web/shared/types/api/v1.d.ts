@@ -6239,13 +6239,13 @@ export interface paths {
         get?: never;
         /**
          * Ban publishing download resources on a work
-         * @description Sets the resource-publish ban. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. An unknown catalog work is NOT_FOUND and writes no local row.
+         * @description Sets the resource-publish ban and replaces its reason; putting it again on a banned work only rewrites the reason. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. An unknown catalog work is NOT_FOUND and writes no local row.
          */
         put: operations["putWorkResourcePublishBan"];
         post?: never;
         /**
          * Lift the resource-publish ban on a work
-         * @description Clears the resource-publish ban. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. A missing local row is 200 with is_resource_publish_banned false.
+         * @description Clears the resource-publish ban and its reason. Needs galgame.ban_resource_publish. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. A missing local row is 200 with is_resource_publish_banned false.
          */
         delete: operations["deleteWorkResourcePublishBan"];
         options?: never;
@@ -17235,6 +17235,8 @@ export interface components {
             resource_languages: components["schemas"]["ResourceLanguage"][];
             /** @description Platforms the work's forum resources run on, each once, in vocabulary order. Empty array, never null. */
             resource_platforms: components["schemas"]["ResourcePlatform"][];
+            /** @description Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input. */
+            resource_publish_ban_reason: string | null;
             /** @description Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null. */
             resource_types: components["schemas"]["ResourceType"][];
             /**
@@ -17783,8 +17785,14 @@ export interface components {
              * @constant
              */
             object: "work_resource_publish_ban";
+            /** @description Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input. */
+            resource_publish_ban_reason: string | null;
             /** @description Work id. */
             work_id: string;
+        };
+        WorkResourcePublishBanPut: {
+            /** @description Why the work is closed to download resources, shown to readers on the work's resource tab. Absent or blank means no reason. Surrounding whitespace is trimmed. Free text; never use it as a decision input. */
+            reason?: string;
         };
         WorkRevision: {
             /** @description Field keys the revision touched, such as catalog.work.titles; a key ending in .suppressed is that field's hidden rows. Empty array when the activity was recorded before 2026-10-21 or the revision named none, never null. */
@@ -51136,7 +51144,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkResourcePublishBanPut"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -51176,6 +51188,33 @@ export interface operations {
             };
             /** @description NOT_FOUND when the work does not exist or is hidden. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

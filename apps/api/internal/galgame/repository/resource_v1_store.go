@@ -485,16 +485,19 @@ func (s *ResourceV1Store) CreateResourceMessage(tx *gorm.DB, senderID, receiverI
 	})
 }
 
-func (s *ResourceV1Store) PutPublishBan(workID int) error {
+func (s *ResourceV1Store) PutPublishBan(workID int, reason *string) error {
 	return s.db.Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "id"}},
-		DoUpdates: clause.Assignments(map[string]any{"resource_publish_banned": true}),
-	}).Create(&model.GalgameLocal{ID: workID, ResourcePublishBanned: true}).Error
+		Columns: []clause.Column{{Name: "id"}},
+		DoUpdates: clause.Assignments(map[string]any{
+			"resource_publish_banned":     true,
+			"resource_publish_ban_reason": reason,
+		}),
+	}).Create(&model.GalgameLocal{ID: workID, ResourcePublishBanned: true, ResourcePublishBanReason: reason}).Error
 }
 
 func (s *ResourceV1Store) ClearPublishBan(workID int) error {
 	res := s.db.Table("galgame").Where("id = ?", workID).
-		Update("resource_publish_banned", false)
+		Updates(map[string]any{"resource_publish_banned": false, "resource_publish_ban_reason": nil})
 	return res.Error
 }
 

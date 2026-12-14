@@ -10,32 +10,33 @@ import (
 
 type Work struct {
 	workrepr.WorkSummary
-	Aliases                 []entityapiv1.AliasName     `json:"aliases" maxItems:"1000" doc:"Other titles, never display_name. Empty array, never null."`
-	OriginalLanguage        *string                     `json:"original_language" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"The work's original language as a BCP-47 tag. null when catalog has none."`
-	ContentRating           string                      `json:"content_rating" enum:"all_ages,sensitive,r18" maxLength:"9" doc:"Age rating, catalog's age axis: all_ages, sensitive or r18. Not the forum's SFW gate, which is is_nsfw."`
-	Intros                  []workrepr.CatalogIntro     `json:"intros" doc:"Descriptions in every language catalog has. Empty array, never null."`
-	Links                   []workrepr.CatalogLink      `json:"links" doc:"Official site, database pages and other links, in catalog's order. Empty array, never null."`
-	ExternalRefs            []WorkExternalRef           `json:"external_refs" doc:"The work's entries on other sites, such as its VNDB or Bangumi id. Empty array, never null."`
-	Covers                  []WorkCover                 `json:"covers" doc:"Cover images. Empty array, never null."`
-	Screenshots             []WorkScreenshot            `json:"screenshots" doc:"Screenshots. Empty array, never null."`
-	Companies               []WorkCompany               `json:"companies" doc:"Credited companies. Empty array, never null."`
-	Engines                 []entityapiv1.Engine        `json:"engines" doc:"Engines the work runs on. Empty array, never null."`
-	Series                  []entityapiv1.SeriesSummary `json:"series" doc:"Series the work belongs to. Empty array, never null."`
-	RelatedWorks            []RelatedWork               `json:"related_works" doc:"Works related to this one, one entry per work, ordered by their most significant relation, then release date with undated last, then id. Works whose page the forum hides are left out. Empty array, never null."`
-	Tags                    []WorkTag                   `json:"tags" doc:"Tags. Adult tags are left out unless include_nsfw=true. Empty array, never null."`
-	Credits                 []WorkCreditGroup           `json:"credits" doc:"Staff grouped by role. Empty array, never null."`
-	Roster                  []WorkCharacter             `json:"roster" doc:"The work's characters, main cast first. Empty array, never null."`
-	ResourceTypes           []workrepr.ResourceType     `json:"resource_types" doc:"Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null."`
-	FavoriteCount           int                         `json:"favorite_count" minimum:"0" doc:"Favorites from catalog popularity source=nextmoe metric=favorites."`
-	IsResourcePublishBanned bool                        `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work. false when the forum has no row."`
-	Creator                 *repr.UserRef               `json:"creator" doc:"Who created the forum page. null when there is no creator_user_id or the account is not renderable."`
-	Contributors            []repr.UserRef              `json:"contributors" maxItems:"50" doc:"People who contributed to the forum page, unrenderable accounts dropped. Empty array, never null."`
-	ExternalRatings         []WorkExternalRating        `json:"external_ratings" doc:"Ratings from other sites. Empty array, never null."`
-	Playtimes               []WorkPlaytimeAggregate     `json:"playtimes" doc:"Playtime aggregates from other sites. Empty array, never null."`
-	Dlsite                  *workrepr.DlsiteOffer       `json:"dlsite" doc:"DLsite purchase offer for the work. null when there is no DLsite workno."`
-	CreatedAt               repr.DateTime               `json:"created_at" doc:"When catalog created the work."`
-	UpdatedAt               repr.DateTime               `json:"updated_at" doc:"When catalog last updated the work."`
-	Viewer                  *WorkViewer                 `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
+	Aliases                  []entityapiv1.AliasName     `json:"aliases" maxItems:"1000" doc:"Other titles, never display_name. Empty array, never null."`
+	OriginalLanguage         *string                     `json:"original_language" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"The work's original language as a BCP-47 tag. null when catalog has none."`
+	ContentRating            string                      `json:"content_rating" enum:"all_ages,sensitive,r18" maxLength:"9" doc:"Age rating, catalog's age axis: all_ages, sensitive or r18. Not the forum's SFW gate, which is is_nsfw."`
+	Intros                   []workrepr.CatalogIntro     `json:"intros" doc:"Descriptions in every language catalog has. Empty array, never null."`
+	Links                    []workrepr.CatalogLink      `json:"links" doc:"Official site, database pages and other links, in catalog's order. Empty array, never null."`
+	ExternalRefs             []WorkExternalRef           `json:"external_refs" doc:"The work's entries on other sites, such as its VNDB or Bangumi id. Empty array, never null."`
+	Covers                   []WorkCover                 `json:"covers" doc:"Cover images. Empty array, never null."`
+	Screenshots              []WorkScreenshot            `json:"screenshots" doc:"Screenshots. Empty array, never null."`
+	Companies                []WorkCompany               `json:"companies" doc:"Credited companies. Empty array, never null."`
+	Engines                  []entityapiv1.Engine        `json:"engines" doc:"Engines the work runs on. Empty array, never null."`
+	Series                   []entityapiv1.SeriesSummary `json:"series" doc:"Series the work belongs to. Empty array, never null."`
+	RelatedWorks             []RelatedWork               `json:"related_works" doc:"Works related to this one, one entry per work, ordered by their most significant relation, then release date with undated last, then id. Works whose page the forum hides are left out. Empty array, never null."`
+	Tags                     []WorkTag                   `json:"tags" doc:"Tags. Adult tags are left out unless include_nsfw=true. Empty array, never null."`
+	Credits                  []WorkCreditGroup           `json:"credits" doc:"Staff grouped by role. Empty array, never null."`
+	Roster                   []WorkCharacter             `json:"roster" doc:"The work's characters, main cast first. Empty array, never null."`
+	ResourceTypes            []workrepr.ResourceType     `json:"resource_types" doc:"Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null."`
+	FavoriteCount            int                         `json:"favorite_count" minimum:"0" doc:"Favorites from catalog popularity source=nextmoe metric=favorites."`
+	IsResourcePublishBanned  bool                        `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work. false when the forum has no row."`
+	ResourcePublishBanReason *string                     `json:"resource_publish_ban_reason" maxLength:"500" doc:"Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input."`
+	Creator                  *repr.UserRef               `json:"creator" doc:"Who created the forum page. null when there is no creator_user_id or the account is not renderable."`
+	Contributors             []repr.UserRef              `json:"contributors" maxItems:"50" doc:"People who contributed to the forum page, unrenderable accounts dropped. Empty array, never null."`
+	ExternalRatings          []WorkExternalRating        `json:"external_ratings" doc:"Ratings from other sites. Empty array, never null."`
+	Playtimes                []WorkPlaytimeAggregate     `json:"playtimes" doc:"Playtime aggregates from other sites. Empty array, never null."`
+	Dlsite                   *workrepr.DlsiteOffer       `json:"dlsite" doc:"DLsite purchase offer for the work. null when there is no DLsite workno."`
+	CreatedAt                repr.DateTime               `json:"created_at" doc:"When catalog created the work."`
+	UpdatedAt                repr.DateTime               `json:"updated_at" doc:"When catalog last updated the work."`
+	Viewer                   *WorkViewer                 `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
 
 	IsResourceHostedElsewhere bool `json:"is_resource_hosted_elsewhere" doc:"Whether this forum takes no download resources for the work because its original language is neither Japanese nor Chinese. Its resources are published on LetMoe, under the same work id."`
 }

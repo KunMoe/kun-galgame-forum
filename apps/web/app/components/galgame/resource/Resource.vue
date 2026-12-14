@@ -13,6 +13,7 @@ import type {
 } from '#shared/utils/api/schemas'
 import { problemMessage } from '#shared/utils/api/message'
 import { kunFeedUrl } from '#shared/utils/feedUrl'
+import { RESOURCE_PUBLISH_BAN } from '~/composables/galgame/resourcePublishBan'
 
 const route = useRoute()
 const workId = computed(() => String((route.params as { id: string }).id))
@@ -24,10 +25,11 @@ const rssHref = computed(() =>
   )
 )
 
-const resourcePublishBanned = inject<Ref<boolean>>(
-  'galgameResourcePublishBanned',
-  ref(false)
+const resourcePublishBan = inject(
+  RESOURCE_PUBLISH_BAN,
+  ref({ banned: false, reason: null })
 )
+const resourcePublishBanned = computed(() => resourcePublishBan.value.banned)
 
 const galgame = inject<Work>('galgame')
 const isHostedElsewhere = computed(
@@ -272,7 +274,22 @@ const activeBucket = computed(() =>
 <template>
   <div class="space-y-3">
     <KunInfo
-      v-if="isHostedElsewhere"
+      v-if="resourcePublishBanned"
+      color="danger"
+      variant="bordered"
+      icon="lucide:ban"
+      title="本游戏已停止收录下载资源"
+    >
+      <p v-if="resourcePublishBan.reason" class="text-sm whitespace-pre-line">
+        <span class="font-semibold">下架原因: </span>
+        {{ resourcePublishBan.reason }}
+      </p>
+      <p v-else class="text-sm">
+        因版权方通知或其他第三方原因, 本游戏已禁止发布任何下载资源。
+      </p>
+    </KunInfo>
+    <KunInfo
+      v-else-if="isHostedElsewhere"
       color="warning"
       variant="bordered"
       title="这部作品的资源请到 LetMoe·一起萌 发布"
@@ -307,19 +324,17 @@ const activeBucket = computed(() =>
         <GalgameResourceLetmoeLink />
       </p>
     </KunInfo>
-    <KunInfo v-if="!isHostedElsewhere" color="danger" title="我们需要你的帮助">
+    <KunInfo
+      v-if="!isHostedElsewhere && !resourcePublishBanned"
+      color="danger"
+      title="我们需要你的帮助"
+    >
       <p class="text-sm">
         直链下载是由所有 Galgame 爱好者提供的，如果有余力，可以前往
         <GalgameResourceLetmoeLink :to="letmoeHref" />
         上传日语硬盘版游戏资源，以及中文手机模拟器资源，目前缺少这两类资源，我们需要你的帮助。
       </p>
     </KunInfo>
-    <KunInfo
-      v-if="resourcePublishBanned"
-      color="danger"
-      title="本游戏已禁止发布下载资源"
-      description="部分游戏可能因为版权方通知，或者其余第三方原因导致不可用，已禁止在本游戏下发布任何下载资源。"
-    />
     <KunHeader name="Galgame 资源链接" scale="h2">
       <template #headerEndContent>
         <div class="ml-auto flex items-center gap-1">

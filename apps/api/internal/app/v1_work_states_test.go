@@ -176,6 +176,28 @@ func TestV1WorkRefJSONKeysAppearOnWork(t *testing.T) {
 	}
 }
 
+func TestV1WorkResourcePublishBanReasonOnlyWhileBanned(t *testing.T) {
+	f := newWorkFix(t)
+	if err := f.db.Exec(`UPDATE galgame SET resource_publish_banned = true, resource_publish_ban_reason = '版权方通知' WHERE id = ?`, g4WorkLive).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Exec(`UPDATE galgame SET resource_publish_banned = false, resource_publish_ban_reason = 'stale' WHERE id = ?`, g4WorkNoOwner).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		work int
+		want any
+	}{{g4WorkLive, "版权方通知"}, {g4WorkNoOwner, nil}} {
+		resp, body := f.wk(t, http.MethodGet, g4WorkPath(c.work), "/works/{work_id}", "", nil)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("get %d: %d %+v", c.work, resp.StatusCode, body)
+		}
+		if got, ok := body["resource_publish_ban_reason"]; !ok || got != c.want {
+			t.Errorf("work %d: resource_publish_ban_reason = %v (present %v), want %v", c.work, got, ok, c.want)
+		}
+	}
+}
+
 func TestV1AppPlaneThrottleLogsWarnNotError(t *testing.T) {
 	f := newWorkFix(t)
 	f.cat.throttle.Store(true)

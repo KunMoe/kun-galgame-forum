@@ -37,18 +37,19 @@ func (s *WorkV1Store) IncrementView(workID int) error {
 }
 
 type workLocal struct {
-	ID                    int  `gorm:"column:id"`
-	View                  int  `gorm:"column:view"`
-	LikeCount             int  `gorm:"column:like_count"`
-	Published             bool `gorm:"column:published"`
-	ResourcePublishBanned bool `gorm:"column:resource_publish_banned"`
-	CreatorUserID         *int `gorm:"column:creator_user_id"`
+	ID                       int     `gorm:"column:id"`
+	View                     int     `gorm:"column:view"`
+	LikeCount                int     `gorm:"column:like_count"`
+	Published                bool    `gorm:"column:published"`
+	ResourcePublishBanned    bool    `gorm:"column:resource_publish_banned"`
+	ResourcePublishBanReason *string `gorm:"column:resource_publish_ban_reason"`
+	CreatorUserID            *int    `gorm:"column:creator_user_id"`
 }
 
 func (s *WorkV1Store) FindLocal(workID int) (workLocal, bool, error) {
 	var row workLocal
 	err := s.db.Table("galgame").
-		Select("id, view, like_count, published, resource_publish_banned, creator_user_id").
+		Select("id, view, like_count, published, resource_publish_banned, resource_publish_ban_reason, creator_user_id").
 		Where("id = ?", workID).Take(&row).Error
 	if err == gorm.ErrRecordNotFound {
 		return workLocal{}, false, nil

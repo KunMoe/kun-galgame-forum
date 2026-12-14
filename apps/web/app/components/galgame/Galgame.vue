@@ -7,6 +7,7 @@ import {
   RATING_PREVIEW_LIMIT,
   useGalgamePage
 } from '~/composables/galgame/useGalgamePage'
+import { RESOURCE_PUBLISH_BAN } from '~/composables/galgame/resourcePublishBan'
 import { ratingSummaryToPageCard } from '~/utils/galgame/ratingCard'
 import { toKunUser } from '~/utils/userRef'
 
@@ -16,8 +17,13 @@ const props = defineProps<{
 
 provide<Work>('galgame', props.galgame)
 
-const resourcePublishBanned = ref(props.galgame.is_resource_publish_banned)
-provide<Ref<boolean>>('galgameResourcePublishBanned', resourcePublishBanned)
+provide(
+  RESOURCE_PUBLISH_BAN,
+  ref({
+    banned: props.galgame.is_resource_publish_banned,
+    reason: props.galgame.resource_publish_ban_reason
+  })
+)
 
 const route = useRoute()
 const patchQuery = useQueryWriter()

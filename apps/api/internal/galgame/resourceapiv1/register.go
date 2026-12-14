@@ -232,7 +232,7 @@ func registerEngage(api huma.API, svc *Service) {
 		Method:      http.MethodPut,
 		Path:        "/works/{work_id}/resource-publish-ban",
 		Summary:     "Ban publishing download resources on a work",
-		Description: "Sets the resource-publish ban. Needs galgame.ban_resource_publish. " + bearerNote + activeCheck +
+		Description: "Sets the resource-publish ban and replaces its reason; putting it again on a banned work only rewrites the reason. Needs galgame.ban_resource_publish. " + bearerNote + activeCheck +
 			"An unknown catalog work is NOT_FOUND and writes no local row.",
 		Tags: []string{tagWorks},
 		Responses: problemResponses(map[int]string{
@@ -246,7 +246,7 @@ func registerEngage(api huma.API, svc *Service) {
 		Method:      http.MethodDelete,
 		Path:        "/works/{work_id}/resource-publish-ban",
 		Summary:     "Lift the resource-publish ban on a work",
-		Description: "Clears the resource-publish ban. Needs galgame.ban_resource_publish. " + bearerNote + activeCheck +
+		Description: "Clears the resource-publish ban and its reason. Needs galgame.ban_resource_publish. " + bearerNote + activeCheck +
 			"A missing local row is 200 with is_resource_publish_banned false.",
 		Tags: []string{tagWorks},
 		Responses: problemResponses(map[int]string{

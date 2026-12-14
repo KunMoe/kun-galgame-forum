@@ -598,6 +598,7 @@ func (u *unfolder) restoreOldRow(oldRow []byte) error {
 			comment_count = g.comment_count + COALESCE(o.comment_count, 0),
 			published = g.published OR COALESCE(o.published, false),
 			resource_publish_banned = g.resource_publish_banned OR COALESCE(o.resource_publish_banned, false),
+			resource_publish_ban_reason = COALESCE(g.resource_publish_ban_reason, o.resource_publish_ban_reason),
 			creator_user_id = COALESCE(g.creator_user_id, o.creator_user_id),
 			created = LEAST(g.created, o.created),
 			resource_update_time = GREATEST(g.resource_update_time, o.resource_update_time),
@@ -611,7 +612,7 @@ func (u *unfolder) restoreOldRow(oldRow []byte) error {
 
 // The columns of the survivor's row a fold writes, compared to tell whether
 // anyone has touched the row since.
-const survivorColumns = `published, resource_publish_banned, creator_user_id, view, comment_count, favorite_count, created, resource_update_time`
+const survivorColumns = `published, resource_publish_banned, resource_publish_ban_reason, creator_user_id, view, comment_count, favorite_count, created, resource_update_time`
 
 // restoreSurvivor takes back what the fold added to the survivor's own row:
 // the old work's views, and every flag the fold changed that nothing has
@@ -650,6 +651,9 @@ func (u *unfolder) restoreSurvivor(oldRow, before, after []byte) error {
 				ELSE g.published END,
 			resource_publish_banned = CASE WHEN g.resource_publish_banned IS NOT DISTINCT FROM a.resource_publish_banned
 				THEN COALESCE(b.resource_publish_banned, g.resource_publish_banned) ELSE g.resource_publish_banned END,
+			resource_publish_ban_reason = CASE WHEN g.resource_publish_banned IS NOT DISTINCT FROM a.resource_publish_banned
+				AND g.resource_publish_ban_reason IS NOT DISTINCT FROM a.resource_publish_ban_reason
+				THEN b.resource_publish_ban_reason ELSE g.resource_publish_ban_reason END,
 			creator_user_id = CASE WHEN g.creator_user_id IS NOT DISTINCT FROM a.creator_user_id
 				THEN b.creator_user_id ELSE g.creator_user_id END,
 			created = CASE WHEN g.created IS NOT DISTINCT FROM a.created
