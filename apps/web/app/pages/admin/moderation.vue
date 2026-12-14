@@ -194,6 +194,9 @@ const actionOptions = TRUST_ACTIONS.map((a) => ({
   value: a.value,
   label: a.label
 }))
+const actionHint = computed(
+  () => TRUST_ACTIONS.find((a) => a.value === action.value)?.hint ?? ''
+)
 
 const listStart = useTemplateRef('listStart')
 const revealList = useRevealListStart(
@@ -432,6 +435,7 @@ const revealList = useRevealListStart(
                 v-model="action"
                 :options="actionOptions"
                 label="处置动作"
+                :description="actionHint"
               />
               <KunSelect
                 v-model="reasonCode"
@@ -442,7 +446,7 @@ const revealList = useRevealListStart(
               <KunTextarea
                 name="statement"
                 v-model="statement"
-                placeholder="面向用户的处置说明（可选）"
+                placeholder="处置说明（可选）：只存档在审核单里，不会发送给作者"
                 :rows="3"
               />
             </template>
