@@ -212,7 +212,7 @@ useIntersectionObserver(
       <div v-show="collapsed" class="fixed inset-x-0 top-20 z-20 lg:hidden">
         <div class="flex justify-center">
           <div
-            class="desktop-nav:mr-3 desktop-nav:ml-[104px] desktop-nav:px-0 w-full max-w-7xl min-w-0 px-2"
+            class="desktop-nav:mr-3 desktop-nav:ml-[104px] desktop-wide:ml-[280px] desktop-nav:px-0 w-full max-w-7xl min-w-0 px-2"
           >
             <div
               class="bg-content1 border-kun shadow-kun-sm flex items-center gap-3 rounded-xl border px-4 py-2 backdrop-blur-md"

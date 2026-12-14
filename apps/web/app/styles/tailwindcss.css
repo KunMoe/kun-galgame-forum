@@ -50,6 +50,20 @@
 }
 
 /*
+ * `desktop-wide`: a desktop window wide enough to give the expanded sidebar
+ * (the drawer's full link list, w-3xs) its room next to the max-w-7xl content,
+ * which loses at most ~36px at the 1536px threshold. It replaces the icon rail:
+ *   rail:     `hidden desktop-nav:block desktop-wide:hidden`
+ *   expanded: `hidden desktop-wide:block`
+ * Declared after desktop-nav so its utilities win where both match.
+ */
+@custom-variant desktop-wide {
+  @media (min-width: 1536px) and (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
+/*
  * Global corner-radius knob. A single multiplier — --kun-radius-scale, set by
  * the 圆角 setting (setKUNGalgameRounded) — rounds the WHOLE UI:
  *
@@ -184,7 +198,7 @@ body {
  *                        not data-kun-overlay (kun-ui 2.x; alert was see-through)
  *   .z-kun-popover     → Dropdown · ContextMenu · Popover · Tooltip ·
  *                        Select / Autocomplete lists · DatePicker calendar
- *   .kun-sidebar-drawer → the mobile hamburger drawer (force-expanded Sidebar.vue)
+ *   .kun-sidebar-drawer → the mobile hamburger drawer (Sidebar.vue variant="drawer")
  *   .kun-reply-panel   → the desktop topic reply pop-up panel (topic/reply/Panel.vue)
  * The loli (KunLoliProvider / useKunLoliInfo) carries NONE of these classes, so it
  * keeps the frosted --kun-surface-opacity look on purpose. KunPopover panels we

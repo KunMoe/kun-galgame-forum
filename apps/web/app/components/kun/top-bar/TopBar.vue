@@ -8,7 +8,8 @@ withDefaults(
   { className: '' }
 )
 
-const offsetClass = 'desktop-nav:left-[104px] desktop-nav:w-[calc(100%-116px)]'
+const offsetClass =
+  'desktop-nav:left-[104px] desktop-nav:w-[calc(100%-116px)] desktop-wide:left-[280px] desktop-wide:w-[calc(100%-292px)]'
 
 const { y } = useWindowScroll()
 const scrolled = computed(() => y.value > 8)

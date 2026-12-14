@@ -84,7 +84,7 @@ watch(
         @touchmove.passive="handleTouchMove"
         @touchend="handleTouchEnd"
       >
-        <KunLayoutSidebar class-name="static" :force-expanded="true" />
+        <KunLayoutSidebar class-name="static" variant="drawer" />
       </div>
     </div>
   </Transition>

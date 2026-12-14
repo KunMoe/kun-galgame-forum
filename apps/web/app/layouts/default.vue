@@ -40,8 +40,11 @@ watch(
       />
     </div>
 
-    <div class="desktop-nav:block hidden">
+    <div class="desktop-nav:block desktop-wide:hidden hidden">
       <KunLayoutSidebar />
+    </div>
+    <div class="desktop-wide:block hidden">
+      <KunLayoutSidebar variant="expanded" />
     </div>
 
     <KunTopBar />
@@ -54,8 +57,9 @@ watch(
             // Clears the desktop icon rail (w-20 = 80px) PLUS a ~24px gap so page
             // content (e.g. the home tab rail) isn't flush against it. Only when the
             // rail is actually shown (desktop-nav) — touch tablets get no rail, so
-            // no offset; the hamburger drawer overlays instead.
-            'desktop-nav:ml-[104px]'
+            // no offset; the hamburger drawer overlays instead. On desktop-wide the
+            // expanded sidebar (w-3xs = 256px) takes the rail's place.
+            'desktop-nav:ml-[104px] desktop-wide:ml-[280px]'
           )
         "
       >

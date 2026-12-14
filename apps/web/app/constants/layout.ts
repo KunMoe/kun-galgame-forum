@@ -247,7 +247,7 @@ export const kunLayoutItem: KunLayoutItem[] = [
     name: 'doc',
     icon: 'lucide:info',
     router: '/doc',
-    label: 'Galgame 帮助文档'
+    label: '帮助文档'
   },
   {
     name: 'friends',
@@ -274,7 +274,7 @@ export const kunSubSites: KunSubSite[] = [
     description: '鲲 Galgame 补丁站，提供 Galgame 补丁、整合与相关资源下载。',
     link: 'https://www.moyu.moe/',
     icon: 'lucide:puzzle',
-    hint: '震憾上线'
+    hint: '震撼上线'
   },
   {
     short: '账号中心',
@@ -462,7 +462,7 @@ export const kunSidebarRail: KunRailGroup[] = [
     name: 'others',
     label: '其他内容',
     icon: 'lucide:layout-grid',
-    router: '/doc',
+    router: '/activity',
     sections: [
       {
         label: '排行榜',
@@ -508,7 +508,6 @@ export const kunSidebarRail: KunRailGroup[] = [
       },
       {
         items: [
-          { label: 'Galgame 帮助文档', router: '/doc', icon: 'lucide:info' },
           {
             label: '友情链接',
             router: '/friend-links',
@@ -518,5 +517,12 @@ export const kunSidebarRail: KunRailGroup[] = [
         ]
       }
     ]
+  },
+  {
+    name: 'doc',
+    label: '帮助文档',
+    icon: 'lucide:info',
+    router: '/doc',
+    sections: []
   }
 ]
