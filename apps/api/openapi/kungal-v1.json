@@ -13044,6 +13044,19 @@
         "type": "string",
         "x-vocabulary-closed": true
       },
+      "OriginalLanguage": {
+        "enum": [
+          "ja",
+          "zh-hans",
+          "zh-hant",
+          "en",
+          "ko",
+          "ru"
+        ],
+        "maxLength": 7,
+        "type": "string",
+        "x-vocabulary-closed": true
+      },
       "OverviewDay": {
         "properties": {
           "bucket_date": {
@@ -45509,6 +45522,124 @@
               "default": false,
               "description": "When true, works whose original language is neither Japanese nor Chinese are included. Default false.",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Only works carrying at least one of these catalog tags. Comma-separated, at most 10. Omitted means no filter.",
+            "explode": false,
+            "in": "query",
+            "name": "any_tag_ids",
+            "schema": {
+              "description": "Only works carrying at least one of these catalog tags. Comma-separated, at most 10. Omitted means no filter.",
+              "items": {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Leaves out the works carrying any of these catalog tags. Comma-separated, at most 10. exclude_tag_ids carries the reader's standing tag blocks; this one narrows this list only. Omitted means no filter.",
+            "explode": false,
+            "in": "query",
+            "name": "none_tag_ids",
+            "schema": {
+              "description": "Leaves out the works carrying any of these catalog tags. Comma-separated, at most 10. exclude_tag_ids carries the reader's standing tag blocks; this one narrows this list only. Omitted means no filter.",
+              "items": {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            }
+          },
+          {
+            "description": "When true, each tag in tag_ids, any_tag_ids and none_tag_ids also stands for every tag below it in the tag hierarchy. Default false.",
+            "explode": false,
+            "in": "query",
+            "name": "include_tag_descendants",
+            "schema": {
+              "default": false,
+              "description": "When true, each tag in tag_ids, any_tag_ids and none_tag_ids also stands for every tag below it in the tag hierarchy. Default false.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only works by at least one of these catalog companies. Comma-separated, at most 10. With company_id, a work must match both. Omitted means no filter.",
+            "explode": false,
+            "in": "query",
+            "name": "company_ids",
+            "schema": {
+              "description": "Only works by at least one of these catalog companies. Comma-separated, at most 10. With company_id, a work must match both. Omitted means no filter.",
+              "items": {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[0-9]+$",
+                "type": "string"
+              },
+              "maxItems": 10,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only works released on any of these platforms, in the resource platform vocabulary. Comma-separated. Omitted means no filter.",
+            "explode": false,
+            "in": "query",
+            "name": "platforms",
+            "schema": {
+              "description": "Only works released on any of these platforms, in the resource platform vocabulary. Comma-separated. Omitted means no filter.",
+              "items": {
+                "$ref": "#/components/schemas/ResourcePlatform",
+                "description": "A resource platform key."
+              },
+              "maxItems": 48,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only works first released in any of these languages. Comma-separated. It narrows include_all_original_languages and never widens it: without that flag only ja, zh-hans and zh-hant can match. Omitted means no filter.",
+            "explode": false,
+            "in": "query",
+            "name": "original_languages",
+            "schema": {
+              "description": "Only works first released in any of these languages. Comma-separated. It narrows include_all_original_languages and never widens it: without that flag only ja, zh-hans and zh-hant can match. Omitted means no filter.",
+              "items": {
+                "$ref": "#/components/schemas/OriginalLanguage",
+                "description": "The language a work was first released in, as a lowercase BCP 47 tag."
+              },
+              "maxItems": 6,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only works whose playtime is at least this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no floor.",
+            "explode": false,
+            "in": "query",
+            "name": "min_playtime_minutes",
+            "schema": {
+              "description": "Only works whose playtime is at least this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no floor.",
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only works whose playtime is at most this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no ceiling.",
+            "explode": false,
+            "in": "query",
+            "name": "max_playtime_minutes",
+            "schema": {
+              "description": "Only works whose playtime is at most this many minutes. A work with no recorded playtime never matches a bound. 0 or omitted means no ceiling.",
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 0,
+              "type": "integer"
             }
           },
           {

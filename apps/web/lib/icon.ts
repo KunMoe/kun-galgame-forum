@@ -247,6 +247,7 @@ export const ICON_NAMES: string[] = [
   'lucide:square-pen',
   'lucide:star',
   'lucide:tag',
+  'lucide:tags',
   'lucide:target',
   'lucide:terminal',
   'lucide:thumbs-down',

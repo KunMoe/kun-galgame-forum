@@ -92,6 +92,15 @@ export const KUN_GALGAME_INTRO_LANGUAGE_MAP: Record<string, string> = {
   en: '英语'
 }
 
+export const KUN_GALGAME_ORIGINAL_LANGUAGE_OPTIONS = [
+  { value: 'ja', label: '日语' },
+  { value: 'zh-hans', label: '简体中文' },
+  { value: 'zh-hant', label: '繁体中文' },
+  { value: 'en', label: '英语' },
+  { value: 'ko', label: '韩语' },
+  { value: 'ru', label: '俄语' }
+] as const
+
 export const getGalgameIntroLanguageName = (lang: string): string =>
   KUN_GALGAME_INTRO_LANGUAGE_MAP[lang] ?? lang
 

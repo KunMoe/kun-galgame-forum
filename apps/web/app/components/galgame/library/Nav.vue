@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import type { WorkFacets } from '#shared/utils/api/schemas'
-import { KUN_GALGAME_LIBRARY_SORT_FIELD_MAP } from '~/constants/galgame'
+import { PLATFORM_OPTIONS } from '#shared/utils/galgameResourceVocab'
+import {
+  KUN_GALGAME_LIBRARY_SORT_FIELD_MAP,
+  KUN_GALGAME_ORIGINAL_LANGUAGE_OPTIONS
+} from '~/constants/galgame'
+import { RATED_RANKING_PLAYTIME_OPTIONS } from '~/constants/ratedRanking'
 import { TAG_FILTER_MAX } from '~/components/search/items'
 
 const props = withDefaults(
@@ -12,7 +17,9 @@ const props = withDefaults(
   { total: null, pending: false, facets: undefined }
 )
 
-const { state, set } = useLibraryFilters()
+const COMPANY_FILTER_MAX = 10
+
+const { state, set, toggleTag } = useLibraryFilters()
 
 const { open: openSettingPanel } = useSettingPanel()
 
@@ -27,6 +34,9 @@ const sortOptions = Object.entries(KUN_GALGAME_LIBRARY_SORT_FIELD_MAP).map(
 // updated cursors are descending and have no ascending counterpart.
 const isOrderable = computed(() => state.value.sortField === 'release_date')
 
+const labelOf = (options: readonly FilterOption[], value: string) =>
+  options.find((option) => option.value === value)?.label ?? value
+
 const yearRangeLabel = computed(() => {
   const { releasedFrom: from, releasedTo: to } = state.value
   if (from && to) {
@@ -39,19 +49,25 @@ const setYears = (range: { from: string; to: string }) => {
   set({ releasedFrom: range.from, releasedTo: range.to })
 }
 
-const toggleTag = (item: SearchEntityItem) => {
+const pickTag = (item: SearchEntityItem) => {
   entityNames.remember(item)
-  const tags = state.value.tags
-  set({
-    tags: tags.includes(item.id)
-      ? tags.filter((id) => id !== item.id)
-      : [...tags, item.id].slice(0, TAG_FILTER_MAX)
-  })
+  toggleTag('tags', item.id)
 }
 
 const toggleCompany = (item: SearchEntityItem) => {
   entityNames.remember(item)
-  set({ company: state.value.company === item.id ? 0 : item.id })
+  const ids = state.value.company
+  set({
+    company: ids.includes(item.id)
+      ? ids.filter((id) => id !== item.id)
+      : [...ids, item.id].slice(0, COMPANY_FILTER_MAX)
+  })
+}
+
+const tagChipPrefix: Record<LibraryTagColumn, string> = {
+  tags: '标签',
+  anyTags: '任一标签',
+  noneTags: '排除标签'
 }
 
 const chips = computed<FilterChip[]>(() => {
@@ -60,46 +76,119 @@ const chips = computed<FilterChip[]>(() => {
   if (f.q) {
     list.push({ key: 'q', prefix: '搜索', label: f.q })
   }
-  for (const id of f.tags) {
-    list.push({
-      key: `tag:${id}`,
-      prefix: '标签',
-      label: entityNames.labelOf('tag', id)
-    })
+  for (const column of LIBRARY_TAG_COLUMNS) {
+    for (const id of f[column]) {
+      list.push({
+        key: `${column}:${id}`,
+        prefix: tagChipPrefix[column],
+        label: entityNames.labelOf('tag', id)
+      })
+    }
   }
-  if (f.company) {
+  if (f.tagTree) {
+    list.push({ key: 'tagTree', label: '含子标签' })
+  }
+  for (const id of f.company) {
     list.push({
-      key: 'company',
+      key: `company:${id}`,
       prefix: '会社',
-      label: entityNames.labelOf('company', f.company)
+      label: entityNames.labelOf('company', id)
     })
   }
   if (f.releasedFrom || f.releasedTo) {
     list.push({ key: 'years', label: yearRangeLabel.value })
   }
+  for (const value of f.platforms) {
+    list.push({
+      key: `platform:${value}`,
+      prefix: '平台',
+      label: labelOf(PLATFORM_OPTIONS, value)
+    })
+  }
+  for (const value of f.langs) {
+    list.push({
+      key: `lang:${value}`,
+      prefix: '原语言',
+      label: labelOf(KUN_GALGAME_ORIGINAL_LANGUAGE_OPTIONS, value)
+    })
+  }
+  if (f.playtime) {
+    list.push({
+      key: 'playtime',
+      label: labelOf(RATED_RANKING_PLAYTIME_OPTIONS, f.playtime)
+    })
+  }
   return list
 })
 
 const removeChip = (key: string) => {
-  const [dimension, value] = key.split(':')
-  if (dimension === 'q') {
-    set({ q: '' })
-  } else if (dimension === 'tag') {
-    set({ tags: state.value.tags.filter((id) => id !== Number(value)) })
-  } else if (dimension === 'company') {
-    set({ company: 0 })
-  } else if (dimension === 'years') {
-    setYears({ from: '', to: '' })
+  const [dimension = '', value = ''] = key.split(':')
+  const f = state.value
+  switch (dimension) {
+    case 'q':
+      set({ q: '' })
+      break
+    case 'tags':
+    case 'anyTags':
+    case 'noneTags':
+      set({ [dimension]: f[dimension].filter((id) => id !== Number(value)) })
+      break
+    case 'tagTree':
+      set({ tagTree: '' })
+      break
+    case 'company':
+      set({ company: f.company.filter((id) => id !== Number(value)) })
+      break
+    case 'years':
+      setYears({ from: '', to: '' })
+      break
+    case 'platform':
+      set({ platforms: f.platforms.filter((p) => p !== value) })
+      break
+    case 'lang':
+      set({ langs: f.langs.filter((l) => l !== value) })
+      break
+    case 'playtime':
+      set({ playtime: '' })
+      break
   }
 }
 
 const clearFilters = () => {
-  set({ q: '', tags: [], company: 0, releasedFrom: '', releasedTo: '' })
+  set({
+    q: '',
+    tags: [],
+    anyTags: [],
+    noneTags: [],
+    tagTree: '',
+    company: [],
+    releasedFrom: '',
+    releasedTo: '',
+    platforms: [],
+    langs: [],
+    playtime: ''
+  })
 }
 
+const moreCount = computed(() => {
+  const f = state.value
+  return [
+    f.anyTags.length,
+    f.noneTags.length,
+    f.tagTree,
+    f.platforms.length,
+    f.langs.length,
+    f.playtime
+  ].filter(Boolean).length
+})
+const isMoreOpen = ref(moreCount.value > 0)
+
 watch(
-  [() => state.value.company, () => state.value.tags],
-  ([company, tags]) => entityNames.resolve({ company: [company], tag: tags }),
+  [
+    () => state.value.company,
+    () => [...state.value.tags, ...state.value.anyTags, ...state.value.noneTags]
+  ],
+  ([company, tag]) => entityNames.resolve({ company, tag }),
   { immediate: true }
 )
 </script>
@@ -143,28 +232,34 @@ watch(
 
     <span class="bg-default-200 h-6 w-px" aria-hidden="true" />
 
-    <FilterEntityMenu
-      family="tag"
-      icon="lucide:tag"
-      label="标签"
-      placeholder="搜索标签, 例如 校园"
-      :selected-ids="state.tags"
-      :selected-items="entityNames.itemsOf('tag', state.tags)"
-      :suggestions="suggestions.tags.value"
-      multiple
-      :max="TAG_FILTER_MAX"
-      @toggle="toggleTag"
-    />
-    <FilterEntityMenu
-      family="company"
-      icon="lucide:building-2"
-      label="会社"
-      placeholder="搜索会社名, 例如 Key"
-      :selected-ids="state.company ? [state.company] : []"
-      :selected-items="entityNames.itemsOf('company', [state.company])"
-      :suggestions="suggestions.companies.value"
-      @toggle="toggleCompany"
-    />
+    <KunTooltip text="同时带有所选的全部标签" position="bottom">
+      <FilterEntityMenu
+        family="tag"
+        icon="lucide:tag"
+        label="标签"
+        placeholder="搜索标签, 例如 校园"
+        :selected-ids="state.tags"
+        :selected-items="entityNames.itemsOf('tag', state.tags)"
+        :suggestions="suggestions.tags.value"
+        multiple
+        :max="TAG_FILTER_MAX"
+        @toggle="pickTag"
+      />
+    </KunTooltip>
+    <KunTooltip text="出自所选的任意一家会社" position="bottom">
+      <FilterEntityMenu
+        family="company"
+        icon="lucide:building-2"
+        label="会社"
+        placeholder="搜索会社名, 例如 Key"
+        :selected-ids="state.company"
+        :selected-items="entityNames.itemsOf('company', state.company)"
+        :suggestions="suggestions.companies.value"
+        multiple
+        :max="COMPANY_FILTER_MAX"
+        @toggle="toggleCompany"
+      />
+    </KunTooltip>
 
     <span class="bg-default-200 h-6 w-px" aria-hidden="true" />
 
@@ -173,6 +268,20 @@ watch(
       :to="state.releasedTo"
       @update="setYears"
     />
+
+    <FilterTrigger
+      icon="lucide:sliders-horizontal"
+      label="更多筛选"
+      :value="moreCount ? `更多筛选 · ${moreCount}` : ''"
+      :active="moreCount > 0"
+      :open="isMoreOpen"
+      :aria-expanded="isMoreOpen"
+      @click="isMoreOpen = !isMoreOpen"
+    />
+
+    <template v-if="isMoreOpen" #more>
+      <GalgameLibraryNavMore :tag-suggestions="suggestions.tags.value" />
+    </template>
 
     <template #end>
       <FilterSearch

@@ -15,6 +15,7 @@ import (
 
 type worksSearch interface {
 	CatalogWorksSearch(ctx context.Context, q url.Values) (*client.CatalogWorksPage, *legacyErrors.AppError)
+	CatalogWorksFilterSearch(ctx context.Context, q url.Values, filter client.WorksFilter) (*client.CatalogWorksPage, *legacyErrors.AppError)
 }
 
 func (s *Service) worksSearch() worksSearch {
@@ -58,6 +59,9 @@ func (s *Service) listLibraryWorks(ctx context.Context, in *listLibraryWorksInpu
 	if prob != nil {
 		return nil, prob
 	}
+	if prob := in.checkPlaytime(); prob != nil {
+		return nil, prob
+	}
 	params := url.Values{
 		"page":    {strconv.Itoa(pg.Page)},
 		"limit":   {strconv.Itoa(pg.Limit)},
@@ -76,9 +80,20 @@ func (s *Service) listLibraryWorks(ctx context.Context, in *listLibraryWorksInpu
 	client.ApplyWorksGate(params, !in.IncludeNSFW)
 	client.ApplyOriginalLanguageGate(params, !in.IncludeAllOriginalLanguages)
 	in.EntityFilterInput.Apply(params)
+	if in.IncludeTagDescendants {
+		params.Del("tag_id")
+	}
 	in.Exclusion().Apply(params)
 	params.Set("facets", client.EntityFacets)
-	res, appErr := search.CatalogWorksSearch(ctx, params)
+	var (
+		res    *client.CatalogWorksPage
+		appErr *legacyErrors.AppError
+	)
+	if tree, ok := in.filterTree(); ok {
+		res, appErr = search.CatalogWorksFilterSearch(ctx, params, tree)
+	} else {
+		res, appErr = search.CatalogWorksSearch(ctx, params)
+	}
 	if appErr != nil {
 		return nil, catalogUnavailable(appErr)
 	}
