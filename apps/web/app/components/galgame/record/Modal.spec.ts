@@ -313,24 +313,24 @@ describe('the rating is the form', () => {
 })
 
 describe("the playtime field holds this site's minutes only", () => {
-  const hoursInput = () =>
-    wrapper!.findComponent({ name: 'KunNumberInput' }).props() as {
-      modelValue: number
-    }
+  const playtimeInputs = () =>
+    wrapper!
+      .findAllComponents({ name: 'KunNumberInput' })
+      .map((input) => (input.props() as { modelValue: number }).modelValue)
 
   it("prefills this site's row, not the most any app reported", async () => {
     await mountWith(record('doing', { minutes: 300 }), [
       source('timer', 300),
       source('forum', 60, true)
     ])
-    expect(hoursInput().modelValue).toBe(1)
+    expect(playtimeInputs()).toEqual([1, 0])
     await save()
     expect(sent()).toEqual({ play_state: 'doing', minutes: 60 })
   })
 
   it("does not re-report another app's minutes as this site's", async () => {
     await mountWith(record('doing', { minutes: 300 }), [source('timer', 300)])
-    expect(hoursInput().modelValue).toBe(0)
+    expect(playtimeInputs()).toEqual([0, 0])
     await save()
     expect(alert).not.toHaveBeenCalled()
     expect(sent()).toEqual({ play_state: 'doing' })
@@ -338,9 +338,28 @@ describe("the playtime field holds this site's minutes only", () => {
 
   it('edits the merged minutes when the per-app list cannot be read', async () => {
     await mountWith(record('doing', { minutes: 300 }), 'unavailable')
-    expect(hoursInput().modelValue).toBe(5)
+    expect(playtimeInputs()).toEqual([5, 0])
     await save()
     expect(sent()).toEqual({ play_state: 'doing', minutes: 300 })
+  })
+
+  it('splits stored minutes into hours and minutes without rounding', async () => {
+    await mountWith(record('doing', { minutes: 118 }))
+    expect(playtimeInputs()).toEqual([1, 58])
+    await save()
+    expect(sent()).toEqual({ play_state: 'doing', minutes: 118 })
+  })
+
+  it('saves hours and minutes typed separately as whole minutes', async () => {
+    await mountWith(record('doing'))
+    const [hoursInput, minutesInput] = wrapper!.findAllComponents({
+      name: 'KunNumberInput'
+    })
+    hoursInput!.vm.$emit('update:modelValue', 1)
+    minutesInput!.vm.$emit('update:modelValue', 58)
+    await flushPromises()
+    await save()
+    expect(sent()).toEqual({ play_state: 'doing', minutes: 118 })
   })
 
   it("deletes the state and every app's minutes on save", async () => {

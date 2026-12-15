@@ -78,7 +78,8 @@ const completion = ref<KunGalgamePlayCompletion>('')
 const status = computed<KunGalgamePlayStateRead | ''>(() =>
   baseState.value === 'done' ? completion.value || 'done' : baseState.value
 )
-const hours = ref(0)
+const hours = ref<number | null>(0)
+const mins = ref<number | null>(0)
 
 const overall = ref(0)
 const recommend = ref<Recommend>('neutral')
@@ -124,7 +125,9 @@ const deletingRating = computed(
   () => hadRating.value && !rated.value && !isWish.value
 )
 
-const minutes = computed(() => Math.round((Number(hours.value) || 0) * 60))
+const minutes = computed(() =>
+  Math.round((hours.value ?? 0) * 60 + (mins.value ?? 0))
+)
 const tooShort = computed(
   () => minutes.value > 0 && minutes.value < KUN_GALGAME_PLAYTIME_MINUTES_FLOOR
 )
@@ -200,6 +203,7 @@ const clearPlayRecord = () => {
   baseState.value = ''
   completion.value = ''
   hours.value = 0
+  mins.value = 0
   dropOtherPlaytime.value = true
 }
 
@@ -211,8 +215,8 @@ const fill = (record: WorkRecord) => {
     kunPlayStateIsDone(record.play_state) && record.play_state !== 'done'
       ? (record.play_state as KunGalgamePlayCompletion)
       : ''
-  hours.value =
-    selfMinutes.value > 0 ? Math.round((selfMinutes.value / 60) * 10) / 10 : 0
+  hours.value = Math.floor(selfMinutes.value / 60)
+  mins.value = selfMinutes.value % 60
   fillRating(record.rating_summary)
   openedWith.value = ratingSnapshot()
 }
@@ -455,15 +459,31 @@ const deleteOtherPlaytime = async (): Promise<WorkViewerPlaytime | null> => {
           </div>
 
           <template v-if="!isWish">
-            <KunNumberInput
-              v-model="hours"
-              label="游玩时长 (小时, 可选)"
-              :min="0"
-              :max="KUN_GALGAME_PLAYTIME_HOURS_MAX"
-              :step="0.5"
-              :precision="1"
-              placeholder="例如 12.5"
-            />
+            <div class="space-y-1.5">
+              <span class="text-default-600 text-sm">游玩时长 (可选)</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="w-36">
+                  <KunNumberInput
+                    v-model="hours"
+                    aria-label="游玩时长的小时数"
+                    :min="0"
+                    :max="KUN_GALGAME_PLAYTIME_HOURS_MAX"
+                    :precision="0"
+                  />
+                </div>
+                <span class="text-sm">小时</span>
+                <div class="w-32">
+                  <KunNumberInput
+                    v-model="mins"
+                    aria-label="游玩时长的分钟数"
+                    :min="0"
+                    :max="59"
+                    :precision="0"
+                  />
+                </div>
+                <span class="text-sm">分钟</span>
+              </div>
+            </div>
             <p v-if="tooShort" class="text-warning text-sm">
               不足 10 分钟的记录不会计入统计
             </p>
