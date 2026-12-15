@@ -780,7 +780,7 @@ OAuth 是单一用户身份源（single source of truth）。kungal / moyu / gal
 详见 [api-reference.md](./api-reference.md)。两个端点共用 OAuth Client Basic Auth，响应都不含 email / moemoepoint 等隐私字段。
 
 - `/users/batch`：单次最多 100 个 ID
-- `/users/search`：q 长度 1..50，limit 默认 20、封顶 50
+- `/users/search`：q 长度 1..50（不足 3 个字符时只匹配前缀），limit 默认 20、封顶 50
 - 通过 migrate-users 后，kungal / moyu 中的 `*_user_id` 已与 OAuth `users.id` 对齐
 
 ### 10.2 客户端实现
