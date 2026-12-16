@@ -2,8 +2,9 @@
 import type { WorkRef } from '#shared/utils/api/schemas'
 import { catalogNameText } from '~/utils/catalogName'
 import { explicitImage, maskCover } from '~/utils/entityCardModel'
+import { isLineageLabel } from '~/utils/galgame/relationLabel'
 
-const props = defineProps<{ work: WorkRef }>()
+const props = defineProps<{ work: WorkRef; labels?: string[] }>()
 const emit = defineEmits<{ navigate: [] }>()
 
 const { showKUNGalgamePreferOriginalName } = storeToRefs(
@@ -65,6 +66,20 @@ const cover = computed(() =>
         class="text-default-400 flex size-full items-center justify-center"
       >
         <KunIcon name="lucide:gamepad-2" class="size-8" />
+      </div>
+      <div
+        v-if="labels?.length"
+        class="absolute right-1 bottom-1 left-1 flex flex-wrap gap-1"
+      >
+        <KunChip
+          v-for="label in labels"
+          :key="label"
+          size="xs"
+          variant="solid"
+          :color="isLineageLabel(label) ? 'primary' : 'secondary'"
+        >
+          {{ label }}
+        </KunChip>
       </div>
     </div>
     <span class="group-hover:text-primary line-clamp-2 text-xs leading-snug">

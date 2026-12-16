@@ -3,12 +3,14 @@ import type {
   EntityTarget,
   GalgameResource,
   Rating,
+  Work,
   WorkRef
 } from '#shared/utils/api/schemas'
 import { settle } from '#shared/utils/api/problem'
 import { catalogNameText } from '~/utils/catalogName'
 
 const RELATED = 6
+const MAKER_WORKS = 8
 
 interface Intro {
   locale: string
@@ -24,6 +26,7 @@ export interface EntityPreviewDetail {
   resources: GalgameResource[]
   resource: GalgameResource | null
   rating: Rating | null
+  work: Work | null
 }
 
 const pickIntro = (intros: Intro[] | undefined): string => {
@@ -40,7 +43,8 @@ const empty = (): EntityPreviewDetail => ({
   topics: [],
   resources: [],
   resource: null,
-  rating: null
+  rating: null,
+  work: null
 })
 
 export const useEntityPreviewDetail = (target: () => EntityTarget | null) => {
@@ -61,7 +65,7 @@ export const useEntityPreviewDetail = (target: () => EntityTarget | null) => {
         const [w, related] = await Promise.all([
           settle(
             api.GET('/works/{work_id}', {
-              params: { path: { work_id: t.id } },
+              params: { path: { work_id: t.id }, query: { include_nsfw } },
               ...opts
             })
           ),
@@ -70,20 +74,21 @@ export const useEntityPreviewDetail = (target: () => EntityTarget | null) => {
                 api.GET('/companies/{company_id}/works', {
                   params: {
                     path: { company_id: t.maker.id },
-                    query: { limit: RELATED + 1, include_nsfw }
+                    query: { limit: MAKER_WORKS + 1, include_nsfw }
                   },
                   ...opts
                 })
               )
             : null
         ])
+        out.work = w.ok ? w.data : null
         out.intro = w.ok ? pickIntro(w.data.intros) : ''
         if (t.maker && related?.ok) {
           out.relatedTitle = `${catalogNameText(t.maker, showKUNGalgamePreferOriginalName.value)}的其他作品`
           out.works = related.data.items
             .map((i) => i.work_summary)
             .filter((w) => w.id !== t.id)
-            .slice(0, RELATED)
+            .slice(0, MAKER_WORKS)
         }
         break
       }

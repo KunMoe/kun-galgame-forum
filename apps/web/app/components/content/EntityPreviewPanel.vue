@@ -32,7 +32,7 @@ const openDetail = async () => {
     v-model="isOpen"
     placement="right"
     responsive
-    size="lg"
+    :size="target?.object === 'work' ? 'xl' : 'lg'"
     :title="title"
   >
     <div v-if="target" class="flex h-full flex-col">

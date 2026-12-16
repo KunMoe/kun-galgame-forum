@@ -26,12 +26,10 @@ const card = computed(() =>
   )
 )
 
-const isIntroOpen = ref(false)
 const isSpoilerShown = ref(false)
 watch(
   () => props.target,
   () => {
-    isIntroOpen.value = false
     isSpoilerShown.value = false
   }
 )
@@ -107,26 +105,18 @@ const spoilerHtml = computed(() =>
     </div>
 
     <template v-else>
-      <section v-if="detail.intro" class="space-y-2">
-        <p
-          :class="
-            cn(
-              'text-default-700 text-sm leading-relaxed whitespace-pre-line',
-              !isIntroOpen && 'line-clamp-6'
-            )
-          "
-        >
-          {{ detail.intro }}
-        </p>
-        <KunButton
-          v-if="detail.intro.length > 160"
-          size="sm"
-          variant="light"
-          @click="isIntroOpen = !isIntroOpen"
-        >
-          {{ isIntroOpen ? '收起' : '展开全部' }}
-        </KunButton>
-      </section>
+      <ContentEntityWorkPreview
+        v-if="detail.work"
+        :work="detail.work"
+        @navigate="emit('navigate')"
+      >
+        <ContentEntityPreviewIntro v-if="detail.intro" :text="detail.intro" />
+      </ContentEntityWorkPreview>
+
+      <ContentEntityPreviewIntro
+        v-else-if="detail.intro"
+        :text="detail.intro"
+      />
 
       <section v-if="spoilerHtml" class="space-y-2">
         <KunContent v-if="isSpoilerShown" :content="spoilerHtml" compact />
@@ -171,7 +161,15 @@ const spoilerHtml = computed(() =>
       >
         <h4 class="text-sm font-semibold">{{ detail.relatedTitle }}</h4>
 
-        <div v-if="detail.works.length" class="grid grid-cols-3 gap-3">
+        <div
+          v-if="detail.works.length"
+          :class="
+            cn(
+              'grid grid-cols-3 gap-3',
+              target.object === 'work' && 'sm:grid-cols-4'
+            )
+          "
+        >
           <ContentEntityWorkTile
             v-for="work in detail.works"
             :key="work.id"
