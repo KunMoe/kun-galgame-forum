@@ -8,6 +8,7 @@ const props = defineProps<{
   targetUserId: number
   targetFloor: number
   targetReplyId?: number
+  prominent?: boolean
 }>()
 
 const handleClickReply = () => {
@@ -30,7 +31,22 @@ const handleClickReply = () => {
 </script>
 
 <template>
-  <KunReaction :toggle="false" icon="lucide:reply" @click="handleClickReply">
+  <KunButton
+    v-if="prominent"
+    color="primary"
+    variant="flat"
+    size="sm"
+    @click="handleClickReply"
+  >
+    <KunIcon name="lucide:reply" />
+    回复
+  </KunButton>
+  <KunReaction
+    v-else
+    :toggle="false"
+    icon="lucide:reply"
+    @click="handleClickReply"
+  >
     回复
   </KunReaction>
 </template>

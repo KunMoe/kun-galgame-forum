@@ -26,6 +26,7 @@ const { id } = usePersistUserStore()
         :target-user-name="toKunUser(topic.author).name"
         :target-user-id="Number(topic.author.id)"
         :target-floor="0"
+        prominent
       />
 
       <TopicFooterRewrite :topic="topic" />

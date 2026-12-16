@@ -301,6 +301,10 @@ watch(
             {{ `(｡>︿<｡) 已经一滴回复都不剩了哦~` }}
           </p>
         </div>
+
+        <TopicReplyPrompt
+          :has-replies="topic.reply_count > 0 || replies.length > 0"
+        />
       </section>
 
       <TopicDetailActionBar :topic="topic" />
