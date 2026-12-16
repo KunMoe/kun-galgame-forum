@@ -2,12 +2,12 @@
 const props = withDefaults(
   defineProps<{
     className?: string
-    variant?: 'rail' | 'expanded' | 'drawer'
+    forceExpanded?: boolean
   }>(),
-  { className: '', variant: 'rail' }
+  { className: '', forceExpanded: false }
 )
 
-const isCollapsed = computed(() => props.variant === 'rail')
+const isCollapsed = computed(() => !props.forceExpanded)
 const { agentEnabled } = useSiteFeatures()
 
 const links = [
@@ -40,9 +40,9 @@ const links = [
       cn(
         'scrollbar-hide bg-content1 border-kun shadow-kun-sm fixed z-20 flex h-full shrink-0 -translate-x-1 flex-col justify-between rounded-none border-r p-0 transition-all duration-300 sm:backdrop-blur-[var(--kun-background-blur)]',
         isCollapsed ? 'w-20' : 'w-3xs overflow-y-scroll',
-        // Mobile drawer is a popup over a scrim → opaque, like the other menus
-        // (see .kun-sidebar-drawer in styles/tailwindcss.css).
-        variant === 'drawer' && 'kun-sidebar-drawer',
+        // Mobile drawer (force-expanded) is a popup over a scrim → opaque, like
+        // the other menus (see .kun-sidebar-drawer in styles/tailwindcss.css).
+        forceExpanded && 'kun-sidebar-drawer',
         className
       )
     "
