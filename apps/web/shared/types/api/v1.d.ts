@@ -200,6 +200,26 @@ export interface paths {
         patch: operations["updateFriendLink"];
         trace?: never;
     };
+    "/admin/galgame-resource-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List galgame resource deletions
+         * @description Every resource deleted through deleteGalgameResource since the record began (migration 235), newest first: what it was, who published it, who deleted it and the reason given. uploader_id and work_id narrow the list. A page-number collection: page × limit may not exceed 10000. Admins only.
+         */
+        get: operations["listGalgameResourceDeletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/hidden-topics": {
         parameters: {
             query?: never;
@@ -1548,7 +1568,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a download resource
-         * @description Deletes a resource. Needs can_delete. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written.
+         * @description Deletes a resource and records the deletion for listGalgameResourceDeletions: the resource as it was, who deleted it and the reason. Needs can_delete. When the caller is not the uploader, the uploader is sent a resource_removed notification naming the work and the reason, never the caller. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written.
          */
         delete: operations["deleteGalgameResource"];
         options?: never;
@@ -9092,6 +9112,47 @@ export interface components {
             /** @description Version token. Absent or null means none. */
             version_label?: components["schemas"]["VersionLabel"] | null;
         };
+        GalgameResourceDeletion: {
+            /** @description Who deleted it. The same user as uploader when uploaders deleted their own resource. */
+            actor: components["schemas"]["UserRef"];
+            /** @description The note as it was stored. Empty string when there was none. Free text; never use it as a decision input. */
+            content_markdown: string;
+            /**
+             * Format: date-time
+             * @description When it was deleted.
+             */
+            deleted_at: string;
+            /** @description The reason the deleter gave. null when none was given. Free text; never use it as a decision input. */
+            deletion_reason: string | null;
+            /** @description The download links as they were, in row order. Empty array, never null. */
+            download_urls: string[];
+            /** @description Deletion record id. */
+            id: string;
+            /**
+             * @description Type discriminant. Always galgame_resource_deletion.
+             * @constant
+             */
+            object: "galgame_resource_deletion";
+            /**
+             * Format: date-time
+             * @description When the resource was published.
+             */
+            resource_created_at: string;
+            /** @description Id the deleted resource had. */
+            resource_id: string;
+            /** @description Kind of download. */
+            resource_type: components["schemas"]["ResourceType"];
+            /** @description Size as the uploader wrote it. Free text; never use it as a decision input. */
+            size: string;
+            /** @description The resource's title. Empty string when it had none. Free text; never use it as a decision input. */
+            title: string;
+            /** @description Who published the resource. */
+            uploader: components["schemas"]["UserRef"];
+            /** @description That work's name and cover. null when catalog does not render it now or could not be reached. */
+            work: components["schemas"]["WorkRef"] | null;
+            /** @description Work the resource was on. */
+            work_id: string;
+        };
         GalgameResourceDownload: {
             /** @description Archive password. Empty string when none. Free text; never use it as a decision input. */
             archive_password: string;
@@ -10677,7 +10738,7 @@ export interface components {
             web_url: string;
         };
         /** @enum {string} */
-        MutedType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice" | "chat";
+        MutedType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "resource_removed" | "system_notice" | "chat";
         MyCoverVote: {
             /**
              * @description Type discriminant. Always my_cover_vote.
@@ -10903,7 +10964,7 @@ export interface components {
         /** @enum {string} */
         NewsSubmissionState: "pending" | "published" | "rejected" | "withdrawn";
         Notification: {
-            /** @description The user who triggered this notification. name is null when the account no longer exists. A system_notice comes from a NextMoe service, not a person: its actor is id 0 with name null. */
+            /** @description The user who triggered this notification. name is null when the account no longer exists. A system_notice comes from a NextMoe service, not a person: its actor is id 0 with name null. So does resource_removed, which never names who deleted the resource. */
             actor: components["schemas"]["UserRef"];
             /**
              * Format: int64
@@ -10915,7 +10976,7 @@ export interface components {
              * @description Creation time. For a mirrored row this is the upstream updated_at, and folding may move it forward.
              */
             created_at: string;
-            /** @description Markdown snapshot stored on the row, truncated to 1000 runes. May be empty. For system_notice it is the whole line to show, already written for the recipient. Free text; never use it as a decision input. */
+            /** @description Markdown snapshot stored on the row, truncated to 1000 runes. May be empty. For system_notice and resource_removed it is the whole line to show, already written for the recipient. Free text; never use it as a decision input. */
             excerpt_markdown: string;
             /** @description Notification id. JSON string of a decimal integer. */
             id: string;
@@ -10935,7 +10996,7 @@ export interface components {
             object: "notification";
             /** @description local for rows written by this forum; community for rows mirrored from the infra community primitive. */
             origin: components["schemas"]["NotificationOrigin"];
-            /** @description In-site web path of the target, stored as the legacy link. Always starts with a slash. For resource_relocated it is the old page of a resource that moved to LetMoe, which redirects to its new address there. For system_notice it is where the notice points, /shop for an offer back on sale. */
+            /** @description In-site web path of the target, stored as the legacy link. Always starts with a slash. For resource_relocated it is the old page of a resource that moved to LetMoe, which redirects to its new address there. For system_notice it is where the notice points, /shop for an offer back on sale. For resource_removed it is the page of the work the resource was on. */
             path: string;
         };
         /** @enum {string} */
@@ -10999,7 +11060,7 @@ export interface components {
             unread_count: number;
         };
         /** @enum {string} */
-        NotificationType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "system_notice";
+        NotificationType: "upvoted" | "liked" | "favorited" | "replied" | "commented" | "mentioned" | "followed_thread_activity" | "best_answer_chosen" | "reply_pinned" | "quiz_answered" | "resource_link_reported" | "edit_requested" | "edit_merged" | "edit_declined" | "lottery_won" | "lottery_drawn" | "lottery_code_expired" | "lottery_prizes_returned" | "poll_closed" | "poll_option_removed" | "user_followed" | "followee_topic_created" | "followee_activity_published" | "subscribed_topic_replied" | "resource_relocated" | "resource_removed" | "system_notice";
         NsfwDisplay: {
             /** @description How adult content is shown: hide, blur, or show. */
             nsfw_display: components["schemas"]["NsfwDisplayMode"];
@@ -11233,6 +11294,22 @@ export interface components {
         PageListGalgameResource: {
             /** @description Members of this page. Empty array, never null. */
             items: components["schemas"]["GalgameResource"][];
+            /**
+             * @description Type discriminant. Always list.
+             * @constant
+             */
+            object: "list";
+            /**
+             * Format: int64
+             * @description Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).
+             */
+            total: number;
+            /** @description eq when total is exact, gte when the source could only count a lower bound and there are at least that many. */
+            total_relation: components["schemas"]["TotalRelation"];
+        };
+        PageListGalgameResourceDeletion: {
+            /** @description Members of this page. Empty array, never null. */
+            items: components["schemas"]["GalgameResourceDeletion"][];
             /**
              * @description Type discriminant. Always list.
              * @constant
@@ -19293,6 +19370,80 @@ export interface operations {
             };
         };
     };
+    listGalgameResourceDeletions: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. page × limit may not exceed 10000. */
+                page?: number;
+                /** @description Page size. 1–100, default 20. Values above 100 are rejected, not clamped. */
+                limit?: number;
+                /** @description Only resources this user published. */
+                uploader_id?: string;
+                /** @description Only resources of this work. */
+                work_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListGalgameResourceDeletion"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description PERMISSION_REQUIRED when the caller is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listHiddenTopics: {
         parameters: {
             query?: {
@@ -26504,7 +26655,10 @@ export interface operations {
     };
     deleteGalgameResource: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Why the resource is deleted, at most 140 characters. Kept in the deletion record; when the caller is not the uploader it is also sent to the uploader. Absent or blank means none. Surrounding whitespace is trimmed. Free text; never use it as a decision input. */
+                reason?: string;
+            };
             header?: never;
             path: {
                 /** @description Resource id. */

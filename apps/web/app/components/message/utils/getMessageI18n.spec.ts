@@ -29,6 +29,7 @@ const ALL_TYPES = {
   followee_activity_published: true,
   subscribed_topic_replied: true,
   resource_relocated: true,
+  resource_removed: true,
   system_notice: true
 } as const satisfies Record<NotificationType, true>
 

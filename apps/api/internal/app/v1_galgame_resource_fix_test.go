@@ -143,6 +143,7 @@ func (f *resourceFix) cleanupResources(t *testing.T) {
 		`DELETE FROM message WHERE link LIKE '/galgame/943000%' OR sender_id IN (930004101, 930004102) OR receiver_id IN (930004101, 930004102)`,
 		`DELETE FROM galgame_resource_like WHERE galgame_resource_id BETWEEN 930004201 AND 930004299 OR user_id BETWEEN 930000001 AND 930004199`,
 		`DELETE FROM galgame_resource_link WHERE galgame_resource_id BETWEEN 930004201 AND 930004299`,
+		`DELETE FROM galgame_resource_deletion WHERE resource_id BETWEEN 930004201 AND 930004299`,
 		`DELETE FROM galgame_resource WHERE id BETWEEN 930004201 AND 930004299 OR work_id BETWEEN 943000001 AND 943000099 OR user_id BETWEEN 930004101 AND 930004199`,
 		`DELETE FROM galgame WHERE id BETWEEN 943000001 AND 943000099`,
 		`DELETE FROM kungal_user_state WHERE user_id IN (930004101, 930004102)`,

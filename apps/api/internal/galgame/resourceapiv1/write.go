@@ -14,6 +14,7 @@ import (
 	"kun-galgame-api/internal/galgame/model"
 	"kun-galgame-api/internal/galgame/resourcevocab"
 	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/message/notifytype"
 	"kun-galgame-api/internal/moemoepoint"
 	"kun-galgame-api/internal/trust/gate"
 	"kun-galgame-api/pkg/problem"
@@ -356,7 +357,7 @@ func (s *Service) updateGalgameResource(ctx context.Context, in *patchResourceIn
 	return &resourceOutput{Body: out}, nil
 }
 
-func (s *Service) deleteGalgameResource(ctx context.Context, in *resourceIDInput) (*noContentOutput, error) {
+func (s *Service) deleteGalgameResource(ctx context.Context, in *deleteResourceInput) (*noContentOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -371,11 +372,27 @@ func (s *Service) deleteGalgameResource(ctx context.Context, in *resourceIDInput
 	if !canDeleteResource(row.UserID, user) {
 		return nil, permissionRequired()
 	}
+	reason := optionalReason(in.Reason)
+	byOther := user.ID != row.UserID
+	var notice string
+	if byOther {
+		notice = removalNotice(s.workName(ctx, row.WorkID), row.CreatedAt, reason)
+	}
 	err := s.store.InTx(func(tx *gorm.DB) error {
+		if err := s.store.RecordDeletion(tx, row.ID, user.ID, reason); err != nil {
+			return err
+		}
 		if err := s.store.Delete(tx, row.ID); err != nil {
 			return err
 		}
-		return s.store.AdjustResourceCount(tx, row.WorkID, -1)
+		if err := s.store.AdjustResourceCount(tx, row.WorkID, -1); err != nil {
+			return err
+		}
+		if !byOther {
+			return nil
+		}
+		return s.store.CreateResourceMessage(tx, 0, row.UserID,
+			notifytype.ToDB(notifytype.ResourceRemoved), notice, row.WorkID, row.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

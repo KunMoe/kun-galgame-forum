@@ -17,6 +17,7 @@ var LocalNotificationTypes = []string{
 	string(NotifyUserFollowed), string(NotifyFolloweeTopic), string(NotifyFolloweeActivity),
 	string(NotifySubscribedTopic),
 	string(NotifyResourceRelocated),
+	string(NotifyResourceRemoved),
 	string(NotifySystemNotice),
 }
 

@@ -155,6 +155,8 @@ func (w *purgeWorld) populate(t *testing.T) {
 	s.insert("galgame_resource_like", map[string]any{"galgame_resource_id": resT["id"], "user_id": pwOther, "created": at, "updated": at})
 	resO := s.insert("galgame_resource", map[string]any{"work_id": pwGalgame, "user_id": pwOther, "like_count": 1, "created": at, "updated": at})
 	s.insert("galgame_resource_like", map[string]any{"galgame_resource_id": resO["id"], "user_id": pwTarget, "created": at, "updated": at})
+	s.insert("galgame_resource_deletion", map[string]any{"resource_id": 930400901, "work_id": pwGalgame, "uploader_id": pwTarget, "actor_id": pwAdmin, "snapshot": `{"links": []}`, "created_at": at})
+	s.insert("galgame_resource_deletion", map[string]any{"resource_id": 930400902, "work_id": pwGalgame, "uploader_id": pwOther, "actor_id": pwTarget, "snapshot": `{"links": []}`, "created_at": at})
 	s.run(`UPDATE galgame SET like_count = 2, rating_count = 2, resource_count = 2, favorite_count = 1 WHERE id = ?`, pwGalgame)
 
 	cat := s.insert("galgame_website_category", map[string]any{"name": "pw-category", "created": at, "updated": at})

@@ -20,7 +20,8 @@ const actorName = computed(
 )
 const systemVoicedTypes = new Set<Notification['notification_type']>([
   'system_notice',
-  'lottery_prizes_returned'
+  'lottery_prizes_returned',
+  'resource_removed'
 ])
 const isSystemNotice = computed(() =>
   systemVoicedTypes.has(props.notification.notification_type)

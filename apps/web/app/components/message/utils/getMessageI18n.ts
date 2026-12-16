@@ -26,6 +26,7 @@ const messageTemplates: Record<NotificationType, string> = {
   followee_activity_published: ' 发布了新内容!',
   subscribed_topic_replied: ' 在您关注的话题中发表了新回复',
   resource_relocated: ' 通知您: 资源已搬迁到 一起萌·LetMoe',
+  resource_removed: '您发布的资源已被删除',
   system_notice: '系统通知'
 }
 

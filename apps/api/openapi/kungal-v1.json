@@ -7759,6 +7759,128 @@
         ],
         "type": "object"
       },
+      "GalgameResourceDeletion": {
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Who deleted it. The same user as uploader when uploaders deleted their own resource."
+          },
+          "content_markdown": {
+            "description": "The note as it was stored. Empty string when there was none. Free text; never use it as a decision input.",
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "deleted_at": {
+            "description": "When it was deleted.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
+          "deletion_reason": {
+            "description": "The reason the deleter gave. null when none was given. Free text; never use it as a decision input.",
+            "maxLength": 140,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "download_urls": {
+            "description": "The download links as they were, in row order. Empty array, never null.",
+            "items": {
+              "description": "A download URL: http, https, ftp, ftps, magnet, ed2k or thunder, at most 4096 characters. A link to an image file (a picture of a netdisk's QR code) or to a WeChat mini program is refused with NOT_ALLOWED_VALUE: publish the plain-text share link.",
+              "maxLength": 4096,
+              "pattern": "^(https?|ftps?|magnet|ed2k|thunder):",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "id": {
+            "description": "Deletion record id.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "object": {
+            "const": "galgame_resource_deletion",
+            "description": "Type discriminant. Always galgame_resource_deletion.",
+            "maxLength": 25,
+            "type": "string"
+          },
+          "resource_created_at": {
+            "description": "When the resource was published.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "Id the deleted resource had.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "resource_type": {
+            "$ref": "#/components/schemas/ResourceType",
+            "description": "Kind of download."
+          },
+          "size": {
+            "description": "Size as the uploader wrote it. Free text; never use it as a decision input.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "title": {
+            "description": "The resource's title. Empty string when it had none. Free text; never use it as a decision input.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "uploader": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Who published the resource."
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That work's name and cover. null when catalog does not render it now or could not be reached."
+          },
+          "work_id": {
+            "description": "Work the resource was on.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "resource_id",
+          "work_id",
+          "work",
+          "uploader",
+          "actor",
+          "deletion_reason",
+          "resource_type",
+          "title",
+          "size",
+          "content_markdown",
+          "download_urls",
+          "resource_created_at",
+          "deleted_at"
+        ],
+        "type": "object"
+      },
       "GalgameResourceDownload": {
         "properties": {
           "archive_password": {
@@ -12102,6 +12224,7 @@
           "followee_activity_published",
           "subscribed_topic_replied",
           "resource_relocated",
+          "resource_removed",
           "system_notice",
           "chat"
         ],
@@ -12775,7 +12898,7 @@
         "properties": {
           "actor": {
             "$ref": "#/components/schemas/UserRef",
-            "description": "The user who triggered this notification. name is null when the account no longer exists. A system_notice comes from a NextMoe service, not a person: its actor is id 0 with name null."
+            "description": "The user who triggered this notification. name is null when the account no longer exists. A system_notice comes from a NextMoe service, not a person: its actor is id 0 with name null. So does resource_removed, which never names who deleted the resource."
           },
           "actor_count": {
             "description": "How many people are folded into this row. Values stored below 1 are emitted as 1. followed_thread_activity, user_followed and subscribed_topic_replied can be greater than 1. followee_activity_published is always 1.",
@@ -12792,7 +12915,7 @@
             "type": "string"
           },
           "excerpt_markdown": {
-            "description": "Markdown snapshot stored on the row, truncated to 1000 runes. May be empty. For system_notice it is the whole line to show, already written for the recipient. Free text; never use it as a decision input.",
+            "description": "Markdown snapshot stored on the row, truncated to 1000 runes. May be empty. For system_notice and resource_removed it is the whole line to show, already written for the recipient. Free text; never use it as a decision input.",
             "maxLength": 1000,
             "type": "string"
           },
@@ -12828,7 +12951,7 @@
             "description": "local for rows written by this forum; community for rows mirrored from the infra community primitive."
           },
           "path": {
-            "description": "In-site web path of the target, stored as the legacy link. Always starts with a slash. For resource_relocated it is the old page of a resource that moved to LetMoe, which redirects to its new address there. For system_notice it is where the notice points, /shop for an offer back on sale.",
+            "description": "In-site web path of the target, stored as the legacy link. Always starts with a slash. For resource_relocated it is the old page of a resource that moved to LetMoe, which redirects to its new address there. For system_notice it is where the notice points, /shop for an offer back on sale. For resource_removed it is the page of the work the resource was on.",
             "maxLength": 100,
             "pattern": "^/",
             "type": "string"
@@ -12866,7 +12989,7 @@
               "$ref": "#/components/schemas/MutedType",
               "description": "Notification type the caller has muted. Closed vocabulary of v1 tokens plus chat for private messages."
             },
-            "maxItems": 27,
+            "maxItems": 28,
             "type": "array",
             "uniqueItems": true
           },
@@ -13009,6 +13132,7 @@
           "followee_activity_published",
           "subscribed_topic_replied",
           "resource_relocated",
+          "resource_removed",
           "system_notice"
         ],
         "maxLength": 27,
@@ -13489,6 +13613,40 @@
             "description": "Members of this page. Empty array, never null.",
             "items": {
               "$ref": "#/components/schemas/GalgameResource"
+            },
+            "type": "array"
+          },
+          "object": {
+            "const": "list",
+            "description": "Type discriminant. Always list.",
+            "maxLength": 4,
+            "type": "string"
+          },
+          "total": {
+            "description": "Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_relation": {
+            "$ref": "#/components/schemas/TotalRelation",
+            "description": "eq when total is exact, gte when the source could only count a lower bound and there are at least that many."
+          }
+        },
+        "required": [
+          "object",
+          "items",
+          "total",
+          "total_relation"
+        ],
+        "type": "object"
+      },
+      "PageListGalgameResourceDeletion": {
+        "properties": {
+          "items": {
+            "description": "Members of this page. Empty array, never null.",
+            "items": {
+              "$ref": "#/components/schemas/GalgameResourceDeletion"
             },
             "type": "array"
           },
@@ -15373,7 +15531,7 @@
               "$ref": "#/components/schemas/MutedType",
               "description": "Notification type the caller has muted. Closed vocabulary of v1 tokens plus chat for private messages."
             },
-            "maxItems": 27,
+            "maxItems": 28,
             "type": "array",
             "uniqueItems": true
           }
@@ -33790,6 +33948,139 @@
         ]
       }
     },
+    "/admin/galgame-resource-deletions": {
+      "get": {
+        "description": "Every resource deleted through deleteGalgameResource since the record began (migration 235), newest first: what it was, who published it, who deleted it and the reason given. uploader_id and work_id narrow the list. A page-number collection: page × limit may not exceed 10000. Admins only.",
+        "operationId": "listGalgameResourceDeletions",
+        "parameters": [
+          {
+            "description": "1-based page number. page × limit may not exceed 10000.",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "description": "1-based page number. page × limit may not exceed 10000.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only resources this user published.",
+            "explode": false,
+            "in": "query",
+            "name": "uploader_id",
+            "schema": {
+              "description": "Only resources this user published.",
+              "maxLength": 19,
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only resources of this work.",
+            "explode": false,
+            "in": "query",
+            "name": "work_id",
+            "schema": {
+              "description": "Only resources of this work.",
+              "maxLength": 19,
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageListGalgameResourceDeletion"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PERMISSION_REQUIRED when the caller is not an admin."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List galgame resource deletions",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/hidden-topics": {
       "get": {
         "description": "The staff table of every hidden topic, whoever hid it, newest bump first with ties broken by descending id. A page-number collection: page × limit may not exceed 10000, and total counts under the same filters as items. It needs the topic.view_hidden permission, which a Bearer request never carries.",
@@ -44233,7 +44524,7 @@
     },
     "/galgame-resources/{resource_id}": {
       "delete": {
-        "description": "Deletes a resource. Needs can_delete. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. ",
+        "description": "Deletes a resource and records the deletion for listGalgameResourceDeletions: the resource as it was, who deleted it and the reason. Needs can_delete. When the caller is not the uploader, the uploader is sent a resource_removed notification naming the work and the reason, never the caller. Requests authenticated with a Bearer token never carry resource permissions. The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. ",
         "operationId": "deleteGalgameResource",
         "parameters": [
           {
@@ -44245,6 +44536,17 @@
               "description": "Resource id.",
               "maxLength": 19,
               "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why the resource is deleted, at most 140 characters. Kept in the deletion record; when the caller is not the uploader it is also sent to the uploader. Absent or blank means none. Surrounding whitespace is trimmed. Free text; never use it as a decision input.",
+            "explode": false,
+            "in": "query",
+            "name": "reason",
+            "schema": {
+              "description": "Why the resource is deleted, at most 140 characters. Kept in the deletion record; when the caller is not the uploader it is also sent to the uploader. Absent or blank means none. Surrounding whitespace is trimmed. Free text; never use it as a decision input.",
+              "maxLength": 140,
               "type": "string"
             }
           }

@@ -64,7 +64,8 @@ export const notificationCategoryGroups: NotificationCategoryGroup[] = [
       { key: 'edit_merged', label: '更新请求被合并' },
       { key: 'edit_declined', label: '更新请求被拒绝' },
       { key: 'resource_link_reported', label: '资源链接被报告过期' },
-      { key: 'resource_relocated', label: '资源搬迁到 LetMoe' }
+      { key: 'resource_relocated', label: '资源搬迁到 LetMoe' },
+      { key: 'resource_removed', label: '资源被管理员删除' }
     ]
   },
   {

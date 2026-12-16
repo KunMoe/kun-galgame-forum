@@ -144,6 +144,13 @@ export const KUN_ADMIN_PAGE_ASIDE_NAV_ITEM: KunAdminPageAsideItem[] = [
     permissions: ['update_log.create', 'update_log.edit', 'update_log.delete']
   },
   {
+    name: 'resource-deletions',
+    label: '资源删除记录',
+    icon: 'lucide:trash-2',
+    router: 'resource-deletions',
+    role: 'admin'
+  },
+  {
     name: 'merge-folds',
     label: '作品合并记录',
     icon: 'lucide:git-merge',

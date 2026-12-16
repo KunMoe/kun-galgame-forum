@@ -41,6 +41,7 @@ const (
 	NotifySubscribedTopic  NotifyKind = "subscribed-topic"
 
 	NotifyResourceRelocated NotifyKind = "resource-relocated"
+	NotifyResourceRemoved   NotifyKind = "resource-removed"
 	NotifySystemNotice      NotifyKind = "notice"
 )
 

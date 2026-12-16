@@ -208,6 +208,7 @@ func (r *PurgeRepository) PurgeUserContent(userID, operatorID int) (PurgeReceipt
 			"DELETE FROM topic_reply WHERE user_id = ?",
 			"DELETE FROM topic_comment WHERE user_id = ?",
 			"DELETE FROM galgame_resource WHERE user_id = ?",
+			"DELETE FROM galgame_resource_deletion WHERE uploader_id = ?",
 			"DELETE FROM galgame_toolset_resource WHERE user_id = ?",
 			"DELETE FROM toolset_upload WHERE user_id = ?",
 			"DELETE FROM galgame_activity WHERE user_id = ?",

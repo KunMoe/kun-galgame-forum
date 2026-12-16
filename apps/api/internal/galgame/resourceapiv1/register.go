@@ -50,6 +50,7 @@ func Register(svc *Service) func(huma.API) {
 		registerWork(api, svc)
 		registerWrite(api, svc)
 		registerEngage(api, svc)
+		registerDeletions(api, svc)
 	}
 }
 
@@ -178,8 +179,9 @@ func registerWrite(api huma.API, svc *Service) {
 		Path:          "/galgame-resources/{resource_id}",
 		Summary:       "Delete a download resource",
 		DefaultStatus: http.StatusNoContent,
-		Description:   "Deletes a resource. Needs can_delete. " + bearerNote + activeCheck,
-		Tags:          []string{tagResources},
+		Description: "Deletes a resource and records the deletion for listGalgameResourceDeletions: the resource as it was, who deleted it and the reason. Needs can_delete. " +
+			"When the caller is not the uploader, the uploader is sent a resource_removed notification naming the work and the reason, never the caller. " + bearerNote + activeCheck,
+		Tags: []string{tagResources},
 		Responses: problemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without can_delete; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the resource does not exist, its author is not renderable, or the work is unpublished or hidden.",

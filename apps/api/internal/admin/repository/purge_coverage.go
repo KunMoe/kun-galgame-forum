@@ -44,6 +44,8 @@ var UserColumns = []UserColumn{
 	{"galgame_rating_like", "user_id", HandlingDelete, ""},
 	{"galgame_rating_held", "user_id", HandlingDelete, ""},
 	{"galgame_resource", "user_id", HandlingDelete, ""},
+	{"galgame_resource_deletion", "actor_id", HandlingKeep, "moderation audit of who deleted a resource"},
+	{"galgame_resource_deletion", "uploader_id", HandlingDelete, "the snapshot is the uploader's content"},
 	{"galgame_resource_like", "user_id", HandlingDelete, ""},
 	{"galgame_resource_relocation", "uploader_id", HandlingKeep, "the redirect for links to a resource that moved to LetMoe"},
 	{"galgame_toolset", "user_id", HandlingDelete, ""},

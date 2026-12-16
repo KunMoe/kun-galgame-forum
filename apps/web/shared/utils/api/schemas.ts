@@ -169,6 +169,8 @@ export type UserPermissions = components['schemas']['UserPermissions']
 export type UserContent = components['schemas']['UserContent']
 export type PermissionChange = components['schemas']['PermissionChange']
 export type WorkMergeFold = components['schemas']['WorkMergeFold']
+export type GalgameResourceDeletion =
+  components['schemas']['GalgameResourceDeletion']
 export type WorkMergeFoldProblem = components['schemas']['WorkMergeFoldProblem']
 export type WebsiteSummary = components['schemas']['WebsiteSummary']
 export type Website = components['schemas']['Website']

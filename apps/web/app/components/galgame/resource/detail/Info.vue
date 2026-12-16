@@ -38,26 +38,8 @@ const download = ref<GalgameResourceDownload | null>(null)
 const isResourceExpired = computed(() => props.resource.state === 'expired')
 const isOwner = computed(() => Number(props.resource.author.id) === id)
 
-const handleDeleteResource = async () => {
-  const res = await useComponentMessageStore().alert(
-    '您确定删除 Galgame 资源链接吗？',
-    '这将会扣除您发布 Galgame 资源获得的 3 萌萌点，此操作不可撤销。'
-  )
-  if (!res) return
-
-  isFetching.value = true
-  const result = await settle(
-    api.DELETE('/galgame-resources/{resource_id}', {
-      params: { path: { resource_id: props.resource.id } }
-    })
-  )
-  isFetching.value = false
-
-  if (!result.ok) {
-    reportProblem(result.problem)
-    return
-  }
-  useMessage('删除资源成功', 'success')
+const isDeleteOpen = ref(false)
+const handleDeleted = async () => {
   if (workId.value) {
     await navigateTo(`/galgame/${workId.value}`)
   }
@@ -278,8 +260,8 @@ const handleEditDone = () => {
       <KunButton
         color="danger"
         variant="flat"
-        @click="handleDeleteResource"
-        :loading="isFetching"
+        @click="isDeleteOpen = true"
+        :disabled="isFetching"
         v-if="canDelete"
       >
         删除资源
@@ -310,6 +292,12 @@ const handleEditDone = () => {
       :work-id="workId"
       :resource-id="resource.id"
       :refresh="handleEditDone"
+    />
+    <GalgameResourceDeleteModal
+      v-model="isDeleteOpen"
+      :resource-id="resource.id"
+      :is-owner="isOwner"
+      @deleted="handleDeleted"
     />
   </div>
 </template>

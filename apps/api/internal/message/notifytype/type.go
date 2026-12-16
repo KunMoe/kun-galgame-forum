@@ -32,6 +32,7 @@ const (
 	FolloweeActivityPublished Type = "followee_activity_published"
 	SubscribedTopicReplied    Type = "subscribed_topic_replied"
 	ResourceRelocated         Type = "resource_relocated"
+	ResourceRemoved           Type = "resource_removed"
 	SystemNotice              Type = "system_notice"
 )
 
@@ -63,6 +64,7 @@ var all = []Type{
 	FolloweeActivityPublished,
 	SubscribedTopicReplied,
 	ResourceRelocated,
+	ResourceRemoved,
 	SystemNotice,
 }
 
@@ -92,6 +94,7 @@ var toDB = map[Type]string{
 	FolloweeActivityPublished: "followee-activity",
 	SubscribedTopicReplied:    "subscribed-topic",
 	ResourceRelocated:         "resource-relocated",
+	ResourceRemoved:           "resource-removed",
 	SystemNotice:              "notice",
 }
 

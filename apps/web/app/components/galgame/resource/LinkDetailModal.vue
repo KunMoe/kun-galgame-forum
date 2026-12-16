@@ -134,26 +134,8 @@ const handleMarkValid = async () => {
   props.refresh()
 }
 
-const handleDelete = async () => {
-  const res = await useComponentMessageStore().alert(
-    '您确定删除 Galgame 资源链接吗？',
-    '这将扣除发布者获得的 3 萌萌点, 此操作不可撤销。'
-  )
-  if (!res) return
-
-  isFetching.value = true
-  const result = await settle(
-    api.DELETE('/galgame-resources/{resource_id}', {
-      params: { path: { resource_id: props.resource.id } }
-    })
-  )
-  isFetching.value = false
-
-  if (!result.ok) {
-    reportProblem(result.problem)
-    return
-  }
-  useMessage('删除资源成功', 'success')
+const isDeleteOpen = ref(false)
+const handleDeleted = () => {
   props.refresh()
   open.value = false
 }
@@ -406,8 +388,8 @@ const handleEditDone = () => {
               v-if="canDelete"
               variant="light"
               color="danger"
-              :loading="isFetching"
-              @click="handleDelete"
+              :disabled="isFetching"
+              @click="isDeleteOpen = true"
             >
               <KunIcon name="lucide:trash-2" />
               删除
@@ -449,6 +431,12 @@ const handleEditDone = () => {
       :work-id="workId"
       :resource-id="resource.id"
       :refresh="handleEditDone"
+    />
+    <GalgameResourceDeleteModal
+      v-model="isDeleteOpen"
+      :resource-id="resource.id"
+      :is-owner="isOwner"
+      @deleted="handleDeleted"
     />
   </KunModal>
 </template>

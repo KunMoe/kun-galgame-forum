@@ -1,0 +1,1 @@
+export const RESOURCE_DELETE_REASON_MAX = 140
