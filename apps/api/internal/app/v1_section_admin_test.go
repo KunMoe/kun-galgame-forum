@@ -59,7 +59,7 @@ func TestV1SectionAdminNeedsManageSections(t *testing.T) {
 		{http.MethodPatch, "/api/v1/admin/sections/news", "/admin/sections/{section}", map[string]any{"label": "x"}},
 		{http.MethodPut, "/api/v1/admin/section-order", "/admin/section-order", map[string]any{"sections": []string{
 			"galgame-discussion", "galgame-walkthrough", "review", "news", "resource-seeking", "resource-release",
-			"tech-help", "game-running", "development", "acgn", "daily", "site",
+			"tech-help", "game-running", "galgame-porting", "development", "acgn", "daily", "site",
 		}}},
 	} {
 		resp, body := f.docCall(t, c.method, c.path, c.spec, "sess-staff", "", nil, c.body)
@@ -127,7 +127,7 @@ func TestV1SectionAdminReorder(t *testing.T) {
 	f := newSectionAdminFix(t)
 	_, body := f.sectionList(t, url.Values{})
 	current := listedOrder(t, body)
-	if len(current) != 12 {
+	if len(current) != 13 {
 		t.Fatalf("sections %v", current)
 	}
 	put := func(sections []string) (*http.Response, map[string]any) {

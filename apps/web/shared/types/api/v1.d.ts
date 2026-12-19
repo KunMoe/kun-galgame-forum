@@ -13585,7 +13585,7 @@ export interface components {
         /** @enum {string} */
         SectionColor: "default" | "primary" | "secondary" | "success" | "warning" | "danger";
         /** @enum {string} */
-        SectionKey: "galgame-discussion" | "galgame-walkthrough" | "review" | "news" | "resource-seeking" | "resource-release" | "tech-help" | "game-running" | "development" | "acgn" | "daily" | "site" | "g-article" | "g-chatting" | "g-news" | "g-other" | "g-releases" | "g-seeking" | "g-walkthrough" | "o-anime" | "o-comics" | "o-daily" | "o-essay" | "o-forum" | "o-music" | "o-novel" | "o-other" | "o-patch" | "t-adobe" | "t-ai" | "t-algorithm" | "t-android" | "t-crack" | "t-help" | "t-languages" | "t-linux" | "t-other" | "t-practical" | "t-web";
+        SectionKey: "galgame-discussion" | "galgame-walkthrough" | "review" | "news" | "resource-seeking" | "resource-release" | "tech-help" | "game-running" | "galgame-porting" | "development" | "acgn" | "daily" | "site" | "g-article" | "g-chatting" | "g-news" | "g-other" | "g-releases" | "g-seeking" | "g-walkthrough" | "o-anime" | "o-comics" | "o-daily" | "o-essay" | "o-forum" | "o-music" | "o-novel" | "o-other" | "o-patch" | "t-adobe" | "t-ai" | "t-algorithm" | "t-android" | "t-crack" | "t-help" | "t-languages" | "t-linux" | "t-other" | "t-practical" | "t-web";
         SectionLatestTopic: {
             /**
              * Format: date-time
@@ -15573,7 +15573,7 @@ export interface components {
             floor: number;
         };
         /** @enum {string} */
-        TopicSectionKey: "galgame-discussion" | "galgame-walkthrough" | "review" | "news" | "resource-seeking" | "resource-release" | "tech-help" | "game-running" | "development" | "acgn" | "daily" | "site";
+        TopicSectionKey: "galgame-discussion" | "galgame-walkthrough" | "review" | "news" | "resource-seeking" | "resource-release" | "tech-help" | "game-running" | "galgame-porting" | "development" | "acgn" | "daily" | "site";
         TopicSectionRequest: {
             /**
              * Format: date-time

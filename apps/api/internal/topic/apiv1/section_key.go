@@ -9,7 +9,7 @@ import (
 var sectionKeys = []string{
 	"galgame-discussion", "galgame-walkthrough", "review", "news",
 	"resource-seeking", "resource-release",
-	"tech-help", "game-running", "development",
+	"tech-help", "game-running", "galgame-porting", "development",
 	"acgn", "daily", "site",
 }
 

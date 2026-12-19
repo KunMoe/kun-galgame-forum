@@ -155,7 +155,7 @@ func TestV1SectionsKeepEmptySections(t *testing.T) {
 		t.Errorf("empty section %+v", linux)
 	}
 	items, _ := body["items"].([]any)
-	if len(items) != 12 || sectionByName(t, body, "acgn") == nil {
+	if len(items) != 13 || sectionByName(t, body, "acgn") == nil {
 		t.Errorf("no category means every section, got %d", len(items))
 	}
 }

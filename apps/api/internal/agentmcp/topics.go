@@ -94,7 +94,7 @@ func searchTopicsTool() *mcp.Tool {
 	}
 	section.Description = "只搜这个分区，不填搜全部分区。galgame-discussion=Galgame 讨论，galgame-walkthrough=Galgame 攻略，" +
 		"review=长文评价，news=新作资讯，resource-seeking=寻求资源，resource-release=资源发布（已归档），tech-help=技术求助，" +
-		"game-running=游戏运行（模拟器、手机、Linux 等），development=开发技术，acgn=动画漫画音乐小说，daily=日常杂谈，site=站务相关。"
+		"game-running=游戏运行（模拟器、手机、Linux 等），galgame-porting=Galgame 移植（安卓、Mac、网页等平台的移植版发布），development=开发技术，acgn=动画漫画音乐小说，daily=日常杂谈，site=站务相关。"
 	for _, key := range []string{"relevance", "newest", "active", "views", "likes"} {
 		sort.Enum = append(sort.Enum, key)
 	}
