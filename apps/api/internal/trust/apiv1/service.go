@@ -40,6 +40,7 @@ type Service struct {
 	cdn   string
 
 	subjects Subjects
+	threads  Threads
 	profiles Profiles
 	convert  Converter
 

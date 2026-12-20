@@ -19052,6 +19052,17 @@
             "type": "string",
             "x-vocabulary": "trust_subject_kind",
             "x-vocabulary-closed": false
+          },
+          "subject_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the content under review says, short enough to scan a list by. null when the forum cannot read that kind of content, or could not read it for this request."
           }
         },
         "required": [
@@ -19070,6 +19081,7 @@
           "report_weight_sum",
           "reach_count",
           "context_note",
+          "subject_preview",
           "claimant",
           "claimed_at",
           "decider",
@@ -19260,6 +19272,17 @@
             "type": "string",
             "x-vocabulary": "trust_subject_kind",
             "x-vocabulary-closed": false
+          },
+          "subject_preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPreview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the content under review says, short enough to scan a list by. null when the forum cannot read that kind of content, or could not read it for this request."
           }
         },
         "required": [
@@ -19275,6 +19298,7 @@
           "report_weight_sum",
           "reach_count",
           "context_note",
+          "subject_preview",
           "claimant",
           "claimed_at",
           "decider",
@@ -19292,6 +19316,58 @@
         "maxLength": 9,
         "type": "string",
         "x-vocabulary-closed": true
+      },
+      "ReviewPreview": {
+        "properties": {
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who wrote the content; for a user under review, that user. null when unknown."
+          },
+          "excerpt": {
+            "description": "The start of the content's body as plain text, at most 200 characters. Empty string when it has no body. Free text; never use it as a decision input.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "object": {
+            "const": "review_preview",
+            "description": "Type discriminant. Always review_preview.",
+            "maxLength": 14,
+            "type": "string"
+          },
+          "parent_title": {
+            "description": "Title or name of where the content lives. null when it stands alone. Free text; never use it as a decision input.",
+            "maxLength": 512,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewSubjectState",
+            "description": "Same as the state of the item's subject. A gone subject carries no title, excerpt, parent or author."
+          },
+          "title": {
+            "description": "The content's own title or name. Empty string when it has none. Free text; never use it as a decision input.",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "state",
+          "title",
+          "excerpt",
+          "parent_title",
+          "creator"
+        ],
+        "type": "object"
       },
       "ReviewReport": {
         "properties": {
@@ -19429,6 +19505,14 @@
             "$ref": "#/components/schemas/ReviewSubjectState",
             "description": "visible when readers can see it; hidden when a moderator, its author or a disposition hid it; deleted when it was deleted but what it said is kept; gone when it no longer exists or this forum can no longer read it. A gone subject carries no title, body, paths or time."
           },
+          "thread": {
+            "description": "The posts a reviewer reads the content against, outermost first: for a reply, its topic; for a topic comment, its topic, the reply it is under and the comment it answers; for a comment service post, the post it answers. Empty array when the content stands alone, or the forum could not read where it lives.",
+            "items": {
+              "$ref": "#/components/schemas/ReviewThreadPost"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
           "title": {
             "description": "The content's own title or name. Empty string when it has none. Free text; never use it as a decision input.",
             "maxLength": 512,
@@ -19443,7 +19527,8 @@
           "page_path",
           "parent_title",
           "parent_path",
-          "authored_at"
+          "authored_at",
+          "thread"
         ],
         "type": "object"
       },
@@ -19455,6 +19540,88 @@
           "gone"
         ],
         "maxLength": 7,
+        "type": "string",
+        "x-vocabulary-closed": true
+      },
+      "ReviewThreadPost": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Who wrote the post."
+          },
+          "authored_at": {
+            "description": "When the post was created. null when unknown.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/ContentDocument",
+            "description": "The post's body. An empty document when it has none."
+          },
+          "object": {
+            "const": "review_thread_post",
+            "description": "Type discriminant. Always review_thread_post.",
+            "maxLength": 18,
+            "type": "string"
+          },
+          "page_path": {
+            "description": "In-site web path that opens the post. null when no page shows it.",
+            "maxLength": 512,
+            "pattern": "^/",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "post_floor": {
+            "description": "Floor of a reply post. null for any other post.",
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReviewSubjectState",
+            "description": "visible, hidden or deleted as for the subject. gone is never sent: a post that no longer exists is left out."
+          },
+          "thread_role": {
+            "$ref": "#/components/schemas/ReviewThreadRole",
+            "description": "What the post is to the content under review: topic, the topic it sits in, as its opening post; reply, the reply a topic comment is under; parent_comment, the comment or post it answers."
+          },
+          "title": {
+            "description": "The topic's title for a topic post. Empty string otherwise. Free text; never use it as a decision input.",
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "thread_role",
+          "state",
+          "title",
+          "post_floor",
+          "content",
+          "author",
+          "page_path",
+          "authored_at"
+        ],
+        "type": "object"
+      },
+      "ReviewThreadRole": {
+        "enum": [
+          "topic",
+          "reply",
+          "parent_comment"
+        ],
+        "maxLength": 14,
         "type": "string",
         "x-vocabulary-closed": true
       },

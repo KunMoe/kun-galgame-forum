@@ -30,7 +30,7 @@ func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {
 	if a.Config != nil {
 		cdn = a.Config.NextMoeAPI.ImageCDNBase
 	}
-	return a.TrustV1.WithSubjects(a.trustSubjects(), profiles, a.contentConverter(cdn))
+	return a.TrustV1.WithSubjects(a.trustSubjects(), profiles, a.contentConverter(cdn)).WithThreads(a.trustThreads())
 }
 
 func gone(err error, notFound error) error {
@@ -91,26 +91,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	}
 	workPath := func(id int) string { return "/galgame/" + strconv.Itoa(id) }
 
-	communityPost := func(ctx context.Context, postID int64) (communityclient.AuthorPostView, error) {
-		if a.Community == nil || !a.Community.Configured() {
-			return communityclient.AuthorPostView{}, errors.New("community is not configured")
-		}
-		res, err := a.Community.ModerationResolvePosts(ctx, []int64{postID})
-		if err != nil {
-			return communityclient.AuthorPostView{}, err
-		}
-		for _, p := range res.Posts {
-			// A purged author's posts come back deleted with nothing kept.
-			if p.Post.ID == postID && (p.Post.Status < 2 || p.Post.ContentRaw != "") {
-				return p, nil
-			}
-		}
-		return communityclient.AuthorPostView{}, trustapiv1.ErrSubjectGone
-	}
-	postCreated := func(p communityclient.PostView) time.Time {
-		t, _ := time.Parse(time.RFC3339, p.CreatedAt)
-		return t
-	}
+	communityPost := a.moderationPost
 
 	return trustapiv1.Subjects{
 		"forum_topic": func(_ context.Context, id int) (trustapiv1.Subject, error) {
@@ -304,6 +285,120 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			return trustapiv1.Subject{
 				Hidden: !userclient.IsRenderable(u), Title: u.Name, Path: "/user/" + strconv.Itoa(id), AuthorID: id,
 			}, nil
+		},
+	}
+}
+
+func (a *App) moderationPost(ctx context.Context, postID int64) (communityclient.AuthorPostView, error) {
+	if a.Community == nil || !a.Community.Configured() {
+		return communityclient.AuthorPostView{}, errors.New("community is not configured")
+	}
+	res, err := a.Community.ModerationResolvePosts(ctx, []int64{postID})
+	if err != nil {
+		return communityclient.AuthorPostView{}, err
+	}
+	for _, p := range res.Posts {
+		// A purged author's posts come back deleted with nothing kept.
+		if p.Post.ID == postID && (p.Post.Status < 2 || p.Post.ContentRaw != "") {
+			return p, nil
+		}
+	}
+	return communityclient.AuthorPostView{}, trustapiv1.ErrSubjectGone
+}
+
+func postCreated(p communityclient.PostView) time.Time {
+	t, _ := time.Parse(time.RFC3339, p.CreatedAt)
+	return t
+}
+
+// trustThreads reads what a reviewer needs around a reported post: a reply
+// alone says nothing about the topic it answers, nor a comment about the
+// reply or comment it is under.
+func (a *App) trustThreads() trustapiv1.Threads {
+	if a.DB == nil {
+		return nil
+	}
+	topics := topicRepo.NewTopicRepository(a.DB)
+	replies := topicRepo.NewReplyRepository(a.DB)
+	comments := topicRepo.NewCommentRepository(a.DB)
+	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
+
+	topicPost := func(id int) []trustapiv1.ThreadPost {
+		t, err := topics.FindByID(id)
+		if err != nil {
+			return nil
+		}
+		return []trustapiv1.ThreadPost{{
+			Role: "topic", Hidden: t.Status != 0, Title: t.Title, Markdown: t.Content,
+			Path: "/topic/" + strconv.Itoa(t.ID), AuthorID: t.UserID, CreatedAt: t.CreatedAt,
+		}}
+	}
+	parentPost := func(ctx context.Context, p communityclient.PostView, path func(id int64) string) []trustapiv1.ThreadPost {
+		if p.ReplyToPostID < 1 {
+			return nil
+		}
+		parent, err := a.moderationPost(ctx, p.ReplyToPostID)
+		if err != nil {
+			return nil
+		}
+		return []trustapiv1.ThreadPost{{
+			Role: "parent_comment", Hidden: parent.Post.Status == 1, Deleted: parent.Post.Status >= 2,
+			Markdown: parent.Post.ContentRaw, Path: path(parent.Post.ID),
+			AuthorID: int(parent.Post.AuthorID), CreatedAt: postCreated(parent.Post),
+		}}
+	}
+
+	return trustapiv1.Threads{
+		"forum_reply": func(_ context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			r, err := replies.FindByID(id)
+			if err != nil {
+				return nil, gone(err, nil)
+			}
+			return topicPost(r.TopicID), nil
+		},
+		"forum_comment": func(_ context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			c, err := comments.FindCommentByID(id)
+			if err != nil {
+				return nil, gone(err, nil)
+			}
+			posts := topicPost(c.TopicID)
+			if r, err := replies.FindByID(c.TopicReplyID); err == nil {
+				posts = append(posts, trustapiv1.ThreadPost{
+					Role: "reply", Hidden: r.Status != 0, Floor: r.Floor, Markdown: r.Content,
+					Path:     fmt.Sprintf("/topic/%d?reply=%d", r.TopicID, r.Floor),
+					AuthorID: r.UserID, CreatedAt: r.CreatedAt,
+				})
+			}
+			if c.ParentCommentID != nil {
+				if pc, err := comments.FindCommentByID(*c.ParentCommentID); err == nil {
+					posts = append(posts, trustapiv1.ThreadPost{
+						Role: "parent_comment", Hidden: pc.Status != 0, Markdown: pc.Content,
+						Path:     fmt.Sprintf("/topic/%d?comment=%d", pc.TopicID, pc.ID),
+						AuthorID: pc.UserID, CreatedAt: pc.CreatedAt,
+					})
+				}
+			}
+			return posts, nil
+		},
+		"galgame_comment": func(ctx context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			m, err := commentMap.FindMapByLegacyID(id)
+			if err != nil {
+				return nil, gone(err, nil)
+			}
+			p, err := a.moderationPost(ctx, m.PostID)
+			if err != nil {
+				return nil, err
+			}
+			return parentPost(ctx, p.Post, func(id int64) string {
+				return fmt.Sprintf("/galgame/%d?comment=%d", m.WorkID, id)
+			}), nil
+		},
+		"community_post": func(ctx context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			p, err := a.moderationPost(ctx, int64(id))
+			if err != nil {
+				return nil, err
+			}
+			return parentPost(ctx, p.Post, func(int64) string { return "" }), nil
 		},
 	}
 }

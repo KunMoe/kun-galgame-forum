@@ -104,12 +104,14 @@ func (s *Service) listReviewItems(ctx context.Context, in *listReviewItemsInput)
 	if prob != nil {
 		return nil, prob
 	}
+	previews := s.previews(ctx, page.Items)
 	items := make([]ReviewItemSummary, 0, len(page.Items))
-	for _, it := range page.Items {
+	for i, it := range page.Items {
 		summary, err := s.reviewSummary(it, users)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
+		summary.SubjectPreview = previews[i]
 		items = append(items, summary)
 	}
 	total, relation := int(page.Total), "eq"
@@ -218,7 +220,13 @@ func (s *Service) readItem(ctx context.Context, id int64) (*ReviewItem, *problem
 	if detail.Item.Site != s.site {
 		return nil, notFound()
 	}
-	users, prob := s.lookupUsers(ctx, reviewUserIDs([]trustclient.ReviewItem{detail.Item}, detail.Reports))
+	read := s.resolve(ctx, detail.Item.SubjectKind, detail.Item.SubjectID)
+	authorID := subjectAuthor(read, detail.Item)
+	ids := reviewUserIDs([]trustclient.ReviewItem{detail.Item}, detail.Reports)
+	if authorID > 0 {
+		ids = append(ids, authorID)
+	}
+	users, prob := s.lookupUsers(ctx, ids)
 	if prob != nil {
 		return nil, prob
 	}
@@ -230,15 +238,13 @@ func (s *Service) readItem(ctx context.Context, id int64) (*ReviewItem, *problem
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
+	summary.SubjectPreview = s.preview(read, authorID, users, true)
 	reports := make([]ReviewReport, 0, len(detail.Reports))
 	for _, r := range detail.Reports {
 		reports = append(reports, s.reviewReport(r, users, reasons))
 	}
-	subject, authorID := s.subject(ctx, detail.Item.SubjectKind, detail.Item.SubjectID)
-	if authorID == 0 && detail.Item.SubjectAuthorID != nil {
-		authorID = int(*detail.Item.SubjectAuthorID)
-	}
 	author := s.author(ctx, authorID, detail.Item)
+	subject := s.subject(ctx, detail.Item.SubjectKind, detail.Item.SubjectID, read)
 	return &ReviewItem{ReviewItemSummary: summary, Reports: reports, Subject: subject, SubjectAuthor: author}, nil
 }
 

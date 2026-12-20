@@ -66,6 +66,7 @@ type ReviewItemSummary struct {
 	ReportWeightSum *float32         `json:"report_weight_sum" minimum:"0" doc:"Summed weight of the reports behind the item. null when reports did not open it."`
 	ReachCount      *int64           `json:"reach_count" minimum:"0" doc:"How many people the content had reached when the item opened. null when the product does not report it."`
 	ContextNote     *string          `json:"context_note" maxLength:"4000" doc:"Evidence for an item that reports did not open, such as the flagged excerpt. Free text; never use it as a decision input."`
+	SubjectPreview  *ReviewPreview   `json:"subject_preview" doc:"What the content under review says, short enough to scan a list by. null when the forum cannot read that kind of content, or could not read it for this request."`
 	Claimant        *repr.UserRef    `json:"claimant" doc:"The moderator who claimed the item. null before anyone has."`
 	ClaimedAt       *repr.DateTime   `json:"claimed_at" doc:"When the item was claimed. null before anyone has."`
 	Decider         *repr.UserRef    `json:"decider" doc:"The moderator who decided the item. null while it is open."`
@@ -80,6 +81,15 @@ type ReviewItem struct {
 	SubjectAuthor *ReviewAuthor  `json:"subject_author" doc:"Who wrote the content under review; for a user under review, that user. Read from the content when this forum can, otherwise as the trust service recorded it. null when neither knows, or the account no longer exists."`
 }
 
+type ReviewPreview struct {
+	Object      string        `json:"object" enum:"review_preview" maxLength:"14" doc:"Type discriminant. Always review_preview."`
+	State       string        `json:"state" enum:"visible,hidden,deleted,gone" maxLength:"7" doc:"Same as the state of the item's subject. A gone subject carries no title, excerpt, parent or author."`
+	Title       string        `json:"title" maxLength:"512" doc:"The content's own title or name. Empty string when it has none. Free text; never use it as a decision input."`
+	Excerpt     string        `json:"excerpt" maxLength:"200" doc:"The start of the content's body as plain text, at most 200 characters. Empty string when it has no body. Free text; never use it as a decision input."`
+	ParentTitle *string       `json:"parent_title" maxLength:"512" doc:"Title or name of where the content lives. null when it stands alone. Free text; never use it as a decision input."`
+	Creator     *repr.UserRef `json:"creator" doc:"Who wrote the content; for a user under review, that user. null when unknown."`
+}
+
 type ReviewSubject struct {
 	Object      string                  `json:"object" enum:"review_subject" maxLength:"14" doc:"Type discriminant. Always review_subject."`
 	State       string                  `json:"state" enum:"visible,hidden,deleted,gone" maxLength:"7" doc:"visible when readers can see it; hidden when a moderator, its author or a disposition hid it; deleted when it was deleted but what it said is kept; gone when it no longer exists or this forum can no longer read it. A gone subject carries no title, body, paths or time."`
@@ -89,6 +99,19 @@ type ReviewSubject struct {
 	ParentTitle *string                 `json:"parent_title" maxLength:"512" doc:"Title or name of where the content lives, such as the topic of a reply or the work of a resource. null when it stands alone. Free text; never use it as a decision input."`
 	ParentPath  *string                 `json:"parent_path" pattern:"^/" maxLength:"512" doc:"In-site web path of where the content lives. null when it stands alone."`
 	AuthoredAt  *repr.DateTime          `json:"authored_at" doc:"When the content was created. null when unknown."`
+	Thread      []ReviewThreadPost      `json:"thread" maxItems:"8" doc:"The posts a reviewer reads the content against, outermost first: for a reply, its topic; for a topic comment, its topic, the reply it is under and the comment it answers; for a comment service post, the post it answers. Empty array when the content stands alone, or the forum could not read where it lives."`
+}
+
+type ReviewThreadPost struct {
+	Object     string                  `json:"object" enum:"review_thread_post" maxLength:"18" doc:"Type discriminant. Always review_thread_post."`
+	ThreadRole string                  `json:"thread_role" enum:"topic,reply,parent_comment" maxLength:"14" doc:"What the post is to the content under review: topic, the topic it sits in, as its opening post; reply, the reply a topic comment is under; parent_comment, the comment or post it answers."`
+	State      string                  `json:"state" enum:"visible,hidden,deleted,gone" maxLength:"7" doc:"visible, hidden or deleted as for the subject. gone is never sent: a post that no longer exists is left out."`
+	Title      string                  `json:"title" maxLength:"512" doc:"The topic's title for a topic post. Empty string otherwise. Free text; never use it as a decision input."`
+	PostFloor  *int                    `json:"post_floor" minimum:"1" doc:"Floor of a reply post. null for any other post."`
+	Content    content.ContentDocument `json:"content" doc:"The post's body. An empty document when it has none."`
+	Author     repr.UserRef            `json:"author" doc:"Who wrote the post."`
+	PagePath   *string                 `json:"page_path" pattern:"^/" maxLength:"512" doc:"In-site web path that opens the post. null when no page shows it."`
+	AuthoredAt *repr.DateTime          `json:"authored_at" doc:"When the post was created. null when unknown."`
 }
 
 type ReviewAuthor struct {
