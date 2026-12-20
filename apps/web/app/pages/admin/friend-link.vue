@@ -9,7 +9,7 @@ definePageMeta({
   permissions: ['friend_link.create', 'friend_link.edit', 'friend_link.delete']
 })
 
-useKunDisableSeo('友链管理')
+useKunDisableSeo('友情链接')
 
 const api = useApiClient()
 const { links, pending, refresh } = useFriendLinks()
@@ -84,8 +84,8 @@ const handleReorder = async (category: FriendLinkCategory, ids: string[]) => {
 <template>
   <div class="w-full space-y-6">
     <KunHeader
-      name="友链管理"
-      description="增删改友链, 拖拽左侧手柄可调整每个分类内的展示顺序"
+      name="友情链接"
+      description="添加、修改、删除友情链接。按住左边的拖动手柄上下拖，可以调整同一分类里的显示顺序。"
     />
 
     <AdminListSkeleton v-if="pending" />

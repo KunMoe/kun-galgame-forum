@@ -11,7 +11,7 @@ definePageMeta({
   permissions: ['topic.view_hidden']
 })
 
-useKunDisableSeo('隐藏话题管理')
+useKunDisableSeo('被隐藏的话题')
 
 type PurgeCountKey =
   | 'reply_count'
@@ -32,14 +32,40 @@ const PURGE_COUNT_LABELS: { key: PurgeCountKey; label: string }[] = [
 
 const HIDDEN_BY_TABS: KunTabItem[] = [
   { value: 'all', textValue: '全部' },
-  { value: 'author', textValue: '作者隐藏' },
+  { value: 'author', textValue: '作者自己隐藏' },
   { value: 'moderator', textValue: '管理员隐藏' },
-  { value: 'trust', textValue: '风纪隐藏' }
+  { value: 'trust', textValue: '违规处理隐藏' }
 ]
 
 type HiddenBy = NonNullable<HiddenTopicSummary['hidden_by']>
 
 const canDeleteTopic = useCan('topic.delete_any')
+const canUnhide = useCan('topic.hide')
+const restoring = ref('')
+
+const handleRestore = async (topic: HiddenTopicSummary) => {
+  const ok = await useComponentMessageStore().alert(
+    `恢复显示《${topic.title}》？`,
+    '恢复后所有人都能在列表和搜索里看到这个话题。'
+  )
+  if (!ok) {
+    return
+  }
+  restoring.value = topic.id
+  const result = await settle(
+    api.PATCH('/topics/{topic_id}', {
+      params: { path: { topic_id: topic.id } },
+      body: { state: 'published' }
+    })
+  )
+  restoring.value = ''
+  if (!result.ok) {
+    reportProblem(result.problem)
+    return
+  }
+  useMessage(`《${topic.title}》已恢复显示`, 'success')
+  await refresh()
+}
 const api = useApiClient()
 
 const activeFilter = ref('all')
@@ -157,8 +183,8 @@ const revealList = useRevealListStart(
     <KunHeader
       ref="listStart"
       class="scroll-mt-20"
-      name="隐藏话题管理"
-      description="此处汇总全站被隐藏的话题, 包含作者自行隐藏、管理员隐藏与风纪处置隐藏三种来源。隐藏只是让话题从列表与搜索中消失, 作者与持有查看权限的管理人员仍可访问; 若要连同回复、评论、投票、抽奖与收藏一并抹除, 请使用彻底删除。"
+      name="被隐藏的话题"
+      description="全站所有被隐藏的话题都在这里，不管是作者自己隐藏的、管理员隐藏的，还是举报审核判定违规后隐藏的。隐藏的话题不会出现在列表和搜索里，但作者和管理员仍然能打开。可以恢复显示，也可以连同回复、评论、投票、抽奖一起彻底删除。"
     >
       <template #title><KunPageLabel :page="pageData.page" /></template>
     </KunHeader>
@@ -188,7 +214,7 @@ const revealList = useRevealListStart(
 
     <EditGalgameClaimRowSkeleton v-if="pending" />
 
-    <KunNull v-else-if="!topics.length" description="暂无被隐藏的话题" />
+    <KunNull v-else-if="!topics.length" description="没有被隐藏的话题" />
 
     <div v-else class="flex flex-col gap-3">
       <div
@@ -222,8 +248,8 @@ const revealList = useRevealListStart(
               {{ topic.reply_count }}
             </span>
             <span class="flex items-center gap-1">
-              <KunIcon name="lucide:eye-off" class="size-4" />
-              隐藏于
+              <KunIcon name="lucide:activity" class="size-4" />
+              最后活跃
               <KunTime :time="topic.bumped_at" type="datetime" show-year />
             </span>
             <span class="flex items-center gap-1">
@@ -234,17 +260,29 @@ const revealList = useRevealListStart(
           </div>
         </div>
 
-        <KunButton
-          v-if="canDeleteTopic"
-          size="sm"
-          color="danger"
-          variant="flat"
-          class-name="shrink-0"
-          @click="openPurge(topic)"
-        >
-          <KunIcon name="lucide:trash-2" />
-          彻底删除
-        </KunButton>
+        <div class="flex shrink-0 gap-2">
+          <KunButton
+            v-if="canUnhide"
+            size="sm"
+            variant="flat"
+            :loading="restoring === topic.id"
+            :disabled="!!restoring"
+            @click="handleRestore(topic)"
+          >
+            <KunIcon name="lucide:eye" />
+            恢复显示
+          </KunButton>
+          <KunButton
+            v-if="canDeleteTopic"
+            size="sm"
+            color="danger"
+            variant="flat"
+            @click="openPurge(topic)"
+          >
+            <KunIcon name="lucide:trash-2" />
+            彻底删除
+          </KunButton>
+        </div>
       </div>
     </div>
 
@@ -260,7 +298,7 @@ const revealList = useRevealListStart(
       v-model="isPurgeOpen"
       role="alertdialog"
       title="彻底删除这个话题"
-      description="删除后无法恢复, 话题及其下的全部内容都会从数据库中抹除, 已发放的萌萌点不会追回。"
+      description="删除后无法找回。话题和它下面的所有内容都会被永久删除，已经发出去的萌萌点不会收回。"
       inner-class-name="w-full max-w-lg"
     >
       <KunLoading v-if="isLoadingStats" />
@@ -270,8 +308,8 @@ const revealList = useRevealListStart(
           color="danger"
           variant="flat"
           icon="lucide:triangle-alert"
-          title="这是不可撤销的操作"
-          description="这不是隐藏, 也不是软删除。确认后话题连同下列内容一起从数据库消失, 没有任何恢复手段。"
+          title="这一步无法撤销"
+          description="这和「隐藏」不一样：确认后，话题连同下面列出的内容会被永久删除，谁都找不回来。"
         />
 
         <div class="space-y-1">
@@ -294,16 +332,18 @@ const revealList = useRevealListStart(
         </div>
 
         <p class="text-default-500 text-sm">
-          共 {{ purgeTotal }} 项关联数据将一并删除。
+          以上共 {{ purgeTotal }} 项会一起被删除。
         </p>
 
         <p
           v-if="purgeTarget.open_lottery_escrow > 0"
           class="text-default-500 text-sm"
         >
-          进行中的抽奖托管着
-          {{ purgeTarget.open_lottery_escrow }} 萌萌点,
-          删除时会退回给抽奖发起人。
+          还没开奖的抽奖里押着
+          {{
+            purgeTarget.open_lottery_escrow
+          }}
+          萌萌点，删除时会退还给发起抽奖的人。
         </p>
 
         <div class="flex justify-end gap-2">

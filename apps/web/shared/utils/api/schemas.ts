@@ -159,6 +159,8 @@ export type ReviewItemSummary = components['schemas']['ReviewItemSummary']
 export type ReviewItem = components['schemas']['ReviewItem']
 export type ReviewSubject = components['schemas']['ReviewSubject']
 export type ReviewAuthor = components['schemas']['ReviewAuthor']
+export type ReviewPreview = components['schemas']['ReviewPreview']
+export type ReviewThreadPost = components['schemas']['ReviewThreadPost']
 export type ReviewReport = components['schemas']['ReviewReport']
 export type ReviewItemPatch = components['schemas']['ReviewItemPatch']
 

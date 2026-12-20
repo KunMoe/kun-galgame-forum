@@ -1,16 +1,17 @@
 <script setup lang="ts">
-const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
-  app_min_version: '0.1.0',
-  app_latest_version: '0.1.0',
-  app_release_notes: '',
-  app_android_download_url: '',
-  app_ios_download_url: '',
-  app_windows_download_url: '',
-  app_linux_download_url: '',
-  app_android_package_url: '',
-  app_android_package_size: 0,
-  app_android_package_sha256: ''
-})
+const { data, problem, pending, form, isDirty, isSaving, save, reset } =
+  useAdminSettingsForm({
+    app_min_version: '0.1.0',
+    app_latest_version: '0.1.0',
+    app_release_notes: '',
+    app_android_download_url: '',
+    app_ios_download_url: '',
+    app_windows_download_url: '',
+    app_linux_download_url: '',
+    app_android_package_url: '',
+    app_android_package_size: 0,
+    app_android_package_sha256: ''
+  })
 </script>
 
 <template>
@@ -21,7 +22,9 @@ const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
     :pending="pending"
     :is-ready="!!data"
     :is-saving="isSaving"
+    :is-dirty="isDirty"
     @save="save"
+    @reset="reset"
   >
     <div class="grid gap-4 sm:grid-cols-2">
       <KunInput v-model="form.app_min_version" label="最低可用版本" />

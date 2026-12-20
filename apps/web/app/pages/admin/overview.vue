@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { watchDebounced } from '@vueuse/core'
 import {
   KUN_ADMIN_OVERVIEW_STATS_MODEL_ITEM,
   KUN_ADMIN_OVERVIEW_STATS_MODEL_MAP
@@ -7,15 +6,15 @@ import {
 
 definePageMeta({ middleware: 'permission', permissions: ['admin.dashboard'] })
 
-const selectedDays = ref(7)
-const debouncedDays = ref(selectedDays.value)
-
-watchDebounced(
-  selectedDays,
-  (newValue) => {
-    debouncedDays.value = newValue
-  },
-  { debounce: 300, maxWait: 1000 }
+const RANGES = [
+  { value: '7', textValue: '最近 7 天' },
+  { value: '30', textValue: '最近 30 天' },
+  { value: '90', textValue: '最近 90 天' },
+  { value: '365', textValue: '最近一年' }
+]
+const range = useTabQuery('7', 'days')
+const selectedDays = computed(() =>
+  RANGES.some((r) => r.value === range.value) ? Number(range.value) : 7
 )
 
 const { data: overview, pending: overviewPending } = useKunApi(
@@ -23,10 +22,10 @@ const { data: overview, pending: overviewPending } = useKunApi(
   (client, { signal }) => client.GET('/admin/overview', { signal })
 )
 const { data: daily, pending: dailyPending } = useKunApi(
-  () => `admin-overview-daily:${debouncedDays.value}`,
+  () => `admin-overview-daily:${selectedDays.value}`,
   (client, { signal }) =>
     client.GET('/admin/overview/daily', {
-      params: { query: { days: debouncedDays.value } },
+      params: { query: { days: selectedDays.value } },
       signal
     })
 )
@@ -51,19 +50,19 @@ const totalStats = computed(() =>
   }))
 )
 
-useKunDisableSeo('数据总览')
+useKunDisableSeo('数据统计')
 </script>
 
 <template>
   <div class="space-y-12">
     <KunHeader
-      name="数据总览"
-      description="查看过去一段时间内话题, Galgame, Galgame 资源, Galgame 网站, Galgame 评论, Galgame 网站评论的增长趋势。好的网站理应的开放的, 您有权利知道这个网站的一切, 当天的数据将会延时更新若干小时。"
+      name="数据统计"
+      description="全站内容一共有多少，以及每天新增了多少。今天的数字会晚几个小时才更新完整。"
     />
 
     <div class="space-y-3">
-      <h2 class="text-2xl">加和数据</h2>
-      <p class="text-default-500 text-sm">网站在建立以来, 各项指标的总和数据</p>
+      <h2 class="text-xl font-semibold">总量</h2>
+      <p class="text-default-500 text-sm">从建站到现在一共有多少</p>
       <div
         v-if="overviewPending"
         class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5"
@@ -98,11 +97,13 @@ useKunDisableSeo('数据总览')
     </div>
 
     <div class="space-y-3">
-      <h2 class="text-2xl">增量数据</h2>
-      <p class="text-default-500 text-sm">
-        网站在指定时间段内, 各项指标的增量数据
-      </p>
-      <KunSlider :min="1" :max="30" :step="1" v-model="selectedDays" />
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-semibold">新增</h2>
+          <p class="text-default-500 text-sm">选定时间内每一项新增了多少</p>
+        </div>
+        <KunTab v-model="range" :items="RANGES" variant="solid" size="sm" />
+      </div>
       <div
         v-if="dailyPending"
         class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5"
@@ -144,9 +145,9 @@ useKunDisableSeo('数据总览')
     </div>
 
     <div class="space-y-3">
-      <h2 class="text-2xl">增量趋势图</h2>
+      <h2 class="text-xl font-semibold">每天新增的变化</h2>
       <p class="text-default-500 text-sm">
-        如果要用一张可视化的图表来表示网站的增量数据状态, 那就是下面这张图
+        每条线是一项内容每天新增的数量，点图例可以隐藏某一项
       </p>
       <KunCard :is-transparent="true" :is-hoverable="false">
         <KunSkeleton v-if="dailyPending" height="20rem" rounded="lg" />

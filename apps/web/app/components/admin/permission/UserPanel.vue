@@ -147,7 +147,7 @@ const handleSave = async () => {
   }
   const ok = await useComponentMessageStore().alert(
     `调整「${props.user.name}」的权限`,
-    '此操作会立即改变该用户的实际权限，请确认无误后再保存。'
+    '保存后立即生效。'
   )
   if (ok && (await replaceOverrides(deltas.value))) {
     useMessage('已保存', 'success')
@@ -159,11 +159,11 @@ const handleReset = async () => {
     return
   }
   const ok = await useComponentMessageStore().alert(
-    `重置「${props.user.name}」的权限为默认`,
-    '将清除该用户的全部个人权限覆盖，恢复到其角色本身的权限。此操作会立即生效，请确认。'
+    `恢复「${props.user.name}」的默认权限？`,
+    '给这个人单独加上或去掉的权限都会被清除，TA 的权限会和同角色的其他人一样。立即生效。'
   )
   if (ok && (await replaceOverrides([]))) {
-    useMessage('已重置为默认', 'success')
+    useMessage('已恢复默认权限', 'success')
   }
 }
 </script>
@@ -172,7 +172,7 @@ const handleReset = async () => {
   <KunModal v-model="open" inner-class-name="max-w-2xl w-[94vw]">
     <div class="flex max-h-[82dvh] flex-col gap-3">
       <header class="flex flex-wrap items-center gap-2">
-        <h2 class="text-xl font-bold">权限调整</h2>
+        <h2 class="text-xl font-bold">调整这个人的权限</h2>
         <UserHoverCard :user-id="user.id">
           <KunUserChip :user="user" size="sm" />
         </UserHoverCard>
@@ -200,19 +200,19 @@ const handleReset = async () => {
         <KunInfo
           v-if="isRen"
           color="warning"
-          title="莲权限不可调整"
-          description="莲（ren）恒持全部权限，不可调整。"
+          title="莲的权限不能调整"
+          description="莲（站长）永远拥有全部权限。"
         />
         <KunInfo
           v-else-if="rankLocked"
           color="warning"
-          title="无法调整该用户"
-          description="仅可调整低于自身角色的用户。"
+          title="你不能调整这个用户"
+          description="只能调整角色比你低的用户。"
         />
         <KunInfo
           v-else
           color="info"
-          description="勾选 = 在角色之外额外授予该用户一项权限；取消勾选 = 撤销一项其角色本有的权限。带有小圆点的行即为相对角色权限的个人覆盖（绿色=个人授予，黄色=个人撤销）。"
+          description="默认情况下，这个人的权限和同角色的人一样。勾上一项 = 单独给 TA 加上这项权限；取消一项 = 单独把这项权限从 TA 身上拿掉。和角色默认不同的行前面有小圆点：绿色是单独加上的，黄色是单独拿掉的。"
         />
 
         <div class="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
@@ -230,7 +230,7 @@ const handleReset = async () => {
               <div class="relative shrink-0">
                 <KunTooltip
                   v-if="possessionLocked(perm)"
-                  text="不可增删自己未持有的权限"
+                  text="你自己没有这项权限，所以不能给别人加或拿掉"
                   position="top"
                 >
                   <KunCheckBox
@@ -250,8 +250,8 @@ const handleReset = async () => {
                   v-if="deviation(perm)"
                   :text="
                     deviation(perm) === 'grant'
-                      ? '个人授予（高于角色）'
-                      : '个人撤销（低于角色）'
+                      ? '单独加上的（角色默认没有）'
+                      : '单独拿掉的（角色默认有）'
                   "
                   position="top"
                 >
@@ -278,18 +278,18 @@ const handleReset = async () => {
         >
           <span class="text-default-500 text-sm">
             <template v-if="isDirty">
-              待保存
+              改了
               <span class="text-warning font-medium">{{ deltas.length }}</span>
-              项个人覆盖
+              项，还没保存
             </template>
             <template v-else-if="hasOverrides">
-              当前有
+              TA 有
               <span class="text-primary font-medium">{{
                 state.overrides.length
               }}</span>
-              项个人覆盖
+              项权限和同角色的人不一样
             </template>
-            <template v-else>该用户暂无个人权限覆盖</template>
+            <template v-else>TA 的权限和同角色的人一样</template>
           </span>
           <div class="flex flex-wrap items-center gap-2">
             <KunButton
@@ -306,7 +306,7 @@ const handleReset = async () => {
               :disabled="!hasOverrides || saving"
               @click="handleReset"
             >
-              重置为默认
+              恢复默认
             </KunButton>
             <KunButton
               color="primary"

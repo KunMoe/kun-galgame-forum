@@ -10,7 +10,7 @@ definePageMeta({
   permissions: ['doc.create', 'doc.edit', 'doc.delete']
 })
 
-useKunDisableSeo('文档管理')
+useKunDisableSeo('文档')
 
 const api = useApiClient()
 const { docs, pending, refresh } = useAllDocs('position_asc')
@@ -78,7 +78,7 @@ const onSaved = async () => {
 const handleDelete = async (row: DocSummary) => {
   const confirmed = await useComponentMessageStore().alert(
     `确认删除文档「${row.title}」吗？`,
-    '删除操作不可恢复，请慎重。',
+    '删除后找不回来。',
     true
   )
   if (!confirmed) return
@@ -90,7 +90,7 @@ const handleDelete = async (row: DocSummary) => {
     reportProblem(result.problem)
     return
   }
-  useMessage('删除文档成功', 'success')
+  useMessage('文档已删除', 'success')
   await refresh()
 }
 
@@ -116,9 +116,9 @@ const handleTogglePin = async (row: DocSummary, value: boolean) => {
   <div class="w-full space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold">文档管理</h1>
+        <h1 class="text-2xl font-bold">文档</h1>
         <p class="text-default-500 text-sm">
-          新建 / 编辑 / 删除文档, 拖拽左侧手柄可调整文档的展示顺序
+          新建、编辑、删除站内文档。按住左边的拖动手柄上下拖，可以调整显示顺序。
         </p>
       </div>
       <KunButton color="primary" @click="openCreate">
@@ -178,7 +178,10 @@ const handleTogglePin = async (row: DocSummary, value: boolean) => {
       </KunCard>
     </div>
 
-    <KunNull v-if="!list.length" description="暂无文档, 点击右上角新建" />
+    <KunNull
+      v-if="!list.length"
+      description="还没有文档，点右上角「新建文档」"
+    />
 
     <KunModal
       v-model="isModalOpen"

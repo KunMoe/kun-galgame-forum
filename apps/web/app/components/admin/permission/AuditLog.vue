@@ -68,9 +68,9 @@ const DELTA_CHIP: Record<
   RowDelta['kind'],
   { color: 'success' | 'warning' | 'default'; prefix: string }
 > = {
-  grant: { color: 'success', prefix: '+授予' },
-  revoke: { color: 'warning', prefix: '+撤销' },
-  removed: { color: 'default', prefix: '移除覆盖' }
+  grant: { color: 'success', prefix: '加上' },
+  revoke: { color: 'warning', prefix: '拿掉' },
+  removed: { color: 'default', prefix: '恢复默认' }
 }
 
 const listStart = useTemplateRef('listStart')
@@ -81,7 +81,7 @@ const revealList = useRevealListStart(listStart, page, loading)
   <div ref="listStart" class="scroll-mt-20 space-y-3">
     <h2 class="sr-only">权限变更记录<KunPageLabel :page="page" /></h2>
     <KunLoading v-if="loading && !data" />
-    <KunNull v-else-if="!data?.items.length" description="暂无权限变更记录" />
+    <KunNull v-else-if="!data?.items.length" description="还没有人改过权限" />
 
     <template v-else>
       <div
@@ -91,7 +91,7 @@ const revealList = useRevealListStart(listStart, page, loading)
       >
         <div class="flex flex-wrap items-center gap-2">
           <KunChip size="sm" :color="isReset(entry) ? 'default' : 'primary'">
-            {{ isReset(entry) ? '重置' : '调整' }}
+            {{ isReset(entry) ? '恢复默认' : '调整' }}
           </KunChip>
           <span class="text-sm font-medium">{{ subjectLabel(entry) }}</span>
           <span class="text-default-400 text-xs">操作人</span>
@@ -118,7 +118,7 @@ const revealList = useRevealListStart(listStart, page, loading)
             {{ permLabel(delta.permission) }}
           </KunChip>
         </div>
-        <span v-else class="text-default-400 text-xs">无覆盖变化</span>
+        <span v-else class="text-default-400 text-xs">没有实际变化</span>
       </div>
 
       <KunPagination

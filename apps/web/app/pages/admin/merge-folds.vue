@@ -23,12 +23,12 @@ const TABLE_LABELS: Record<WorkMergeFoldProblem['table_name'], string> = {
 }
 
 const CAUSE_LABELS: Record<WorkMergeFoldProblem['cause'], string> = {
-  gone: '合并后已被删除, 或它被并入的那一条已被删除',
-  elsewhere: '现在挂在另一部作品上',
-  conflict: '原作品上已有同一条',
-  purged_user: '作者已被清除',
+  gone: '合并之后被删掉了（它自己，或者它合并进去的那一条）',
+  elsewhere: '现在已经属于另一部作品',
+  conflict: '原来那部作品上已经有一条一样的',
+  purged_user: '发布它的用户已被清除全部内容',
   survivor_folded:
-    '保留方又被合并了一次, 原作品带来的发布 / 禁令 / 创建者标记可能留在了最终那部作品上'
+    '保留的那一部后来又被合并了一次，原作品的「已发布」「禁止发资源」「创建者」等标记可能留在了最后那部作品上'
 }
 
 const page = ref(1)
@@ -49,10 +49,10 @@ const totalPage = computed(() =>
 
 const counts = (fold: WorkMergeFold) =>
   [
-    ['迁移', fold.moved_count],
-    ['同用户重复而移出', fold.dropped_count],
-    ['合计入保留方', fold.summed_count],
-    ['首页动态改指向', fold.repointed_count]
+    ['搬过去', fold.moved_count],
+    ['同一个人在两边都有、只留一份', fold.dropped_count],
+    ['数字合并相加', fold.summed_count],
+    ['首页动态改为指向保留的作品', fold.repointed_count]
   ].filter(([, n]) => Number(n) > 0) as [string, number][]
 
 const listStart = useTemplateRef('listStart')
@@ -70,17 +70,15 @@ const revealList = useRevealListStart(
         作品合并记录<KunPageLabel :page="page" />
       </h1>
       <p class="text-default-500 text-sm">
-        鲲 Galgame 论坛数据合并两部作品后,
-        本站把被合并作品上的资源、动态、点赞、收藏、贡献者、题目和浏览量迁到保留方,
-        每一条都记在这里。合并被撤销或改指向时按记录原样搬回,
-        合并后才在保留方产生的数据留在保留方; 搬不回的条目列在下面。 本记录从
-        2026-10-21 开始, 之前的合并没有记录, 维持现状。
+        鲲 Galgame
+        论坛数据发现两部作品其实是同一部、把它们合并时，本站会把被合并那一部的资源、动态、点赞、收藏、贡献者、题目和浏览量搬到保留的那一部上，每一次都记在这里。如果合并被撤销，会按记录把这些搬回去；合并之后才新产生的数据留在原地。搬不回去的会单独列出来。2026-10-21
+        之前的合并没有记录。
       </p>
     </div>
 
     <AdminListSkeleton v-if="pending" />
     <KunNull v-else-if="problem" :description="problemMessage(problem)" />
-    <KunNull v-else-if="!data?.items.length" description="暂无合并记录" />
+    <KunNull v-else-if="!data?.items.length" description="还没有合并记录" />
 
     <template v-else>
       <div

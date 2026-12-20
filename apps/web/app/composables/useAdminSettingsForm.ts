@@ -15,25 +15,29 @@ export const useAdminSettingsForm = <K extends Field>(
   )
   const keys = Object.keys(initial) as K[]
   const form = reactive({ ...initial }) as Pick<Settings, K>
-  watch(
-    data,
-    (value) => {
-      if (!value) return
-      for (const key of keys) {
-        form[key] = value[key]
-      }
-    },
-    { immediate: true, flush: 'sync' }
+  const reset = () => {
+    if (!data.value) return
+    for (const key of keys) {
+      form[key] = data.value[key]
+    }
+  }
+  watch(data, reset, { immediate: true, flush: 'sync' })
+
+  const valueOf = (key: K, value: unknown) =>
+    typeof initial[key] === 'number' ? Number(value) : value
+  const isDirty = computed(
+    () =>
+      !!data.value &&
+      keys.some(
+        (key) => valueOf(key, form[key]) !== valueOf(key, data.value![key])
+      )
   )
 
   const isSaving = ref(false)
   const save = async () => {
     const body: Partial<SettingsPatch> = {}
     for (const key of keys) {
-      const value = form[key]
-      body[key] = (
-        typeof initial[key] === 'number' ? Number(value) : value
-      ) as never
+      body[key] = valueOf(key, form[key]) as never
     }
     isSaving.value = true
     const result = await settle(api.PATCH('/admin/settings', { body }))
@@ -42,9 +46,9 @@ export const useAdminSettingsForm = <K extends Field>(
       reportProblem(result.problem)
       return
     }
-    useMessage('设置已保存, 其它服务实例会在 30 秒内生效', 'success')
+    useMessage('已保存，30 秒内全站生效', 'success')
     await refresh()
   }
 
-  return { data, problem, pending, form, isSaving, save }
+  return { data, problem, pending, form, isDirty, isSaving, save, reset }
 }

@@ -53,7 +53,7 @@ const toggleArchive = async (section: Section) => {
       ? `确定归档分区「${section.label}」吗？`
       : `确定恢复分区「${section.label}」吗？`,
     next
-      ? '归档后分区里的话题保留, 但不能再发布新话题到这个分区。'
+      ? '归档后分区里的旧话题都还在，但用户不能再往这个分区发新话题。随时可以恢复。'
       : '恢复后用户可以再次发布话题到这个分区。'
   )
   if (confirmed && (await patch(section.section, { is_archived: next }))) {
@@ -110,7 +110,7 @@ const move = async (index: number, delta: number) => {
             消耗 {{ -section.moemoepoint_on_create }} 萌萌点
           </KunChip>
           <KunChip v-if="section.is_hidden_from_feeds" size="sm">
-            不进入主页与全部话题
+            不在首页和「全部话题」里显示
           </KunChip>
           <KunChip v-if="section.is_archived" size="sm">已归档</KunChip>
           <KunChip v-if="section.mascots.length" size="sm">

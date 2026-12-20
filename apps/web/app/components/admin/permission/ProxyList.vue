@@ -9,10 +9,11 @@ import { KUN_PROXY_PERMISSIONS } from '~/constants/permission'
     content-class="space-y-3"
   >
     <div>
-      <h2 class="text-lg font-semibold">NextMoe（未萌）代理权限（只读）</h2>
+      <h2 class="text-lg font-semibold">由 NextMoe 决定的权限（这里改不了）</h2>
       <p class="text-default-500 text-sm">
-        以下操作的真闸在 NextMoe（未萌），论坛不可在此调整；taxonomy
-        为莲裁定的更严门槛。修改需要在 NextMoe（未萌）侧进行。
+        下面这些操作，最终由
+        NextMoe（未萌）判断一个人能不能做，论坛这里只是照着显示。想调整的话，需要到
+        NextMoe 那边修改。
       </p>
     </div>
 
@@ -32,7 +33,7 @@ import { KUN_PROXY_PERMISSIONS } from '~/constants/permission'
 
     <KunInfo
       color="info"
-      description="这些权限由 NextMoe（未萌）强制执行，此处仅供总览。"
+      description="这里只是列出来方便查看，勾选状态不能修改。"
     />
   </KunCard>
 </template>

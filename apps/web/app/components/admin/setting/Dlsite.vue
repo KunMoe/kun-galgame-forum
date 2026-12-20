@@ -1,19 +1,22 @@
 <script setup lang="ts">
-const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
-  dlsite_link_template: '',
-  dlsite_coupon_url: ''
-})
+const { data, problem, pending, form, isDirty, isSaving, save, reset } =
+  useAdminSettingsForm({
+    dlsite_link_template: '',
+    dlsite_coupon_url: ''
+  })
 </script>
 
 <template>
   <AdminSettingSection
     title="DLsite 补票链接"
-    description="Galgame 页面补票提示里的购买链接与优惠券落地页"
+    description="Galgame 页面里「支持正版」提示用到的购买链接和优惠券页面"
     :problem="problem"
     :pending="pending"
     :is-ready="!!data"
     :is-saving="isSaving"
+    :is-dirty="isDirty"
     @save="save"
+    @reset="reset"
   >
     <KunInput v-model="form.dlsite_link_template" label="联盟链接模板" />
     <p class="text-default-500 text-xs">

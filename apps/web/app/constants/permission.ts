@@ -145,37 +145,37 @@ export interface KunProxyPermission {
 export const KUN_PROXY_PERMISSIONS: KunProxyPermission[] = [
   {
     key: 'galgame.create',
-    label: 'Galgame 直发建条目',
-    note: '版主+，绕过提交队列；镜像 NextMoe galgame.create'
+    label: '直接新建 Galgame（不用审核）',
+    note: '版主及以上'
   },
   {
     key: 'galgame.review_submission',
-    label: 'Galgame 提交审核队列',
-    note: '版主+；纯查看门（裁决权归 infra catalog.claim.review，按用户 token 判定）'
+    label: '打开 Galgame 投稿审核页',
+    note: '版主及以上；能否通过或退回，由 NextMoe 按这个人的账号再判断一次'
   },
   {
     key: 'galgame.review',
-    label: 'Galgame 提案查看 / 队列',
-    note: '版主+ 或条目创建者；纯查看门（裁决权归 infra，按用户 token 判定）'
+    label: '查看 Galgame 修改提案',
+    note: '版主及以上，或条目的创建者；能否采纳由 NextMoe 判断'
   },
   {
     key: 'taxonomy.edit',
-    label: '鲲 Galgame 论坛数据条目编辑',
-    note: '莲裁定的更严门槛（仅 admin / ren，NextMoe 为版主+）'
+    label: '编辑 Galgame 资料（标签、会社等）',
+    note: '仅管理员和莲（本站比 NextMoe 其他站点要求更严）'
   },
   {
     key: 'taxonomy.delete',
-    label: '鲲 Galgame 论坛数据条目删除',
-    note: '莲裁定的更严门槛（仅 admin / ren，NextMoe 为版主+）'
+    label: '删除 Galgame 资料（标签、会社等）',
+    note: '仅管理员和莲（本站比 NextMoe 其他站点要求更严）'
   },
   {
     key: 'taxonomy.revert',
-    label: '鲲 Galgame 论坛数据条目回滚',
-    note: '莲裁定的更严门槛（仅 admin / ren，NextMoe 为版主+）'
+    label: '把 Galgame 资料恢复到旧版本',
+    note: '仅管理员和莲（本站比 NextMoe 其他站点要求更严）'
   },
   {
     key: 'trust.queue_access',
-    label: 'Trust 举报收件箱',
-    note: '版主+；镜像 NextMoe trust.queue_access'
+    label: '处理举报与内容审核',
+    note: '版主及以上'
   }
 ]

@@ -8,7 +8,7 @@ definePageMeta({
   permissions: ['user.purge_content']
 })
 
-useKunDisableSeo('用户内容管理')
+useKunDisableSeo('用户管理')
 
 const oauthUsersAdminURL = computed(
   () => `${useRuntimeConfig().public.oauthAdminUrl}/users`
@@ -19,9 +19,18 @@ const api = useApiClient()
 const searchQuery = ref('')
 const users = ref<UserSearchHit[]>([])
 const isSearching = ref(false)
+const searched = ref('')
+
+// The account service leaves banned accounts out of name search, and a spam
+// account is banned before its content is purged: only its id still finds it.
+const idQuery = computed(() => {
+  const value = searchQuery.value.trim().replace(/^#/, '')
+  return /^[1-9][0-9]{0,18}$/.test(value) ? value : ''
+})
 
 const handleSearch = async () => {
   const keywords = searchQuery.value.trim()
+  searched.value = keywords
   if (!keywords) {
     users.value = []
     return
@@ -44,29 +53,27 @@ watchDebounced(() => searchQuery.value, handleSearch, {
   debounce: 500,
   maxWait: 1000
 })
+
+const nameHits = computed(() =>
+  users.value.filter((user) => user.id !== idQuery.value)
+)
+const idHit = computed(
+  () => users.value.find((user) => user.id === idQuery.value) ?? null
+)
 </script>
 
 <template>
-  <div>
+  <div class="space-y-6">
     <KunHeader
-      name="用户内容管理"
-      description="此处用于管理用户在本站发布的内容: 搜索用户后, 可一键清除其在 kungal 的全部内容 (话题 / 回复 / 评论 / 评分 / 资源 / 网站 / 工具及一切互动), 主要用于清理广告与 spam 账号。单条内容的编辑与删除请直接在对应页面操作。"
-    >
-      <template #endContent>
-        <KunInput
-          v-model="searchQuery"
-          type="text"
-          placeholder="输入用户名以搜索用户"
-        />
-      </template>
-    </KunHeader>
+      name="用户管理"
+      description="查找用户后，可以调整这个人的个人权限，或者一键清除 TA 在本论坛发过的所有内容（话题、回复、评论、评分、资源、工具等），主要用来清理广告号和刷屏号。只想删一两条内容的话，直接到那条内容的页面删除就好。"
+    />
 
     <KunInfo
       color="info"
       icon="lucide:shield-alert"
-      :title="`封禁 / 注销账号请前往 ${nextmoe.admin}`"
-      :description="`账号本身的封禁、解封、注销 (匿名化) 与角色管理由 ${nextmoe.account} 集中处理，在那里操作会对所有站点 (kungal / 摸鱼 / 贴纸…) 同时生效；本页仅用于清理用户在本站发布的内容。`"
-      class-name="mt-6"
+      :title="`封号、解封、注销账号，请到 ${nextmoe.admin}`"
+      :description="`账号本身归 ${nextmoe.account} 统一管理，在那里封号会让这个账号在所有 NextMoe 站点都无法使用。这个页面只管账号在本论坛留下的内容。清理广告号的顺序是：先去封号，再回来按用户 ID 找到 TA、清除内容。`"
     >
       <KunButton
         :href="oauthUsersAdminURL"
@@ -76,18 +83,36 @@ watchDebounced(() => searchQuery.value, handleSearch, {
         class-name="mt-2"
       >
         <KunIcon name="lucide:external-link" />
-        前往 {{ nextmoe.admin }} 管理用户
+        打开 {{ nextmoe.admin }}
       </KunButton>
     </KunInfo>
 
-    <div class="mt-6 flex flex-col gap-3">
-      <AdminUserCard v-for="user in users" :key="user.id" :user="user" />
+    <KunInput
+      v-model="searchQuery"
+      type="text"
+      placeholder="输入用户名或用户 ID"
+      aria-label="搜索用户"
+    />
+
+    <div class="flex flex-col gap-3">
+      <AdminUserCard
+        v-if="idQuery"
+        :key="`id-${idQuery}`"
+        :user-id="idQuery"
+        :user="idHit"
+      />
+      <AdminUserCard
+        v-for="user in nameHits"
+        :key="user.id"
+        :user-id="user.id"
+        :user="user"
+      />
     </div>
 
     <KunLoading v-if="isSearching" />
     <KunNull
-      v-if="!isSearching && !users.length && searchQuery.trim()"
-      description="未找到匹配的用户"
+      v-else-if="searched && !users.length && !idQuery"
+      description="没有找到这个用户名。被封禁或已注销的账号搜不到名字，请改用用户 ID 查找"
     />
   </div>
 </template>

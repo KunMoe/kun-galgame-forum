@@ -1,19 +1,22 @@
 <script setup lang="ts">
-const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
-  topic_bump_window_months: 3,
-  quiz_bump_window_days: 3
-})
+const { data, problem, pending, form, isDirty, isSaving, save, reset } =
+  useAdminSettingsForm({
+    topic_bump_window_months: 3,
+    quiz_bump_window_days: 3
+  })
 </script>
 
 <template>
   <AdminSettingSection
-    title="顶帖时限"
-    description="发布超过时限的话题与题目, 再被回复、评论、点赞、编辑或作答也不会回到列表顶部"
+    title="老帖还能不能被顶上来"
+    description="话题或题目发布超过这个时间后，再有人回复、评论、点赞、编辑或作答，它也不会回到列表最上面"
     :problem="problem"
     :pending="pending"
     :is-ready="!!data"
     :is-saving="isSaving"
+    :is-dirty="isDirty"
     @save="save"
+    @reset="reset"
   >
     <KunInput
       v-model="form.topic_bump_window_months"

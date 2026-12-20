@@ -14,11 +14,11 @@ import type {
 type EditableRole = (typeof KUN_PERM_EDITABLE_ROLES)[number]
 
 definePageMeta({ middleware: 'admin' })
-useKunDisableSeo('权限管理')
+useKunDisableSeo('权限设置')
 
 const permTabs = [
-  { value: 'matrix', textValue: '权限矩阵' },
-  { value: 'audit', textValue: '变更日志' }
+  { value: 'matrix', textValue: '各角色的权限' },
+  { value: 'audit', textValue: '修改记录' }
 ]
 const activeTab = ref('matrix')
 
@@ -188,7 +188,7 @@ const handleSave = async () => {
   }
   const ok = await useComponentMessageStore().alert(
     '保存权限调整',
-    '此操作会立即改变所有持有相应角色的用户的实际权限，请确认无误后再保存。'
+    '保存后，这个角色的所有用户立即按新权限生效。'
   )
   if (!ok) {
     return
@@ -203,8 +203,8 @@ const handleSave = async () => {
 
 const handleReset = async (role: string) => {
   const ok = await useComponentMessageStore().alert(
-    `重置「${roleLabel(role)}」为默认`,
-    '将清除该角色的全部覆盖，恢复到代码基线。此操作会立即生效，请确认。'
+    `把「${roleLabel(role)}」恢复成默认权限？`,
+    '这个角色被加上或拿掉的权限都会被清除，回到网站最初设定的样子。立即生效。'
   )
   if (!ok) {
     return
@@ -213,7 +213,7 @@ const handleReset = async (role: string) => {
     { role: role as EditableRole, overrides: [] }
   ])
   if (saved) {
-    useMessage('已重置为默认', 'success')
+    useMessage('已恢复默认权限', 'success')
   }
 }
 </script>
@@ -221,10 +221,10 @@ const handleReset = async (role: string) => {
 <template>
   <div class="w-full space-y-4">
     <div>
-      <h1 class="text-2xl font-bold">权限管理</h1>
+      <h1 class="text-2xl font-bold">权限设置</h1>
       <p class="text-default-500 text-sm">
-        默认权限由代码基线定义；此处的调整是相对基线的授予 /
-        撤销，重置即回到基线。前端仅为 UX，真正的边界始终在后端。
+        决定创作者、版主、管理员各自能做什么。每个角色都有网站设定好的默认权限，你可以在默认的基础上给某个角色加上或拿掉权限，随时可以恢复默认。只想调整某一个人的权限，请到「用户管理」里找到
+        TA。
       </p>
     </div>
 
@@ -241,15 +241,15 @@ const handleReset = async (role: string) => {
     <template v-else>
       <KunInfo
         color="info"
-        title="调整说明"
-        description="勾选 = 授予该角色一项高于基线的权限；取消勾选 = 撤销一项基线本有的权限。带有小圆点的单元格即为相对基线的覆盖（绿色=授予，黄色=撤销）。莲（ren）恒持全部权限，不可调整。"
+        title="怎么看这张表"
+        description="勾上 = 这个角色能做这件事。和默认不同的格子带有小圆点：绿色是额外加上的，黄色是从默认里拿掉的。莲（站长）永远拥有全部权限。"
       />
 
       <KunInfo
         v-if="moderatorExceedsAdmin.length"
         color="warning"
-        title="权限包含关系冲突"
-        :description="`版主不应持有管理员没有的权限（后端会拒绝）：${moderatorExceedsAdmin.join('、')}。请为管理员一并授予，或撤销版主的该项。`"
+        title="版主的权限不能比管理员多"
+        :description="`现在版主有、管理员却没有：${moderatorExceedsAdmin.join('、')}。这样保存会失败，请给管理员也勾上，或者把版主的去掉。`"
       />
 
       <template v-if="matrix">
@@ -276,11 +276,11 @@ const handleReset = async (role: string) => {
             <div class="flex flex-wrap items-center justify-between gap-3">
               <span class="text-default-500 text-sm">
                 <template v-if="totalPending">
-                  待保存
+                  改了
                   <span class="text-warning font-medium">{{
                     totalPending
                   }}</span>
-                  项调整 ·
+                  项，还没保存 ·
                   {{
                     dirtyRoles
                       .map(
@@ -289,7 +289,7 @@ const handleReset = async (role: string) => {
                       .join('，')
                   }}
                 </template>
-                <template v-else>尚无待保存的调整</template>
+                <template v-else>还没有修改</template>
               </span>
               <div class="flex items-center gap-2">
                 <KunButton

@@ -72,8 +72,8 @@ const gridStyle =
             v-if="columnLocked(col)"
             :text="
               col.locked
-                ? '莲角色恒持全部权限，不可调整'
-                : '仅可编辑低于自身角色的权限'
+                ? '莲（站长）永远拥有全部权限，不能调整'
+                : '只能调整比你低的角色'
             "
             position="top"
           >
@@ -88,7 +88,7 @@ const gridStyle =
           :disabled="disabled"
           @click="emit('reset', col.role)"
         >
-          重置默认
+          恢复默认
         </KunButton>
       </div>
 
@@ -112,7 +112,7 @@ const gridStyle =
             <div class="relative">
               <KunTooltip
                 v-if="possessionLocked(col, perm)"
-                text="不可增删自己未持有的权限"
+                text="你自己没有这项权限，所以不能给别人加或拿掉"
                 position="top"
               >
                 <KunCheckBox
@@ -132,8 +132,8 @@ const gridStyle =
                 v-if="deviation(col, perm)"
                 :text="
                   deviation(col, perm) === 'grant'
-                    ? '已授予（高于基线）'
-                    : '已撤销（低于基线）'
+                    ? '加上的（默认没有）'
+                    : '拿掉的（默认有）'
                 "
                 position="top"
               >

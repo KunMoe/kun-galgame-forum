@@ -109,7 +109,7 @@ const handleTagSubmit = async (body: WebsiteTagForm) => {
 const handleTagDelete = async (tag: WebsiteTag) => {
   const confirmed = await useComponentMessageStore().alert(
     `确定删除标签「${tag.label}」吗？`,
-    '所有网站身上的这个标签会一并移除, 该操作不可撤销'
+    '所有网站上的这个标签都会被去掉，删除后找不回来'
   )
   if (!confirmed) {
     return
@@ -187,9 +187,7 @@ const handleGroupDelete = async (group: WebsiteTagGroup) => {
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-default-500 text-sm">
-        标签决定网站的价值精算值,
-        分组决定它们在创建网站表单里的排布。互斥分组只能选一个标签,
-        多选分组可以任意勾选。
+        每个标签带有分值，网站的「价值精算值」由它身上的标签算出来。分组决定标签在「添加网站」表单里怎么排：「只能选一个」的分组里只能勾一个标签，「可多选」的分组随便勾。
       </p>
       <div class="flex flex-wrap gap-3">
         <KunButton v-if="canCreate" variant="flat" @click="openCreateGroup">
@@ -217,9 +215,11 @@ const handleGroupDelete = async (group: WebsiteTagGroup) => {
         </span>
         <KunChip>{{ section.tags.length }} 个标签</KunChip>
         <KunChip v-if="section.group?.is_multi_select" color="primary">
-          多选
+          可多选
         </KunChip>
-        <KunChip v-else-if="section.group" color="secondary">互斥</KunChip>
+        <KunChip v-else-if="section.group" color="secondary">
+          只能选一个
+        </KunChip>
 
         <template v-if="section.group">
           <KunButton

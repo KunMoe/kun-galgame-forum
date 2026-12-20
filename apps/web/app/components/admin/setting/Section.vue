@@ -9,9 +9,10 @@ defineProps<{
   pending: boolean
   isReady: boolean
   isSaving: boolean
+  isDirty: boolean
 }>()
 
-const emit = defineEmits<{ save: [] }>()
+const emit = defineEmits<{ save: []; reset: [] }>()
 </script>
 
 <template>
@@ -28,8 +29,26 @@ const emit = defineEmits<{ save: [] }>()
     <KunNull v-if="problem" :description="problemMessage(problem)" />
     <template v-else-if="isReady">
       <slot />
-      <div class="flex justify-end">
-        <KunButton :loading="isSaving" @click="emit('save')">保存</KunButton>
+      <div class="flex items-center justify-end gap-2">
+        <span v-if="isDirty" class="text-warning-600 mr-auto text-sm">
+          有修改还没保存
+        </span>
+        <KunButton
+          v-if="isDirty"
+          variant="light"
+          color="default"
+          :disabled="isSaving"
+          @click="emit('reset')"
+        >
+          撤销修改
+        </KunButton>
+        <KunButton
+          :loading="isSaving"
+          :disabled="!isDirty || isSaving"
+          @click="emit('save')"
+        >
+          保存
+        </KunButton>
       </div>
     </template>
     <div v-else-if="pending" class="grid gap-4 sm:grid-cols-2">

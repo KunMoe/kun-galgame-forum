@@ -1,81 +1,81 @@
 <script setup lang="ts">
-import type { ReviewAuthor, ReviewSubject } from '#shared/utils/api/schemas'
+import type { ReviewSubject, UserRef } from '#shared/utils/api/schemas'
+import { trustKindLabel, trustThreadLabel } from '~/constants/trust'
 
 defineProps<{
   kind: string
   subject: ReviewSubject | null
-  author: ReviewAuthor | null
+  author?: UserRef | null
+  href?: string
 }>()
-
-const emit = defineEmits<{
-  showAuthorHistory: [author: ReviewAuthor]
-}>()
-
-const STATE: Record<
-  ReviewSubject['state'],
-  { label: string; color: 'success' | 'warning' | 'default' }
-> = {
-  visible: { label: '正常可见', color: 'success' },
-  hidden: { label: '已隐藏', color: 'warning' },
-  deleted: { label: '已删除（原文保留）', color: 'default' },
-  gone: { label: '已不存在或无法读取', color: 'default' }
-}
 </script>
 
 <template>
   <div class="space-y-2">
-    <span class="text-default-600 text-sm font-medium">被审核内容</span>
+    <div
+      v-if="!subject"
+      class="border-default-200 text-default-500 rounded-lg border border-dashed p-3 text-sm"
+    >
+      论坛读不到这类内容（{{
+        trustKindLabel(kind)
+      }}），只能参考下面的举报说明和判断依据。
+      <KunLink v-if="href" :to="href" target="_blank" class-name="inline">
+        打开原页面看看
+      </KunLink>
+    </div>
 
-    <p v-if="!subject" class="text-default-400 text-sm">
-      论坛无法读取这类内容，请参考下方的判定依据与举报记录
-    </p>
+    <div
+      v-else-if="subject.state === 'gone'"
+      class="border-default-200 text-default-500 rounded-lg border border-dashed p-3 text-sm"
+    >
+      这条内容已经被删除或不存在了。如果举报的问题仍然存在，可以参考下面举报人保存的截取内容。
+    </div>
 
     <template v-else>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <KunChip :color="STATE[subject.state].color" size="xs">
-          {{ STATE[subject.state].label }}
-        </KunChip>
-        <span v-if="subject.parent_title || subject.parent_path">
-          <span class="text-default-500">位于</span>
-          <KunLink
-            v-if="subject.parent_path"
-            :to="subject.parent_path"
-            target="_blank"
-            class-name="inline"
-          >
-            {{ subject.parent_title ?? subject.parent_path }}
-          </KunLink>
-          <span v-else>{{ subject.parent_title }}</span>
-        </span>
-        <KunTime
-          v-if="subject.authored_at"
-          class="text-default-400 ml-auto text-xs"
-          :time="subject.authored_at"
-          type="datetime"
-          show-year
+      <div v-if="subject.thread.length" class="space-y-2">
+        <AdminModerationPost
+          v-for="(post, index) in subject.thread"
+          :key="index"
+          :label="trustThreadLabel(post)"
+          :title="post.title"
+          :document="post.content"
+          :state="post.state"
+          :author="post.author"
+          :authored-at="post.authored_at"
+          :path="post.page_path"
+          collapsible
         />
+        <div class="text-default-400 flex items-center gap-1 pl-3 text-xs">
+          <KunIcon name="lucide:corner-down-right" class="size-3.5" />
+          被审核的内容是对上面的回应
+        </div>
       </div>
 
-      <p v-if="subject.title" class="font-medium break-words">
-        {{ subject.title }}
-      </p>
-
-      <div
-        v-if="subject.content.children.length"
-        class="border-default-200 max-h-[50dvh] overflow-y-auto rounded-lg border p-3"
-      >
-        <ContentDocument :document="subject.content" />
-      </div>
-    </template>
-
-    <template v-if="author">
-      <span class="text-default-600 text-sm font-medium">
-        {{ kind === 'user' ? '被审核用户' : '作者' }}
-      </span>
-      <AdminModerationAuthor
+      <AdminModerationPost
+        :label="`被审核的${trustKindLabel(kind)}`"
+        :title="subject.title"
+        :document="subject.content"
+        :state="subject.state"
         :author="author"
-        @show-history="emit('showAuthorHistory', author)"
+        :authored-at="subject.authored_at"
+        :path="subject.page_path ?? href"
+        highlight
       />
+      <p
+        v-if="subject.parent_title && !subject.thread.length"
+        class="text-default-500 text-xs"
+      >
+        位于
+        <KunLink
+          v-if="subject.parent_path"
+          :to="subject.parent_path"
+          target="_blank"
+          class-name="inline"
+        >
+          {{ subject.parent_title }}
+        </KunLink>
+        <span v-else>{{ subject.parent_title }}</span>
+      </p>
     </template>
   </div>
 </template>

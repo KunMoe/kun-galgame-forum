@@ -70,10 +70,9 @@ const revealList = useRevealListStart(
         资源删除记录<KunPageLabel :page="page" />
       </h1>
       <p class="text-default-500 text-sm">
-        每删除一条 Galgame 资源,
-        这里就记下它删除前的内容、发布者、删除者和填写的原因。 他人删除的资源,
-        发布者会收到一条不含删除者名字的站内信。 本记录从这个功能上线时开始,
-        之前删除的资源没有记录。
+        每删除一条 Galgame
+        资源，这里都会记下它删除前的内容、谁发的、谁删的、为什么删。如果不是发布者自己删的，发布者会收到一条站内信告诉
+        TA 原因（不会写出是谁删的）。这个功能上线之前删除的资源没有记录。
       </p>
     </div>
 
@@ -95,7 +94,7 @@ const revealList = useRevealListStart(
 
     <AdminListSkeleton v-if="pending" />
     <KunNull v-else-if="problem" :description="problemMessage(problem)" />
-    <KunNull v-else-if="!data?.items.length" description="暂无删除记录" />
+    <KunNull v-else-if="!data?.items.length" description="没有删除记录" />
 
     <template v-else>
       <div
@@ -105,7 +104,7 @@ const revealList = useRevealListStart(
       >
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <KunChip size="sm" :color="isSelf(d) ? 'default' : 'danger'">
-            {{ isSelf(d) ? '发布者自行删除' : '他人删除' }}
+            {{ isSelf(d) ? '发布者自己删的' : '别人删的' }}
           </KunChip>
           <KunLink :to="`/galgame/${d.work_id}`">{{ workTitle(d) }}</KunLink>
           <span class="text-default-500">资源 #{{ d.resource_id }}</span>

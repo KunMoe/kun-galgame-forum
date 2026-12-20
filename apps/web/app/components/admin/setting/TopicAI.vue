@@ -1,13 +1,14 @@
 <script setup lang="ts">
-const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
-  is_topic_classify_enabled: false,
-  is_topic_summary_enabled: false,
-  topic_ai_classify_model: '',
-  topic_ai_summary_model: '',
-  topic_ai_timeout_ms: 10000,
-  topic_summary_min_length: 500,
-  topic_summary_regenerate_threshold: 300
-})
+const { data, problem, pending, form, isDirty, isSaving, save, reset } =
+  useAdminSettingsForm({
+    is_topic_classify_enabled: false,
+    is_topic_summary_enabled: false,
+    topic_ai_classify_model: '',
+    topic_ai_summary_model: '',
+    topic_ai_timeout_ms: 10000,
+    topic_summary_min_length: 500,
+    topic_summary_regenerate_threshold: 300
+  })
 </script>
 
 <template>
@@ -18,7 +19,9 @@ const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
     :pending="pending"
     :is-ready="!!data"
     :is-saving="isSaving"
+    :is-dirty="isDirty"
     @save="save"
+    @reset="reset"
   >
     <p
       v-if="!data?.is_ai_configured"

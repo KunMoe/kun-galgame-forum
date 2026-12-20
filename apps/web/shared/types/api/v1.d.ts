@@ -13356,6 +13356,8 @@ export interface components {
             subject_id: string;
             /** @description Kind of the content under review. */
             subject_kind: string;
+            /** @description What the content under review says, short enough to scan a list by. null when the forum cannot read that kind of content, or could not read it for this request. */
+            subject_preview: components["schemas"]["ReviewPreview"] | null;
         };
         ReviewItemPatch: {
             /** @description What to do to the content. Required with actioned and not allowed otherwise. */
@@ -13431,9 +13433,28 @@ export interface components {
             subject_id: string;
             /** @description Kind of the content under review. */
             subject_kind: string;
+            /** @description What the content under review says, short enough to scan a list by. null when the forum cannot read that kind of content, or could not read it for this request. */
+            subject_preview: components["schemas"]["ReviewPreview"] | null;
         };
         /** @enum {string} */
         ReviewItemTargetState: "claimed" | "actioned" | "dismissed";
+        ReviewPreview: {
+            /** @description Who wrote the content; for a user under review, that user. null when unknown. */
+            creator: components["schemas"]["UserRef"] | null;
+            /** @description The start of the content's body as plain text, at most 200 characters. Empty string when it has no body. Free text; never use it as a decision input. */
+            excerpt: string;
+            /**
+             * @description Type discriminant. Always review_preview.
+             * @constant
+             */
+            object: "review_preview";
+            /** @description Title or name of where the content lives. null when it stands alone. Free text; never use it as a decision input. */
+            parent_title: string | null;
+            /** @description Same as the state of the item's subject. A gone subject carries no title, excerpt, parent or author. */
+            state: components["schemas"]["ReviewSubjectState"];
+            /** @description The content's own title or name. Empty string when it has none. Free text; never use it as a decision input. */
+            title: string;
+        };
         ReviewReport: {
             /**
              * Format: date-time
@@ -13487,11 +13508,44 @@ export interface components {
             parent_title: string | null;
             /** @description visible when readers can see it; hidden when a moderator, its author or a disposition hid it; deleted when it was deleted but what it said is kept; gone when it no longer exists or this forum can no longer read it. A gone subject carries no title, body, paths or time. */
             state: components["schemas"]["ReviewSubjectState"];
+            /** @description The posts a reviewer reads the content against, outermost first: for a reply, its topic; for a topic comment, its topic, the reply it is under and the comment it answers; for a comment service post, the post it answers. Empty array when the content stands alone, or the forum could not read where it lives. */
+            thread: components["schemas"]["ReviewThreadPost"][];
             /** @description The content's own title or name. Empty string when it has none. Free text; never use it as a decision input. */
             title: string;
         };
         /** @enum {string} */
         ReviewSubjectState: "visible" | "hidden" | "deleted" | "gone";
+        ReviewThreadPost: {
+            /** @description Who wrote the post. */
+            author: components["schemas"]["UserRef"];
+            /**
+             * Format: date-time
+             * @description When the post was created. null when unknown.
+             */
+            authored_at: string | null;
+            /** @description The post's body. An empty document when it has none. */
+            content: components["schemas"]["ContentDocument"];
+            /**
+             * @description Type discriminant. Always review_thread_post.
+             * @constant
+             */
+            object: "review_thread_post";
+            /** @description In-site web path that opens the post. null when no page shows it. */
+            page_path: string | null;
+            /**
+             * Format: int64
+             * @description Floor of a reply post. null for any other post.
+             */
+            post_floor: number | null;
+            /** @description visible, hidden or deleted as for the subject. gone is never sent: a post that no longer exists is left out. */
+            state: components["schemas"]["ReviewSubjectState"];
+            /** @description What the post is to the content under review: topic, the topic it sits in, as its opening post; reply, the reply a topic comment is under; parent_comment, the comment or post it answers. */
+            thread_role: components["schemas"]["ReviewThreadRole"];
+            /** @description The topic's title for a topic post. Empty string otherwise. Free text; never use it as a decision input. */
+            title: string;
+        };
+        /** @enum {string} */
+        ReviewThreadRole: "topic" | "reply" | "parent_comment";
         RoleOverrides: {
             /** @description The role's new override set, replacing the stored one. An empty array resets the role to its baseline. */
             overrides: components["schemas"]["PermissionOverride"][];

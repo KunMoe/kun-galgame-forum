@@ -51,7 +51,7 @@ export const KUN_TOPIC_HIDDEN_BY: Record<string, TopicHiddenByMeta> = {
     color: 'danger'
   },
   trust: {
-    label: '风纪隐藏',
+    label: '违规处理隐藏',
     notice: '该话题已因违规处理被隐藏',
     color: 'danger'
   }

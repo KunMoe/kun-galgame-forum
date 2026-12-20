@@ -1,18 +1,21 @@
 <script setup lang="ts">
-const { data, problem, pending, form, isSaving, save } = useAdminSettingsForm({
-  notification_retention_days: 365
-})
+const { data, problem, pending, form, isDirty, isSaving, save, reset } =
+  useAdminSettingsForm({
+    notification_retention_days: 365
+  })
 </script>
 
 <template>
   <AdminSettingSection
-    title="通知保留"
-    description="每天 03:45 删除超过保留天数的已读通知, 未读通知不会被删除"
+    title="通知保留多久"
+    description="每天凌晨 3:45 自动删除过期的已读通知。没读过的通知永远不会被删"
     :problem="problem"
     :pending="pending"
     :is-ready="!!data"
     :is-saving="isSaving"
+    :is-dirty="isDirty"
     @save="save"
+    @reset="reset"
   >
     <KunInput
       v-model="form.notification_retention_days"
