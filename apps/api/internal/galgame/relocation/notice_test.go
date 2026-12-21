@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -127,6 +128,94 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 	self.ReceiverID = announcer
 	if created, err := store.Notify(announcer, self, "x"); err != nil || created {
 		t.Errorf("the sender notified itself: created=%v err=%v", created, err)
+	}
+}
+
+func TestSummaryNoticeFitsTheNotificationColumn(t *testing.T) {
+	for _, m := range []Summary{
+		{Uploaded: 99_999, Works: 9_999, HeldBack: 99_999, Liked: 99_999},
+		{Uploaded: 3, Works: 2},
+		{Liked: 4},
+	} {
+		got := SummaryNotice(m)
+		if n := utf8.RuneCountInString(got); n > 233 {
+			t.Errorf("%+v: %d runes, message.content holds 233", m, n)
+		}
+		if m.Uploaded == 0 && strings.Contains(got, "也") {
+			t.Errorf("%+v: a liker who uploaded nothing reads %q", m, got)
+		}
+		if !strings.HasSuffix(got, noticeReason) {
+			t.Errorf("%+v: %q does not end with the reason", m, got)
+		}
+	}
+}
+
+func TestSummariesCoverOneBatchAndNotifyOnce(t *testing.T) {
+	db, store := seed(t)
+	const topicID = 2_000_340_900
+	clean := func() {
+		db.Exec("DELETE FROM message WHERE receiver_id IN ?", []int{uploader, liker, announcer})
+	}
+	clean()
+	t.Cleanup(clean)
+	if _, err := store.Snapshot(Selection{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveReceipt(resEnglishA, 7001, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveReceipt(resEnglishB, 7002, false); err != nil {
+		t.Fatal(err)
+	}
+	before := time.Now().Add(-time.Minute)
+	for _, id := range []int{resEnglishA, resEnglishB} {
+		if err := store.Retire(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mine := func(since time.Time) map[int]Summary {
+		t.Helper()
+		all, err := store.Summaries(since)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[int]Summary{}
+		for _, s := range all {
+			if s.ReceiverID == uploader || s.ReceiverID == liker {
+				out[s.ReceiverID] = s
+			}
+		}
+		return out
+	}
+	if got := mine(time.Now().Add(time.Hour)); len(got) != 0 {
+		t.Errorf("summaries after the batch = %+v, want none", got)
+	}
+	got := mine(before)
+	if u := got[uploader]; u.Uploaded != 2 || u.Works != 1 || u.HeldBack != 1 || u.Liked != 0 {
+		t.Errorf("uploader summary = %+v, want 2 resources of 1 work, 1 held back", u)
+	}
+	if l := got[liker]; l.Uploaded != 0 || l.Liked != 1 {
+		t.Errorf("liker summary = %+v, want 1 liked resource", l)
+	}
+
+	for round := 1; round <= 2; round++ {
+		for _, s := range got {
+			created, err := store.NotifySummary(announcer, topicID, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if created != (round == 1) {
+				t.Errorf("round %d, receiver %d: created = %v", round, s.ReceiverID, created)
+			}
+		}
+	}
+	var refs []string
+	db.Raw(`SELECT link || ' ' || subject_kind || ':' || subject_id FROM message
+		WHERE receiver_id IN ? ORDER BY receiver_id`, []int{uploader, liker}).Scan(&refs)
+	want := fmt.Sprintf("/topic/%d topic:%d", topicID, topicID)
+	if len(refs) != 2 || refs[0] != want || refs[1] != want {
+		t.Errorf("link and ref = %q, want %q for both readers", refs, want)
 	}
 }
 

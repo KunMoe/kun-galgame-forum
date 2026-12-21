@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/message/model"
@@ -94,25 +95,80 @@ func Notice(workName string, m Recipient) string {
 
 // Notify reports whether the notification was new.
 func (s *Store) Notify(senderID int, m Recipient, content string) (bool, error) {
-	if m.ReceiverID <= 0 || m.ReceiverID == senderID {
+	return s.notifyOnce(senderID, m.ReceiverID, m.Path(), msgModel.ResourceRef(m.ResourceID, m.WorkID), content)
+}
+
+func (s *Store) notifyOnce(senderID, receiverID int, link string, ref msgModel.Ref, content string) (bool, error) {
+	if receiverID <= 0 || receiverID == senderID {
 		return false, nil
 	}
 	kind := notifytype.ToDB(notifytype.ResourceRelocated)
 	var existing int64
 	err := s.db.Model(&msgModel.Message{}).
-		Where("receiver_id = ? AND type = ? AND link = ?", m.ReceiverID, kind, m.Path()).
+		Where("receiver_id = ? AND type = ? AND link = ?", receiverID, kind, link).
 		Count(&existing).Error
 	if err != nil || existing > 0 {
 		return false, err
 	}
 	return true, s.db.Create(&msgModel.Message{
 		SenderID:   senderID,
-		ReceiverID: m.ReceiverID,
+		ReceiverID: receiverID,
 		Type:       kind,
 		Content:    content,
-		Link:       m.Path(),
-		Ref:        msgModel.ResourceRef(m.ResourceID, m.WorkID),
+		Link:       link,
+		Ref:        ref,
 	}).Error
+}
+
+type Summary struct {
+	ReceiverID int `gorm:"column:receiver_id"`
+	Uploaded   int `gorm:"column:uploaded"`
+	Works      int `gorm:"column:works"`
+	HeldBack   int `gorm:"column:held_back"`
+	Liked      int `gorm:"column:liked"`
+}
+
+func (s *Store) Summaries(since time.Time) ([]Summary, error) {
+	var rows []Summary
+	err := s.db.Raw(`WITH moved AS (
+			SELECT m.work_id, m.uploader_id, m.destination_public, m.payload
+			FROM galgame_resource_relocation m
+			WHERE m.retired_at >= ? AND m.destination_id IS NOT NULL
+		), shares AS (
+			SELECT uploader_id AS receiver_id, work_id, true AS uploaded, NOT destination_public AS held_back FROM moved
+			UNION ALL
+			SELECT (k->>'user_id')::int, work_id, false, false
+			FROM moved, jsonb_array_elements(moved.payload->'likes') k
+			WHERE (k->>'user_id')::int <> moved.uploader_id
+		)
+		SELECT receiver_id,
+			COUNT(*) FILTER (WHERE uploaded) AS uploaded,
+			COUNT(DISTINCT work_id) FILTER (WHERE uploaded) AS works,
+			COUNT(*) FILTER (WHERE held_back) AS held_back,
+			COUNT(*) FILTER (WHERE NOT uploaded) AS liked
+		FROM shares GROUP BY receiver_id ORDER BY receiver_id`, since).Scan(&rows).Error
+	return rows, err
+}
+
+func SummaryNotice(m Summary) string {
+	var b strings.Builder
+	if m.Uploaded > 0 {
+		fmt.Fprintf(&b, "您发布的 %d 条资源（%d 部作品）已搬迁到 一起萌·LetMoe（letmoe.com），用同一个账号登录即可继续管理，本站的旧资源链接会自动跳转到新地址。", m.Uploaded, m.Works)
+		if m.HeldBack > 0 {
+			fmt.Fprintf(&b, "其中 %d 条的链接此前被报告失效，请在 LetMoe 修改链接后重新送审。", m.HeldBack)
+		}
+	}
+	switch {
+	case m.Liked > 0 && m.Uploaded > 0:
+		fmt.Fprintf(&b, "您点赞过的 %d 条资源也已搬迁，点赞已转为 LetMoe 上的收藏。", m.Liked)
+	case m.Liked > 0:
+		fmt.Fprintf(&b, "您点赞过的 %d 条资源已搬迁到 一起萌·LetMoe（letmoe.com），点赞已转为那边的收藏。", m.Liked)
+	}
+	return b.String() + noticeReason
+}
+
+func (s *Store) NotifySummary(senderID, topicID int, m Summary) (bool, error) {
+	return s.notifyOnce(senderID, m.ReceiverID, "/topic/"+strconv.Itoa(topicID), msgModel.TopicRef(topicID), SummaryNotice(m))
 }
 
 // Announce posts the announcement as an ordinary topic of authorID. It goes

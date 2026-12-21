@@ -35,7 +35,8 @@ import (
 //	push      send the snapshots to LetMoe's import face and store its receipts
 //	verify    compare the stored receipts with LetMoe's own record of the import
 //	retire    delete the forum's row of every resource LetMoe confirmed
-//	notify    tell each uploader and liker where their resource went
+//	notify    tell each uploader and liker where their resource went; with
+//	          -summary-since, one message each for the batch retired since then
 //	announce  post the announcement topic, its body read from stdin
 //	forget    empty the snapshots of retired resources (links and passwords)
 //
@@ -49,6 +50,8 @@ func main() {
 	out := flag.String("out", "", "classify: TSV 写到此路径; snapshot: 另存一份 JSONL 到此路径 (含链接与密码, 勿入库)")
 	limit := flag.Int("limit", 0, "push: 最多发送多少条, 0 为全部")
 	sender := flag.Int("sender", 0, "notify / announce: 以哪个用户 id 的名义发出")
+	summarySince := flag.String("summary-since", "", "notify: 改为每人一条汇总, 只算此刻之后下架的资源 (2006-01-02 或 RFC3339, 日期按北京时间)")
+	topicID := flag.Int("topic", 0, "notify -summary-since: 本批公告话题的 id, 汇总通知链接到它")
 	title := flag.String("title", "", "announce: 话题标题")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "用法: relocate-resources [flags] classify|census|snapshot|push|verify|retire|notify|announce|forget")
@@ -107,7 +110,14 @@ func main() {
 	case "retire":
 		err = retire(store, *dryRun)
 	case "notify":
-		err = notify(ctx, store, gc, *sender, *dryRun)
+		if *summarySince == "" {
+			err = notify(ctx, store, gc, *sender, *dryRun)
+			break
+		}
+		var since time.Time
+		if since, err = parseSince(*summarySince); err == nil {
+			err = notifySummaries(store, *sender, *topicID, since, *dryRun)
+		}
 	case "announce":
 		err = announce(store, *sender, *title)
 	case "forget":
@@ -538,6 +548,40 @@ func notify(ctx context.Context, store *relocation.Store, gc *client.GalgameClie
 		}
 	}
 	slog.Info("通知完成", "rows", len(recipients), "receivers", len(receivers), "sent", sent, "works_without_name", unnamed, "dry_run", dryRun)
+	return nil
+}
+
+func parseSince(raw string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t, nil
+	}
+	return time.ParseInLocation("2006-01-02", raw, time.FixedZone("CST", 8*60*60))
+}
+
+func notifySummaries(store *relocation.Store, sender, topicID int, since time.Time, dryRun bool) error {
+	if sender <= 0 || topicID <= 0 {
+		return fmt.Errorf("-sender and -topic are required")
+	}
+	summaries, err := store.Summaries(since)
+	if err != nil {
+		return err
+	}
+	var sent, uploaded, liked, heldBack int
+	for _, m := range summaries {
+		uploaded, liked, heldBack = uploaded+m.Uploaded, liked+m.Liked, heldBack+m.HeldBack
+		if dryRun {
+			continue
+		}
+		created, err := store.NotifySummary(sender, topicID, m)
+		if err != nil {
+			return fmt.Errorf("user %d: %w", m.ReceiverID, err)
+		}
+		if created {
+			sent++
+		}
+	}
+	slog.Info("汇总通知完成", "since", since, "receivers", len(summaries), "uploaded", uploaded,
+		"held_back", heldBack, "liked", liked, "sent", sent, "dry_run", dryRun)
 	return nil
 }
 
