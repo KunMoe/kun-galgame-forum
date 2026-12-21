@@ -38,7 +38,7 @@ type Work struct {
 	UpdatedAt                repr.DateTime               `json:"updated_at" doc:"When catalog last updated the work."`
 	Viewer                   *WorkViewer                 `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
 
-	IsResourceHostedElsewhere bool `json:"is_resource_hosted_elsewhere" doc:"Whether this forum takes no download resources for the work because its original language is neither Japanese nor Chinese. Its resources are published on LetMoe, under the same work id."`
+	IsResourceHostedElsewhere bool `json:"is_resource_hosted_elsewhere" doc:"Whether this forum takes no download resources for the work: its original language is neither Japanese nor Chinese, or it is a doujin RPG, SLG, action or 3D game rather than a galgame. Its resources are published on LetMoe, under the same work id."`
 }
 
 type WorkCover struct {

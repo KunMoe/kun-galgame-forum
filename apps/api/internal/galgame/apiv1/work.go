@@ -120,7 +120,7 @@ func (s *Service) assembleWork(
 		CreatedAt:        catalogTime(d.Created),
 		UpdatedAt:        catalogTime(d.Updated),
 
-		IsResourceHostedElsewhere: !client.IsJaZhOriginal(d.OLang),
+		IsResourceHostedElsewhere: !d.HostsResources(),
 	}
 	if score, count, ok := nextmoeRating(d); ok {
 		out.RatingScore, out.RatingCount = &score, count

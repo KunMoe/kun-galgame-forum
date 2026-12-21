@@ -270,4 +270,11 @@ func TestV1GetWorkSaysWhenItsResourcesAreHostedElsewhere(t *testing.T) {
 			t.Errorf("olang %q: is_resource_hosted_elsewhere = %v, want %v", olang, body["is_resource_hosted_elsewhere"], want)
 		}
 	}
+
+	f.cat.details[g4WorkLive].OLang = "ja"
+	decodeInto(t, doujinGameJSON, f.cat.details[g4WorkLive])
+	_, body = f.wk(t, http.MethodGet, g4WorkPath(g4WorkLive), "/works/{work_id}", "", nil)
+	if body["is_resource_hosted_elsewhere"] != true {
+		t.Errorf("a doujin RPG with no VNDB entry reads is_resource_hosted_elsewhere = %v", body["is_resource_hosted_elsewhere"])
+	}
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,9 +25,11 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Moves the resources of works whose original language is neither Japanese nor
-// Chinese to LetMoe. Each step is safe to run again:
+// Moves to LetMoe the resources of works whose original language is neither
+// Japanese nor Chinese, and of the works listed in -works-file. Each step is
+// safe to run again:
 //
+//	classify  write the works catalog files as doujin games, with resources here, to -out
 //	census    what would move, and how far a previous run got
 //	snapshot  record every candidate in galgame_resource_relocation
 //	push      send the snapshots to LetMoe's import face and store its receipts
@@ -41,13 +44,14 @@ import (
 // speaks of a resource that was retired.
 func main() {
 	exclude := flag.String("exclude-works", "", "逗号分隔的 work id, 这些作品的资源不迁")
+	worksFile := flag.String("works-file", "", "census / snapshot: classify 写出的 TSV, 其中的作品也迁 (第一列是 work id)")
 	dryRun := flag.Bool("dry-run", false, "push: 只让 LetMoe 校验不写入; retire / notify / forget: 只报告不写入")
-	out := flag.String("out", "", "snapshot: 另存一份 JSONL 到此路径 (含链接与密码, 勿入库)")
+	out := flag.String("out", "", "classify: TSV 写到此路径; snapshot: 另存一份 JSONL 到此路径 (含链接与密码, 勿入库)")
 	limit := flag.Int("limit", 0, "push: 最多发送多少条, 0 为全部")
 	sender := flag.Int("sender", 0, "notify / announce: 以哪个用户 id 的名义发出")
 	title := flag.String("title", "", "announce: 话题标题")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "用法: relocate-resources [flags] census|snapshot|push|verify|retire|notify|announce|forget")
+		fmt.Fprintln(os.Stderr, "用法: relocate-resources [flags] classify|census|snapshot|push|verify|retire|notify|announce|forget")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -60,6 +64,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "exclude-works:", err)
 		os.Exit(2)
 	}
+	included, err := readWorksFile(*worksFile)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "works-file:", err)
+		os.Exit(2)
+	}
+	sel := relocation.Selection{Include: included, Exclude: excluded}
 
 	_ = godotenv.Load()
 	cfg, err := config.Load()
@@ -74,9 +84,11 @@ func main() {
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 
 	switch flag.Arg(0) {
+	case "classify":
+		err = classify(ctx, store, gc, *out)
 	case "census":
 		if err = settleLanguages(ctx, store, repository.NewGalgameRepository(db), gc); err == nil {
-			err = census(store, excluded)
+			err = census(store, sel)
 		}
 	case "snapshot":
 		if err = settleLanguages(ctx, store, repository.NewGalgameRepository(db), gc); err != nil {
@@ -87,7 +99,7 @@ func main() {
 			ClientID:     cfg.OAuth.ClientID,
 			ClientSecret: cfg.OAuth.ClientSecret,
 		})
-		err = snapshot(ctx, store, gc, uc, excluded, *out)
+		err = snapshot(ctx, store, gc, uc, sel, *out)
 	case "push":
 		err = push(ctx, store, *dryRun, *limit)
 	case "verify":
@@ -163,20 +175,122 @@ func settleLanguages(ctx context.Context, store *relocation.Store, repo *reposit
 	return nil
 }
 
-func census(store *relocation.Store, excluded []int) error {
-	c, err := store.Census(excluded)
+func readWorksFile(path string) ([]int, error) {
+	if path == "" {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	ids := []int{}
+	for i, line := range strings.Split(string(raw), "\n") {
+		first, _, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if first == "" || first == "work_id" || strings.HasPrefix(first, "#") {
+			continue
+		}
+		id, err := strconv.Atoi(first)
+		if err != nil || id <= 0 {
+			return nil, fmt.Errorf("line %d: %q is not a work id", i+1, first)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+const gateInclude = "names,refs,tags"
+
+// classify asks catalog about every work that has resources here and writes
+// out the ones the create gate now refuses as doujin games. Works refused for
+// their original language are left out: the snapshot takes those by itself.
+func classify(ctx context.Context, store *relocation.Store, gc *client.GalgameClient, out string) error {
+	if out == "" {
+		return fmt.Errorf("-out is required")
+	}
+	tallies, err := store.WorksWithResources()
+	if err != nil {
+		return err
+	}
+	ids := make([]int, len(tallies))
+	for i, t := range tallies {
+		ids[i] = t.WorkID
+	}
+	rows, appErr := gc.CatalogRowsByWorkIDs(ctx, ids, gateInclude, "all")
+	if appErr != nil {
+		return fmt.Errorf("catalog: %s", appErr.Message)
+	}
+	var picked []relocation.WorkTally
+	unanswered, resources := 0, 0
+	names := map[int]string{}
+	for _, t := range tallies {
+		row, ok := rows[t.WorkID]
+		if !ok {
+			unanswered++
+			continue
+		}
+		if !client.IsJaZhOriginal(row.OLang) || row.HostsResources() {
+			continue
+		}
+		picked = append(picked, t)
+		resources += t.Resources
+		names[t.WorkID], _ = row.Names(ctx)
+	}
+	slices.SortStableFunc(picked, func(a, b relocation.WorkTally) int { return b.Resources - a.Resources })
+
+	var b strings.Builder
+	b.WriteString("work_id\tresources\tuploaders\tlast_upload\tname\n")
+	for _, t := range picked {
+		name := strings.Join(strings.Fields(names[t.WorkID]), " ")
+		fmt.Fprintf(&b, "%d\t%d\t%d\t%s\t%s\n", t.WorkID, t.Resources, t.Uploaders, t.LastUpload, name)
+	}
+	if err := os.WriteFile(out, []byte(b.String()), 0o644); err != nil {
+		return err
+	}
+	slog.Info("已分类", "works_with_resources", len(tallies), "doujin_works", len(picked),
+		"doujin_resources", resources, "catalog_unanswered", unanswered, "path", out)
+	return nil
+}
+
+func checkIncluded(ctx context.Context, gc *client.GalgameClient, included []int) error {
+	if len(included) == 0 {
+		return nil
+	}
+	rows, appErr := gc.CatalogRowsByWorkIDs(ctx, included, gateInclude, "all")
+	if appErr != nil {
+		return fmt.Errorf("catalog: %s", appErr.Message)
+	}
+	stale := 0
+	for _, id := range included {
+		if row, ok := rows[id]; !ok || row.HostsResources() {
+			stale++
+			slog.Error("清单里的作品 catalog 已不判为同人游戏", "work_id", id, "answered", ok)
+		}
+	}
+	if stale > 0 {
+		return fmt.Errorf("%d listed works are no longer doujin games on catalog; classify again or pass them to -exclude-works", stale)
+	}
+	return nil
+}
+
+func census(store *relocation.Store, sel relocation.Selection) error {
+	c, err := store.Census(sel)
 	if err != nil {
 		return err
 	}
 	slog.Info("迁移普查", "works", c.Works, "resources", c.Resources, "uploaders", c.Uploaders,
-		"excluded_works", len(excluded), "snapshots", c.Snapshots, "pushed", c.Pushed, "retired", c.Retired)
+		"listed_works", len(sel.Include), "excluded_works", len(sel.Exclude),
+		"snapshots", c.Snapshots, "pushed", c.Pushed, "retired", c.Retired)
 	return nil
 }
 
 // The local column is a cache and the snapshot decides what leaves the forum,
 // so every candidate work is asked about on catalog before one row is written.
-func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameClient, uc *userclient.Client, excluded []int, out string) error {
-	works, err := store.CandidateWorks(excluded)
+func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameClient, uc *userclient.Client, sel relocation.Selection, out string) error {
+	included := slices.DeleteFunc(slices.Clone(sel.Include), func(id int) bool { return slices.Contains(sel.Exclude, id) })
+	if err := checkIncluded(ctx, gc, included); err != nil {
+		return err
+	}
+	works, err := store.CandidateWorks(sel)
 	if err != nil {
 		return err
 	}
@@ -202,7 +316,7 @@ func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 	if disagreed > 0 {
 		return fmt.Errorf("%d works disagree with catalog; let the mirror settle or pass them to -exclude-works", disagreed)
 	}
-	n, err := store.Snapshot(excluded)
+	n, err := store.Snapshot(sel)
 	if err != nil {
 		return err
 	}

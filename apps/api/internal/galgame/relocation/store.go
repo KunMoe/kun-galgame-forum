@@ -12,6 +12,19 @@ import (
 const awayPredicate = `g.original_language IS NOT NULL
 	AND lower(g.original_language) <> 'ja' AND lower(g.original_language) NOT LIKE 'zh%'`
 
+// Whether a work is a doujin game is catalog's to say and has no local
+// column, so those works come in by id, as `classify` wrote them out.
+type Selection struct {
+	Include []int
+	Exclude []int
+}
+
+const selectionWhere = `(` + awayPredicate + ` OR r.work_id = ANY(?::int[])) AND r.work_id <> ALL(?::int[])`
+
+func (sel Selection) args() []any {
+	return []any{intArray(sel.Include), intArray(sel.Exclude)}
+}
+
 // update_time is written once, by the column DEFAULT at insert; an edit only
 // moves edited. LetMoe orders by update_time, so the later of the two is sent.
 const payloadExpr = `jsonb_build_object(
@@ -50,11 +63,11 @@ type Census struct {
 	Retired   int64
 }
 
-func (s *Store) Census(excludeWorks []int) (Census, error) {
+func (s *Store) Census(sel Selection) (Census, error) {
 	var c Census
 	err := s.db.Raw(`SELECT COUNT(DISTINCT r.work_id) AS works, COUNT(*) AS resources, COUNT(DISTINCT r.user_id) AS uploaders
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
-		WHERE `+awayPredicate+` AND r.work_id <> ALL(?::int[])`, intArray(excludeWorks)).Scan(&c).Error
+		WHERE `+selectionWhere, sel.args()...).Scan(&c).Error
 	if err != nil {
 		return c, err
 	}
@@ -77,26 +90,41 @@ type WorkLanguage struct {
 	Language string `gorm:"column:original_language"`
 }
 
-func (s *Store) CandidateWorks(excludeWorks []int) ([]WorkLanguage, error) {
+func (s *Store) CandidateWorks(sel Selection) ([]WorkLanguage, error) {
 	var rows []WorkLanguage
-	err := s.db.Raw(`SELECT DISTINCT r.work_id, g.original_language
+	err := s.db.Raw(`SELECT DISTINCT r.work_id, COALESCE(g.original_language, '') AS original_language
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
-		WHERE `+awayPredicate+` AND r.work_id <> ALL(?::int[])
-		ORDER BY r.work_id`, intArray(excludeWorks)).Scan(&rows).Error
+		WHERE `+selectionWhere+`
+		ORDER BY r.work_id`, sel.args()...).Scan(&rows).Error
+	return rows, err
+}
+
+type WorkTally struct {
+	WorkID     int    `gorm:"column:work_id"`
+	Resources  int    `gorm:"column:resources"`
+	Uploaders  int    `gorm:"column:uploaders"`
+	LastUpload string `gorm:"column:last_upload"`
+}
+
+func (s *Store) WorksWithResources() ([]WorkTally, error) {
+	var rows []WorkTally
+	err := s.db.Raw(`SELECT work_id, COUNT(*) AS resources, COUNT(DISTINCT user_id) AS uploaders,
+			to_char(MAX(created), 'YYYY-MM-DD') AS last_upload
+		FROM galgame_resource GROUP BY work_id ORDER BY work_id`).Scan(&rows).Error
 	return rows, err
 }
 
 // Snapshot records every candidate resource. A resource already pushed keeps
 // the payload LetMoe was sent; one that is not is refreshed to its current state.
-func (s *Store) Snapshot(excludeWorks []int) (int64, error) {
+func (s *Store) Snapshot(sel Selection) (int64, error) {
 	res := s.db.Exec(`INSERT INTO galgame_resource_relocation (resource_id, work_id, uploader_id, payload)
 		SELECT r.id, r.work_id, r.user_id, `+payloadExpr+`
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
-		WHERE `+awayPredicate+` AND r.work_id <> ALL(?::int[])
+		WHERE `+selectionWhere+`
 		ON CONFLICT (resource_id) DO UPDATE
 			SET payload = EXCLUDED.payload, work_id = EXCLUDED.work_id,
 			    uploader_id = EXCLUDED.uploader_id, exported_at = now()
-			WHERE galgame_resource_relocation.pushed_at IS NULL`, intArray(excludeWorks))
+			WHERE galgame_resource_relocation.pushed_at IS NULL`, sel.args()...)
 	return res.RowsAffected, res.Error
 }
 

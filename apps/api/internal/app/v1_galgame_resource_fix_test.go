@@ -36,6 +36,7 @@ const (
 	g3WorkNoLocal = 943000006
 	g3WorkCount0  = 943000007
 	g3WorkEnglish = 943000008
+	g3WorkDoujin  = 943000009
 	g3WorkMiss    = 943000099
 
 	g3SecretURL = "https://example.invalid/secret-dl-aaaa"
@@ -111,6 +112,9 @@ func resourceHiddenJSON(id int, name string) string {
 		id, name, name, name+"（中）", id, geImageURL(id))
 }
 
+const doujinGameJSON = `{"refs":[{"source":"bangumi","external_id":"555517"}],
+	"tags":[{"name":"RPG","source":"bangumi","canonical_id":732,"tier":"core","kind":"meta"}]}`
+
 func newResourceCatalog(t *testing.T) *fakeCatalog {
 	t.Helper()
 	cat := &fakeCatalog{
@@ -130,6 +134,10 @@ func newResourceCatalog(t *testing.T) *fakeCatalog {
 		decodeInto(t, geRowJSON(w), &row)
 		cat.rows[w.id] = row
 	}
+	var doujin client.CatalogWorkListItem
+	decodeInto(t, geRowJSON(geWork{id: g3WorkDoujin, name: "ThetaRPG", limit: "nsfw", rating: "r18"}), &doujin)
+	decodeInto(t, doujinGameJSON, &doujin)
+	cat.rows[g3WorkDoujin] = doujin
 	var hidden client.CatalogWorkListItem
 	decodeInto(t, resourceHiddenJSON(g3WorkHidden, "HiddenRes"), &hidden)
 	cat.rows[g3WorkHidden] = hidden

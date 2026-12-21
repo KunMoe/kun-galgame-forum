@@ -190,12 +190,12 @@ func (s *Service) afterCommit(err error, jobs []pendingAward) error {
 	return nil
 }
 
-func (s *Service) lookupWork(ctx context.Context, workID int) (*client.CatalogWorkListItem, *problem.Problem) {
+func (s *Service) lookupWork(ctx context.Context, workID int, include string) (*client.CatalogWorkListItem, *problem.Problem) {
 	cat := s.catalog()
 	if cat == nil {
 		return nil, problem.Unavailable(errUnconfigured)
 	}
-	rows, appErr := cat.CatalogRowsByWorkIDs(ctx, []int{workID}, includeRefs, "all")
+	rows, appErr := cat.CatalogRowsByWorkIDs(ctx, []int{workID}, include, "all")
 	if appErr != nil {
 		return nil, problem.Unavailable(appErr)
 	}

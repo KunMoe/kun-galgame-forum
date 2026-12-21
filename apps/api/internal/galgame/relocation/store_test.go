@@ -3,6 +3,7 @@ package relocation
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -76,7 +77,7 @@ func count(t *testing.T, db *gorm.DB, q string, args ...any) int {
 
 func TestSnapshotTakesOnlyWorksWhoseOriginalLanguageIsNeitherJaNorZh(t *testing.T) {
 	db, store := seed(t)
-	if _, err := store.Snapshot([]int{workKorean}); err != nil {
+	if _, err := store.Snapshot(Selection{Exclude: []int{workKorean}}); err != nil {
 		t.Fatal(err)
 	}
 	var ids []int
@@ -86,7 +87,7 @@ func TestSnapshotTakesOnlyWorksWhoseOriginalLanguageIsNeitherJaNorZh(t *testing.
 		t.Fatalf("snapshots = %v, want the two English-original resources: ja, zh, an unsynced work and an excluded work stay", ids)
 	}
 
-	works, err := store.CandidateWorks(nil)
+	works, err := store.CandidateWorks(Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +102,51 @@ func TestSnapshotTakesOnlyWorksWhoseOriginalLanguageIsNeitherJaNorZh(t *testing.
 	}
 }
 
+func TestSnapshotTakesIncludedWorksWhateverTheirLanguage(t *testing.T) {
+	db, store := seed(t)
+	sel := Selection{Include: []int{workJapanese, workUnsynced, workKorean}, Exclude: []int{workKorean}}
+	if _, err := store.Snapshot(sel); err != nil {
+		t.Fatal(err)
+	}
+	var ids []int
+	db.Raw(`SELECT resource_id FROM galgame_resource_relocation WHERE resource_id BETWEEN ? AND ? ORDER BY 1`,
+		resEnglishA, resKorean).Scan(&ids)
+	want := []int{resEnglishA, resEnglishB, resJapanese, resUnsynced}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("snapshots = %v, want %v: the away works plus the included ones, less the excluded", ids, want)
+	}
+
+	works, err := store.CandidateWorks(sel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[int]string{}
+	for _, w := range works {
+		if w.WorkID >= workEnglish && w.WorkID <= workKorean {
+			found[w.WorkID] = w.Language
+		}
+	}
+	if len(found) != 3 || found[workJapanese] != "ja" || found[workUnsynced] != "" {
+		t.Errorf("candidate works = %v, want en, ja and the unsynced one", found)
+	}
+}
+
+func TestWorksWithResourcesTalliesEachWork(t *testing.T) {
+	_, store := seed(t)
+	rows, err := store.WorksWithResources()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.WorkID == workEnglish && (r.Resources != 2 || r.Uploaders != 1 || r.LastUpload == "") {
+			t.Errorf("english work tally = %+v, want 2 resources by 1 uploader", r)
+		}
+	}
+}
+
 func TestSnapshotPayloadIsLetMoesImportLine(t *testing.T) {
 	_, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := store.Unpushed(1 << 30)
@@ -154,14 +197,14 @@ func TestSnapshotPayloadIsLetMoesImportLine(t *testing.T) {
 
 func TestSnapshotKeepsThePayloadLetMoeWasSent(t *testing.T) {
 	db, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 501, true); err != nil {
 		t.Fatal(err)
 	}
 	db.Exec(`UPDATE galgame_resource SET note = 'edited' WHERE id IN (?, ?)`, resEnglishA, resEnglishB)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	notes := map[int]string{}
@@ -181,7 +224,7 @@ func TestSnapshotKeepsThePayloadLetMoeWasSent(t *testing.T) {
 
 func TestRetireDeletesOnlyWhatLetMoeConfirmed(t *testing.T) {
 	db, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if ids, _ := store.Retirable(); len(ids) != 0 {
@@ -220,7 +263,7 @@ func TestRetireDeletesOnlyWhatLetMoeConfirmed(t *testing.T) {
 
 func TestRetireRefusesAResourceEditedAfterItsSnapshot(t *testing.T) {
 	db, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 501, true); err != nil {
@@ -242,17 +285,17 @@ func TestRetireRefusesAResourceEditedAfterItsSnapshot(t *testing.T) {
 
 func TestCensusCountsCandidatesAndTheLedgerTogether(t *testing.T) {
 	_, store := seed(t)
-	before, err := store.Census(nil)
+	before, err := store.Census(Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 501, true); err != nil {
 		t.Fatal(err)
 	}
-	after, err := store.Census(nil)
+	after, err := store.Census(Selection{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +314,7 @@ func TestDropLikesTakesDeletedAccountsOutOfUnpushedSnapshotsOnly(t *testing.T) {
 		(?, ?, now()), (?, ?, now())`, resEnglishA, stays, resEnglishB, liker).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishB, 7002, true); err != nil {
@@ -339,7 +382,7 @@ func TestUnsyncedWorksAreTheOnesHoldingResourcesWithNoLanguageYet(t *testing.T) 
 
 func TestReceiptsListsWhatLetMoeAnsweredInItsOwnShape(t *testing.T) {
 	_, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 7001, true); err != nil {
@@ -372,7 +415,7 @@ func TestSnapshotSendsTheEditTimeWhenAResourceWasEditedAfterItWasWritten(t *test
 	if err := db.Exec(`UPDATE galgame_resource SET update_time = '2026-07-01 00:00:00+00', edited = NULL WHERE id = ?`, resEnglishB).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	sent := func(res int) string {
@@ -404,7 +447,7 @@ func TestRetireTakesTheFeedRowsOfTheResourcesCommentsAlong(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 7001, true); err != nil {
@@ -423,7 +466,7 @@ func TestRetireTakesTheFeedRowsOfTheResourcesCommentsAlong(t *testing.T) {
 
 func TestForgetEmptiesRetiredSnapshotsAndKeepsTheRedirect(t *testing.T) {
 	db, store := seed(t)
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveReceipt(resEnglishA, 7001, true); err != nil {

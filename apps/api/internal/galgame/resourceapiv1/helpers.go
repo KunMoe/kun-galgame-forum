@@ -33,6 +33,7 @@ const (
 	catalogCap  = 100
 	previewLen  = 233
 	includeRefs = "names,covers,refs"
+	includeGate = "names,covers,refs,tags"
 )
 
 var versionToToken = map[string]string{
@@ -76,7 +77,7 @@ func resourcePublishBanned() *problem.Problem {
 }
 
 func resourceHostedElsewhere() *problem.Problem {
-	return problem.New(problem.CodeResourceHostedElsewhere, "This forum hosts download resources only for works whose original language is Japanese or Chinese.")
+	return problem.New(problem.CodeResourceHostedElsewhere, "This forum hosts download resources only for galgames whose original language is Japanese or Chinese. Doujin RPG, SLG, action and 3D games publish theirs on LetMoe.")
 }
 
 func tooShort(pointer string, min int) problem.FieldError {

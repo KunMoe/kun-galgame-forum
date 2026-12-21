@@ -56,7 +56,7 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	if _, err := store.Snapshot(nil); err != nil {
+	if _, err := store.Snapshot(Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	for id, dest := range map[int]int64{resEnglishA: 7001, resEnglishB: 7002} {

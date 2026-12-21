@@ -225,7 +225,7 @@ func (s *Service) putWorkResourcePublishBan(ctx context.Context, in *putPublishB
 	if !ok {
 		return nil, notFound()
 	}
-	if _, p := s.lookupWork(ctx, workID); p != nil {
+	if _, p := s.lookupWork(ctx, workID, includeRefs); p != nil {
 		return nil, p
 	}
 	var reason *string
@@ -257,7 +257,7 @@ func (s *Service) deleteWorkResourcePublishBan(ctx context.Context, in *workIDIn
 	if !ok {
 		return nil, notFound()
 	}
-	if _, p := s.lookupWork(ctx, workID); p != nil {
+	if _, p := s.lookupWork(ctx, workID, includeRefs); p != nil {
 		return nil, p
 	}
 	if err := s.store.ClearPublishBan(workID); err != nil {

@@ -68,7 +68,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	if !ok {
 		return nil, notFound()
 	}
-	if _, p := s.lookupWork(ctx, workID); p != nil {
+	if _, p := s.lookupWork(ctx, workID, includeRefs); p != nil {
 		return nil, p
 	}
 	visible, err := s.store.WorkVisible(workID)

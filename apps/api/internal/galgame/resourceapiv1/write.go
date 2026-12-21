@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/galgame/client"
 	"kun-galgame-api/internal/galgame/model"
 	"kun-galgame-api/internal/galgame/resourcevocab"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -35,11 +34,11 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 	if !ok {
 		return nil, notFound()
 	}
-	work, p := s.lookupWork(ctx, workID)
+	work, p := s.lookupWork(ctx, workID, includeGate)
 	if p != nil {
 		return nil, p
 	}
-	if !client.IsJaZhOriginal(work.OLang) {
+	if !work.HostsResources() {
 		return nil, resourceHostedElsewhere()
 	}
 	banned, err := s.store.IsPublishBanned(workID)

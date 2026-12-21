@@ -143,7 +143,7 @@ func registerWork(api huma.API, svc *Service) {
 		Summary:       "Create a download resource",
 		DefaultStatus: http.StatusCreated,
 		Description: "Creates a download resource on the work. Idempotency-Key is required. " + activeCheck +
-			"A banned work is RESOURCE_PUBLISH_BANNED. A work whose original language is neither Japanese nor Chinese is RESOURCE_HOSTED_ELSEWHERE. Location is the new resource's path.",
+			"A banned work is RESOURCE_PUBLISH_BANNED. A work whose original language is neither Japanese nor Chinese, or one catalog files as a doujin RPG, SLG, action or 3D game with no VNDB entry, is RESOURCE_HOSTED_ELSEWHERE. Location is the new resource's path.",
 		Tags:        []string{tagWorks},
 		Middlewares: huma.Middlewares{withAccessToken},
 		Responses: problemResponses(map[int]string{
