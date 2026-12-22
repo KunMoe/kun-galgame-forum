@@ -1,30 +1,12 @@
 import type { WorkTag } from './api/schemas'
 
-const AI_PARTLY_USED = '8603'
-const AI_GENERATED = '5725'
-const AI_PARTS: Record<string, string> = {
-  '715': '图像',
-  '5922': '剧情',
-  '5924': '音乐'
-}
+// Catalog's two declared-AI tags. 由AI生成的资产 (5725) and its image, story and
+// music children are VNDB votes meaning "some or all assets"; the first chip
+// read them as AI 生成 on works whose store page says only partly.
+const DECLARED_AI = [
+  { tagId: '8603', label: '部分使用 AI' },
+  { tagId: '8973', label: 'AI 生成' }
+]
 
-export interface WorkAiUse {
-  tagId: string
-  label: string
-}
-
-export const workAiUse = (tags: Pick<WorkTag, 'id'>[]): WorkAiUse | null => {
-  const ids = new Set(tags.map((tag) => tag.id))
-  const parts = Object.keys(AI_PARTS).filter((id) => ids.has(id))
-  const isPartly = ids.has(AI_PARTLY_USED)
-  if (!isPartly && !ids.has(AI_GENERATED) && !parts.length) {
-    return null
-  }
-  const base = isPartly ? '部分使用 AI' : 'AI 生成'
-  return {
-    tagId: isPartly ? AI_PARTLY_USED : AI_GENERATED,
-    label: parts.length
-      ? `${base} · ${parts.map((id) => AI_PARTS[id]).join('、')}`
-      : base
-  }
-}
+export const workAiUse = (tags: Pick<WorkTag, 'id'>[]) =>
+  DECLARED_AI.find(({ tagId }) => tags.some((tag) => tag.id === tagId)) ?? null
