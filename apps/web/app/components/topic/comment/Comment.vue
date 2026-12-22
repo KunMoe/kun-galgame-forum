@@ -178,12 +178,7 @@ const handleSaveEdit = async (comment: Comment) => {
               </div>
             </div>
 
-            <ContentDocument
-              v-else
-              compact
-              class-name="text-default-700 text-sm"
-              :document="comment.content"
-            />
+            <ContentDocument v-else compact :document="comment.content" />
 
             <div class="flex items-center justify-between">
               <span class="text-default-500 text-xs">

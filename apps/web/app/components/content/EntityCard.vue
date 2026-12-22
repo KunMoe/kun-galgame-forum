@@ -71,7 +71,7 @@ const preview = (e: MouseEvent) => {
     :class="
       cn(
         'kun-content-entity',
-        !inert && 'my-4',
+        !inert && 'my-4 first:mt-0 last:mb-0',
         card.layout === 'pill' && 'w-fit max-w-full'
       )
     "

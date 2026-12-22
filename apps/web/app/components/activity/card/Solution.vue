@@ -22,11 +22,7 @@ const link = computed(() =>
 
     <div class="bg-success-500/10 mt-2 rounded-lg p-3">
       <ActivityCollapse :max-height="96">
-        <ContentDocument
-          :document="reply.content"
-          compact
-          class-name="text-default-600 text-sm"
-        />
+        <ContentDocument :document="reply.content" compact />
       </ActivityCollapse>
     </div>
 

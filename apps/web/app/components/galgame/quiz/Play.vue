@@ -308,7 +308,7 @@ const correctRate = computed(() =>
           <ContentDocument
             :document="state.prompt"
             compact
-            class-name="text-xl font-bold break-words"
+            class-name="font-bold break-words"
           />
         </div>
 

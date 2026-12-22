@@ -12,11 +12,7 @@ defineProps<{ activity: Activity; reply: ActivityReply }>()
     <div class="space-y-2">
       <ActivityCardQuote v-if="reply.quoted" :quoted="reply.quoted" />
 
-      <ContentDocument
-        :document="reply.content"
-        compact
-        class-name="text-base"
-      />
+      <ContentDocument :document="reply.content" compact />
 
       <KunLink
         underline="none"

@@ -133,22 +133,22 @@ importers:
         version: 0.43.0(@codemirror/commands@6.10.3)(@codemirror/language-data@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@milkdown/kit@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(typescript@5.9.3))(@milkdown/prose@7.21.2)(codemirror@6.0.2)(katex@0.16.40)
       '@kungal/editor-nuxt':
         specifier: 0.43.0
-        version: 0.43.0(2ec3ba665972f947cfd9084ec3b32c30)
+        version: 0.43.0(d3703d26c331315fd9fd46a17311e893)
       '@kungal/editor-vue':
         specifier: 0.43.0
         version: 0.43.0(@codemirror/commands@6.10.3)(@codemirror/lang-markdown@6.5.0)(@codemirror/language-data@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@milkdown/kit@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(typescript@5.9.3))(@milkdown/prose@7.21.2)(@milkdown/vue@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(prosemirror-model@1.25.3)(prosemirror-state@1.4.4)(prosemirror-view@1.41.7)(typescript@5.9.3)(vue@3.5.35(typescript@5.9.3)))(codemirror@6.0.2)(katex@0.16.40)(vue@3.5.35(typescript@5.9.3))
       '@kungal/ui-core':
-        specifier: 2.65.0
-        version: 2.65.0
+        specifier: 2.66.1
+        version: 2.66.1
       '@kungal/ui-nuxt':
-        specifier: 2.65.1
-        version: 2.65.1(81015acf35160c0d483fda45966fa8ea)
+        specifier: 2.66.1
+        version: 2.66.1(81015acf35160c0d483fda45966fa8ea)
       '@kungal/ui-tokens':
-        specifier: 2.65.0
-        version: 2.65.0(tailwindcss@4.2.2)
+        specifier: 2.66.1
+        version: 2.66.1(tailwindcss@4.2.2)
       '@kungal/ui-vue':
-        specifier: 2.65.1
-        version: 2.65.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
+        specifier: 2.66.1
+        version: 2.66.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
@@ -1396,30 +1396,22 @@ packages:
       codemirror:
         optional: true
 
-  '@kungal/ui-core@2.65.0':
-    resolution: {integrity: sha512-KG1h0S3yDg1vRI86tbZbCDWDE+lURHkHOrvmLeZ+kH70NlQhbbSWe7NzAFUrDJiDYZd7dMJ/TAY58pjjdXkhFA==}
+  '@kungal/ui-core@2.66.1':
+    resolution: {integrity: sha512-mE9BdXhYH+ad6BFWi717PIoANZRpkf7qy0jTW8tR+TYgCQuuZ5owaJTlnMaGdDgLxQ7klMNXmtC8iJkO9Hb3ZA==}
 
-  '@kungal/ui-core@2.65.1':
-    resolution: {integrity: sha512-UtJjf3g+RRfxnXSNYCD2X2udIoQQMc1TL902Zh+BbpFDhcrdvBPUbAOR5LH8sl4P+P8p3aG56nZD0D1kH+WM6Q==}
-
-  '@kungal/ui-nuxt@2.65.1':
-    resolution: {integrity: sha512-xnIMS9k0YIYnTqyZJk7RuAVFASbs6P6dLx6kDzQNLCbuqIWdSaAeyOG7C25fnJ0v+YuZolDrjqQo6G1cV4Ro/g==}
+  '@kungal/ui-nuxt@2.66.1':
+    resolution: {integrity: sha512-yWiSk1cF2fUDyk1bNeaZxTR2n7wgHtznpbctjS+XuAP+XtZOOBpBAzNAP+iCnVkwxSJn8JOURqH3Yr531QtRag==}
     peerDependencies:
       nuxt: ^4.0.0
       vue: ^3.5.0
 
-  '@kungal/ui-tokens@2.65.0':
-    resolution: {integrity: sha512-+UnSJCeODcF/8RndIQ5Ag0DWe0dcwNFYtHSZK7WhNmqcvEnqauzW9EAQtoW7RXbKm20zTTMI/BL+7B7iYZeumg==}
+  '@kungal/ui-tokens@2.66.1':
+    resolution: {integrity: sha512-TEQgqQjWtJbTfgQeFaGS3LEbd23W3WoTsAahe2xjlBUr3pqOekb5/eJ1Wc4bBuNSw6wihycTObOY48iBlmxjqA==}
     peerDependencies:
       tailwindcss: ^4.0.0
 
-  '@kungal/ui-tokens@2.65.1':
-    resolution: {integrity: sha512-lBJ2ah1LoCDenW8Tau3nn21q41o7lnh9135k51MezjtVw4Mr0bpH2G7Vy2GTixLgtuahx2ofLIzBDX5teOUqAA==}
-    peerDependencies:
-      tailwindcss: ^4.0.0
-
-  '@kungal/ui-vue@2.65.1':
-    resolution: {integrity: sha512-+kdRCbGNDNc0JRr/MQOt2sZNl+OPvL1MPMdzh63N5pBFp/YD85vYkj7r85rEMFDcELGY06wk71YHutI8pkIfiw==}
+  '@kungal/ui-vue@2.66.1':
+    resolution: {integrity: sha512-ZH/ro98f6RDXe6uVgyPJJr6zRAwadhds+RTA+Bgw1oeuY2NfJEpBxfus9sr1ZSJNt/m+2ISEkMUUlNAt1LJJZQ==}
     peerDependencies:
       vue: ^3.5.0
 
@@ -7928,11 +7920,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@kungal/editor-nuxt@0.43.0(2ec3ba665972f947cfd9084ec3b32c30)':
+  '@kungal/editor-nuxt@0.43.0(d3703d26c331315fd9fd46a17311e893)':
     dependencies:
       '@kungal/editor-core': 0.43.0(@codemirror/commands@6.10.3)(@codemirror/language-data@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@milkdown/kit@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(typescript@5.9.3))(@milkdown/prose@7.21.2)(codemirror@6.0.2)(katex@0.16.40)
       '@kungal/editor-vue': 0.43.0(@codemirror/commands@6.10.3)(@codemirror/lang-markdown@6.5.0)(@codemirror/language-data@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(@lezer/highlight@1.2.3)(@milkdown/kit@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(typescript@5.9.3))(@milkdown/prose@7.21.2)(@milkdown/vue@7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(prosemirror-model@1.25.3)(prosemirror-state@1.4.4)(prosemirror-view@1.41.7)(typescript@5.9.3)(vue@3.5.35(typescript@5.9.3)))(codemirror@6.0.2)(katex@0.16.40)(vue@3.5.35(typescript@5.9.3))
-      '@kungal/ui-vue': 2.65.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
+      '@kungal/ui-vue': 2.66.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
       '@milkdown/kit': 7.21.2(@codemirror/language@6.12.4)(@codemirror/state@6.6.0)(@codemirror/view@6.40.0)(typescript@5.9.3)
       nuxt: 4.4.7(@babel/plugin-syntax-jsx@7.28.6(@babel/core@7.29.0))(@babel/plugin-syntax-typescript@7.28.6(@babel/core@7.29.0))(@electric-sql/pglite@0.3.15)(@parcel/watcher@2.5.6)(@types/node@25.5.0)(@vue/compiler-sfc@3.5.35)(cac@6.7.14)(db0@0.3.4(@electric-sql/pglite@0.3.15)(mysql2@3.15.3))(eslint@9.39.4(jiti@2.7.0))(ioredis@5.10.1)(lightningcss@1.32.0)(magicast@0.5.2)(mysql2@3.15.3)(optionator@0.9.4)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.35(typescript@5.9.3)))(rollup-plugin-visualizer@7.0.1(rollup@4.61.1))(rollup@4.61.1)(sass@1.99.0)(terser@5.46.1)(tsx@4.21.0)(typescript@5.9.3)(vite@7.3.5(@types/node@25.5.0)(jiti@2.7.0)(lightningcss@1.32.0)(sass@1.99.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vue-tsc@3.3.1(typescript@5.9.3))(xml2js@0.6.2)(yaml@2.8.3)
       vue: 3.5.35(typescript@5.9.3)
@@ -7972,20 +7964,15 @@ snapshots:
       - katex
       - supports-color
 
-  '@kungal/ui-core@2.65.0':
+  '@kungal/ui-core@2.66.1':
     dependencies:
       clsx: 2.1.1
       tailwind-merge: 3.5.0
 
-  '@kungal/ui-core@2.65.1':
+  '@kungal/ui-nuxt@2.66.1(81015acf35160c0d483fda45966fa8ea)':
     dependencies:
-      clsx: 2.1.1
-      tailwind-merge: 3.5.0
-
-  '@kungal/ui-nuxt@2.65.1(81015acf35160c0d483fda45966fa8ea)':
-    dependencies:
-      '@kungal/ui-tokens': 2.65.1(tailwindcss@4.2.2)
-      '@kungal/ui-vue': 2.65.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
+      '@kungal/ui-tokens': 2.66.1(tailwindcss@4.2.2)
+      '@kungal/ui-vue': 2.66.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
       '@nuxt/icon': 2.2.3(magicast@0.5.2)(vite@7.3.5(@types/node@25.5.0)(jiti@2.7.0)(lightningcss@1.32.0)(sass@1.99.0)(terser@5.46.1)(tsx@4.21.0)(yaml@2.8.3))(vue@3.5.35(typescript@5.9.3))
       '@nuxt/image': 2.0.0(db0@0.3.4(@electric-sql/pglite@0.3.15)(mysql2@3.15.3))(ioredis@5.10.1)(magicast@0.5.2)
       '@nuxt/kit': 4.4.8(magicast@0.5.2)
@@ -8026,18 +8013,14 @@ snapshots:
       - uploadthing
       - vite
 
-  '@kungal/ui-tokens@2.65.0(tailwindcss@4.2.2)':
+  '@kungal/ui-tokens@2.66.1(tailwindcss@4.2.2)':
     dependencies:
       tailwindcss: 4.2.2
 
-  '@kungal/ui-tokens@2.65.1(tailwindcss@4.2.2)':
-    dependencies:
-      tailwindcss: 4.2.2
-
-  '@kungal/ui-vue@2.65.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))':
+  '@kungal/ui-vue@2.66.1(change-case@5.4.4)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))':
     dependencies:
       '@floating-ui/vue': 1.1.11(vue@3.5.35(typescript@5.9.3))
-      '@kungal/ui-core': 2.65.1
+      '@kungal/ui-core': 2.66.1
       '@vueuse/core': 14.3.0(vue@3.5.35(typescript@5.9.3))
       '@vueuse/integrations': 14.3.0(change-case@5.4.4)(focus-trap@8.2.1)(fuse.js@7.4.1)(sortablejs@1.15.7)(vue@3.5.35(typescript@5.9.3))
       date-fns: 4.1.0
