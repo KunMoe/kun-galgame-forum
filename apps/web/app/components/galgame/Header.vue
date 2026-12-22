@@ -271,6 +271,7 @@ const coverUrl = computed(() =>
         <h1 class="text-2xl md:text-3xl">
           {{ names.name }}
         </h1>
+        <GalgameHeaderAiUse :tags="galgame.tags" />
       </div>
 
       <KunScrollShadow
