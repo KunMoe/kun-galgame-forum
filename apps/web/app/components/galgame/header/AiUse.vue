@@ -10,7 +10,7 @@ const use = computed(() => workAiUse(props.tags))
 <template>
   <KunTooltip
     v-if="use"
-    text="来自 DLsite 的官方申报，或 VNDB 与编辑添加的标签。点击可查看或屏蔽同类作品"
+    text="依据作者在 DLsite 的申报或官方说明，点击可查看或屏蔽同类作品"
   >
     <KunLink underline="none" :to="`/galgame/tag/${use.tagId}`">
       <KunChip color="default" class-name="cursor-pointer">
