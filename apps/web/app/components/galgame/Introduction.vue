@@ -61,6 +61,8 @@ const currentText = computed(() =>
       </template>
     </KunHeader>
 
+    <slot />
+
     <div v-if="!current" class="bg-primary/20 text-primary rounded-lg p-3">
       暂无简介, 欢迎贡献
     </div>

@@ -174,7 +174,9 @@ const hasContributorCard = computed(
           <KunTabPanels v-model="activeTab">
             <KunTabPanel value="intro" class-name="space-y-12">
               <div class="space-y-3">
-                <GalgameIntroduction :intros="galgame.intros" />
+                <GalgameIntroduction :intros="galgame.intros">
+                  <GalgameLink :links="galgame.links" />
+                </GalgameIntroduction>
 
                 <div
                   v-if="sortedRatings.length && sortedRatings.length < 3"
@@ -186,8 +188,6 @@ const hasContributorCard = computed(
                     :rating="rating"
                   />
                 </div>
-
-                <GalgameLink :links="galgame.links" />
               </div>
 
               <GalgameStaff :credits="galgame.credits" />

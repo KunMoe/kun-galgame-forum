@@ -137,11 +137,7 @@ const isCharacterMasked = (c: WorkCharacter) =>
       </KunChip>
     </section>
 
-    <ContentEntityWorkShots
-      :screenshots="work.screenshots"
-      :work-id="work.id"
-      @navigate="emit('navigate')"
-    />
+    <ContentEntityWorkShots :screenshots="work.screenshots" />
 
     <slot />
 

@@ -1,3 +1,5 @@
+import type { CatalogLink } from './api/schemas'
+
 const siteLabels: Record<string, string> = {
   official_site: '官方网站',
   twitter: 'X',
@@ -69,4 +71,39 @@ export const catalogLinkLabel = (site: string, url: string): string => {
     ([suffix]) => host === suffix || host.endsWith(`.${suffix}`)
   )
   return match ? match[1] : host
+}
+
+const addressOf = (url: string): string => {
+  try {
+    const { pathname, search } = new URL(url)
+    return `${hostOf(url)}${pathname.replace(/\/$/, '')}${search}`
+  } catch {
+    return url
+  }
+}
+
+const isShared = (values: string[], value: string) =>
+  values.filter((v) => v === value).length > 1
+
+export const workLinkItems = (
+  links: CatalogLink[]
+): { url: string; name: string }[] => {
+  const named = [
+    ...links.filter((l) => l.is_identity),
+    ...links.filter((l) => !l.is_identity)
+  ].map((l) => ({
+    url: l.url,
+    name: [catalogLinkLabel(l.site, l.url), l.is_identity && l.page_id]
+      .filter(Boolean)
+      .join(' ')
+  }))
+  return named.map(({ url, name }) => {
+    const hosts = named.filter((l) => l.name === name).map((l) => hostOf(l.url))
+    if (hosts.length === 1) {
+      return { url, name }
+    }
+    const host = hostOf(url)
+    const address = !host || isShared(hosts, host) ? addressOf(url) : host
+    return { url, name: name === host ? address : `${name} ${address}` }
+  })
 }

@@ -8,6 +8,8 @@ const props = withDefaults(
   { active: true, label: '成人向内容已模糊', className: 'rounded-lg' }
 )
 
+const emit = defineEmits<{ reveal: [] }>()
+
 const revealed = ref(false)
 const masked = computed(() => props.active && !revealed.value)
 
@@ -16,6 +18,7 @@ const masked = computed(() => props.active && !revealed.value)
 // whole site to 显示.
 const reveal = () => {
   revealed.value = true
+  emit('reveal')
 }
 
 watch(
