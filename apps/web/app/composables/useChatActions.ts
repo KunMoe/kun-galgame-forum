@@ -24,8 +24,7 @@ import {
   applyOwnGroupMessage,
   isChatGroup,
   readGroupLocally,
-  setGroupDialog,
-  withLoadedReply
+  setGroupDialog
 } from '~/utils/chatGroupModel'
 
 const TYPING_EVERY = 5000
@@ -95,7 +94,7 @@ export const useChatActions = () => {
     const { users, ...msg } = r.data
     mergeChatUsers(model, users)
     if (w) {
-      upsertChatMessage(w, withLoadedReply(w, msg))
+      upsertChatMessage(w, msg)
     }
     const c = model.conversations[id]
     if (c && (!c.last_message || msg.seq >= c.last_message.seq)) {

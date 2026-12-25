@@ -26,8 +26,7 @@ import {
   chatGroupLit,
   mergeGroupConversation,
   mergeGroupStates,
-  readGroupLocally,
-  withLoadedReply
+  readGroupLocally
 } from './chatGroupModel'
 
 const modelWith = (
@@ -262,28 +261,6 @@ describe('a group window', () => {
       update(101, 'edit_message', { seq }, { omitted: true })
     expect(win(m, edit(10))).toBe(10)
     expect(win(m, edit(4))).toBeNull()
-  })
-
-  it('fills a withheld reply preview from the loaded message', () => {
-    const m = modelWith({ items: [message(10, { text: '原文' })] })
-    const reply = (seq: number) =>
-      message(11, {
-        reply_to: {
-          seq,
-          sender_id: '3',
-          text: '',
-          entities: [],
-          media_type: null,
-          deleted: false,
-          omitted: true
-        }
-      })
-    const w = m.windows[GROUP]
-    expect(withLoadedReply(w, reply(10)).reply_to).toMatchObject({
-      text: '原文',
-      omitted: false
-    })
-    expect(withLoadedReply(w, reply(2)).reply_to?.omitted).toBe(true)
   })
 })
 

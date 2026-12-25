@@ -43,6 +43,11 @@ const pinned = computed(
 const isGroup = computed(() => conv.value?.kind === 'group')
 const admin = computed(() => isChatAdmin(conv.value?.me.role ?? 'member'))
 const may = useChatGroupRights(conv)
+const {
+  items: mentionItems,
+  loading: mentionLoading,
+  search: searchMembers
+} = useChatMentionSearch(() => props.id)
 const infoOpen = ref(false)
 const infoTab = ref<ChatGroupInfoTab>('profile')
 const readersOf = ref<ChatMessage | null>(null)
@@ -432,6 +437,8 @@ const sendTyping = () => {
       :has-newer="win.hasNewer"
       :loading-older="loadingOlder"
       :loading-newer="loadingNewer"
+      :mention-count="mentions"
+      @jump-mention="jumpToMention"
       @action="onAction"
       @react="
         (m: ChatMessage, r: string | null) => act.react(m, r).then(notify)
@@ -457,24 +464,12 @@ const sendTyping = () => {
       <KunLoading />
     </div>
 
-    <div
-      v-if="mentions || may.waitSeconds"
-      class="bg-content1 border-default-200 flex items-center justify-between gap-2 border-t px-3 py-1.5 text-sm"
+    <p
+      v-if="may.waitSeconds"
+      class="bg-content1 border-default-200 text-default-500 border-t px-3 py-1.5 text-sm"
     >
-      <span class="text-default-500">
-        {{ may.waitSeconds ? `慢速模式：${may.waitSeconds} 秒后可以发言` : '' }}
-      </span>
-      <KunButton
-        v-if="mentions"
-        size="sm"
-        variant="flat"
-        color="primary"
-        @click="jumpToMention"
-      >
-        <KunIcon name="lucide:at-sign" class="size-4" />
-        {{ mentions }} 条提到你
-      </KunButton>
-    </div>
+      慢速模式：{{ may.waitSeconds }} 秒后可以发言
+    </p>
 
     <KunChatComposer
       v-if="!isGroup || conv.me.accepted"
@@ -484,6 +479,8 @@ const sendTyping = () => {
       v-model:quote="quote"
       v-model:editing="editing"
       :users="chat.users"
+      :mention-items="isGroup ? mentionItems : undefined"
+      :mention-loading="mentionLoading"
       :attachments="attachments"
       accept="image/*"
       :disabled="!!blocked"
@@ -495,6 +492,7 @@ const sendTyping = () => {
       @remove-attachment="removeAttachment"
       @retry-attachment="retryAttachment"
       @typing="sendTyping"
+      @mention-query="searchMembers"
     >
       <template #prefix>
         <ChatEmojiPicker

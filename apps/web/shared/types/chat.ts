@@ -3,7 +3,6 @@ import type {
   KunChatMessage,
   KunChatReaction,
   KunChatReactionOption,
-  KunChatReplyTo,
   KunChatUser
 } from '@kungal/ui-vue'
 import type { ChatGroupInfo, ChatGroupPush, ChatGroupState } from './chatGroup'
@@ -13,10 +12,7 @@ import type { ChatGroupInfo, ChatGroupPush, ChatGroupState } from './chatGroup'
 // generated schema marks every list nullable (none ever is) and no object
 // nullable (last_message, draft, media and the rest are).
 
-// reply_to.omitted came with chat 1.3.0, after the KunUI version in use.
-export type ChatMessage = Omit<KunChatMessage, 'reply_to'> & {
-  reply_to: (KunChatReplyTo & { omitted?: boolean }) | null
-}
+export type ChatMessage = KunChatMessage
 export type ChatUser = KunChatUser
 
 export interface ChatDraft {

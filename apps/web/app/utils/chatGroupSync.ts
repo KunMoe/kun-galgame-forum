@@ -5,11 +5,7 @@ import type {
   ChatMessagePage
 } from '#shared/types/chat'
 import type { ChatApi } from '#shared/utils/api/chat'
-import {
-  applyGroupRow,
-  applyGroupWindow,
-  withLoadedReply
-} from './chatGroupModel'
+import { applyGroupRow, applyGroupWindow } from './chatGroupModel'
 import { mergeChatUsers, replaceChatMessage, type ChatModel } from './chatModel'
 
 const GAP_WAIT = 500
@@ -68,7 +64,7 @@ export const createChatGroupSync = (o: Options) => {
       for (const m of r.data.items) {
         withheld.delete(m.seq)
         if (w) {
-          replaceChatMessage(w, withLoadedReply(w, m))
+          replaceChatMessage(w, m)
         }
       }
       withheld.delete(seq)

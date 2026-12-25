@@ -21,8 +21,6 @@ import {
   type ChatWindow
 } from './chatModel'
 
-const PREVIEW_UNITS = 120
-
 const seqsOf = (data: Record<string, unknown>): number[] =>
   Array.isArray(data.seqs) ? data.seqs.map(Number) : []
 
@@ -67,30 +65,6 @@ const newestLoaded = (w: ChatWindow | undefined) =>
   w && !w.hasNewer
     ? (w.items.filter((i) => !isPendingChatMessage(i)).at(-1) ?? null)
     : null
-
-export const withLoadedReply = (
-  w: ChatWindow | undefined,
-  msg: ChatMessage
-): ChatMessage => {
-  const reply = msg.reply_to
-  const target = reply?.omitted ? loadedMessage(w, reply.seq) : undefined
-  if (!reply || !target) {
-    return msg
-  }
-  const text = target.text.slice(0, PREVIEW_UNITS)
-  return {
-    ...msg,
-    reply_to: {
-      ...reply,
-      text,
-      entities: target.entities.filter(
-        (e) => e.offset + e.length <= text.length
-      ),
-      media_type: target.media?.type ?? null,
-      omitted: false
-    }
-  }
-}
 
 export const dropChatConversation = (m: ChatModel, id: string) => {
   Reflect.deleteProperty(m.groups, id)
@@ -328,12 +302,12 @@ export const applyGroupWindow = (
   switch (u.kind) {
     case 'new_message':
       if (u.message) {
-        upsertChatMessage(w, withLoadedReply(w, u.message))
+        upsertChatMessage(w, u.message)
       }
       return null
     case 'edit_message':
       if (u.message) {
-        replaceChatMessage(w, withLoadedReply(w, u.message))
+        replaceChatMessage(w, u.message)
         return null
       }
       return u.omitted && loadedMessage(w, seq) ? seq : null
