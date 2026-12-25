@@ -30,6 +30,12 @@ const incomingOptions: {
   }
 ]
 
+const inviteOptions: { label: string; value: ChatAllow }[] = [
+  { label: '所有人', value: 'all' },
+  { label: '我关注的人', value: 'following' },
+  { label: '没有人', value: 'none' }
+]
+
 watch(open, async (v) => {
   if (!v) {
     return
@@ -76,6 +82,16 @@ const save = async (patch: Partial<Omit<ChatSettings, 'object'>>) => {
         color="primary"
         label="接收消息请求（关闭后，上面范围之外的人无法给你发私信）"
         @update:model-value="(v: boolean) => save({ accept_requests: v })"
+      />
+      <KunSelect
+        :model-value="settings.allow_group_invites"
+        :options="inviteOptions"
+        :disabled="busy"
+        label="谁可以直接把我拉进群聊"
+        description="其他人的邀请会先进入「消息请求」，由你决定是否加入"
+        @update:model-value="
+          (v) => save({ allow_group_invites: v as ChatAllow })
+        "
       />
       <p class="text-default-500 text-xs">
         私信设置跟着你的 NextMoe 账号走，在鲲 Galgame、一起萌和 App 中通用。

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { chatProblemMessage } from '#shared/utils/api/chat'
+import { KUN_CHAT_DEPARTURE_TEXT } from '~/constants/chatGroup'
 
 definePageMeta({
   middleware: 'auth',
@@ -24,6 +25,23 @@ const openId = computed(() =>
 )
 watch(openId, (id) => (chat.openId = id), { immediate: true })
 onBeforeUnmount(() => (chat.openId = null))
+
+watch(
+  () => chat.departure,
+  async (d) => {
+    if (!d) {
+      return
+    }
+    const text = KUN_CHAT_DEPARTURE_TEXT[d.reason]
+    if (text) {
+      useMessage(`${text}：${d.title}`, 'info', 6000)
+    }
+    if (openId.value === d.id) {
+      await navigateTo('/messages', { replace: true })
+    }
+    chat.departure = null
+  }
+)
 
 const directTo = computed(() =>
   typeof route.query.to === 'string' && /^\d+$/.test(route.query.to)

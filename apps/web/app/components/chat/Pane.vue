@@ -2,28 +2,31 @@
 import {
   formatKunChatMarkdown,
   parseKunChatMarkdown,
-  type KunChatAttachment,
   type KunChatFormattedText,
   type KunChatMessageAction,
   type KunChatReplyQuote
 } from '@kungal/ui-vue'
-import type { ChatMessage, ChatPhoto } from '#shared/types/chat'
+import type { ChatMessage } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
 import { chatProblemMessage } from '#shared/utils/api/chat'
+import { isChatAdmin } from '~/utils/chatGroupModel'
+import type { ChatGroupInfoTab } from '~/components/chat/group/InfoModal.vue'
 
 const props = defineProps<{ id: string }>()
 
 const EDIT_WINDOW = 48 * 3600 * 1000
-
-type Attachment = KunChatAttachment & {
-  photo?: Pick<
-    ChatPhoto,
-    'image_hash' | 'width' | 'height' | 'thumbhash' | 'url'
-  >
-}
+const READ_BY_WINDOW = 7 * 24 * 3600 * 1000
 
 const chat = useChatStore()
 const act = useChatActions()
+const groupAct = useChatGroupActions()
+const {
+  attachments,
+  attach: addFiles,
+  collect,
+  remove: removeAttachment,
+  retry: retryAttachment
+} = useChatAttachments()
 
 const conv = computed(() => chat.model.conversations[props.id] ?? null)
 const win = computed(() => chat.model.windows[props.id] ?? null)
@@ -37,9 +40,26 @@ const pinned = computed(
     win.value?.items.filter((m) => m.pinned_at && m.seq > 0) ??
     []
 )
+const isGroup = computed(() => conv.value?.kind === 'group')
+const admin = computed(() => isChatAdmin(conv.value?.me.role ?? 'member'))
+const may = useChatGroupRights(conv)
+const infoOpen = ref(false)
+const infoTab = ref<ChatGroupInfoTab>('profile')
+const readersOf = ref<ChatMessage | null>(null)
+const joinRequests = computed(() =>
+  admin.value ? (chat.model.groups[props.id]?.join_request_count ?? 0) : 0
+)
+const mentions = computed(() => conv.value?.me.unread_mention_count ?? 0)
+
+const showInfo = (tab: ChatGroupInfoTab) => {
+  infoTab.value = tab
+  infoOpen.value = true
+}
+
 const incomingRequest = computed(
   () =>
     !!conv.value &&
+    !isGroup.value &&
     !conv.value.me.accepted &&
     conv.value.last_message?.sender_id !== chat.model.me
 )
@@ -49,7 +69,6 @@ const draft = ref('')
 const replyTo = ref<ChatMessage | null>(null)
 const quote = ref<KunChatReplyQuote | null>(null)
 const editing = ref<ChatMessage | null>(null)
-const attachments = ref<Attachment[]>([])
 const list = ref<{
   scrollToSeq: (seq: number) => boolean
   scrollToBottom: () => void
@@ -80,6 +99,7 @@ watch(
   async (id, previous) => {
     if (previous) {
       void persistDraft(previous)
+      chat.reads.flush(previous)
     }
     openedReadSeq.value = null
     replyTo.value = null
@@ -96,7 +116,10 @@ watch(
   },
   { immediate: true }
 )
-onBeforeUnmount(() => void persistDraft(props.id))
+onBeforeUnmount(() => {
+  void persistDraft(props.id)
+  chat.reads.flush(props.id)
+})
 onMounted(() => void chat.loadReactions())
 
 const notify = <T,>(r: ApiResult<T> | undefined) => {
@@ -110,14 +133,22 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
   if (m.status === 'failed') {
     return ['retry', 'delete']
   }
-  const out: KunChatMessageAction[] = ['reply', 'quote', 'copy']
-  if (own && m.text && Date.now() - Date.parse(m.created_at) < EDIT_WINDOW) {
+  const age = Date.now() - Date.parse(m.created_at)
+  const out: KunChatMessageAction[] = may.write
+    ? ['reply', 'quote', 'copy']
+    : ['copy']
+  if (own && m.text && may.write && age < EDIT_WINDOW) {
     out.push('edit')
   }
-  if (conv.value?.me.accepted) {
+  if (conv.value?.me.accepted && may.pin) {
     out.push(m.pinned_at ? 'unpin' : 'pin')
   }
-  out.push('delete')
+  if (conv.value?.group?.features.read_by && age < READ_BY_WINDOW) {
+    out.push({ key: 'read-by', label: '谁读过', icon: 'lucide:eye' })
+  }
+  if (may.deleteFor(own)) {
+    out.push('delete')
+  }
   if (!own) {
     out.push('report')
   }
@@ -156,34 +187,56 @@ const onAction = async (
     case 'report':
       reporting.value = m
       break
+    case 'read-by':
+      readersOf.value = m
+      break
   }
+}
+
+const jumpToMention = async () => {
+  const r = await groupAct.mentions(props.id)
+  const target = r?.seqs[0]
+  if (target === undefined) {
+    return
+  }
+  if (!list.value?.scrollToSeq(target)) {
+    await jump(target)
+  }
+  await groupAct.readMentions(props.id, [target])
+}
+
+const attach = (picked: File[]) => {
+  if (!may.sendMedia) {
+    useMessage('这个群不允许普通成员发送图片', 'warn')
+    return
+  }
+  addFiles(picked)
+}
+
+// The composer has already emptied itself when it emits.
+const giveBack = async (
+  body: KunChatFormattedText,
+  reply: ChatMessage | null,
+  q: KunChatReplyQuote | null
+) => {
+  await nextTick()
+  draft.value = formatKunChatMarkdown(body.text, body.entities)
+  replyTo.value = reply
+  quote.value = q
 }
 
 const send = async (body: KunChatFormattedText) => {
   const id = props.id
-  const picked = attachments.value
   const reply = replyTo.value
   const q = quote.value
-  attachments.value = []
-  savedDraft = ''
-  const settled = await Promise.all(
-    picked.map(async (a) => ({
-      a,
-      photo: a.photo ?? (await uploads.get(a.key))
-    }))
-  )
-  const failed = settled.filter((s) => !s.photo).map((s) => s.a)
-  const photos = settled.flatMap((s) => (s.photo ? [s.photo] : []))
-  for (const { a, photo } of settled) {
-    if (photo) {
-      forget(a)
-    }
+  if (may.waitSeconds > 0) {
+    useMessage(`慢速模式：还需等待 ${may.waitSeconds} 秒`, 'warn')
+    await giveBack(body, reply, q)
+    return
   }
-  if (failed.length && props.id === id) {
-    attachments.value = [
-      ...failed.map((a) => ({ ...a, progress: undefined, error: true })),
-      ...attachments.value
-    ]
+  savedDraft = ''
+  const { photos, failed } = await collect(() => props.id === id)
+  if (failed) {
     useMessage('有图片上传失败，点击图片可重试', 'warn')
   }
   if (!photos.length) {
@@ -209,6 +262,10 @@ const stickers = useStickerPacks()
 const sendSticker = async (src: string) => {
   const image = stickers.image(src)
   if (!image) {
+    return
+  }
+  if (may.waitSeconds > 0) {
+    useMessage(`慢速模式：还需等待 ${may.waitSeconds} 秒`, 'warn')
     return
   }
   const reply = replyTo.value
@@ -247,72 +304,6 @@ const editLast = () => {
   }
 }
 
-const files = new Map<string, File>()
-const uploads = new Map<string, Promise<Attachment['photo']>>()
-
-const patchAttachment = (key: string, patch: Partial<Attachment>) => {
-  const i = attachments.value.findIndex((a) => a.key === key)
-  if (i >= 0) {
-    attachments.value[i] = { ...attachments.value[i]!, ...patch }
-  }
-}
-
-const upload = (key: string, file: File) => {
-  patchAttachment(key, { error: false, progress: 0 })
-  const task = act.uploadPhoto(file).then((r) => {
-    notify(r)
-    const photo = r.ok
-      ? {
-          image_hash: r.data.image_hash,
-          width: r.data.width,
-          height: r.data.height,
-          thumbhash: r.data.thumbhash,
-          url: r.data.url
-        }
-      : undefined
-    patchAttachment(key, { progress: undefined, error: !photo, photo })
-    return photo
-  })
-  uploads.set(key, task)
-  return task
-}
-
-const attach = (picked: File[]) => {
-  for (const file of picked) {
-    const key = crypto.randomUUID()
-    files.set(key, file)
-    attachments.value.push({
-      key,
-      url: URL.createObjectURL(file),
-      name: file.name
-    })
-    void upload(key, file)
-  }
-}
-
-const retryAttachment = (key: string) => {
-  const file = files.get(key)
-  if (file) {
-    void upload(key, file)
-  }
-}
-
-const forget = (a: Attachment) => {
-  if (a.url) {
-    URL.revokeObjectURL(a.url)
-  }
-  files.delete(a.key)
-  uploads.delete(a.key)
-}
-
-const removeAttachment = (key: string) => {
-  const a = attachments.value.find((x) => x.key === key)
-  if (a) {
-    forget(a)
-  }
-  attachments.value = attachments.value.filter((x) => x.key !== key)
-}
-
 const older = async () => {
   loadingOlder.value = true
   await chat.loadOlder(props.id)
@@ -324,6 +315,10 @@ const newer = async () => {
   loadingNewer.value = false
 }
 const jump = async (target: number) => {
+  if (target < (conv.value?.me.visible_from_seq ?? 1)) {
+    useMessage('这条消息发送时你还没有入群，无法查看', 'info')
+    return
+  }
   await chat.jump(props.id, target)
   await nextTick()
   list.value?.scrollToSeq(target)
@@ -349,6 +344,22 @@ const declineRequest = async () => {
 }
 
 const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
+const onTitleClick = () => {
+  if (isGroup.value) {
+    showInfo('profile')
+  } else if (peer.value && !peer.value.deleted) {
+    void openProfile(peer.value.id)
+  }
+}
+
+const blocked = computed(() =>
+  peer.value?.deleted ? '对方已注销，无法再发送消息' : may.blocked
+)
+const sendTyping = () => {
+  if (!isGroup.value || conv.value?.group?.features.typing) {
+    act.sendTyping(props.id)
+  }
+}
 </script>
 
 <template>
@@ -357,20 +368,36 @@ const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
       :user="peer"
       :kind="conv.kind"
       :title="conv.title ?? undefined"
+      :avatar="conv.photo_url"
+      :subtitle="isGroup ? `${conv.member_count} 名成员` : undefined"
       :typing="typing"
       :users="chat.users"
       @back="navigateTo('/messages')"
-      @title-click="peer && !peer.deleted && openProfile(peer.id)"
+      @title-click="onTitleClick"
     >
       <template #actions>
-        <ChatDialogMenu :conversation="conv" />
+        <ChatDialogMenu
+          v-if="!isGroup || conv.me.accepted"
+          :conversation="conv"
+          @info="showInfo('profile')"
+        />
       </template>
     </KunChatHeader>
+
+    <button
+      v-if="joinRequests"
+      type="button"
+      class="bg-primary/10 text-primary-700 hover:bg-primary/20 flex w-full items-center justify-center gap-2 px-3 py-2 text-sm transition-colors"
+      @click="showInfo('requests')"
+    >
+      <KunIcon name="lucide:user-plus" class="size-4" />
+      {{ joinRequests }} 人申请加入群聊
+    </button>
 
     <KunChatPinnedBar
       v-if="pinned.length"
       :messages="pinned"
-      :unpinnable="conv.me.accepted"
+      :unpinnable="conv.me.accepted && may.pin"
       @jump="(seq: number) => list?.scrollToSeq(seq) || jump(seq)"
       @unpin="(seq: number) => act.pin(conv!.id, seq, false).then(notify)"
     />
@@ -384,8 +411,12 @@ const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
       @delete="declineRequest"
     />
 
+    <ChatGroupInvitation
+      v-if="isGroup && !conv.me.accepted"
+      :conversation="conv"
+    />
     <KunChatMessageList
-      v-if="win && openedReadSeq !== null"
+      v-else-if="win && openedReadSeq !== null"
       ref="list"
       :key="conv.id"
       class="bg-default-100 min-h-0 flex-1"
@@ -426,7 +457,27 @@ const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
       <KunLoading />
     </div>
 
+    <div
+      v-if="mentions || may.waitSeconds"
+      class="bg-content1 border-default-200 flex items-center justify-between gap-2 border-t px-3 py-1.5 text-sm"
+    >
+      <span class="text-default-500">
+        {{ may.waitSeconds ? `慢速模式：${may.waitSeconds} 秒后可以发言` : '' }}
+      </span>
+      <KunButton
+        v-if="mentions"
+        size="sm"
+        variant="flat"
+        color="primary"
+        @click="jumpToMention"
+      >
+        <KunIcon name="lucide:at-sign" class="size-4" />
+        {{ mentions }} 条提到你
+      </KunButton>
+    </div>
+
     <KunChatComposer
+      v-if="!isGroup || conv.me.accepted"
       ref="composer"
       v-model="draft"
       v-model:reply-to="replyTo"
@@ -435,15 +486,15 @@ const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
       :users="chat.users"
       :attachments="attachments"
       accept="image/*"
-      :disabled="!!peer?.deleted"
-      disabled-text="对方已注销，无法再发送消息"
+      :disabled="!!blocked"
+      :disabled-text="blocked"
       @send="send"
       @edit="edit"
       @edit-last="editLast"
       @attach="attach"
       @remove-attachment="removeAttachment"
       @retry-attachment="retryAttachment"
-      @typing="act.sendTyping(conv.id)"
+      @typing="sendTyping"
     >
       <template #prefix>
         <ChatEmojiPicker
@@ -458,6 +509,14 @@ const openProfile = (uid: string) => navigateTo(`/user/${uid}`)
       :conversation-id="conv.id"
       @close="deleting = null"
     />
+    <template v-if="isGroup">
+      <ChatGroupInfoModal
+        v-model="infoOpen"
+        v-model:tab="infoTab"
+        :conversation="conv"
+      />
+      <ChatGroupReadersModal :message="readersOf" @close="readersOf = null" />
+    </template>
     <ChatReportModal :message="reporting" @close="reporting = null" />
   </div>
   <div v-else class="flex h-full items-center justify-center">

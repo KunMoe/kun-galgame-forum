@@ -7,6 +7,7 @@ const props = defineProps<{ openId: string | null }>()
 const chat = useChatStore()
 const folder = ref<ChatFolder>('inbox')
 const showSettings = ref(false)
+const showCreate = ref(false)
 
 const tabs = computed(() => [
   { value: 'inbox', textValue: '全部' },
@@ -58,9 +59,14 @@ const draftOf = (c: ChatConversation) =>
     ? { text: c.me.draft.text, entities: c.me.draft.entities }
     : null
 
+// The number of a group that only alerts for mentions is grey: it is not what
+// lights the badge.
+const quiet = (c: ChatConversation) =>
+  chatMuted(c) || c.me.notification_level === 'mentions'
+
 const statusOf = (c: ChatConversation) => {
   const m = c.last_message
-  if (!m || m.sender_id !== chat.model.me) {
+  if (!m || c.kind === 'group' || m.sender_id !== chat.model.me) {
     return undefined
   }
   return m.seq <= c.peer_read_seq ? 'read' : 'sent'
@@ -83,15 +89,38 @@ const emptyText = computed(() => {
     <div class="border-default-200 border-b px-3 pt-3">
       <div class="mb-2 flex items-center justify-between">
         <h1 class="text-lg font-semibold">私信</h1>
-        <KunButton
-          variant="light"
-          size="sm"
-          :is-icon-only="true"
-          aria-label="私信设置"
-          @click="showSettings = true"
-        >
-          <KunIcon name="lucide:settings" class="size-4" />
-        </KunButton>
+        <div class="flex items-center">
+          <KunButton
+            v-if="chat.state?.may_create_group"
+            variant="light"
+            size="sm"
+            :is-icon-only="true"
+            aria-label="新建群聊"
+            title="新建群聊"
+            @click="showCreate = true"
+          >
+            <KunIcon name="lucide:message-circle-plus" class="size-4" />
+          </KunButton>
+          <KunButton
+            variant="light"
+            size="sm"
+            :is-icon-only="true"
+            href="/messages/groups"
+            aria-label="公开群"
+            title="公开群"
+          >
+            <KunIcon name="lucide:compass" class="size-4" />
+          </KunButton>
+          <KunButton
+            variant="light"
+            size="sm"
+            :is-icon-only="true"
+            aria-label="私信设置"
+            @click="showSettings = true"
+          >
+            <KunIcon name="lucide:settings" class="size-4" />
+          </KunButton>
+        </div>
       </div>
       <KunTab
         v-model="folder"
@@ -111,7 +140,7 @@ const emptyText = computed(() => {
         :kind="c.kind"
         :user="peer(c)"
         :title="c.title ?? undefined"
-        :avatar="c.photo_image_hash ? imageTokenUrl(c.photo_image_hash) : null"
+        :avatar="c.photo_url"
         :last-message="c.last_message"
         :last-message-sender="senderLabel(c)"
         :users="chat.users"
@@ -119,8 +148,9 @@ const emptyText = computed(() => {
         :typing="chat.typing[c.id] ?? []"
         :draft="draftOf(c)"
         :unread-count="c.id === props.openId ? 0 : c.me.unread_count"
+        :mention-count="c.me.unread_mention_count"
         :marked-unread="c.me.marked_unread"
-        :muted="chatMuted(c)"
+        :muted="quiet(c)"
         :pinned="c.me.pinned_rank !== null"
         :status="statusOf(c)"
         :selected="c.id === props.openId"
@@ -144,5 +174,6 @@ const emptyText = computed(() => {
     </div>
 
     <ChatSettingsModal v-model="showSettings" />
+    <ChatGroupCreateModal v-model="showCreate" />
   </div>
 </template>

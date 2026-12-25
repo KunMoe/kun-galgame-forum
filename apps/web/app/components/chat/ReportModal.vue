@@ -2,10 +2,14 @@
 import type { ChatMessage, ChatReportReason } from '#shared/types/chat'
 import { chatProblemMessage } from '#shared/utils/api/chat'
 
-const props = defineProps<{ message: ChatMessage | null }>()
+const props = defineProps<{
+  message: ChatMessage | null
+  groupId?: string | null
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const act = useChatActions()
+const groups = useChatGroupActions()
 const reasonOptions: { label: string; value: ChatReportReason }[] = [
   { label: '垃圾广告', value: 'spam' },
   { label: '骚扰辱骂', value: 'harassment' },
@@ -19,7 +23,7 @@ const note = ref('')
 const busy = ref(false)
 
 const open = computed({
-  get: () => !!props.message,
+  get: () => !!props.message || !!props.groupId,
   set: (v) => {
     if (!v) {
       emit('close')
@@ -28,22 +32,32 @@ const open = computed({
 })
 
 watch(
-  () => props.message,
+  () => [props.message, props.groupId],
   () => {
     reason.value = 'spam'
     note.value = ''
   }
 )
 
-const submit = async () => {
+const reportMessage = async (text: string) => {
   if (!props.message) {
-    return
+    return false
   }
-  busy.value = true
-  const r = await act.report(props.message, reason.value, note.value.trim())
-  busy.value = false
+  const r = await act.report(props.message, reason.value, text)
   if (!r.ok) {
     useMessage(chatProblemMessage(r.problem), 'warn')
+  }
+  return r.ok
+}
+
+const submit = async () => {
+  const text = note.value.trim()
+  busy.value = true
+  const ok = props.groupId
+    ? await groups.report(props.groupId, reason.value, text)
+    : await reportMessage(text)
+  busy.value = false
+  if (!ok) {
     return
   }
   useMessage('已提交举报，感谢反馈', 'success')
@@ -52,10 +66,18 @@ const submit = async () => {
 </script>
 
 <template>
-  <KunModal v-model="open" title="举报消息" inner-class-name="w-full max-w-md">
+  <KunModal
+    v-model="open"
+    :title="groupId ? '举报群聊' : '举报消息'"
+    inner-class-name="w-full max-w-md"
+  >
     <div class="flex flex-col gap-3">
       <p class="text-default-500 text-sm">
-        举报会把这条消息和它之前的最多 10 条消息交给审核人员查看。
+        {{
+          groupId
+            ? '用于举报群名、简介、头像或这个群的用途。想举报某条消息，请在那条消息上选择举报。'
+            : '举报会把这条消息和它之前的最多 10 条消息交给审核人员查看。'
+        }}
       </p>
       <KunSelect v-model="reason" :options="reasonOptions" label="举报原因" />
       <KunTextarea v-model="note" placeholder="补充说明（可选）" />

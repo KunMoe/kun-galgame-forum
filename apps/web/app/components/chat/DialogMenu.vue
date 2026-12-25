@@ -5,6 +5,7 @@ import { chatProblemMessage } from '#shared/utils/api/chat'
 import { chatMuted } from '~/utils/chatModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
+const emit = defineEmits<{ info: [] }>()
 
 const act = useChatActions()
 const busy = ref(false)
@@ -13,6 +14,7 @@ const confirmClear = ref(false)
 const muted = computed(() => chatMuted(props.conversation))
 const pinned = computed(() => props.conversation.me.pinned_rank !== null)
 const archived = computed(() => props.conversation.me.archived)
+const isGroup = computed(() => props.conversation.kind === 'group')
 const accepted = computed(() => props.conversation.me.accepted)
 
 const run = async <T,>(call: () => Promise<ApiResult<T>>) => {
@@ -53,6 +55,15 @@ const itemClass =
       </KunButton>
     </template>
     <div class="flex flex-col">
+      <button
+        v-if="isGroup"
+        type="button"
+        :class="itemClass"
+        @click="emit('info')"
+      >
+        <KunIcon name="lucide:users" class="size-4" />
+        群资料和成员
+      </button>
       <button
         v-if="accepted"
         type="button"
@@ -111,7 +122,11 @@ const itemClass =
     v-model="confirmClear"
     role="alertdialog"
     title="清空聊天记录"
-    description="只会从你这里清空，对方仍能看到这些消息。"
+    :description="
+      isGroup
+        ? '只会从你这里清空，其他成员仍能看到这些消息。'
+        : '只会从你这里清空，对方仍能看到这些消息。'
+    "
     inner-class-name="w-full max-w-sm"
   >
     <div class="flex justify-end gap-2">
