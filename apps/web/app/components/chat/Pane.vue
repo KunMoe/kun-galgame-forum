@@ -83,7 +83,7 @@ const reporting = ref<ChatMessage | null>(null)
 let savedDraft = ''
 
 const persistDraft = async (id: string) => {
-  if (draft.value === savedDraft) {
+  if (draft.value === savedDraft || !chat.model.conversations[id]) {
     return
   }
   savedDraft = draft.value

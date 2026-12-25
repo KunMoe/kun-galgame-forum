@@ -431,6 +431,10 @@ export const useChatStore = defineStore('chat', () => {
       return
     }
     if (p.type === 'typing') {
+      // A group's push goes to everybody, whoever is typing included.
+      if (p.user_id === model.me) {
+        return
+      }
       const now = Date.now()
       typing[p.conversation_id] = [
         ...(typing[p.conversation_id] ?? []).filter(
@@ -595,6 +599,9 @@ export const useChatStore = defineStore('chat', () => {
   watch(openId, () => groupSync.watchOpen(null), { flush: 'sync' })
 
   const reads = createChatReadReporter(async (id, maxSeq, leaving) => {
+    if (!isChatGroup(model, id)) {
+      return
+    }
     const r = await api.post<ChatReadState>(
       `/conversations/${id}/read`,
       { max_seq: maxSeq },

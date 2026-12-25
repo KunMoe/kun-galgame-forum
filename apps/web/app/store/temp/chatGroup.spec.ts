@@ -206,6 +206,20 @@ describe('applying group updates', () => {
   })
 })
 
+describe('typing', () => {
+  it('shows others and not the one typing', async () => {
+    const chat = await started(true)
+    const typing = (userId: string): ChatPush => ({
+      type: 'typing',
+      conversation_id: GROUP,
+      user_id: userId
+    })
+    chat.push(typing(ME))
+    chat.push(typing('3'))
+    expect(chat.typing[GROUP]?.map((t) => t.user_id)).toEqual(['3'])
+  })
+})
+
 describe('a gap', () => {
   it('in the open group reads the stream after a wait, not before', async () => {
     const chat = await started(true)

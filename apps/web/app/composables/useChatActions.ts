@@ -85,6 +85,11 @@ export const useChatActions = () => {
       if (w && at >= 0) {
         w.items[at] = { ...w.items[at]!, status: 'failed' }
       }
+      // Slow mode counts from a message sent before it was turned on, so the
+      // wait is only known by asking.
+      if (r.problem.code === 'CHAT_SLOW_MODE') {
+        void store.refetch(id)
+      }
       return r
     }
     const { users, ...msg } = r.data

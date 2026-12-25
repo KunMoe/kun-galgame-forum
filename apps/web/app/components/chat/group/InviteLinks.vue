@@ -60,27 +60,29 @@ const describe = (l: ChatInviteLink) =>
 
 <template>
   <div class="flex flex-col gap-4">
-    <div
-      class="border-default-200 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-end"
-    >
-      <KunSelect
-        v-model="duration"
-        class-name="flex-1"
-        :options="KUN_CHAT_DURATION_OPTIONS"
-        label="有效期"
-      />
-      <KunNumberInput
-        v-model="limit"
-        class="flex-1"
-        label="可用次数"
-        placeholder="不限"
-        :min="1"
-        :max="10000"
-      />
-      <KunSwitch v-model="approval" color="primary" label="加入前需要审核" />
-      <KunButton color="primary" :loading="busy" @click="create">
-        创建链接
-      </KunButton>
+    <div class="border-default-200 flex flex-col gap-3 rounded-lg border p-3">
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <KunSelect
+          v-model="duration"
+          class-name="flex-1"
+          :options="KUN_CHAT_DURATION_OPTIONS"
+          label="有效期"
+        />
+        <KunNumberInput
+          v-model="limit"
+          class="flex-1"
+          label="可用次数"
+          placeholder="不限"
+          :min="1"
+          :max="10000"
+        />
+      </div>
+      <div class="flex items-center justify-between gap-3">
+        <KunSwitch v-model="approval" color="primary" label="加入前需要审核" />
+        <KunButton color="primary" :loading="busy" @click="create">
+          创建链接
+        </KunButton>
+      </div>
     </div>
 
     <KunLoading v-if="!items" />
