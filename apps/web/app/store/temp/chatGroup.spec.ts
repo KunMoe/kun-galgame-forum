@@ -398,6 +398,35 @@ describe('leaving a group', () => {
     expect(calls).toEqual([])
   })
 
+  it('an invitation read from the stream shows up as a request', async () => {
+    routes['chat/state'] = () => state([])
+    const chat = await started()
+    routes['chat/updates'] = () => ({
+      object: 'update_list',
+      updates: [
+        {
+          object: 'update',
+          update_seq: 8,
+          kind: 'group_joined',
+          conversation_id: GROUP,
+          data: { accepted: false, by_user_id: '9' },
+          created_at: ''
+        }
+      ],
+      messages: [],
+      conversations: [
+        detail({ last_message: null, me: dialog({ accepted: false }) })
+      ],
+      users: [],
+      last_update_seq: 8,
+      has_more: false,
+      too_long: false
+    })
+    await chat.sync()
+    expect(chat.list('requests').map((c) => c.id)).toEqual([GROUP])
+    expect(calls).toEqual(['chat/updates?after=7&limit=100&groups=true'])
+  })
+
   it('joining one fetches it once', async () => {
     routes['chat/state'] = () => state([])
     const chat = await started()

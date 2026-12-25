@@ -12,7 +12,6 @@ import type {
   ChatState,
   ChatUpdate,
   ChatUpdateKind,
-  ChatUpdatesPage,
   WithUsers
 } from '#shared/types/chat'
 import type { ClientProblem } from '#shared/utils/api/problem'
@@ -37,10 +36,10 @@ import {
   mergeGroupStates
 } from '~/utils/chatGroupModel'
 import { createChatGroupSync } from '~/utils/chatGroupSync'
+import { createChatOwnSync } from '~/utils/chatOwnSync'
 import { createChatReadReporter } from '~/utils/chatReadReporter'
 
 const PAGE = 50
-const GAP_WAIT = 500
 const TYPING_TTL = 6000
 const STATE_EVERY = 60_000
 
@@ -87,13 +86,8 @@ export const useChatStore = defineStore('chat', () => {
   const departure = ref<ChatDeparture | null>(null)
   const directUnread = ref(0)
 
-  let seq = 0
   let stateAt = 0
-  let syncing: Promise<void> | null = null
-  let again = false
-  let gapTimer: ReturnType<typeof setTimeout> | null = null
   let stateTimer: ReturnType<typeof setTimeout> | null = null
-  const early = new Map<number, { u: ChatUpdate; x: ChatUpdateExtras }>()
 
   const users = computed(() => Object.values(model.users))
 
@@ -296,8 +290,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!r.ok) {
       return
     }
-    seq = r.data.last_update_seq
-    early.clear()
+    ownSync.moveTo(r.data.last_update_seq)
     const shown = (Object.keys(folders) as ChatFolder[]).filter(
       (f) => folders[f].loaded
     )
@@ -312,96 +305,15 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  const sync = (): Promise<void> => {
-    if (syncing) {
-      again = true
-      return syncing
-    }
-    syncing = (async () => {
-      do {
-        again = false
-        for (;;) {
-          const r = await api.get<ChatUpdatesPage>(
-            `/updates?after=${seq}&limit=100&groups=true`
-          )
-          if (!r.ok) {
-            failed(r.problem)
-            return
-          }
-          if (r.data.too_long) {
-            await reset()
-            break
-          }
-          mergeChatUsers(model, r.data.users)
-          const byKey = new Map(
-            r.data.messages.map((m) => [`${m.conversation_id}:${m.seq}`, m])
-          )
-          const known = new Set(r.data.conversations.map((c) => c.id))
-          for (const u of r.data.updates) {
-            if (u.update_seq <= seq) {
-              continue
-            }
-            apply(
-              u,
-              { message: byKey.get(`${u.conversation_id}:${u.data.seq}`) },
-              known
-            )
-            seq = u.update_seq
-          }
-          for (const c of r.data.conversations) {
-            if (model.conversations[c.id] || c.last_message) {
-              keepConversation(c)
-            }
-          }
-          if (!r.data.has_more) {
-            break
-          }
-        }
-      } while (again)
-      for (const k of early.keys()) {
-        if (k <= seq) {
-          early.delete(k)
-        }
-      }
-    })().finally(() => {
-      syncing = null
-    })
-    return syncing
-  }
-
-  const drain = () => {
-    for (let next = early.get(seq + 1); next; next = early.get(seq + 1)) {
-      early.delete(seq + 1)
-      apply(next.u, next.x)
-      seq = next.u.update_seq
-    }
-    if (!early.size && gapTimer) {
-      clearTimeout(gapTimer)
-      gapTimer = null
-    }
-  }
-
-  const receive = (u: ChatUpdate, x: ChatUpdateExtras) => {
-    if (u.update_seq <= seq) {
-      return
-    }
-    if (syncing) {
-      again = true
-      return
-    }
-    if (u.update_seq > seq + 1) {
-      early.set(u.update_seq, { u, x })
-      gapTimer ??= setTimeout(() => {
-        gapTimer = null
-        early.clear()
-        void sync()
-      }, GAP_WAIT)
-      return
-    }
-    apply(u, x)
-    seq = u.update_seq
-    drain()
-  }
+  const ownSync = createChatOwnSync({
+    api,
+    model,
+    apply,
+    keep: keepConversation,
+    reset,
+    failed
+  })
+  const { sync } = ownSync
 
   const stopTyping = (id: string, sender: string) => {
     if (typing[id]?.length) {
@@ -450,7 +362,7 @@ export const useChatStore = defineStore('chat', () => {
     if (p.update.kind === 'new_message' && p.message) {
       stopTyping(p.update.conversation_id, p.message.sender_id)
     }
-    receive(p.update, { message: p.message, reactions: p.reactions })
+    ownSync.receive(p.update, { message: p.message, reactions: p.reactions })
   }
 
   const loadMuted = async () => {
@@ -471,7 +383,7 @@ export const useChatStore = defineStore('chat', () => {
       status.value = r.problem.code === 'SCOPE_REQUIRED' ? 'scope' : 'down'
       return
     }
-    seq = r.data.last_update_seq
+    ownSync.moveTo(r.data.last_update_seq)
     status.value = 'ready'
   }
 
@@ -499,8 +411,7 @@ export const useChatStore = defineStore('chat', () => {
     muted.value = false
     departure.value = null
     directUnread.value = 0
-    seq = 0
-    early.clear()
+    ownSync.moveTo(0)
     resetFolders()
   }
 
