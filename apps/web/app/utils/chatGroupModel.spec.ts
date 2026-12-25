@@ -18,6 +18,7 @@ import {
 } from '~~/tests/fixtures/chatGroup'
 import type { ChatModel } from './chatModel'
 import {
+  applyGroupRead,
   applyGroupRow,
   applyGroupWindow,
   applyOwnGroupMessage,
@@ -25,6 +26,7 @@ import {
   chatGroupLit,
   mergeGroupConversation,
   mergeGroupStates,
+  readGroupLocally,
   withLoadedReply
 } from './chatGroupModel'
 
@@ -303,6 +305,48 @@ describe('the badge', () => {
         })
       )
     ).toBe(false)
+  })
+})
+
+describe('reading', () => {
+  const unread = { last_read_seq: 5, unread_count: 5, unread_mention_count: 2 }
+
+  it('clears the mentions it passes and keeps the ones below', () => {
+    const mention = {
+      entities: [
+        { type: 'mention' as const, offset: 0, length: 2, user_id: ME }
+      ]
+    }
+    const m = modelWith({
+      group: { me: dialog(unread) },
+      conv: { me: dialog(unread) },
+      items: [message(6, mention), message(9), message(10, mention)]
+    })
+    readGroupLocally(m, GROUP, 8)
+    expect(conv(m).me).toMatchObject({
+      unread_count: 2,
+      unread_mention_count: 1
+    })
+    readGroupLocally(m, GROUP, 10)
+    expect(entry(m).me).toMatchObject({
+      unread_count: 0,
+      unread_mention_count: 0
+    })
+  })
+
+  it('takes a cleared mention from an answer behind what was read here', () => {
+    const me = dialog({ last_read_seq: 9, unread_mention_count: 1 })
+    const m = modelWith({ group: { me }, conv: { me: { ...me } } })
+    applyGroupRead(m, GROUP, {
+      last_read_seq: 5,
+      unread_count: 5,
+      unread_mention_count: 0
+    })
+    expect(conv(m).me).toMatchObject({
+      last_read_seq: 9,
+      unread_count: 0,
+      unread_mention_count: 0
+    })
   })
 })
 

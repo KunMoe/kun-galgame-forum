@@ -385,24 +385,42 @@ export const applyGroupRead = (
         unread_mention_count: r.unread_mention_count,
         marked_unread: false
       })
+    } else {
+      // Reading is reported every 15 seconds, so an answer about mentions is
+      // usually behind what was read here. Only its mention count can be used.
+      row.me.unread_mention_count = Math.min(
+        row.me.unread_mention_count,
+        r.unread_mention_count
+      )
     }
   }
 }
 
+const addressedTo = (me: string, msg: ChatMessage) =>
+  msg.reply_to?.sender_id === me ||
+  msg.entities.some((e) => e.type === 'mention' && e.user_id === me)
+
 export const readGroupLocally = (m: ChatModel, id: string, seq: number) => {
   const w = m.windows[id]
+  const rest =
+    w && !w.hasNewer
+      ? w.items.filter(
+          (i) => i.seq > seq && i.kind === 'message' && i.sender_id !== m.me
+        )
+      : null
   for (const row of rowsOf(m, id)) {
     if (seq < row.me.last_read_seq) {
       continue
     }
     row.me.last_read_seq = seq
     row.me.marked_unread = false
-    row.me.unread_count =
-      w && !w.hasNewer
-        ? w.items.filter(
-            (i) => i.seq > seq && i.kind === 'message' && i.sender_id !== m.me
-          ).length
-        : Math.max(0, row.last_seq - seq)
+    row.me.unread_count = rest ? rest.length : Math.max(0, row.last_seq - seq)
+    if (rest) {
+      row.me.unread_mention_count = Math.min(
+        row.me.unread_mention_count,
+        rest.filter((i) => addressedTo(m.me, i)).length
+      )
+    }
   }
 }
 
