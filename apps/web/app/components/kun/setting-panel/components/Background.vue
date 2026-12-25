@@ -3,6 +3,7 @@ import { backgroundImages } from './backgroundImage'
 
 const { showKUNGalgameBackground, showKUNGalgameBackgroundOpacity } =
   storeToRefs(usePersistSettingsStore())
+const { isWinter } = useWinterTheme()
 
 const itemsPerPage = 12
 const totalPages = Math.ceil(backgroundImages.length / itemsPerPage)
@@ -40,6 +41,9 @@ const handleChangeImage = async (index: number) => {
         <span v-else-if="showKUNGalgameBackground === 0" class="text-primary">
           当前：默认背景。
         </span>
+      </p>
+      <p v-if="isWinter" class="text-warning-600 text-sm">
+        冬日特效开启期间统一使用活动背景，点击顶栏的雪花按钮关闭特效后，会恢复你在这里选择的背景。
       </p>
     </div>
 

@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import {
-  ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME,
-  KUN_VISUAL_NOVEL_FORUM_WINTER_THEME_BACKGROUND
-} from '~/config/theme'
-
 const {
   showKUNGalgameBackground,
   showKUNGalgameBackLoli,
   showKUNGalgameBackgroundOpacity
 } = storeToRefs(usePersistSettingsStore())
+const { isWinter } = useWinterTheme()
 
-const imageURL = ref(
-  ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME
-    ? KUN_VISUAL_NOVEL_FORUM_WINTER_THEME_BACKGROUND
-    : ''
-)
+const imageURL = ref('')
 
 onMounted(async () => {
   imageURL.value = await usePersistSettingsStore().getCurrentBackground()
@@ -32,6 +24,7 @@ watch(
   <div class="contents">
     <div class="bg-background fixed top-0 left-0 h-full w-full">
       <div
+        v-if="!isWinter"
         class="fixed size-full bg-cover bg-fixed bg-center bg-no-repeat brightness-[var(--kun-background-brightness)]"
         :style="{
           backgroundImage: `url(${imageURL})`,
@@ -39,6 +32,8 @@ watch(
         }"
       />
     </div>
+
+    <KunWinterScene v-if="isWinter" />
 
     <div class="desktop-nav:block hidden">
       <KunLayoutSidebar />
@@ -66,11 +61,7 @@ watch(
         <img
           v-if="showKUNGalgameBackLoli"
           class="pointer-events-none fixed right-px bottom-px z-0 h-[33dvh] w-auto opacity-17! select-none"
-          :src="
-            ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME
-              ? '/winter/sd.webp'
-              : '/image/kohaku.webp'
-          "
+          :src="isWinter ? '/winter/sd.webp' : '/image/kohaku.webp'"
           loading="lazy"
           alt="kohaku"
         />

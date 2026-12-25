@@ -11,8 +11,6 @@ const { id, moemoepoint, isCheckIn, dailyToolsetUploadBytes } = storeToRefs(
   usePersistUserStore()
 )
 
-const { isSnowing, toggleSnow, startSnow } = useKunSnowEffect()
-
 const router = useRouter()
 const canGoBack = ref(false)
 
@@ -39,7 +37,6 @@ onMounted(async () => {
   }
 
   updateCanGoBack()
-  startSnow()
   router.afterEach(() => {
     updateCanGoBack()
   })

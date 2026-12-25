@@ -50,7 +50,10 @@ const links = [
   >
     <div class="space-y-3 p-3">
       <template v-if="!isCollapsed">
-        <KunBrand :name="kungal.titleShort" />
+        <div class="relative">
+          <KunBrand :name="kungal.titleShort" />
+          <KunWinterHat class-name="-top-2.5 -left-1.5 w-7.5" />
+        </div>
         <NuxtLink
           v-if="agentEnabled"
           to="/chat"
@@ -70,11 +73,14 @@ const links = [
             underline="none"
             to="/"
           >
-            <KunImage
-              class="size-12 rounded-2xl"
-              src="/favicon.webp"
-              :alt="kungal.titleShort"
-            />
+            <span class="relative flex">
+              <KunImage
+                class="size-12 rounded-2xl"
+                src="/favicon.webp"
+                :alt="kungal.titleShort"
+              />
+              <KunWinterHat />
+            </span>
           </KunLink>
           <template #content>
             <div class="space-y-0.5">

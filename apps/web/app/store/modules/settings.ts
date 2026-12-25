@@ -1,10 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import {
-  ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME,
-  KUN_VISUAL_NOVEL_FORUM_WINTER_THEME_BACKGROUND
-} from '~/config/theme'
-import {
   KUN_DEFAULT_FEED_TABS,
   KUN_FEED_TABS_VERSION,
   upgradeFeedTabs
@@ -160,9 +156,7 @@ export const usePersistSettingsStore = defineStore(
         SETTINGS_CUSTOM_BACKGROUND_IMAGE_NAME
       )
       if (showKUNGalgameBackground.value === 0) {
-        return ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME
-          ? KUN_VISUAL_NOVEL_FORUM_WINTER_THEME_BACKGROUND
-          : ''
+        return ''
       }
 
       if (showKUNGalgameBackground.value === -1 && backgroundImageBlobData) {

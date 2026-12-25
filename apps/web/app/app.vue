@@ -7,6 +7,8 @@ const { isOpen: isAuthModalOpen } = useAuthModal()
 
 useTopicSections()
 
+const { isWinter } = useWinterTheme()
+
 const route = useRoute()
 const config = useRuntimeConfig()
 
@@ -36,7 +38,10 @@ useHead(() =>
 )
 
 useHead({
-  htmlAttrs: { lang: 'zh-Hans' },
+  htmlAttrs: {
+    lang: 'zh-Hans',
+    'data-kun-winter': () => (isWinter.value ? '' : null)
+  },
   meta: [
     {
       name: 'image',

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME } from '~/config/theme'
+
 const { id, name, avatar } = storeToRefs(usePersistUserStore())
 const { showKUNGalgamePanel, messageStatus } = storeToRefs(
   useTempSettingStore()
 )
 
 const chat = useChatStore()
+const { isWinter, toggleWinter } = useWinterTheme()
 
 const { open: openAuthModal } = useAuthModal()
 
@@ -26,6 +29,24 @@ const statusClasses = computed(() => {
 <template>
   <div class="flex items-center space-x-1 leading-none">
     <SearchPalette />
+
+    <KunTooltip
+      v-if="ENABLE_KUN_VISUAL_NOVEL_FORUM_WINTER_THEME"
+      :text="isWinter ? '关闭下雪与冰块特效' : '开启下雪与冰块特效'"
+      position="bottom"
+    >
+      <KunButton
+        :is-icon-only="true"
+        variant="light"
+        :color="isWinter ? 'primary' : 'default'"
+        size="xl"
+        aria-label="下雪与冰块特效"
+        :aria-pressed="isWinter"
+        @click="toggleWinter"
+      >
+        <KunIcon name="lucide:snowflake" />
+      </KunButton>
+    </KunTooltip>
 
     <KunButton
       :is-icon-only="true"
