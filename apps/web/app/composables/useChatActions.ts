@@ -20,6 +20,13 @@ import {
   replaceChatMessage,
   upsertChatMessage
 } from '~/utils/chatModel'
+import {
+  applyOwnGroupMessage,
+  isChatGroup,
+  readGroupLocally,
+  setGroupDialog,
+  withLoadedReply
+} from '~/utils/chatGroupModel'
 
 const TYPING_EVERY = 5000
 const typingSentAt: Record<string, number> = {}
@@ -83,12 +90,15 @@ export const useChatActions = () => {
     const { users, ...msg } = r.data
     mergeChatUsers(model, users)
     if (w) {
-      upsertChatMessage(w, msg)
+      upsertChatMessage(w, withLoadedReply(w, msg))
     }
     const c = model.conversations[id]
     if (c && (!c.last_message || msg.seq >= c.last_message.seq)) {
       c.last_message = msg
       c.last_seq = Math.max(c.last_seq, msg.seq)
+    }
+    if (isChatGroup(model, id)) {
+      applyOwnGroupMessage(model, id, msg)
     }
     return r
   }
@@ -202,7 +212,7 @@ export const useChatActions = () => {
   const pin = async (id: string, target: number, pinned: boolean) => {
     const path = `/conversations/${id}/pins/${target}`
     const r = settled(pinned ? await api.put(path) : await api.del(path))
-    if (r.ok) {
+    if (r.ok && !isChatGroup(model, id)) {
       void store.refetch(id)
     }
     return r
@@ -211,6 +221,11 @@ export const useChatActions = () => {
   const read = async (id: string, maxSeq: number) => {
     const c = model.conversations[id]
     if (!c || (maxSeq <= c.me.last_read_seq && !c.me.marked_unread)) {
+      return
+    }
+    if (c.kind === 'group') {
+      readGroupLocally(model, id, maxSeq)
+      store.reads.report(id, maxSeq)
       return
     }
     const r = settled(
@@ -245,6 +260,10 @@ export const useChatActions = () => {
     const c = model.conversations[id]
     if (r.ok && c) {
       const { object: _object, ...dialog } = r.data
+      if (c.kind === 'group') {
+        setGroupDialog(model, id, dialog)
+        return r
+      }
       Object.assign(c.me, dialog)
       store.refreshState()
     }
@@ -255,7 +274,7 @@ export const useChatActions = () => {
     const r = settled(
       await api.post(`/conversations/${id}/clear-history`, { remove })
     )
-    if (r.ok) {
+    if (r.ok && (remove || !isChatGroup(model, id))) {
       store.refreshState()
     }
     return r

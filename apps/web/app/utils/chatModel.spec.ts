@@ -26,6 +26,7 @@ const modelWith = (
   patch(c)
   return {
     me: '2',
+    groups: {},
     conversations: { [c.id]: c },
     windows: { [c.id]: { items, hasOlder: false, hasNewer: false } },
     users: {}
@@ -140,7 +141,13 @@ describe('applyChatUpdate on real pushes', () => {
 
   it('an update for a conversation not held asks for it', () => {
     const p = push(fixture.push.newMessage)
-    const m: ChatModel = { me: '2', conversations: {}, windows: {}, users: {} }
+    const m: ChatModel = {
+      me: '2',
+      groups: {},
+      conversations: {},
+      windows: {},
+      users: {}
+    }
     expect(applyChatUpdate(m, p.update, { message: p.message })).toBe('refetch')
     const cleared: ChatUpdate = {
       ...p.update,

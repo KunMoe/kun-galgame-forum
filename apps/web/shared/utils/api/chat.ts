@@ -18,7 +18,8 @@ export const createChatApi = (
   const request = <T>(
     method: Method,
     path: string,
-    body?: unknown
+    body?: unknown,
+    init: Pick<RequestInit, 'keepalive'> = {}
   ): Promise<ApiResult<T>> =>
     settle<T>(
       (async () => {
@@ -34,7 +35,8 @@ export const createChatApi = (
           method,
           headers,
           body: payload,
-          credentials: 'include'
+          credentials: 'include',
+          ...init
         })
         const text = await response.text()
         const json = text ? parse(text) : undefined
@@ -46,8 +48,11 @@ export const createChatApi = (
 
   return {
     get: <T>(path: string) => request<T>('GET', path),
-    post: <T = undefined>(path: string, body?: unknown) =>
-      request<T>('POST', path, body),
+    post: <T = undefined>(
+      path: string,
+      body?: unknown,
+      init?: Pick<RequestInit, 'keepalive'>
+    ) => request<T>('POST', path, body, init),
     put: <T = undefined>(path: string, body?: unknown) =>
       request<T>('PUT', path, body),
     patch: <T = undefined>(path: string, body?: unknown) =>
@@ -64,7 +69,12 @@ const chatMessages: Record<string, string> = {
   CHAT_REQUEST_LIMIT:
     '对方接受私信请求前，你只能发送最多 3 条不含链接和图片的文字消息',
   CHAT_EDIT_WINDOW_CLOSED: '消息发出超过 48 小时后不能再编辑',
-  CHAT_NOT_PERMITTED: '你不能对这条消息这样做',
+  CHAT_NOT_PERMITTED: '你没有权限这样做',
+  CHAT_GROUP_FULL: '这个群已经满员了',
+  CHAT_RESTRICTED: '你在这个群里被禁言了',
+  CHAT_BANNED: '你已被这个群封禁，无法加入',
+  CHAT_SLOW_MODE: '这个群开启了慢速模式，请稍后再发',
+  CHAT_GROUP_SUSPENDED: '这个群已被停用，只能查看和退出',
   SCOPE_REQUIRED: '这次登录还没有授权私信，请重新登录'
 }
 

@@ -8,6 +8,7 @@ import type {
   ChatMessagePage,
   ChatPush,
   ChatReactionList,
+  ChatReadState,
   ChatState,
   ChatUpdate,
   ChatUpdateKind,
@@ -26,12 +27,25 @@ import {
   type ChatModel,
   type ChatUpdateExtras
 } from '~/utils/chatModel'
+import {
+  applyGroupRead,
+  applyOwnGroupUpdate,
+  chatGroupLit,
+  dropChatConversation,
+  isChatGroup,
+  mergeGroupConversation,
+  mergeGroupStates
+} from '~/utils/chatGroupModel'
+import { createChatGroupSync } from '~/utils/chatGroupSync'
+import { createChatReadReporter } from '~/utils/chatReadReporter'
 
 const PAGE = 50
 const GAP_WAIT = 500
 const TYPING_TTL = 6000
+const STATE_EVERY = 60_000
 
 const COUNTED: ReadonlySet<ChatUpdateKind> = new Set([
+  'group_joined',
   'new_message',
   'read_inbox',
   'dialog',
@@ -40,12 +54,19 @@ const COUNTED: ReadonlySet<ChatUpdateKind> = new Set([
   'delete_messages'
 ])
 
+export interface ChatDeparture {
+  id: string
+  title: string
+  reason: string
+}
+
 type Status = 'idle' | 'ready' | 'scope' | 'down'
 
 export const useChatStore = defineStore('chat', () => {
   const api = useChatApi()
   const model = reactive<ChatModel>({
     me: '',
+    groups: {},
     conversations: {},
     windows: {},
     users: {}
@@ -63,8 +84,11 @@ export const useChatStore = defineStore('chat', () => {
   const reactions = ref<KunChatReactionOption[]>([])
   const typing = reactive<Record<string, KunChatTypingEvent[]>>({})
   const openId = ref<string | null>(null)
+  const departure = ref<ChatDeparture | null>(null)
+  const directUnread = ref(0)
 
   let seq = 0
+  let stateAt = 0
   let syncing: Promise<void> | null = null
   let again = false
   let gapTimer: ReturnType<typeof setTimeout> | null = null
@@ -73,12 +97,19 @@ export const useChatStore = defineStore('chat', () => {
 
   const users = computed(() => Object.values(model.users))
 
+  // The server's count includes groups, but asking it again after every group
+  // message is what the contract forbids, so the group part is counted here.
+  const unreadConversations = computed(
+    () =>
+      directUnread.value +
+      Object.values(model.groups).filter((g) => chatGroupLit(g.me)).length
+  )
+
   const hasUnread = computed(
     () =>
       !muted.value &&
       !!state.value &&
-      (state.value.unread_conversation_count > 0 ||
-        state.value.request_count > 0)
+      (unreadConversations.value > 0 || state.value.request_count > 0)
   )
 
   const list = (folder: ChatFolder) =>
@@ -86,7 +117,7 @@ export const useChatStore = defineStore('chat', () => {
       .filter(
         (c) =>
           chatFolderOf(c) === folder &&
-          (c.last_message || c.id === openId.value)
+          (c.last_message || c.kind === 'group' || c.id === openId.value)
       )
       .sort(compareChatConversations)
 
@@ -99,10 +130,15 @@ export const useChatStore = defineStore('chat', () => {
   const putConversation = (c: WithUsers<ChatConversation>) => {
     mergeChatUsers(model, c.users)
     const { users: _users, ...rest } = c
-    model.conversations[c.id] = rest as ChatConversation
+    model.conversations[c.id] =
+      rest.kind === 'group' ? mergeGroupConversation(model, rest) : rest
   }
 
   const keepConversation = (c: ChatConversation) => {
+    if (c.kind === 'group') {
+      model.conversations[c.id] = mergeGroupConversation(model, c)
+      return
+    }
     const prev = model.conversations[c.id]
     model.conversations[c.id] = c.pinned_messages
       ? c
@@ -114,9 +150,15 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   const loadState = async () => {
-    const r = await api.get<ChatState>('/state')
+    const r = await api.get<ChatState>('/state?groups=true')
     if (r.ok) {
+      const groups = r.data.groups ?? []
       state.value = r.data
+      stateAt = Date.now()
+      directUnread.value =
+        r.data.unread_conversation_count -
+        groups.filter((g) => chatGroupLit(g.me)).length
+      mergeGroupStates(model, groups)
     } else {
       failed(r.problem)
     }
@@ -134,12 +176,13 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   const refetch = async (id: string) => {
-    const r = await api.get<ChatConversationDetail>(`/conversations/${id}`)
+    const r = await api.get<ChatConversationDetail>(
+      `/conversations/${id}?groups=true`
+    )
     if (r.ok) {
       putConversation(r.data)
     } else if (r.problem.status === 404) {
-      Reflect.deleteProperty(model.conversations, id)
-      Reflect.deleteProperty(model.windows, id)
+      dropChatConversation(model, id)
     }
   }
 
@@ -178,8 +221,28 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  // A dissolved group is told on its own channel and then to each member, so
+  // the second telling finds nothing left to drop.
+  const depart = (id: string, reason: string) => {
+    const c = model.conversations[id]
+    const title = model.groups[id]?.title ?? c?.title
+    if (!title) {
+      return
+    }
+    departure.value = { id, title, reason }
+    dropChatConversation(model, id)
+    if (c && !c.me.accepted) {
+      refreshState()
+    }
+  }
+
   const apply = (u: ChatUpdate, x: ChatUpdateExtras, known?: Set<string>) => {
-    const outcome = applyChatUpdate(model, u, x)
+    if (u.kind === 'group_left') {
+      depart(u.conversation_id, String(u.data.reason))
+      return
+    }
+    const own = applyOwnGroupUpdate(model, u)
+    const outcome = own ?? applyChatUpdate(model, u, x)
     if (
       outcome === 'refetch' &&
       (u.kind === 'pinned_messages' || !known?.has(u.conversation_id))
@@ -189,7 +252,11 @@ export const useChatStore = defineStore('chat', () => {
     if (u.kind === 'message_reactions' && !x.reactions && !x.message) {
       void refreshReactions(u.conversation_id, Number(u.data.seq))
     }
-    if (COUNTED.has(u.kind)) {
+    const countedHere =
+      isChatGroup(model, u.conversation_id) &&
+      u.kind !== 'group_joined' &&
+      u.data.accepted !== true
+    if (COUNTED.has(u.kind) && !countedHere) {
       refreshState()
     }
   }
@@ -200,7 +267,7 @@ export const useChatStore = defineStore('chat', () => {
       return
     }
     f.loading = true
-    const q = new URLSearchParams({ folder, limit: '30' })
+    const q = new URLSearchParams({ folder, limit: '30', groups: 'true' })
     if (more && f.next) {
       q.set('cursor', f.next)
     }
@@ -255,7 +322,7 @@ export const useChatStore = defineStore('chat', () => {
         again = false
         for (;;) {
           const r = await api.get<ChatUpdatesPage>(
-            `/updates?after=${seq}&limit=100`
+            `/updates?after=${seq}&limit=100&groups=true`
           )
           if (!r.ok) {
             failed(r.problem)
@@ -336,7 +403,33 @@ export const useChatStore = defineStore('chat', () => {
     drain()
   }
 
+  const stopTyping = (id: string, sender: string) => {
+    if (typing[id]?.length) {
+      typing[id] = typing[id].filter((t) => t.user_id !== sender)
+    }
+  }
+
   const push = (p: ChatPush) => {
+    if (p.type === 'group_updates') {
+      for (const u of p.updates) {
+        if (u.kind === 'new_message' && u.message) {
+          stopTyping(p.conversation_id, u.message.sender_id)
+        }
+      }
+      groupSync.receive(p)
+      return
+    }
+    if (p.type === 'group_read') {
+      applyGroupRead(model, p.conversation_id, p)
+      return
+    }
+    if (p.type === 'group_join_requests') {
+      const g = model.groups[p.conversation_id]
+      if (g) {
+        g.join_request_count = p.count
+      }
+      return
+    }
     if (p.type === 'typing') {
       const now = Date.now()
       typing[p.conversation_id] = [
@@ -347,11 +440,11 @@ export const useChatStore = defineStore('chat', () => {
       ]
       return
     }
+    if (p.type !== 'update') {
+      return
+    }
     if (p.update.kind === 'new_message' && p.message) {
-      const sender = p.message.sender_id
-      typing[p.update.conversation_id] = (
-        typing[p.update.conversation_id] ?? []
-      ).filter((t) => t.user_id !== sender)
+      stopTyping(p.update.conversation_id, p.message.sender_id)
     }
     receive(p.update, { message: p.message, reactions: p.reactions })
   }
@@ -391,24 +484,39 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   const stop = () => {
+    groupSync.stop()
     model.me = ''
+    model.groups = {}
     model.conversations = {}
     model.windows = {}
     model.users = {}
     state.value = null
     status.value = 'idle'
     muted.value = false
+    departure.value = null
+    directUnread.value = 0
     seq = 0
     early.clear()
     resetFolders()
   }
 
-  const setWindow = (id: string, p: ChatMessagePage) => {
+  const setWindow = (id: string, p: ChatMessagePage, synced?: number) => {
     const pending = model.windows[id]?.items.filter(isPendingChatMessage) ?? []
     model.windows[id] = {
       items: [...p.items, ...pending],
       hasOlder: p.has_more_before,
-      hasNewer: p.has_more_after
+      hasNewer: p.has_more_after,
+      synced
+    }
+  }
+
+  // The position before asking, not after: replaying an update the page
+  // already shows is harmless, missing one is not.
+  const loadWindow = async (id: string, params: Record<string, number>) => {
+    const synced = model.groups[id]?.last_update_seq
+    const p = await page(id, params)
+    if (p) {
+      setWindow(id, p, synced)
     }
   }
 
@@ -420,15 +528,20 @@ export const useChatStore = defineStore('chat', () => {
       void refetch(id)
     }
     const c = model.conversations[id]
-    if (!c || model.windows[id]) {
+    if (!c || openId.value !== id || (c.kind === 'group' && !c.me.accepted)) {
       return
     }
-    const p = await page(
-      id,
-      c.me.unread_count > 0 ? { around_seq: c.me.last_read_seq + 1 } : {}
-    )
-    if (p) {
-      setWindow(id, p)
+    if (c.kind === 'group') {
+      groupSync.watchOpen(id)
+    }
+    if (!model.windows[id]) {
+      await loadWindow(
+        id,
+        c.me.unread_count > 0 ? { around_seq: c.me.last_read_seq + 1 } : {}
+      )
+    }
+    if (c.kind === 'group') {
+      await groupSync.catchUp(id)
     }
   }
 
@@ -463,18 +576,64 @@ export const useChatStore = defineStore('chat', () => {
     w.hasNewer = p.has_more_after
   }
 
-  const jump = async (id: string, target: number) => {
-    const p = await page(id, { around_seq: target })
-    if (p) {
-      setWindow(id, p)
+  const jump = (id: string, target: number) =>
+    loadWindow(id, { around_seq: target })
+
+  const latest = (id: string) => loadWindow(id, {})
+
+  const groupSync = createChatGroupSync({
+    api,
+    model,
+    openId: () => openId.value,
+    reload: async (id) => {
+      await refetch(id)
+      await latest(id)
+    },
+    dropped: depart
+  })
+
+  watch(openId, () => groupSync.watchOpen(null), { flush: 'sync' })
+
+  const reads = createChatReadReporter(async (id, maxSeq, leaving) => {
+    const r = await api.post<ChatReadState>(
+      `/conversations/${id}/read`,
+      { max_seq: maxSeq },
+      { keepalive: leaving }
+    )
+    if (r.ok) {
+      applyGroupRead(model, id, r.data)
+    }
+  })
+
+  const catchUpOpen = async () => {
+    const id = openId.value
+    if (id && isChatGroup(model, id) && model.windows[id]) {
+      await groupSync.catchUp(id)
     }
   }
 
-  const latest = async (id: string) => {
-    const p = await page(id, {})
-    if (p) {
-      setWindow(id, p)
+  const resync = async () => {
+    await sync()
+    await loadState()
+    if (folders.inbox.loaded) {
+      const r = await api.get<ChatConversationPage>(
+        '/conversations?folder=inbox&limit=30&groups=true'
+      )
+      if (r.ok) {
+        mergeChatUsers(model, r.data.users)
+        r.data.items.forEach(keepConversation)
+      }
     }
+    await catchUpOpen()
+  }
+
+  const wake = async () => {
+    if (Date.now() - stateAt > STATE_EVERY) {
+      await resync()
+      return
+    }
+    await sync()
+    await catchUpOpen()
   }
 
   return {
@@ -486,7 +645,9 @@ export const useChatStore = defineStore('chat', () => {
     reactions,
     typing,
     openId,
+    departure,
     users,
+    unreadConversations,
     hasUnread,
     list,
     failed,
@@ -496,6 +657,9 @@ export const useChatStore = defineStore('chat', () => {
     start,
     stop,
     sync,
+    resync,
+    reads,
+    wake,
     push,
     loadFolder,
     loadReactions,

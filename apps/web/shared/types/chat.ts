@@ -3,15 +3,20 @@ import type {
   KunChatMessage,
   KunChatReaction,
   KunChatReactionOption,
+  KunChatReplyTo,
   KunChatUser
 } from '@kungal/ui-vue'
+import type { ChatGroupInfo, ChatGroupPush, ChatGroupState } from './chatGroup'
 
 // NextMoe chat's wire shapes (/v2/chat, relayed at /api/v1/chat). Nullability
 // follows infra's internal/platform/chat/dto, not docs/chat/openapi.yaml: the
 // generated schema marks every list nullable (none ever is) and no object
 // nullable (last_message, draft, media and the rest are).
 
-export type ChatMessage = KunChatMessage
+// reply_to.omitted came with chat 1.3.0, after the KunUI version in use.
+export type ChatMessage = Omit<KunChatMessage, 'reply_to'> & {
+  reply_to: (KunChatReplyTo & { omitted?: boolean }) | null
+}
 export type ChatUser = KunChatUser
 
 export interface ChatDraft {
@@ -21,8 +26,11 @@ export interface ChatDraft {
   updated_at: string
 }
 
+export type ChatRole = 'owner' | 'admin' | 'member'
+export type ChatNotificationLevel = 'all' | 'mentions'
+
 export interface ChatDialog {
-  role: 'owner' | 'admin' | 'member'
+  role: ChatRole
   accepted: boolean
   last_read_seq: number
   unread_count: number
@@ -33,6 +41,10 @@ export interface ChatDialog {
   archived: boolean
   pinned_rank: number | null
   draft: ChatDraft | null
+  notification_level: ChatNotificationLevel
+  unread_mention_count: number
+  restricted_until: string | null
+  next_send_at: string | null
 }
 
 export interface ChatConversation {
@@ -42,6 +54,7 @@ export interface ChatConversation {
   title: string | null
   about: string | null
   photo_image_hash: string | null
+  photo_url: string | null
   peer_id: string | null
   member_count: number
   last_seq: number
@@ -49,12 +62,21 @@ export interface ChatConversation {
   created_at: string
   me: ChatDialog
   last_message: ChatMessage | null
+  group: ChatGroupInfo | null
+  members?: ChatMember[]
   pinned_seqs?: number[]
   pinned_messages?: ChatMessage[]
 }
 
+export interface ChatMember {
+  user_id: string
+  role: ChatRole
+  joined_at: string
+  restricted_until: string | null
+}
+
 export interface ChatConversationDetail extends ChatConversation {
-  members: { user_id: string; role: ChatDialog['role']; joined_at: string }[]
+  members: ChatMember[]
   pinned_seqs: number[]
   pinned_messages: ChatMessage[]
   users: ChatUser[]
@@ -83,6 +105,8 @@ export interface ChatState {
   unread_conversation_count: number
   unread_message_count: number
   request_count: number
+  may_create_group?: boolean
+  groups?: ChatGroupState[]
 }
 
 export type ChatUpdateKind =
@@ -98,6 +122,9 @@ export type ChatUpdateKind =
   | 'clear_history'
   | 'member'
   | 'conversation'
+  | 'group_joined'
+  | 'group_left'
+  | 'mention'
 
 export interface ChatUpdate {
   object: 'update'
@@ -169,6 +196,7 @@ export interface ChatReadState {
   conversation_id: string
   last_read_seq: number
   unread_count: number
+  unread_mention_count: number
 }
 
 export interface ChatDeleted {
@@ -176,6 +204,8 @@ export interface ChatDeleted {
   seqs: number[]
   for_everyone: boolean
 }
+
+export type * from './chatGroup'
 
 export type WithUsers<T> = T & { users?: ChatUser[] }
 
@@ -187,3 +217,6 @@ export type ChatPush =
       reactions?: KunChatReaction[]
     }
   | { type: 'typing'; conversation_id: string; user_id: string }
+  | ChatGroupPush
+  | ({ type: 'group_read' } & Omit<ChatReadState, 'object'>)
+  | { type: 'group_join_requests'; conversation_id: string; count: number }

@@ -2,6 +2,7 @@ import type { KunChatReaction } from '@kungal/ui-vue'
 import type {
   ChatConversation,
   ChatFolder,
+  ChatGroupState,
   ChatMessage,
   ChatUpdate,
   ChatUser
@@ -11,10 +12,13 @@ export interface ChatWindow {
   items: ChatMessage[]
   hasOlder: boolean
   hasNewer: boolean
+  // Groups only: the update_seq of the group's stream the items reflect.
+  synced?: number
 }
 
 export interface ChatModel {
   me: string
+  groups: Record<string, ChatGroupState>
   conversations: Record<string, ChatConversation>
   windows: Record<string, ChatWindow>
   users: Record<string, ChatUser>
@@ -36,8 +40,10 @@ export const isPendingChatMessage = (m: ChatMessage) =>
 export const chatActivityAt = (c: ChatConversation): string =>
   c.last_message?.created_at ?? c.created_at
 
-export const chatMuted = (c: ChatConversation, now = Date.now()): boolean =>
-  !!c.me.muted_until && Date.parse(c.me.muted_until) > now
+export const chatMuted = (
+  c: Pick<ChatConversation, 'me'>,
+  now = Date.now()
+): boolean => !!c.me.muted_until && Date.parse(c.me.muted_until) > now
 
 export const chatFolderOf = (c: ChatConversation): ChatFolder =>
   !c.me.accepted ? 'requests' : c.me.archived ? 'archive' : 'inbox'
@@ -105,7 +111,7 @@ export const replaceChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   }
 }
 
-const dropSeqs = (w: ChatWindow | undefined, seqs: number[]) => {
+export const dropChatSeqs = (w: ChatWindow | undefined, seqs: number[]) => {
   if (!w || !seqs.length) {
     return
   }
@@ -164,11 +170,11 @@ export const applyChatUpdate = (
       return 'applied'
     }
     case 'delete_messages':
-      dropSeqs(w, seqsOf(d))
+      dropChatSeqs(w, seqsOf(d))
       return 'refetch'
     case 'hide_messages': {
       const seqs = seqsOf(d)
-      dropSeqs(w, seqs)
+      dropChatSeqs(w, seqs)
       c.me.unread_count = Number(d.unread_count ?? c.me.unread_count)
       return c.last_message && seqs.includes(c.last_message.seq)
         ? 'refetch'
@@ -234,6 +240,8 @@ export const applyChatUpdate = (
       return 'refetch'
     case 'conversation':
       Object.assign(c, d)
+      return 'applied'
+    default:
       return 'applied'
   }
 }
