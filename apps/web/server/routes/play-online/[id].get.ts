@@ -15,6 +15,11 @@ const getGalrunWorks = defineCachedFunction(
 
 // Not under server/api: in production /api/* is routed to the Go service, so
 // the browser would never reach this handler there.
-export default defineEventHandler(async (event) =>
-  galrunGamesOf(await getGalrunWorks(), getRouterParam(event, 'vndb') ?? '')
-)
+export default defineEventHandler(async (event) => {
+  const { vndb } = getQuery(event)
+  return galrunGamesOf(
+    await getGalrunWorks(),
+    getRouterParam(event, 'id') ?? '',
+    typeof vndb === 'string' ? vndb : undefined
+  )
+})
