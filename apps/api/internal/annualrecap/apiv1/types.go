@@ -34,13 +34,21 @@ type AnnualRecapEntry struct {
 	IsViewed bool   `json:"is_viewed" doc:"Whether the caller has opened it."`
 }
 
+type AnnualRecapSummary struct {
+	Object    string        `json:"object" enum:"annual_recap_summary" maxLength:"20" doc:"Type discriminant. Always annual_recap_summary."`
+	Year      int           `json:"year" minimum:"1970" maximum:"9999" doc:"The calendar year the recap covers."`
+	Owner     repr.UserRef  `json:"owner" doc:"Whose year it is."`
+	Persona   Persona       `json:"persona" doc:"What the owner did most of this year."`
+	UpdatedAt repr.DateTime `json:"updated_at" doc:"When the recap was published or its numbers last changed."`
+}
+
 type AnnualRecap struct {
 	Object   string        `json:"object" enum:"annual_recap" maxLength:"12" doc:"Type discriminant. Always annual_recap."`
 	Year     int           `json:"year" minimum:"1970" maximum:"9999" doc:"The calendar year the recap covers, in Asia/Shanghai."`
 	Owner    repr.UserRef  `json:"owner" doc:"Whose year it is."`
 	JoinedAt repr.DateTime `json:"joined_at" doc:"When the owner's account was created."`
 	Persona  Persona       `json:"persona" doc:"What the owner did most of this year, relative to how much of it a typical user does. wanderer when nothing stands out."`
-	IsPublic bool          `json:"is_public" doc:"Whether the owner has published this recap, so that anyone may read it through getAnnualRecap."`
+	IsPublic bool          `json:"is_public" doc:"Whether anyone may read this recap through getAnnualRecap. true until the owner withdraws it; false at first for an owner whose profile is shown to signed-in users only."`
 
 	Sites               AnnualRecapSites         `json:"sites" doc:"Which sister sites the owner signed in to this year."`
 	MonthlyActionCounts []int                    `json:"monthly_action_counts" minItems:"12" maxItems:"12" minimum:"0" doc:"What the owner posted, rated, uploaded, edited, answered or reacted to on this forum, per month, January first."`

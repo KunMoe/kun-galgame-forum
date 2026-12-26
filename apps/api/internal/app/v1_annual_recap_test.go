@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -94,7 +95,7 @@ func TestV1AnnualRecapIsTheOwnersAlone(t *testing.T) {
 	wantProblem(t, resp, body, http.StatusUnprocessableEntity, "VALIDATION_FAILED")
 
 	resp, body = f.mine(t, "sess-alice")
-	if resp.StatusCode != http.StatusOK || body["is_public"] != false {
+	if resp.StatusCode != http.StatusOK || body["is_public"] != true {
 		t.Fatalf("own recap: %d %+v", resp.StatusCode, body)
 	}
 	if body["joined_at"] != "2024-01-02T03:04:05Z" || body["persona"] != "player" {
@@ -126,26 +127,84 @@ func TestV1AnnualRecapPublishAndWithdraw(t *testing.T) {
 			t.Errorf("%s: %d %+v, want NOT_FOUND", why, resp.StatusCode, body)
 		}
 	}
-	missing("a recap nobody published", w3UserAlice)
 	missing("a user without a recap", w3UserBob)
-
-	f.publish(t, true)
-	f.save(t, func(s *annualrecap.Source) { s.CheckinCount = 99 })
-	resp, body := f.shared(t, w3UserAlice)
-	if resp.StatusCode != http.StatusOK || body["checkin"].(map[string]any)["checkin_count"] != float64(99) {
-		t.Fatalf("importing again withdrew the recap or kept the old numbers: %d %+v", resp.StatusCode, body)
+	if resp, body := f.shared(t, w3UserAlice); resp.StatusCode != http.StatusOK {
+		t.Fatalf("a new recap is not open: %d %+v", resp.StatusCode, body)
 	}
 
 	f.publish(t, false)
 	missing("a withdrawn recap", w3UserAlice)
+	f.save(t, func(s *annualrecap.Source) { s.CheckinCount = 99 })
+	missing("a withdrawn recap after another import", w3UserAlice)
 
 	f.publish(t, true)
+	resp, body := f.shared(t, w3UserAlice)
+	if resp.StatusCode != http.StatusOK || body["checkin"].(map[string]any)["checkin_count"] != float64(99) {
+		t.Fatalf("published again: %d %+v", resp.StatusCode, body)
+	}
+
 	next := &annualrecap.Source{UserID: w3UserAlice, RegisteredAt: time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC), CheckinCount: 1}
 	if err := annualrecap.NewStore(f.db).Save(t.Context(), 2027, []*annualrecap.Source{next}); err != nil {
 		t.Fatal(err)
 	}
+	if err := annualrecap.NewStore(f.db).SetPublic(t.Context(), w3UserAlice, 2027, false); err != nil {
+		t.Fatal(err)
+	}
 	if _, body = f.shared(t, w3UserAlice); body["year"] != float64(2026) {
 		t.Errorf("year = %v, want the published one and not the newer private one", body["year"])
+	}
+}
+
+func TestV1AnnualRecapStartsPrivateForASignInOnlyProfile(t *testing.T) {
+	f := newRecapFix(t)
+	settings := func(required bool) {
+		t.Helper()
+		resp, body := f.qz(t, http.MethodPut, "/api/v1/me/profile-settings", "/me/profile-settings", "sess-alice", "", map[string]any{"is_sign_in_required": required})
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("profile settings: %d %+v", resp.StatusCode, body)
+		}
+	}
+	settings(true)
+	t.Cleanup(func() { settings(false) })
+	f.save(t, nil)
+	resp, body := f.shared(t, w3UserAlice)
+	wantProblem(t, resp, body, http.StatusNotFound, "NOT_FOUND")
+
+	f.publish(t, true)
+	if resp, body = f.shared(t, w3UserAlice); resp.StatusCode != http.StatusOK {
+		t.Errorf("the owner opened it and it stayed closed: %d %+v", resp.StatusCode, body)
+	}
+}
+
+func TestV1AnnualRecapListsWhatIsPublished(t *testing.T) {
+	f := newRecapFix(t)
+	at := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	store := annualrecap.NewStore(f.db)
+	var all []*annualrecap.Source
+	for _, id := range []int{w3UserAlice, w3UserBob, w3UserOther, w3UserBanned} {
+		all = append(all, &annualrecap.Source{UserID: id, RegisteredAt: at, RatingCount: 1})
+	}
+	if err := store.Save(t.Context(), 2026, all); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetPublic(t.Context(), w3UserBob, 2026, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{w3UserAlice, w3UserBob, w3UserBanned} {
+		if err := store.MarkViewed(t.Context(), id, 2026); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp, body := f.qz(t, http.MethodGet, "/api/v1/annual-recaps?limit=50", "/annual-recaps", "", "", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list: %d %+v", resp.StatusCode, body)
+	}
+	var names []string
+	for _, item := range body["items"].([]any) {
+		names = append(names, item.(map[string]any)["owner"].(map[string]any)["name"].(string))
+	}
+	if !slices.Equal(names, []string{"alice"}) {
+		t.Errorf("listed %v, want neither a withdrawn recap, nor one never opened, nor the banned owner's", names)
 	}
 }
 
@@ -204,6 +263,9 @@ func TestAnnualRecapNoticeIsSentOnce(t *testing.T) {
 		if _, err := store.Notify(t.Context(), 2026); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if n, err := store.NoticeCount(t.Context(), 2026); err != nil || n != 1 {
+		t.Errorf("notice count = %d, %v, want 1", n, err)
 	}
 	resp, body := f.qz(t, http.MethodGet, "/api/v1/me/notifications?limit=50", "/me/notifications", "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK {

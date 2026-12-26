@@ -34,7 +34,7 @@ func main() {
 	in := flag.String("in", "", "count / import: directory written by export.sh")
 	only := flag.String("only", "", "count / import: comma-separated user ids, qualified or not; for a trial run")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "用法: annual-recap [flags] count|import|notify")
+		fmt.Fprintln(os.Stderr, "用法: annual-recap [flags] count|import|status|notify")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -71,6 +71,12 @@ func run(ctx context.Context, step string, year int, in, only string) error {
 		}
 		fmt.Printf("已写入 %d 份 %d 年终总结\n", len(users), year)
 		return nil
+	case "status":
+		store, err := openStore()
+		if err != nil {
+			return err
+		}
+		return printStatus(ctx, store, year)
 	case "notify":
 		store, err := openStore()
 		if err != nil {
@@ -84,6 +90,25 @@ func run(ctx context.Context, step string, year int, in, only string) error {
 	}
 	flag.Usage()
 	return errors.New("未知步骤 " + step)
+}
+
+func printStatus(ctx context.Context, store *annualrecap.Store, year int) error {
+	usage, err := store.Usage(ctx, year)
+	if err != nil {
+		return err
+	}
+	site, err := store.Site(ctx, year)
+	if err != nil {
+		return err
+	}
+	notices, err := store.NoticeCount(ctx, year)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%d 年：总结 %d 份，站点报告 %t，已通知 %d 位；已打开 %d，已公开 %d，已抽奖 %d（共 %d 萌萌点），反馈 %d 条\n",
+		year, usage.RecipientCount, site != nil, notices,
+		usage.ViewedCount, usage.PublicCount, usage.DrawnCount, usage.DrawnPoints, usage.FeedbackCount)
+	return nil
 }
 
 func openStore() (*annualrecap.Store, error) {

@@ -88,6 +88,7 @@ GET    /api/v1/agent/*                                cors.New → v1Headers →
 GET    /api/v1/agent/runs/:id/stream                  cors.New → v1Headers → Relay.Stream
 GET    /api/v1/agent/uploads/:id                      cors.New → v1Headers → Relay.Upload
 GET    /api/v1/annual-recap-rankings/:year            cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/annual-recaps                          cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/annual-recaps/:user_id                 cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/app/version                            cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/characters                             cors.New → v1Headers → fiberAdapter.Handle

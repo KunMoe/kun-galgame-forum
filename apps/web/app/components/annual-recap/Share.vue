@@ -63,7 +63,11 @@ const copyLink = () =>
       :model-value="recap.is_public"
       :disabled="saving"
       label="公开我的年终总结"
-      description="打开后，任何人都能在分享链接看到，不登录也行。关掉后马上就看不到了。"
+      :description="
+        recap.is_public
+          ? '现在任何人不登录也能看，搜索引擎也会收录。不想公开就关掉，马上就看不到了。'
+          : '现在只有自己看得到。打开后，任何人不登录也能看，搜索引擎也会收录。'
+      "
       @update:model-value="setPublic"
     />
     <p v-if="recap.games?.is_private" class="text-default-600 text-xs">

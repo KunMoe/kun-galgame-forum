@@ -51,7 +51,7 @@ func Register(s *Service) func(huma.API) {
 			Method:      http.MethodPatch,
 			Path:        "/me/annual-recaps/{year}",
 			Summary:     "Publish or withdraw the caller's recap",
-			Description: "A published recap is open to everyone at getAnnualRecap, under the caller's user id.",
+			Description: "A published recap is open to everyone at getAnnualRecap, under the caller's user id. A recap starts published, unless the caller shows their profile to signed-in users only.",
 			Tags:        []string{"users"},
 			Responses: problemResponses(map[int]string{
 				404: "NOT_FOUND when the caller has no recap for that year.",
@@ -120,6 +120,18 @@ func registerOwner(api huma.API, s *Service) {
 }
 
 func registerRanking(api huma.API, s *Service) {
+	huma.Register(api, v1.Public(huma.Operation{
+		OperationID: "listAnnualRecaps",
+		Method:      http.MethodGet,
+		Path:        "/annual-recaps",
+		Summary:     "List published recaps",
+		Description: "Every published recap its owner has opened, newest year first and then by user id. A page-number collection: page × limit may not exceed 10000. Banned and deleted accounts are left out of items and still counted in total.",
+		Tags:        []string{"users"},
+		Responses: problemResponses(map[int]string{
+			503: "SERVICE_UNAVAILABLE when the account service did not answer.",
+		}),
+	}), s.published)
+
 	huma.Register(api, v1.Required(huma.Operation{
 		OperationID: "listAnnualRecapRankings",
 		Method:      http.MethodGet,

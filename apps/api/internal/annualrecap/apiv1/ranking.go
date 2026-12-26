@@ -21,12 +21,49 @@ type rankingOutput struct {
 	Body repr.PageList[AnnualRecapRankingEntry]
 }
 
+type publishedInput struct {
+	collect.PageNumber
+}
+
+type publishedOutput struct {
+	Body repr.PageList[AnnualRecapSummary]
+}
+
 type usageOutput struct {
 	Body AdminAnnualRecapUsage
 }
 
 type feedbackOutput struct {
 	Body repr.PageList[AdminAnnualRecapFeedback]
+}
+
+func (s *Service) published(ctx context.Context, in *publishedInput) (*publishedOutput, error) {
+	if prob := s.ready(); prob != nil {
+		return nil, prob
+	}
+	if prob := in.CheckDepth(); prob != nil {
+		return nil, prob
+	}
+	rows, total, err := s.store.PublishedPage(ctx, in.Offset(), in.Limit)
+	if err != nil {
+		return nil, problem.Internal(err)
+	}
+	users, err := s.users.Users(ctx, userclient.CollectIDs(rows, func(r annualrecap.Published) int { return r.UserID }))
+	if err != nil {
+		return nil, problem.Unavailable(err)
+	}
+	items := make([]AnnualRecapSummary, 0, len(rows))
+	for _, r := range rows {
+		owner, ok := users[r.UserID]
+		if !ok || !userclient.IsRenderable(owner) {
+			continue
+		}
+		items = append(items, AnnualRecapSummary{
+			Object: "annual_recap_summary", Year: r.Year, Owner: repr.NewUserRef(s.cdn, owner),
+			Persona: Persona(r.Persona), UpdatedAt: repr.Timestamp(r.UpdatedAt),
+		})
+	}
+	return &publishedOutput{Body: repr.NewPageList(items, total, "eq")}, nil
 }
 
 func (s *Service) ranking(ctx context.Context, in *yearPageInput) (*rankingOutput, error) {

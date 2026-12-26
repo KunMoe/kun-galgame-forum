@@ -884,6 +884,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/annual-recaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published recaps
+         * @description Every published recap its owner has opened, newest year first and then by user id. A page-number collection: page × limit may not exceed 10000. Banned and deleted accounts are left out of items and still counted in total.
+         */
+        get: operations["listAnnualRecaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/annual-recaps/{user_id}": {
         parameters: {
             query?: never;
@@ -2063,7 +2083,7 @@ export interface paths {
         head?: never;
         /**
          * Publish or withdraw the caller's recap
-         * @description A published recap is open to everyone at getAnnualRecap, under the caller's user id.
+         * @description A published recap is open to everyone at getAnnualRecap, under the caller's user id. A recap starts published, unless the caller shows their profile to signed-in users only.
          */
         patch: operations["updateMyAnnualRecap"];
         trace?: never;
@@ -7071,7 +7091,7 @@ export interface components {
             galgame_index: components["schemas"]["AnnualRecapIndex"];
             /** @description Works the owner marked, collected or liked. null when there were none, and in the public recap of an owner who keeps their play records private. */
             games: components["schemas"]["AnnualRecapGames"] | null;
-            /** @description Whether the owner has published this recap, so that anyone may read it through getAnnualRecap. */
+            /** @description Whether anyone may read this recap through getAnnualRecap. true until the owner withdraws it; false at first for an owner whose profile is shown to signed-in users only. */
             is_public: boolean;
             /**
              * Format: date-time
@@ -7407,6 +7427,27 @@ export interface components {
             has_visited_letmoe: boolean;
             /** @description Whether the owner signed in to moyu.moe this year. */
             has_visited_moyu: boolean;
+        };
+        AnnualRecapSummary: {
+            /**
+             * @description Type discriminant. Always annual_recap_summary.
+             * @constant
+             */
+            object: "annual_recap_summary";
+            /** @description Whose year it is. */
+            owner: components["schemas"]["UserRef"];
+            /** @description What the owner did most of this year. */
+            persona: components["schemas"]["AnnualRecapPersona"];
+            /**
+             * Format: date-time
+             * @description When the recap was published or its numbers last changed.
+             */
+            updated_at: string;
+            /**
+             * Format: int64
+             * @description The calendar year the recap covers.
+             */
+            year: number;
         };
         AnnualRecapTag: {
             /** @description Tag name in Chinese. Free text; never use it as a decision input. */
@@ -11840,6 +11881,22 @@ export interface components {
         PageListAnnualRecapRankingEntry: {
             /** @description Members of this page. Empty array, never null. */
             items: components["schemas"]["AnnualRecapRankingEntry"][];
+            /**
+             * @description Type discriminant. Always list.
+             * @constant
+             */
+            object: "list";
+            /**
+             * Format: int64
+             * @description Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).
+             */
+            total: number;
+            /** @description eq when total is exact, gte when the source could only count a lower bound and there are at least that many. */
+            total_relation: components["schemas"]["TotalRelation"];
+        };
+        PageListAnnualRecapSummary: {
+            /** @description Members of this page. Empty array, never null. */
+            items: components["schemas"]["AnnualRecapSummary"][];
             /**
              * @description Type discriminant. Always list.
              * @constant
@@ -24146,6 +24203,58 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SERVICE_UNAVAILABLE when the account service did not answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAnnualRecaps: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. page × limit may not exceed 10000. */
+                page?: number;
+                /** @description Page size. 1–100, default 20. Values above 100 are rejected, not clamped. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListAnnualRecapSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

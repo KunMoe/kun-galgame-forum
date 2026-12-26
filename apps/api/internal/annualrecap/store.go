@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	mathrand "math/rand/v2"
+	"slices"
 	"time"
 
 	msgModel "kun-galgame-api/internal/message/model"
@@ -169,6 +170,27 @@ func (s *Store) RankOf(ctx context.Context, year, index int) (rank, total int, e
 	return row.Above + 1, row.Total, err
 }
 
+type Published struct {
+	UserID    int
+	Year      int
+	Persona   Persona
+	UpdatedAt time.Time
+}
+
+// PublishedPage leaves out a recap its owner has never opened: recaps start
+// published, and the list is what search engines are told about.
+func (s *Store) PublishedPage(ctx context.Context, offset, limit int) ([]Published, int, error) {
+	q := s.db.WithContext(ctx).Model(&Recap{}).Where("is_public AND viewed_at IS NOT NULL")
+	var total int64
+	if err := q.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []Published
+	err := q.Select("user_id, year, data->>'persona' AS persona, updated_at").
+		Order("year DESC, user_id").Offset(offset).Limit(limit).Scan(&rows).Error
+	return rows, int(total), err
+}
+
 type Usage struct {
 	RecipientCount int
 	ViewedCount    int
@@ -198,8 +220,16 @@ func (s *Store) FeedbackPage(ctx context.Context, year, offset, limit int) ([]Re
 	return rows, int(total), err
 }
 
+// Save writes one recap per user. A new recap starts published, except for a
+// user who shows their profile to signed-in users only; a recap that exists
+// keeps what its owner chose.
 func (s *Store) Save(ctx context.Context, year int, users []*Source) error {
 	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var reserved []int
+		if err := tx.Table("kungal_user_state").Where("is_profile_sign_in_required").
+			Pluck("user_id", &reserved).Error; err != nil {
+			return err
+		}
 		for _, u := range users {
 			snap := u.Snapshot()
 			data, err := json.Marshal(snap)
@@ -210,7 +240,7 @@ func (s *Store) Save(ctx context.Context, year int, users []*Source) error {
 			if err := tx.Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "user_id"}, {Name: "year"}},
 				DoUpdates: clause.Assignments(map[string]any{"data": json.RawMessage(data), "galgame_index": snap.GalgameIndex, "updated_at": now}),
-			}).Create(&Recap{UserID: u.UserID, Year: year, Data: data, GalgameIndex: snap.GalgameIndex, CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+			}).Create(&Recap{UserID: u.UserID, Year: year, Data: data, GalgameIndex: snap.GalgameIndex, IsPublic: !slices.Contains(reserved, u.UserID), CreatedAt: now, UpdatedAt: now}).Error; err != nil {
 				return fmt.Errorf("user %d: %w", u.UserID, err)
 			}
 		}
@@ -224,6 +254,14 @@ var names = []string{"杂鱼♡", "臭杂鱼♡", "笨萝莉", "小杂鱼♡"}
 func noticeFor(year int) string {
 	return fmt.Sprintf("喂，%s！%d 年终总结写好了。这一年干了什么，鲲全都知道哦？不敢看的话就算了♡",
 		names[mathrand.IntN(len(names))], year)
+}
+
+// NoticeCount is how many users Notify has told about the year.
+func (s *Store) NoticeCount(ctx context.Context, year int) (int, error) {
+	var n int64
+	err := s.db.WithContext(ctx).Model(&msgModel.Message{}).
+		Where("subject_kind = 'annual_recap' AND subject_id = ?", year).Count(&n).Error
+	return int(n), err
 }
 
 // Notify tells every user who has this year's recap, once: running it again
