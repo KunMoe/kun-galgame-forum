@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
+import { recapCountedText } from '~/constants/annualRecap'
 
-defineProps<{ recap: AnnualRecap; ownerName: string }>()
+const props = defineProps<{ recap: AnnualRecap; ownerName: string }>()
+
+const counted = computed(() =>
+  props.recap.site_report
+    ? recapCountedText(props.recap.site_report.counted_at, props.recap.year)
+    : ''
+)
 
 const { isOwner, music, next } = inject(RECAP_STAGE)!
 const isMusicOn = music.isOn
@@ -64,6 +71,13 @@ const { armed, seen } = useRecapPage('opening')
         >
         <span class="font-sans font-black break-words">{{ ownerName }}</span>
         <span v-if="!isOwner" class="text-sm md:text-lg">的一年</span>
+      </p>
+
+      <p
+        v-if="counted"
+        class="mt-2 bg-white/85 px-3 py-0.5 text-xs text-slate-600 md:text-sm"
+      >
+        {{ counted }}
       </p>
 
       <!-- The title menu of a visual novel. -->

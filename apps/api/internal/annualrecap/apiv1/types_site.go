@@ -46,6 +46,7 @@ func (Metric) Schema(huma.Registry) *huma.Schema {
 }
 
 type AnnualSiteReport struct {
+	CountedAt  repr.DateTime        `json:"counted_at" doc:"When every number of this year was last read. Before the year ended, they reach only this far."`
 	Growth     []AnnualSiteGrowth   `json:"growth" maxItems:"7" doc:"One entry per kind of content, always in the same order."`
 	OpenSource AnnualSiteOpenSource `json:"open_source" doc:"The public repositories of the GitHub accounts kungal, KunMoe and next-moe, without forks and the TouchGal repositories."`
 }

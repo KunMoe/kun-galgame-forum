@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"time"
 )
 
 // Growth is one kind of content: what was added per month, and how many there
@@ -34,6 +35,7 @@ type Site struct {
 	StarCount       int          `json:"star_count"`
 	CommitCount     int          `json:"commit_count"`
 	Repositories    []Repository `json:"repositories"`
+	CountedAt       time.Time    `json:"-"`
 }
 
 const shownRepositories = 10

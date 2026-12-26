@@ -125,12 +125,17 @@ func (s *Store) SetFeedback(ctx context.Context, userID, year int, text string) 
 }
 
 func (s *Store) Site(ctx context.Context, year int) (*Site, error) {
-	var data []json.RawMessage
-	if err := s.db.WithContext(ctx).Table("annual_recap_site").Where("year = ?", year).Pluck("data", &data).Error; err != nil || len(data) == 0 {
+	var row struct {
+		Data      json.RawMessage
+		UpdatedAt time.Time
+	}
+	if err := s.db.WithContext(ctx).Table("annual_recap_site").Where("year = ?", year).Take(&row).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	} else if err != nil {
 		return nil, err
 	}
-	var site Site
-	return &site, json.Unmarshal(data[0], &site)
+	site := Site{CountedAt: row.UpdatedAt}
+	return &site, json.Unmarshal(row.Data, &site)
 }
 
 func (s *Store) SaveSite(ctx context.Context, year int, site Site) error {

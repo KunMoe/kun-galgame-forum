@@ -257,7 +257,8 @@ func siteReportOf(site *annualrecap.Site) *AnnualSiteReport {
 		return nil
 	}
 	out := &AnnualSiteReport{
-		Growth: make([]AnnualSiteGrowth, 0, len(site.Growth)),
+		CountedAt: repr.Timestamp(site.CountedAt),
+		Growth:    make([]AnnualSiteGrowth, 0, len(site.Growth)),
 		OpenSource: AnnualSiteOpenSource{
 			RepositoryCount: site.RepositoryCount, StarCount: site.StarCount, CommitCount: site.CommitCount,
 			Repositories: make([]AnnualSiteRepository, 0, len(site.Repositories)),

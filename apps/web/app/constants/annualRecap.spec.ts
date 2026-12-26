@@ -31,6 +31,7 @@ import { RECAP_SCENE, RECAP_SPEAKER } from './annualRecapScene'
 import {
   ANNUAL_RECAP_NAMES,
   ANNUAL_RECAP_PERSONA,
+  recapCountedText,
   recapDateText,
   recapGrowthText,
   recapDays,
@@ -206,6 +207,16 @@ describe('the display font', () => {
 })
 
 describe('recap numbers', () => {
+  it('says how far the numbers reach until the year is over in Beijing', () => {
+    expect(recapCountedText('2026-12-26T11:40:00Z', 2026)).toBe(
+      '数据截至 12 月 26 日'
+    )
+    expect(recapCountedText('2026-12-31T15:59:59Z', 2026)).toBe(
+      '数据截至 12 月 31 日'
+    )
+    expect(recapCountedText('2026-12-31T16:00:00Z', 2026)).toBe('')
+  })
+
   it('counts whole days and seconds since the account was created', () => {
     const now = Date.parse('2024-01-03T00:00:01Z')
     expect(recapSeconds('2024-01-01T00:00:00Z', now)).toBe(172_801)

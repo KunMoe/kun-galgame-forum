@@ -213,6 +213,9 @@ func TestV1AnnualRecapCarriesTheSiteReport(t *testing.T) {
 	f.publish(t, true)
 	_, public := f.shared(t, w3UserAlice)
 	report := public["site_report"].(map[string]any)
+	if counted, err := time.Parse(time.RFC3339, report["counted_at"].(string)); err != nil || time.Since(counted) > time.Hour {
+		t.Errorf("counted_at = %v, want when the report was saved", report["counted_at"])
+	}
 	growth := report["growth"].([]any)
 	first, second := growth[0].(map[string]any), growth[1].(map[string]any)
 	if first["metric"] != "user" || first["new_count"] != float64(12) || first["last_year_count"] != float64(10) || first["all_time_count"] != float64(30) {

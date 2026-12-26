@@ -142,6 +142,14 @@ export const recapDateText = (iso: string) => {
   return ` ${of('year')} 年 ${of('month')} 月 ${of('day')} 日`
 }
 
+// Empty once the numbers cover the whole year.
+export const recapCountedText = (iso: string, year: number) => {
+  const part = beijing(iso)
+  return Number(part('year')) > year
+    ? ''
+    : `数据截至 ${part('month')} 月 ${part('day')} 日`
+}
+
 export const recapNightText = (iso: string) => {
   const of = beijing(iso)
   return `${of('month')} 月 ${of('day')} 日凌晨 ${of('hour')}:${of('minute')}`
@@ -238,7 +246,7 @@ export type RecapPosterStat = { label: string; value: number }
 
 // Numbers only. A picture leaves the site for good, so it never names a work or
 // a topic, and it leaves games out for an owner who keeps them private.
-export const recapPosterStats = (
+export const recapStats = (
   recap: AnnualRecap,
   now: number
 ): RecapPosterStat[] => {
@@ -257,7 +265,8 @@ export const recapPosterStats = (
     { label: '答过的题目', value: recap.quiz_answers?.answer_count ?? 0 },
     { label: '送出的喜欢', value: recap.response?.given_reaction_count ?? 0 },
     { label: '编辑的条目', value: recap.contribution?.edit_count ?? 0 }
-  ]
-    .filter((stat) => stat.value > 0)
-    .slice(0, 8)
+  ].filter((stat) => stat.value > 0)
 }
+
+export const recapPosterStats = (recap: AnnualRecap, now: number) =>
+  recapStats(recap, now).slice(0, 8)

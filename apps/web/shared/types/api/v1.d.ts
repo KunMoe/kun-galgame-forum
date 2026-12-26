@@ -7517,6 +7517,11 @@ export interface components {
             star_count: number;
         };
         AnnualSiteReport: {
+            /**
+             * Format: date-time
+             * @description When every number of this year was last read. Before the year ended, they reach only this far.
+             */
+            counted_at: string;
             /** @description One entry per kind of content, always in the same order. */
             growth: components["schemas"]["AnnualSiteGrowth"][];
             /** @description The public repositories of the GitHub accounts kungal, KunMoe and next-moe, without forks and the TouchGal repositories. */

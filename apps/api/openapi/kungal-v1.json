@@ -2576,6 +2576,14 @@
       },
       "AnnualSiteReport": {
         "properties": {
+          "counted_at": {
+            "description": "When every number of this year was last read. Before the year ended, they reach only this far.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
           "growth": {
             "description": "One entry per kind of content, always in the same order.",
             "items": {
@@ -2590,6 +2598,7 @@
           }
         },
         "required": [
+          "counted_at",
           "growth",
           "open_source"
         ],
