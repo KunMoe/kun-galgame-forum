@@ -10,6 +10,7 @@ import (
 	"kun-galgame-api/internal/galgame/model"
 	msgModel "kun-galgame-api/internal/message/model"
 	msgRepo "kun-galgame-api/internal/message/repository"
+	"kun-galgame-api/pkg/sqllike"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -75,11 +76,11 @@ func (f ResourceListFilter) apply(q *gorm.DB) *gorm.DB {
 		q = q.Where("r.work_id = ?", f.WorkID)
 	}
 	if kw := strings.TrimSpace(f.Q); kw != "" {
-		like := "%" + escapeLike(kw) + "%"
+		like, op := "%"+escapeLike(kw)+"%", sqllike.Op(kw)
 		if len(f.CatalogWorkIDs) > 0 {
-			q = q.Where("r.note ILIKE ? ESCAPE '\\' OR r.work_id IN ?", like, f.CatalogWorkIDs)
+			q = q.Where("r.note "+op+" ? ESCAPE '\\' OR r.work_id IN ?", like, f.CatalogWorkIDs)
 		} else {
-			q = q.Where("r.note ILIKE ? ESCAPE '\\'", like)
+			q = q.Where("r.note "+op+" ? ESCAPE '\\'", like)
 		}
 	}
 	if f.AuthorIDs != nil {
@@ -98,20 +99,18 @@ func (s *ResourceV1Store) scoped(f ResourceListFilter) *gorm.DB {
 	return f.apply(s.db.Table("galgame_resource AS r"))
 }
 
-func (s *ResourceV1Store) DistinctAuthors(f ResourceListFilter) ([]int, error) {
+// AuthorCounts is how many of the filtered resources each author has. The list
+// needs the authors to leave out those whose account is gone, and the total of
+// the rest; asked for apart, a search read every note once for each.
+func (s *ResourceV1Store) AuthorCounts(f ResourceListFilter) (map[int]int, error) {
 	f.AuthorIDs = nil
-	var ids []int
-	err := s.scoped(f).Distinct("r.user_id").Pluck("r.user_id", &ids).Error
-	return ids, err
-}
-
-func (s *ResourceV1Store) Count(f ResourceListFilter) (int, error) {
-	if f.AuthorIDs != nil && len(f.AuthorIDs) == 0 {
-		return 0, nil
+	var rows []struct{ UserID, N int }
+	err := s.scoped(f).Select("r.user_id, count(*) AS n").Group("r.user_id").Scan(&rows).Error
+	counts := make(map[int]int, len(rows))
+	for _, row := range rows {
+		counts[row.UserID] = row.N
 	}
-	var n int64
-	err := s.scoped(f).Count(&n).Error
-	return int(n), err
+	return counts, err
 }
 
 func (s *ResourceV1Store) List(f ResourceListFilter, sort string, offset, limit int) ([]model.GalgameResource, error) {

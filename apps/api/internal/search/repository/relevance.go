@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"kun-galgame-api/pkg/sqllike"
 )
 
 // Relevance weights. A title hit outranks a category hit outranks a body hit,
@@ -42,11 +44,11 @@ func topicRelevance(keywords []string) (string, []any) {
 	parts := []string{"0"}
 	args := make([]any, 0, len(keywords)*3+2)
 	for _, kw := range keywords {
-		like := "%" + kw + "%"
+		like, op := "%"+kw+"%", sqllike.Op(kw)
 		parts = append(parts,
-			fmt.Sprintf("(CASE WHEN t.title ILIKE ? THEN %d ELSE 0 END)", weightTitle),
-			fmt.Sprintf("(CASE WHEN t.category ILIKE ? THEN %d ELSE 0 END)", weightCategory),
-			fmt.Sprintf("(CASE WHEN t.content ILIKE ? THEN %d ELSE 0 END)", weightContent),
+			fmt.Sprintf("(CASE WHEN t.title %s ? THEN %d ELSE 0 END)", op, weightTitle),
+			fmt.Sprintf("(CASE WHEN t.category %s ? THEN %d ELSE 0 END)", op, weightCategory),
+			fmt.Sprintf("(CASE WHEN t.content %s ? THEN %d ELSE 0 END)", op, weightContent),
 		)
 		args = append(args, like, like, like)
 	}

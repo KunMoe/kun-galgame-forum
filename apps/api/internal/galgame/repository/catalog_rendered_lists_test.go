@@ -52,12 +52,12 @@ func TestListsSkipWorksCatalogWillNotRender(t *testing.T) {
 	}
 
 	for _, sfw := range []bool{false, true} {
-		n, err := NewResourceV1Store(db).Count(ResourceListFilter{UploaderID: owner, IncludeNSFW: !sfw})
+		counts, err := NewResourceV1Store(db).AuthorCounts(ResourceListFilter{UploaderID: owner, IncludeNSFW: !sfw})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if n != 1 {
-			t.Errorf("resources (sfw=%v) = %d, want only the listed work's", sfw, n)
+		if len(counts) != 1 || counts[owner] != 1 {
+			t.Errorf("resources (sfw=%v) = %v, want only the listed work's", sfw, counts)
 		}
 
 		ratings, total, err := NewRatingStore(db).List(RatingQuery{AuthorID: owner, SFWOnly: sfw, Limit: 10})

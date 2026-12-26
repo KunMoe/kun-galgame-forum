@@ -4,6 +4,7 @@ import (
 	"time"
 
 	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/pkg/sqllike"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -64,7 +65,8 @@ func (r *SearchRepository) SearchTopicRowsV1(q V1Query) ([]topicRepo.TopicKeyset
 	query := r.db.Table("topic t").Where(topicVisible("t", q))
 	for _, kw := range q.Keywords {
 		like := "%" + kw + "%"
-		query = query.Where("(t.title ILIKE ? OR t.content ILIKE ? OR t.category ILIKE ?)", like, like, like)
+		op := sqllike.Op(kw)
+		query = query.Where("(t.title "+op+" ? OR t.content "+op+" ? OR t.category "+op+" ?)", like, like, like)
 	}
 	if q.Section != "" {
 		query = query.Where(`t.id IN (SELECT tsr.topic_id FROM topic_section_relation tsr
@@ -97,7 +99,7 @@ func (r *SearchRepository) searchPostRowsV1(table, alias string, withFloor bool,
 		Where(alias + ".status = 0").
 		Where(topicVisible("t", q))
 	for _, kw := range q.Keywords {
-		query = query.Where(col+" ILIKE ?", "%"+kw+"%")
+		query = query.Where(col+" "+sqllike.Op(kw)+" ?", "%"+kw+"%")
 	}
 	var total int64
 	if err := query.Session(&gorm.Session{}).Count(&total).Error; err != nil {
