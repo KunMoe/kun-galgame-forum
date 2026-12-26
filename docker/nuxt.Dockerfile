@@ -59,4 +59,6 @@ WORKDIR /app
 COPY --from=build /repo/apps/web/.output ./.output
 USER node
 EXPOSE 7777
-CMD ["node", ".output/server/index.mjs"]
+# Rendering makes a lot of short-lived garbage. With the default 32 MB semi-space
+# the process spent 19% of its only thread collecting it at the evening peak.
+CMD ["node", "--max-semi-space-size=64", ".output/server/index.mjs"]

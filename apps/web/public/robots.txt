@@ -7,4 +7,16 @@ Disallow: /zh-cn
 Disallow: /ja-jp
 Disallow: /zh-tw
 
+User-agent: ExaSearchBot
+User-agent: Bytespider
+User-agent: DataForSeoBot
+User-agent: DotBot
+User-agent: LinkupBot
+User-agent: ElevenlabsCrawler
+User-agent: SemrushBot
+User-agent: AhrefsBot
+User-agent: MJ12bot
+User-agent: BLEXBot
+Disallow: /
+
 Sitemap: https://www.kungal.com/sitemap_index.xml
