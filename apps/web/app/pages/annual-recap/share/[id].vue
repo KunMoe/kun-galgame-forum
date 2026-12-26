@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isMissingProblem } from '#shared/utils/api/problem'
 import type { AnnualRecap } from '#shared/utils/api/schemas'
+import { ANNUAL_RECAP_PERSONA } from '~/constants/annualRecap'
 
 definePageMeta({
   layout: false,
@@ -25,19 +26,57 @@ useKunNotFound(
   '这份年终总结不存在，或者已经不公开了'
 )
 
-// Shared by hand, so it must unfurl, but a person's year stays out of search.
+const now = useState('annual-recap-now', () => Date.now())
+const seo = computed(() => data.value && recapSeo(data.value, now.value))
+const facts = computed(() =>
+  data.value ? recapFacts(data.value, now.value) : []
+)
+
 useKunSeoMeta(() => ({
-  title: data.value
-    ? `${data.value.owner.name ?? ''} 的 ${data.value.year} 年终总结`
-    : '年终总结',
-  description:
-    '在鲲 Galgame 论坛度过的一年：玩过的作品、写下的评分、说过的话。',
-  indexable: false
+  title: seo.value?.title ?? '年终总结',
+  description: seo.value?.description,
+  ogType: 'profile',
+  ogImage: seo.value?.ogImage,
+  ogImageSize: seo.value?.ogImageSize,
+  noindex: !data.value
 }))
+useRecapPreview(() => seo.value?.title)
+
+useSchemaOrg([
+  defineWebPage({
+    '@type': 'ProfilePage',
+    name: () => seo.value?.title,
+    description: () => seo.value?.description,
+    image: () => seo.value?.ogImage,
+    mainEntity: {
+      '@type': 'Person',
+      name: () => data.value?.owner.name,
+      url: `${kungal.domain.main}/user/${id.value}`
+    }
+  })
+])
 </script>
 
 <template>
   <div>
+    <!-- The pages turn, so at most two of them are ever in the document. -->
+    <section v-if="data" class="sr-only">
+      <h2>{{ data.owner.name }} 的 {{ data.year }} 年</h2>
+      <ul>
+        <li>称号：{{ ANNUAL_RECAP_PERSONA[data.persona].title }}</li>
+        <li>
+          Galgame 指数：{{ data.galgame_index.index_score }}，第
+          {{ data.galgame_index.ranking }} 名
+        </li>
+        <li v-for="fact in facts" :key="fact">{{ fact }}</li>
+        <li v-if="data.games?.favorite_tags.length">
+          偏爱的标签：{{
+            data.games.favorite_tags.map((tag) => tag.tag_name).join('、')
+          }}
+        </li>
+      </ul>
+      <NuxtLink :to="`/user/${id}`">{{ data.owner.name }} 的主页</NuxtLink>
+    </section>
     <AnnualRecapStory
       v-if="data"
       :recap="data"

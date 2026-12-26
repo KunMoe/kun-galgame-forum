@@ -39,7 +39,14 @@ const revealList = useRevealListStart(
   () => status.value === 'pending'
 )
 
-useKunDisableSeo(`${year.value} Galgame 指数排行榜`)
+const title = computed(() => `${year.value} Galgame 指数排行榜`)
+useKunSeoMeta(() => ({
+  title: title.value,
+  description: `鲲 Galgame 论坛 ${year.value} 年的 Galgame 指数排行榜，按游玩、收藏、品鉴、交流、贡献和羁绊综合计算。`,
+  ...recapOgCard('cover'),
+  indexable: false
+}))
+useRecapPreview(() => title.value)
 </script>
 
 <template>

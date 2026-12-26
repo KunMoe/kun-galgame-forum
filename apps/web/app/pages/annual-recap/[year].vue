@@ -70,7 +70,15 @@ const HOMEWORK = [
 
 const signIn = () => startOAuthLogin({ returnTo: route.fullPath })
 
-useKunDisableSeo(`${year.value} 年终总结`)
+// Only its owner sees the recap here, but this is the address people copy.
+const title = computed(() => `${year.value} 年终总结`)
+useKunSeoMeta(() => ({
+  title: title.value,
+  description: `鲲 Galgame 论坛 ${year.value} 年终总结：这一年玩过的作品、写下的评分、说过的话，还有一个专属称号。登录就能看自己的那一份。`,
+  ...recapOgCard('cover'),
+  indexable: false
+}))
+useRecapPreview(() => title.value)
 </script>
 
 <template>

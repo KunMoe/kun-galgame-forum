@@ -352,6 +352,19 @@ export const collectEntityUrls = async (
         ),
       (q) => entry(`/galgame-quiz/${q.id}`, 0.5, q.updated_at)
     ),
+    collectPaged(
+      async (page) =>
+        okData(
+          await request(() =>
+            settle(
+              api.GET('/annual-recaps', {
+                params: { query: { page, limit: PAGED_LIMIT } }
+              })
+            )
+          )
+        ),
+      (r) => entry(`/annual-recap/share/${r.owner.id}`, 0.4, r.updated_at)
+    ),
     collectCursor(
       async (cursor) =>
         okData(
