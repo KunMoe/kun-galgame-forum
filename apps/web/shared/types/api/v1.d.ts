@@ -64,6 +64,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/annual-recaps/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get how a year's recaps are doing
+         * @description It needs the admin.dashboard permission, which a Bearer request never carries.
+         */
+        get: operations["getAdminAnnualRecapUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/annual-recaps/{year}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what owners told the site
+         * @description Newest first. A page-number collection: page × limit may not exceed 10000. It needs the admin.dashboard permission, which a Bearer request never carries.
+         */
+        get: operations["listAdminAnnualRecapFeedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/doc-order": {
         parameters: {
             query?: never;
@@ -816,6 +856,46 @@ export interface paths {
          * @description Every time the forum folded a merged work's rows onto its survivor, newest first, with what an undone merge could not put back. A page-number collection: page × limit may not exceed 10000. Admins only.
          */
         get: operations["listWorkMergeFolds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annual-recap-rankings/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a year's recaps by Galgame index
+         * @description Highest score first. Signed-in users only. A page-number collection: page × limit may not exceed 10000. Banned and deleted accounts are left out of items and still counted in total. Empty for a year without recaps.
+         */
+        get: operations["listAnnualRecapRankings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annual-recaps/{share_token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a published recap
+         * @description Readable by anyone who has the token. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.
+         */
+        get: operations["getAnnualRecap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1937,6 +2017,110 @@ export interface paths {
          * @description While hidden, on every NextMoe site: the caller's groups leave every follower's following feed and unseen count, listActivityGroupItems answers NOT_FOUND for them to anyone but the caller, and publishing notifies no follower. Turning it on also withdraws every followee_activity_published notification the caller raised, read ones included. Turning it off shows the activity again at once; withdrawn notifications do not come back, and nothing published while hidden ever notifies. The caller's profile and their own view of their groups are unaffected.
          */
         put: operations["putActivitySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/annual-recaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's annual recaps
+         * @description The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who were registered through the whole year and active enough. Empty for everyone else.
+         */
+        get: operations["listMyAnnualRecaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/annual-recaps/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller's recap of one year
+         * @description The numbers were frozen when the recap was made. Names, titles and covers are read now.
+         */
+        get: operations["getMyAnnualRecap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Publish or withdraw the caller's recap
+         * @description Publishing gives the recap a share token that anyone can read it with. Publishing a published recap keeps its token.
+         */
+        patch: operations["updateMyAnnualRecap"];
+        trace?: never;
+    };
+    "/me/annual-recaps/{year}/draw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draw moemoepoint with the caller's recap
+         * @description One draw per recap, 50 to 1007, normally distributed around 50 and folded upward, so small draws are the common ones. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.
+         */
+        post: operations["createMyAnnualRecapDraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/annual-recaps/{year}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell the site what the caller thinks of it
+         * @description One message per recap, replaced on every call. Only staff with admin.dashboard read it.
+         */
+        put: operations["putMyAnnualRecapFeedback"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/annual-recaps/{year}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark the caller's recap as opened
+         * @description getMe stops naming the year in unviewed_annual_recap_year. Repeating it changes nothing.
+         */
+        put: operations["putMyAnnualRecapView"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6527,6 +6711,59 @@ export interface components {
         };
         /** @enum {string} */
         ActivityVerb: "publish" | "reply" | "comment" | "rate" | "like" | "edit" | "favorite" | "follow" | "mark" | "play";
+        AdminAnnualRecapFeedback: {
+            /**
+             * @description Type discriminant. Always admin_annual_recap_feedback.
+             * @constant
+             */
+            object: "admin_annual_recap_feedback";
+            /** @description Who wrote it. */
+            owner: components["schemas"]["UserRef"];
+            /** @description What they wrote, as plain text. Free text; never use it as a decision input. */
+            recap_feedback: string | null;
+            /**
+             * Format: date-time
+             * @description When they last changed it.
+             */
+            sent_at: string;
+        };
+        AdminAnnualRecapUsage: {
+            /**
+             * Format: int64
+             * @description Owners who have drawn.
+             */
+            drawn_count: number;
+            /**
+             * Format: int64
+             * @description Moemoepoint those draws gave in all.
+             */
+            drawn_moemoepoint: number;
+            /**
+             * @description Type discriminant. Always admin_annual_recap_usage.
+             * @constant
+             */
+            object: "admin_annual_recap_usage";
+            /**
+             * Format: int64
+             * @description Published right now.
+             */
+            public_count: number;
+            /**
+             * Format: int64
+             * @description Recaps made.
+             */
+            recap_count: number;
+            /**
+             * Format: int64
+             * @description Owners who left feedback.
+             */
+            recap_feedback_count: number;
+            /**
+             * Format: int64
+             * @description Opened by their owner.
+             */
+            viewed_count: number;
+        };
         AdminDoc: {
             /** @description Banner image. null when the doc has none. */
             banner: components["schemas"]["Image"] | null;
@@ -6822,6 +7059,445 @@ export interface components {
              * @description The .apk file itself, never a page. Always https.
              */
             url: string;
+        };
+        AnnualRecap: {
+            /** @description Daily check-ins. null when there were none. */
+            checkin: components["schemas"]["AnnualRecapCheckin"] | null;
+            /** @description What the owner added for others. null when there was nothing. */
+            contribution: components["schemas"]["AnnualRecapContribution"] | null;
+            /** @description What the owner wrote. All zero for an owner who only read. */
+            discussion: components["schemas"]["AnnualRecapDiscussion"];
+            /** @description The year in one number, and the owner's place in the ranking. */
+            galgame_index: components["schemas"]["AnnualRecapIndex"];
+            /** @description Works the owner marked, collected or liked. null when there were none, and in the public recap of an owner who keeps their play records private. */
+            games: components["schemas"]["AnnualRecapGames"] | null;
+            /** @description Whether anyone with the share token may read this recap. */
+            is_public: boolean;
+            /**
+             * Format: date-time
+             * @description When the owner's account was created.
+             */
+            joined_at: string;
+            /** @description What the owner did on letmoe.com. null when there was nothing. */
+            letmoe: components["schemas"]["AnnualRecapSisterSite"] | null;
+            /** @description What the owner posted, rated, uploaded, edited, answered or reacted to on this forum, per month, January first. */
+            monthly_action_counts: number[];
+            /** @description What the owner did on moyu.moe. null when there was nothing. */
+            moyu: components["schemas"]["AnnualRecapSisterSite"] | null;
+            /**
+             * @description Type discriminant. Always annual_recap.
+             * @constant
+             */
+            object: "annual_recap";
+            /** @description Whose year it is. */
+            owner: components["schemas"]["UserRef"];
+            /** @description What the owner did with the recap. null in the public recap. */
+            owner_state: components["schemas"]["AnnualRecapOwnerState"] | null;
+            /** @description What the owner did most of this year, relative to how much of it a typical user does. wanderer when nothing stands out. */
+            persona: components["schemas"]["AnnualRecapPersona"];
+            /** @description Quiz answers. null when there were none. */
+            quiz_answers: components["schemas"]["AnnualRecapQuiz"] | null;
+            /** @description Ratings the owner published. null when there were none. */
+            ratings: components["schemas"]["AnnualRecapRatings"] | null;
+            /** @description Reactions the owner received and gave. null when there were none. */
+            response: components["schemas"]["AnnualRecapResponse"] | null;
+            /** @description Path segment of the public recap. null while the recap is private. Withdrawing and publishing again gives a new one. */
+            share_token: string | null;
+            /** @description How the site itself did that year; the same in every recap. null when it was not made. */
+            site_report: components["schemas"]["AnnualSiteReport"] | null;
+            /** @description Which sister sites the owner signed in to this year. */
+            sites: components["schemas"]["AnnualRecapSites"];
+            /**
+             * Format: int64
+             * @description The calendar year the recap covers, in Asia/Shanghai.
+             */
+            year: number;
+        };
+        AnnualRecapCheckin: {
+            /**
+             * Format: int64
+             * @description Days checked in on this forum since counted_from_date.
+             */
+            checkin_count: number;
+            /**
+             * Format: date
+             * @description The first day check-ins were recorded, or 1 January when that is later.
+             */
+            counted_from_date: string;
+            /**
+             * Format: int64
+             * @description The most days checked in one after another.
+             */
+            longest_run_count: number;
+        };
+        AnnualRecapCompany: {
+            /** @description Company id. */
+            company_id: string;
+            /** @description Company name as of the recap. Free text; never use it as a decision input. */
+            company_name: string;
+            /**
+             * Format: int64
+             * @description How many of the works it made.
+             */
+            work_count: number;
+        };
+        AnnualRecapContribution: {
+            /**
+             * Format: int64
+             * @description Downloads of those resources on this forum.
+             */
+            download_count: number;
+            /**
+             * Format: int64
+             * @description Edits to works.
+             */
+            edit_count: number;
+            /**
+             * Format: int64
+             * @description Quizzes made.
+             */
+            quiz_count: number;
+            /**
+             * Format: int64
+             * @description Galgame resources published, those that later moved to LetMoe included.
+             */
+            resource_count: number;
+        };
+        /** @enum {string} */
+        AnnualRecapDimension: "play" | "shelf" | "taste" | "talk" | "contribute" | "bond";
+        AnnualRecapDimensionScore: {
+            /** @description play: works played and finished. shelf: collected, wanted and liked. taste: ratings and right quiz answers. talk: topics, replies and comments. contribute: resources, edits and quizzes, moyu and LetMoe included. bond: check-ins, reactions and time since registration. */
+            dimension: components["schemas"]["AnnualRecapDimension"];
+            /**
+             * Format: int64
+             * @description 0–100.
+             */
+            dimension_score: number;
+        };
+        AnnualRecapDiscussion: {
+            /**
+             * Format: int64
+             * @description Comments posted, on topics and on works, ratings and resources.
+             */
+            comment_count: number;
+            /** @description The owner's topic with the most likes, favorites and replies. null when there is none or it is hidden, and in the public recap when it is NSFW or not open to everyone. */
+            hottest_topic: components["schemas"]["AnnualRecapTopic"] | null;
+            /**
+             * Format: date-time
+             * @description The post written deepest into a night, between 00:00 and 06:00 in Asia/Shanghai. null when there was none.
+             */
+            latest_night_at: string | null;
+            /**
+             * Format: int64
+             * @description Topic replies posted.
+             */
+            reply_count: number;
+            /**
+             * Format: int64
+             * @description Topics posted.
+             */
+            topic_count: number;
+        };
+        AnnualRecapDraw: {
+            /**
+             * Format: date-time
+             * @description When it was added to the balance.
+             */
+            credited_at: string;
+            /**
+             * Format: int64
+             * @description What the draw gave.
+             */
+            moemoepoint_awarded: number;
+        };
+        AnnualRecapEntry: {
+            /** @description Whether the caller has published it. */
+            is_public: boolean;
+            /** @description Whether the caller has opened it. */
+            is_viewed: boolean;
+            /**
+             * @description Type discriminant. Always annual_recap_entry.
+             * @constant
+             */
+            object: "annual_recap_entry";
+            /**
+             * Format: int64
+             * @description The calendar year the recap covers.
+             */
+            year: number;
+        };
+        AnnualRecapFeedbackPut: {
+            /** @description What to tell the site, as plain text, trimmed. null or blank takes it back. Free text; never use it as a decision input. */
+            recap_feedback: string | null;
+        };
+        AnnualRecapGames: {
+            /**
+             * Format: int64
+             * @description Works added to the owner's own collections this year. Collections copied from someone else are left out.
+             */
+            collected_count: number;
+            /** @description The maker of the most works played or collected. null when no maker has two. */
+            favorite_maker: components["schemas"]["AnnualRecapCompany"] | null;
+            /** @description Genres and settings that stand out among the works played or collected, against how common each is overall. Never adult tags. */
+            favorite_tags: components["schemas"]["AnnualRecapTag"][];
+            /**
+             * Format: int64
+             * @description Works marked as finished this year.
+             */
+            finished_count: number;
+            /** @description Whether the owner keeps their play records private, so the public recap leaves games out. */
+            is_private: boolean;
+            /**
+             * Format: int64
+             * @description Works liked this year.
+             */
+            liked_work_count: number;
+            /**
+             * Format: int64
+             * @description Works marked as playing, finished, on hold or dropped, rated, or given a playtime this year. When a work was played is not recorded, only when it was marked.
+             */
+            played_count: number;
+            /**
+             * Format: int64
+             * @description Works marked as wanted this year.
+             */
+            wished_count: number;
+        };
+        AnnualRecapIndex: {
+            /** @description The six dimensions, always in the same order. */
+            dimension_scores: components["schemas"]["AnnualRecapDimensionScore"][];
+            /**
+             * Format: int64
+             * @description 0–1007. Each dimension grows with the logarithm of what the owner did, so the first few of anything count most.
+             */
+            index_score: number;
+            /** @description Whether play and shelf score 0 because the owner keeps their play records private. */
+            is_games_excluded: boolean;
+            /**
+             * Format: int64
+             * @description 1 is the highest. Owners with equal scores share a place.
+             */
+            ranking: number;
+            /**
+             * Format: int64
+             * @description How many recaps the ranking holds.
+             */
+            recap_count: number;
+        };
+        AnnualRecapOwnerState: {
+            /** @description The owner's draw. null until they have drawn. */
+            draw: components["schemas"]["AnnualRecapDraw"] | null;
+            /** @description Whether the owner has opened the recap before. */
+            is_viewed: boolean;
+            /** @description What the owner wrote to the site. null when nothing. Free text; never use it as a decision input. */
+            recap_feedback: string | null;
+        };
+        AnnualRecapPatch: {
+            /** @description true publishes the recap and mints a share token if it has none; false withdraws it and the old token stops working for good. */
+            is_public: boolean;
+        };
+        /** @enum {string} */
+        AnnualRecapPersona: "uploader" | "critic" | "talker" | "player" | "collector" | "quizzer" | "regular" | "cheerleader" | "wanderer";
+        AnnualRecapQuiz: {
+            /**
+             * Format: int64
+             * @description Quizzes answered.
+             */
+            answer_count: number;
+            /**
+             * Format: int64
+             * @description Answers that were right.
+             */
+            correct_count: number;
+        };
+        AnnualRecapRankingEntry: {
+            /**
+             * Format: int64
+             * @description The owner's score.
+             */
+            index_score: number;
+            /**
+             * @description Type discriminant. Always annual_recap_ranking_entry.
+             * @constant
+             */
+            object: "annual_recap_ranking_entry";
+            /** @description Whose recap it is. */
+            owner: components["schemas"]["UserRef"];
+            /** @description The owner's persona, as in their recap. */
+            persona: components["schemas"]["AnnualRecapPersona"];
+            /**
+             * Format: int64
+             * @description 1 is the highest. Equal scores share a place.
+             */
+            ranking: number;
+        };
+        AnnualRecapRatings: {
+            /**
+             * Format: double
+             * @description Their mean overall score.
+             */
+            average_overall: number;
+            /** @description The work the owner scored highest, the latest one on a tie. null when it is gone, and in the public recap when it is NSFW. */
+            best_work: components["schemas"]["WorkRef"] | null;
+            /**
+             * Format: int64
+             * @description The score of the highest rating.
+             */
+            best_work_overall: number;
+            /**
+             * Format: int64
+             * @description Ratings published this year.
+             */
+            rating_count: number;
+            /**
+             * Format: double
+             * @description The mean overall score of every rating this forum shows from the same year.
+             */
+            site_average_overall: number;
+        };
+        AnnualRecapResponse: {
+            /**
+             * Format: int64
+             * @description Topics the owner saved.
+             */
+            favorited_topic_count: number;
+            /**
+             * Format: int64
+             * @description Reactions, likes and upvotes the owner gave.
+             */
+            given_reaction_count: number;
+            /**
+             * Format: int64
+             * @description Likes and other reactions the owner's posts, resources and ratings received from others.
+             */
+            received_like_count: number;
+            /**
+             * Format: int64
+             * @description Upvotes the owner's topics received from others.
+             */
+            received_upvote_count: number;
+        };
+        AnnualRecapSisterSite: {
+            /**
+             * Format: int64
+             * @description Days checked in there since 5 June 2026. Always 0 for LetMoe, which has no check-in.
+             */
+            checkin_count: number;
+            /**
+             * Format: int64
+             * @description Comments posted there.
+             */
+            comment_count: number;
+            /**
+             * Format: int64
+             * @description Downloads of those.
+             */
+            download_count: number;
+            /**
+             * Format: int64
+             * @description Things saved there.
+             */
+            favorite_count: number;
+            /**
+             * Format: int64
+             * @description Patches or resources published there. A resource that moved to LetMoe from this forum is counted here on the forum only.
+             */
+            resource_count: number;
+        };
+        AnnualRecapSites: {
+            /** @description Whether the owner signed in to letmoe.com this year. */
+            has_visited_letmoe: boolean;
+            /** @description Whether the owner signed in to moyu.moe this year. */
+            has_visited_moyu: boolean;
+        };
+        AnnualRecapTag: {
+            /** @description Tag name in Chinese. Free text; never use it as a decision input. */
+            tag_name: string;
+            /**
+             * Format: int64
+             * @description How many of the works carry it.
+             */
+            work_count: number;
+        };
+        AnnualRecapTopic: {
+            /**
+             * Format: int64
+             * @description Likes as of this read.
+             */
+            like_count: number;
+            /**
+             * Format: int64
+             * @description Replies as of this read.
+             */
+            reply_count: number;
+            /** @description Topic title as of this read. Free text; never use it as a decision input. */
+            title: string;
+            /** @description Topic id. */
+            topic_id: string;
+        };
+        AnnualSiteGrowth: {
+            /**
+             * Format: int64
+             * @description How many there were when the report was made.
+             */
+            all_time_count: number;
+            /**
+             * Format: int64
+             * @description Added the year before. null when it did not exist for the whole of that year.
+             */
+            last_year_count: number | null;
+            /** @description What was counted. user counts NextMoe accounts, which every site shares. */
+            metric: components["schemas"]["AnnualSiteMetric"];
+            /** @description Added per month of this year, January first. */
+            monthly_counts: number[];
+            /**
+             * Format: int64
+             * @description Added this year.
+             */
+            new_count: number;
+        };
+        /** @enum {string} */
+        AnnualSiteMetric: "user" | "topic" | "reply" | "comment" | "work" | "resource" | "rating";
+        AnnualSiteOpenSource: {
+            /**
+             * Format: int64
+             * @description Commits to their default branches this year.
+             */
+            commit_count: number;
+            /** @description The first ten by stars plus commits. */
+            repositories: components["schemas"]["AnnualSiteRepository"][];
+            /**
+             * Format: int64
+             * @description How many repositories.
+             */
+            repository_count: number;
+            /**
+             * Format: int64
+             * @description Their stars, of all time.
+             */
+            star_count: number;
+        };
+        AnnualSiteReport: {
+            /** @description One entry per kind of content, always in the same order. */
+            growth: components["schemas"]["AnnualSiteGrowth"][];
+            /** @description The public repositories of the GitHub accounts kungal, KunMoe and next-moe, forks left out. */
+            open_source: components["schemas"]["AnnualSiteOpenSource"];
+        };
+        AnnualSiteRepository: {
+            /**
+             * Format: int64
+             * @description Commits to the default branch this year.
+             */
+            commit_count: number;
+            /** @description Repository name. Free text; never use it as a decision input. */
+            repository_name: string;
+            /** @description GitHub account. Free text; never use it as a decision input. */
+            repository_owner: string;
+            /**
+             * Format: int64
+             * @description Stars, of all time.
+             */
+            star_count: number;
         };
         AppDownloads: {
             /**
@@ -9606,6 +10282,17 @@ export interface components {
              */
             object: "list";
         };
+        ListAnnualRecapEntry: {
+            /** @description Members of this page. Empty array, never null. */
+            items: components["schemas"]["AnnualRecapEntry"][];
+            /** @description Opaque keyset cursor. Omitted on the last page. */
+            next_cursor?: string;
+            /**
+             * @description Type discriminant. Always list.
+             * @constant
+             */
+            object: "list";
+        };
         ListCollectionSummary: {
             /** @description Members of this page. Empty array, never null. */
             items: components["schemas"]["CollectionSummary"][];
@@ -10626,6 +11313,11 @@ export interface components {
              * @description Bytes of toolset uploads counted against the caller today.
              */
             toolset_upload_today_bytes: number;
+            /**
+             * Format: int64
+             * @description The newest year the caller has an annual recap for and has not opened it. null when there is none.
+             */
+            unviewed_annual_recap_year: number | null;
         };
         MentionNode: {
             /** @description The user mentioned, with the current display name. Render it as @name. */
@@ -11130,6 +11822,38 @@ export interface components {
              * @description Published works: the same predicate as the browse list. Unpublished local rows are not counted.
              */
             work_count: number;
+        };
+        PageListAdminAnnualRecapFeedback: {
+            /** @description Members of this page. Empty array, never null. */
+            items: components["schemas"]["AdminAnnualRecapFeedback"][];
+            /**
+             * @description Type discriminant. Always list.
+             * @constant
+             */
+            object: "list";
+            /**
+             * Format: int64
+             * @description Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).
+             */
+            total: number;
+            /** @description eq when total is exact, gte when the source could only count a lower bound and there are at least that many. */
+            total_relation: components["schemas"]["TotalRelation"];
+        };
+        PageListAnnualRecapRankingEntry: {
+            /** @description Members of this page. Empty array, never null. */
+            items: components["schemas"]["AnnualRecapRankingEntry"][];
+            /**
+             * @description Type discriminant. Always list.
+             * @constant
+             */
+            object: "list";
+            /**
+             * Format: int64
+             * @description Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).
+             */
+            total: number;
+            /** @description eq when total is exact, gte when the source could only count a lower bound and there are at least that many. */
+            total_relation: components["schemas"]["TotalRelation"];
         };
         PageListCharacterSummary: {
             /** @description Members of this page. Empty array, never null. */
@@ -18489,6 +19213,165 @@ export interface operations {
             };
         };
     };
+    getAdminAnnualRecapUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnnualRecapUsage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description PERMISSION_REQUIRED when the caller lacks admin.dashboard. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAdminAnnualRecapFeedback: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. page × limit may not exceed 10000. */
+                page?: number;
+                /** @description Page size. 1–100, default 20. Values above 100 are rejected, not clamped. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListAdminAnnualRecapFeedback"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description PERMISSION_REQUIRED when the caller lacks admin.dashboard. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     putDocOrder: {
         parameters: {
             query?: never;
@@ -23201,6 +24084,138 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listAnnualRecapRankings: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. page × limit may not exceed 10000. */
+                page?: number;
+                /** @description Page size. 1–100, default 20. Values above 100 are rejected, not clamped. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageListAnnualRecapRankingEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SERVICE_UNAVAILABLE when the account service did not answer. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAnnualRecap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The token of a published recap. */
+                share_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecap"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND for an unknown or withdrawn token, and when the owner's account is banned or gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28772,6 +29787,521 @@ export interface operations {
                 };
             };
             /** @description SERVICE_UNAVAILABLE when the community service or the account service is unreachable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listMyAnnualRecaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAnnualRecapEntry"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMyAnnualRecap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecap"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when the caller has no recap for that year. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateMyAnnualRecap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualRecapPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecap"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when the caller has no recap for that year. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description VALIDATION_FAILED when is_public is missing or not a boolean. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createMyAnnualRecapDraw: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Caller-generated UUID (canonical 8-4-4-4-12 hex, any version) or 26-character Crockford ULID. Scoped to (user, operation, key) for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecapDraw"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when the caller has no recap for that year. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description ALREADY_EXISTS when the caller has drawn already. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SERVICE_UNAVAILABLE when the account service did not take the grant. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putMyAnnualRecapFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnualRecapFeedbackPut"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecap"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when the caller has no recap for that year. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description VALIDATION_FAILED when recap_feedback is missing or longer than 2000. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putMyAnnualRecapView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The calendar year. */
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualRecap"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when the caller has no recap for that year. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

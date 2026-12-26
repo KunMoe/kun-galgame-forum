@@ -137,6 +137,8 @@ useIntersectionObserver(
         />
       </div>
 
+      <AnnualRecapEntry v-if="isSelf" />
+
       <KunLink
         v-if="playtimeShown"
         :to="`/user/${user.id}/library?sort=playtime_desc`"
