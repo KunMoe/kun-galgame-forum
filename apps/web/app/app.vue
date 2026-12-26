@@ -10,6 +10,7 @@ useTopicSections()
 const { isWinter } = useWinterTheme()
 
 const route = useRoute()
+const recapInvite = useAnnualRecapInvite()
 const config = useRuntimeConfig()
 
 const siteImage = kunOgSiteImage(
@@ -161,7 +162,9 @@ onMounted(() => {
 
     <LazyTopicUpvoteModal />
 
-    <KunFloatingBar />
+    <LazyAnnualRecapInvite v-if="recapInvite" :year="recapInvite" />
+
+    <KunFloatingBar v-if="!route.path.startsWith('/annual-recap/')" />
 
     <LazyTopicReplyPanel />
 

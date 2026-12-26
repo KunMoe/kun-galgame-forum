@@ -186,6 +186,15 @@ export const KUN_ADMIN_PAGE_ASIDE_NAV_ITEM: KunAdminPageAsideItem[] = [
     permissions: ['admin.dashboard']
   },
   {
+    name: 'annual-recap',
+    label: '年终总结',
+    description: '多少人看过、公开、抽过奖，以及大家写给网站的反馈和建议',
+    icon: 'lucide:party-popper',
+    group: 'system',
+    router: 'annual-recap',
+    permissions: ['admin.dashboard']
+  },
+  {
     name: 'permission',
     label: '权限设置',
     description: '决定创作者、版主、管理员各自能做什么',
