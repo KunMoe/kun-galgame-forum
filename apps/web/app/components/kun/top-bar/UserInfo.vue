@@ -26,6 +26,9 @@ const { chatEnabled } = useRuntimeConfig().public
 const { agentEnabled } = useSiteFeatures()
 const chat = useChatStore()
 
+// The menu is built when it is opened, so only a reader who opens it asks.
+const recapYear = useAnnualRecapYear()
+
 const showCreatorApply = computed(() => !canModerate.value && !isCreator.value)
 
 const { entryPath: adminEntryPath } = useAdminNav()
@@ -159,6 +162,16 @@ const openLogout = () => {
     >
       <KunIcon class="size-4" name="lucide:user-round" />
       个人主页
+    </NuxtLink>
+
+    <NuxtLink
+      v-if="recapYear"
+      :to="`/annual-recap/${recapYear}`"
+      class="hover:bg-default-100 flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors"
+      @click="emit('close')"
+    >
+      <KunIcon class="text-secondary size-4" name="lucide:party-popper" />
+      {{ recapYear }} 年终总结
     </NuxtLink>
 
     <NuxtLink
