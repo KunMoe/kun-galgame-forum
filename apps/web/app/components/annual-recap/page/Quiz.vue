@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
-import { recapQuizTrait } from '~/constants/annualRecap'
+import { quizLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ quiz: NonNullable<AnnualRecap['quiz_answers']> }>()
 
@@ -10,31 +10,18 @@ const rate = computed(() =>
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="quiz"
-    tone="primary"
-    mascot="quiz"
-    mascot-alt="莲戴着学士帽举起圆圈牌"
-    reverse
+    speaker="ren"
+    figure="quiz"
+    figure-alt="莲两手各举着圈和叉的牌子，耸了耸肩"
+    :line="quizLine(quiz)"
+    side="right"
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-3xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice text="{u}答了" />
-      <span class="text-primary-700 mx-2 text-5xl sm:text-6xl">
-        <AnnualRecapNumber :value="quiz.answer_count" />
-      </span>
-      道 Galgame 题
-    </h2>
-    <p class="recap-rise text-lg" style="--i: 2">
-      答对 {{ quiz.correct_count }} 道，正确率
-      <span class="text-default-900 text-3xl font-bold">
-        <AnnualRecapNumber :value="rate" />%
-      </span>
-    </p>
-    <p class="recap-rise text-lg" style="--i: 3">
-      <AnnualRecapVoice :text="recapQuizTrait(quiz)" />
-    </p>
-  </AnnualRecapPanel>
+    <AnnualRecapBig label="今年答了" :value="quiz.answer_count" unit="道题" />
+    <dl class="recap-rise grid grid-cols-2 gap-2.5 md:gap-3" style="--i: 2">
+      <AnnualRecapStat label="答对" :value="quiz.correct_count" />
+      <AnnualRecapStat label="正确率 %" :value="rate" />
+    </dl>
+  </AnnualRecapScene>
 </template>

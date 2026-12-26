@@ -2,9 +2,9 @@
 import type { AnnualRecap } from '#shared/utils/api/schemas'
 import {
   ANNUAL_RECAP_DIMENSION,
-  ANNUAL_RECAP_INDEX_MAX,
-  recapRankLine
+  ANNUAL_RECAP_INDEX_MAX
 } from '~/constants/annualRecap'
+import { indexLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ recap: AnnualRecap }>()
 
@@ -12,80 +12,66 @@ const index = computed(() => props.recap.galgame_index)
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="index"
-    tone="secondary"
-    mascot="index"
-    mascot-alt="莲高高举起奖杯"
-    reverse
+    speaker="ren"
+    figure="index"
+    figure-alt="莲晃着一枚金牌，托着下巴笑"
+    :line="indexLine(index.ranking, index.recap_count)"
+    is-tall
   >
-    <p class="recap-rise text-lg" style="--i: 1">
-      <AnnualRecapVoice text="综合算下来，{u}今年的 Galgame 指数是" />
-    </p>
-    <p
-      class="recap-rise text-secondary-700 text-6xl font-bold sm:text-7xl"
-      style="--i: 2"
-    >
-      <AnnualRecapNumber :value="index.index_score" />
-      <span class="text-default-600 text-xl font-normal">
-        / {{ ANNUAL_RECAP_INDEX_MAX }}
-      </span>
-    </p>
-    <p class="recap-rise text-lg" style="--i: 3">
-      在 {{ index.recap_count.toLocaleString('en-US') }} 份年终总结里排第
-      <span class="text-default-900 text-2xl font-bold">
-        {{ index.ranking.toLocaleString('en-US') }}
-      </span>
-      名。<AnnualRecapVoice
-        :text="recapRankLine(index.ranking, index.recap_count)"
+    <div class="flex flex-wrap items-end gap-x-6 gap-y-2">
+      <AnnualRecapBig
+        label="今年的 Galgame 指数"
+        :value="index.index_score"
+        :unit="`/ ${ANNUAL_RECAP_INDEX_MAX}`"
       />
-    </p>
+      <p
+        class="recap-rise recap-paper text-foreground mb-3 rotate-1 rounded-xl px-4 py-2 shadow-md"
+        style="--i: 2"
+      >
+        <span class="text-default-600 block text-xs">
+          {{ index.recap_count.toLocaleString('en-US') }} 人里排
+        </span>
+        <span class="text-2xl font-bold">
+          第 {{ index.ranking.toLocaleString('en-US') }} 名
+        </span>
+      </p>
+    </div>
     <dl
-      class="recap-rise space-y-2 rounded-2xl bg-white/60 p-4 text-left dark:bg-white/10"
-      style="--i: 4"
+      class="recap-rise recap-paper text-foreground space-y-2.5 rounded-xl p-4 shadow-md md:p-5"
+      style="--i: 3"
     >
       <div
         v-for="item in index.dimension_scores"
         :key="item.dimension"
-        class="flex items-center gap-3 text-sm"
+        class="flex items-center gap-3 text-sm md:text-base"
         :title="ANNUAL_RECAP_DIMENSION[item.dimension].hint"
       >
-        <dt class="text-default-700 w-8 shrink-0">
+        <dt class="w-9 shrink-0 font-semibold">
           {{ ANNUAL_RECAP_DIMENSION[item.dimension].label }}
         </dt>
         <dd class="flex flex-1 items-center gap-3">
-          <span
-            class="bg-secondary-200 h-2.5 flex-1 overflow-hidden rounded-full"
-          >
+          <span class="bg-default-200 h-3 flex-1 overflow-hidden rounded-full">
             <span
-              class="bg-secondary-500 block h-full rounded-full"
+              class="block h-full rounded-full bg-[#6f6bd8] transition-[width] duration-1000 ease-out"
               :style="{ width: `${item.dimension_score}%` }"
             />
           </span>
-          <span
-            class="text-default-900 w-8 text-right font-semibold tabular-nums"
-          >
+          <span class="w-8 text-right font-bold tabular-nums">
             {{ item.dimension_score }}
           </span>
         </dd>
       </div>
+      <p v-if="index.is_games_excluded" class="text-default-600 text-xs">
+        游玩记录设为了私密，所以游玩和收藏没有计分。
+      </p>
     </dl>
-    <p
-      v-if="index.is_games_excluded"
-      class="recap-rise text-default-600 text-xs"
-      style="--i: 5"
-    >
-      游玩记录设为了私密，所以游玩和收藏没有计分。
-    </p>
-    <div class="recap-rise" style="--i: 5">
-      <KunButton
-        :href="`/annual-recap/ranking/${recap.year}`"
-        variant="flat"
-        color="secondary"
-      >
+    <div class="recap-rise" style="--i: 4">
+      <KunButton :href="`/annual-recap/ranking/${recap.year}`">
         <KunIcon name="lucide:trophy" />
         看排行榜
       </KunButton>
     </div>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

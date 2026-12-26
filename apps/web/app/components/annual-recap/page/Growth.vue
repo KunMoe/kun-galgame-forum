@@ -4,6 +4,7 @@ import type {
   AnnualSiteReport
 } from '#shared/utils/api/schemas'
 import { ANNUAL_SITE_METRIC, recapGrowthText } from '~/constants/annualRecap'
+import { growthLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ report: AnnualSiteReport; year: number }>()
 
@@ -16,21 +17,18 @@ const current = computed(
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="growth"
-    tone="success"
-    mascot="growth"
-    mascot-alt="白花给长得比自己还高的向日葵浇水"
+    speaker="shirohana"
+    figure="growth"
+    figure-alt="白花抱着小水壶，头上冒出一棵小芽"
+    :line="growthLine()"
+    side="right"
+    is-dense
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-3xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice text="有{u}在，鲲今年也长大了好多" />
-    </h2>
     <div
-      class="recap-rise grid grid-cols-2 gap-2 text-left *:last:odd:col-span-2 sm:grid-cols-3 sm:*:last:odd:col-span-3"
-      style="--i: 2"
+      class="recap-rise grid grid-cols-3 gap-2 md:grid-cols-4"
+      style="--i: 1"
     >
       <button
         v-for="item in report.growth"
@@ -39,10 +37,10 @@ const current = computed(
         :aria-pressed="current?.metric === item.metric"
         :class="
           cn(
-            'cursor-pointer rounded-xl border-2 bg-white/60 px-3 py-2 text-left transition-colors dark:bg-white/10',
+            'recap-paper text-foreground cursor-pointer rounded-xl border-3 px-2.5 py-2 text-left shadow-md transition-all md:px-3',
             current?.metric === item.metric
-              ? 'border-success-500'
-              : 'hover:border-success-300 border-transparent'
+              ? '-rotate-1 border-[#d6457f]'
+              : 'border-transparent hover:-rotate-1'
           )
         "
         @click="selected = item.metric"
@@ -50,30 +48,34 @@ const current = computed(
         <span class="text-default-600 block text-xs">
           新增{{ ANNUAL_SITE_METRIC[item.metric].label }}
         </span>
-        <span class="text-default-900 block text-xl font-bold">
+        <span class="block text-lg font-bold md:text-2xl">
           <AnnualRecapNumber :value="item.new_count" />
         </span>
-        <span
-          v-if="recapGrowthText(item.new_count, item.last_year_count)"
-          class="text-success-700 block text-xs"
-        >
-          {{ recapGrowthText(item.new_count, item.last_year_count) }}
+        <span class="block text-xs font-semibold text-[#d6457f]">
+          {{
+            recapGrowthText(item.new_count, item.last_year_count) ||
+            '今年满一岁'
+          }}
         </span>
       </button>
     </div>
-    <div v-if="current" class="recap-rise space-y-2" style="--i: 3">
+    <div v-if="current" class="recap-rise space-y-2" style="--i: 2">
       <AnnualRecapMonthBars
         :counts="current.monthly_counts"
         :unit="ANNUAL_SITE_METRIC[current.metric].unit"
         :label="`${year} 年每月新增${ANNUAL_SITE_METRIC[current.metric].label}`"
         color="success"
       />
-      <p class="text-default-600 text-xs">
-        每月新增{{ ANNUAL_SITE_METRIC[current.metric].label }}，累计
+      <p
+        class="recap-paper text-foreground inline-block rounded-md px-3 py-1 text-sm"
+      >
+        {{ year }} 年每月新增{{
+          ANNUAL_SITE_METRIC[current.metric].label
+        }}，累计
         {{ current.all_time_count.toLocaleString('en-US') }}
         {{ ANNUAL_SITE_METRIC[current.metric].unit
         }}{{ current.metric === 'user' ? '。账号在 NextMoe 各站通用' : '' }}
       </p>
     </div>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

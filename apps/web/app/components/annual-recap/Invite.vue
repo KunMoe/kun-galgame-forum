@@ -45,11 +45,11 @@ const open = async () => {
       <div class="space-y-4 p-5 text-center">
         <p class="text-lg font-bold">
           <AnnualRecapVoice
-            :text="`{u}的 ${year} 年终总结写好了，要现在看吗？`"
+            :text="`{U}，${year} 年终总结写好了，要现在看吗？`"
           />
         </p>
         <p class="text-default-600 text-sm">
-          看到最后还有一台扭蛋机，最多能转出 1007 萌萌点。
+          不看也可以哦，反正害羞的又不是鲲。最后还藏了一台扭蛋机♡
         </p>
         <div class="flex flex-row-reverse justify-center gap-3">
           <KunButton @click="open">现在就看</KunButton>

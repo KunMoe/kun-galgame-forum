@@ -34,10 +34,10 @@ const summary = computed(() =>
   <div
     role="img"
     :aria-label="`${label}：${summary}`"
-    class="rounded-2xl bg-white/60 px-4 pt-8 pb-3 dark:bg-white/10"
+    class="recap-paper text-foreground rounded-xl px-4 pt-8 pb-3 shadow-md"
     @mouseleave="hovered = null"
   >
-    <div class="border-default-300 flex h-28 items-end border-b">
+    <div class="border-default-300 flex h-20 items-end border-b md:h-28">
       <div
         v-for="(count, i) in counts"
         :key="i"

@@ -1,15 +1,37 @@
 <script setup lang="ts">
 import { settle } from '#shared/utils/api/problem'
 import type { AnnualRecap } from '#shared/utils/api/schemas'
-import { recapDrawLine } from '~/constants/annualRecap'
+import { drawLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ recap: AnnualRecap }>()
 const emit = defineEmits<{ update: [recap: AnnualRecap] }>()
 
 const api = useApiClient()
-const userStore = usePersistUserStore()
+const { current } = inject(RECAP_STAGE)!
+const { moemoepoint } = storeToRefs(usePersistUserStore())
 const drawing = ref(false)
+const hasTotal = ref(false)
 const draw = computed(() => props.recap.owner_state?.draw ?? null)
+const awarded = computed(() => draw.value?.moemoepoint_awarded ?? 0)
+
+const loadTotal = async () => {
+  const me = await settle(api.GET('/me'))
+  if (me.ok) {
+    moemoepoint.value = me.data.moemoepoint
+    hasTotal.value = true
+  }
+}
+onMounted(() => {
+  watch(
+    current,
+    (name) => {
+      if (name === 'draw' && draw.value && !hasTotal.value) {
+        void loadTotal()
+      }
+    },
+    { immediate: true }
+  )
+})
 
 const turn = async () => {
   if (drawing.value || !props.recap.owner_state) {
@@ -23,74 +45,107 @@ const turn = async () => {
       })
     ),
     // Long enough for the capsule to rattle.
-    new Promise((resolve) => setTimeout(resolve, 900))
+    new Promise((resolve) => setTimeout(resolve, 1100))
   ])
-  drawing.value = false
   if (!result.ok) {
+    drawing.value = false
     reportProblem(result.problem)
     return
   }
+  await loadTotal()
+  drawing.value = false
   emit('update', {
     ...props.recap,
     owner_state: { ...props.recap.owner_state, draw: result.data }
   })
-  const me = await settle(api.GET('/me'))
-  if (me.ok) {
-    userStore.moemoepoint = me.data.moemoepoint
-  }
 }
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="draw"
-    tone="secondary"
-    mascot="draw"
-    mascot-alt="鲲转动扭蛋机，小鲸鱼接住一颗扭蛋"
-    :mascot-class="drawing ? 'recap-rattle' : ''"
-    reverse
+    speaker="kun"
+    figure="draw"
+    figure-alt="鲲把一颗扭蛋举到眼前，透过它看过来"
+    :line="drawLine(draw?.moemoepoint_awarded ?? null)"
+    :is-dense="!draw"
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-4xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice text="感谢有{u}陪着鲲" />
-    </h2>
-
-    <div v-if="draw" class="space-y-3" aria-live="polite">
-      <p class="text-lg">扭蛋里装着</p>
-      <p class="text-secondary-700 text-6xl font-bold tabular-nums sm:text-7xl">
-        {{ draw.moemoepoint_awarded }}
-        <span class="text-default-600 text-xl font-normal">萌萌点</span>
+    <template v-if="draw">
+      <AnnualRecapBig label="扭蛋里装着" :value="awarded" unit="萌萌点" />
+      <p
+        v-if="hasTotal"
+        class="recap-rise recap-paper text-foreground -rotate-1 self-start rounded-xl px-5 py-3 text-xl shadow-md md:text-3xl"
+        style="--i: 2"
+        aria-live="polite"
+      >
+        <span class="text-default-600 block text-sm">现在一共有</span>
+        <template v-if="moemoepoint >= awarded">
+          <span class="tabular-nums">
+            {{ (moemoepoint - awarded).toLocaleString('en-US') }}
+          </span>
+          <span class="font-bold text-[#1d7be8] tabular-nums">
+            + {{ awarded.toLocaleString('en-US') }}
+          </span>
+          <span class="text-default-500 mx-1.5">=</span>
+        </template>
+        <span class="font-bold tabular-nums">
+          <AnnualRecapNumber :value="moemoepoint" />
+        </span>
+        <span class="text-base">萌萌点</span>
       </p>
-      <p class="text-lg">
-        <AnnualRecapVoice :text="recapDrawLine(draw.moemoepoint_awarded)" />
-      </p>
-      <p class="text-default-600 text-sm">已经放进余额里了。</p>
-    </div>
+    </template>
 
     <template v-else>
-      <p class="recap-rise text-lg" style="--i: 2">
-        <AnnualRecapVoice text="鲲准备了一台扭蛋机，{u}来转一下吧。" />
-      </p>
-      <div class="recap-rise" style="--i: 3">
-        <KunButton size="lg" color="secondary" :loading="drawing" @click="turn">
+      <img
+        src="/annual-recap/draw.webp"
+        alt="一台装满彩色扭蛋的扭蛋机"
+        draggable="false"
+        :class="
+          cn(
+            'recap-rise h-[24dvh] w-auto self-start select-none md:h-[34dvh]',
+            drawing && 'recap-rattle'
+          )
+        "
+        style="--i: 1"
+      />
+      <div class="recap-rise" style="--i: 2">
+        <KunButton size="lg" :loading="drawing" @click="turn">
           <KunIcon name="lucide:gift" />
           转动扭蛋机
         </KunButton>
       </div>
-      <p class="recap-rise text-default-600 text-xs" style="--i: 4">
-        每人一次，50 ~ 1007 萌萌点，按 μ = 50
-        的正态分布抽取，越大越难得，最少也有 50。
+      <p
+        class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 text-sm"
+        style="--i: 3"
+      >
+        每人一次，最少 50 萌萌点，越大越难得，超过 300 的不到二十分之一。
       </p>
     </template>
 
     <p
-      class="recap-rise flex items-center gap-3 rounded-2xl bg-white/60 px-4 py-3 text-left text-wrap dark:bg-white/10"
-      style="--i: 5"
+      class="recap-rise recap-paper text-foreground flex rotate-[0.6deg] items-center gap-3 self-start rounded-xl px-4 py-2.5 shadow-md"
+      style="--i: 4"
     >
-      <KunIcon name="lucide:medal" class="text-warning-600 size-7 shrink-0" />
-      三周年纪念勋章和头像框会在之后补发。
+      <KunIcon name="lucide:medal" class="text-warning-600 size-6 shrink-0" />
+      三周年纪念勋章和头像框会在之后补发
     </p>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .recap-rattle {
+    animation: recap-rattle 0.16s linear infinite;
+  }
+}
+
+@keyframes recap-rattle {
+  25% {
+    transform: translateX(-5px) rotate(-1.5deg);
+  }
+
+  75% {
+    transform: translateX(5px) rotate(1.5deg);
+  }
+}
+</style>

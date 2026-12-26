@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sisterLine } from '~/constants/annualRecapLines'
 import type {
   AnnualRecap,
   AnnualRecapSisterSite
@@ -34,33 +35,33 @@ const sites = computed(() =>
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="sister"
-    tone="warning"
-    mascot="sister"
-    mascot-alt="琥珀拉着小推车挥手"
+    speaker="kohaku"
+    figure="sister"
+    figure-alt="琥珀提着灯笼招手"
+    :line="sisterLine()"
+    is-tall
+    side="right"
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-3xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice text="在隔壁，{u}也没有闲着" />
-    </h2>
     <div
       v-for="(site, i) in sites"
       :key="site.key"
       class="recap-rise space-y-2"
-      :style="{ '--i': i + 2 }"
+      :style="{ '--i': i + 1 }"
     >
       <KunLink
         :to="site.href"
         target="_blank"
         rel="noopener"
-        class-name="font-bold"
+        color="default"
+        underline="none"
+        class-name="recap-paper recap-paper-link text-foreground inline-flex -rotate-1 items-center gap-2 rounded-md px-3 py-1 font-bold md:text-lg"
       >
         {{ site.name }}
+        <KunIcon name="lucide:arrow-up-right" class="text-default-500" />
       </KunLink>
-      <dl class="grid grid-cols-2 gap-3 text-left *:last:odd:col-span-2">
+      <dl class="grid grid-cols-2 gap-2.5 *:last:odd:col-span-2 md:gap-3">
         <AnnualRecapStat
           v-for="stat in site.stats"
           :key="stat.label"
@@ -69,5 +70,5 @@ const sites = computed(() =>
         />
       </dl>
     </div>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
-import { recapGamesHeadline, recapGamesTrait } from '~/constants/annualRecap'
+import { recapGamesHeadline } from '~/constants/annualRecap'
+import { gamesLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ games: NonNullable<AnnualRecap['games']> }>()
 
@@ -16,24 +17,22 @@ const stats = computed(() =>
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="games"
-    tone="secondary"
-    mascot="shelf"
-    mascot-alt="白花抱着游戏盒坐在书堆旁"
+    speaker="shirohana"
+    figure="games"
+    figure-alt="白花抱着三个游戏盒，歪着头笑"
+    :line="gamesLine(games)"
+    is-tall
+    side="right"
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-3xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice :text="headline.before" />
-      <span class="text-secondary-700 mx-2 text-5xl sm:text-6xl">
-        <AnnualRecapNumber :value="headline.value" />
-      </span>
-      {{ headline.unit }}
-    </h2>
+    <AnnualRecapBig
+      :label="headline.before"
+      :value="headline.value"
+      :unit="headline.unit"
+    />
     <dl
-      class="recap-rise grid grid-cols-2 gap-3 text-left *:last:odd:col-span-2"
+      class="recap-rise grid grid-cols-2 gap-2.5 *:last:odd:col-span-2 md:gap-3"
       style="--i: 2"
     >
       <AnnualRecapStat
@@ -45,14 +44,14 @@ const stats = computed(() =>
     </dl>
     <div
       v-if="games.favorite_tags.length || games.favorite_maker"
-      class="recap-rise space-y-3"
+      class="recap-rise recap-paper text-foreground space-y-2 rounded-xl px-4 py-3 shadow-md"
       style="--i: 3"
     >
       <p
         v-if="games.favorite_tags.length"
-        class="flex flex-wrap items-center justify-center gap-2 md:justify-start"
+        class="flex flex-wrap items-center gap-2"
       >
-        <AnnualRecapVoice text="{u}最偏爱" />
+        最偏爱
         <KunChip
           v-for="tag in games.favorite_tags"
           :key="tag.tag_name"
@@ -71,15 +70,12 @@ const stats = computed(() =>
         </KunLink>
         （{{ games.favorite_maker.work_count }} 部）
       </p>
+      <p class="text-default-600 text-xs">
+        按今年标记的时间计算，补记的旧作也在里面。
+        <template v-if="games.is_private">
+          游玩记录设为了私密，公开页和图片里不会有这一页。
+        </template>
+      </p>
     </div>
-    <p class="recap-rise text-lg" style="--i: 4">
-      <AnnualRecapVoice :text="recapGamesTrait(games)" />
-    </p>
-    <p class="recap-rise text-default-600 text-xs" style="--i: 5">
-      按今年标记的时间计算，今年补记的旧作也在里面。
-      <template v-if="games.is_private">
-        游玩记录设为了私密，公开链接和图片里不会有这一页。
-      </template>
-    </p>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

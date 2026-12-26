@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
+import { sitesLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ recap: AnnualRecap }>()
 
@@ -25,71 +26,47 @@ const missing = computed(() =>
     }
   ].filter((site) => !site.visited)
 )
-
-const mascot = computed(() =>
-  missing.value.some((site) => site.key === 'moyu')
-    ? { image: 'moyu', alt: '莲举着指路牌' }
-    : { image: 'letmoe', alt: '琥珀在小摊前张开袖子欢迎' }
-)
-
-const names = computed(() =>
-  missing.value
-    .map((site) => (site.key === 'moyu' ? 'moyu' : 'LetMoe'))
-    .join(' 和 ')
-)
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="sites"
-    tone="success"
-    :mascot="mascot.image"
-    :mascot-alt="mascot.alt"
-    reverse
+    speaker="ren"
+    figure="sites"
+    figure-alt="莲单手叉腰，用大拇指指向身后"
+    :line="sitesLine(recap.sites)"
+    side="right"
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl leading-snug font-bold sm:text-4xl"
-      style="--i: 1"
+    <KunLink
+      v-for="(site, i) in missing"
+      :key="site.key"
+      :to="site.href"
+      target="_blank"
+      rel="noopener"
+      color="default"
+      underline="none"
+      class-name="recap-rise recap-paper recap-paper-link text-foreground flex items-center gap-4 rounded-xl p-4 text-left shadow-md transition-colors even:rotate-[0.6deg] odd:-rotate-[0.6deg] md:p-6"
+      :style="{ '--i': i }"
     >
-      <AnnualRecapVoice text="今年{u}登录过 kungal，" />
-      <span class="block">却没有登录过 {{ names }}！</span>
-    </h2>
-    <p class="recap-rise text-lg" style="--i: 2">
-      <AnnualRecapVoice
-        text="同一个账号就能登录，{u}要去看看我们的附属站和友站吗？"
+      <KunIcon
+        :name="site.icon"
+        class="size-9 shrink-0 text-[#6f6bd8] md:size-12"
       />
-    </p>
-    <ul class="space-y-3">
-      <li
-        v-for="(site, i) in missing"
-        :key="site.key"
-        class="recap-rise"
-        :style="{ '--i': i + 3 }"
-      >
-        <KunLink
-          :to="site.href"
-          target="_blank"
-          rel="noopener"
-          color="default"
-          underline="none"
-          class-name="bg-white/60 hover:bg-white/90 dark:bg-white/10 dark:hover:bg-white/20 flex items-center gap-4 rounded-2xl p-4 text-left transition-colors"
+      <span class="min-w-0 flex-1">
+        <span
+          class="flex flex-wrap items-center gap-2 text-lg font-bold md:text-2xl"
         >
-          <KunIcon :name="site.icon" class="text-success-600 size-8 shrink-0" />
-          <span class="min-w-0 flex-1">
-            <span class="text-default-900 flex items-center gap-2 font-bold">
-              {{ site.name }}
-              <KunChip size="sm" color="success">{{ site.kind }}</KunChip>
-            </span>
-            <span class="text-default-600 block text-sm">
-              {{ site.description }}
-            </span>
-          </span>
-          <KunIcon
-            name="lucide:arrow-up-right"
-            class="text-default-500 size-5 shrink-0"
-          />
-        </KunLink>
-      </li>
-    </ul>
-  </AnnualRecapPanel>
+          {{ site.name }}
+          <KunChip size="sm" color="primary">{{ site.kind }}</KunChip>
+        </span>
+        <span class="text-default-600 block text-sm md:text-base">
+          {{ site.description }}
+        </span>
+      </span>
+      <KunIcon
+        name="lucide:arrow-up-right"
+        class="text-default-500 size-6 shrink-0"
+      />
+    </KunLink>
+  </AnnualRecapScene>
 </template>

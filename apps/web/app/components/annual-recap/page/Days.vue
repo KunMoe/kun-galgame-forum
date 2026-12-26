@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
 import { recapDateText, recapDays, recapSeconds } from '~/constants/annualRecap'
+import { daysLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ recap: AnnualRecap }>()
 
@@ -21,34 +22,33 @@ const days = computed(() => recapDays(props.recap.joined_at, now.value))
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="days"
-    tone="warning"
-    mascot="days"
-    mascot-alt="琥珀抱着大沙漏"
-    reverse
+    speaker="kohaku"
+    figure="days"
+    figure-alt="琥珀用袖子掩着嘴笑，另一只手托着沙漏"
+    :line="daysLine(days)"
   >
-    <p class="recap-rise text-lg" style="--i: 1">
-      从{{ joinedOn }}注册的那天起，<AnnualRecapVoice text="{u}陪着鲲走过了" />
+    <p
+      class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 font-semibold md:text-lg"
+      style="--i: 0"
+    >
+      从{{ joinedOn }}起，陪着鲲走过了
     </p>
     <p
-      class="recap-rise text-default-900 text-4xl font-bold tabular-nums sm:text-6xl"
-      style="--i: 2"
+      class="recap-rise recap-display recap-sticker text-4xl leading-tight whitespace-nowrap tabular-nums sm:text-5xl md:text-6xl xl:text-7xl"
+      style="--i: 1"
     >
       {{ seconds.toLocaleString('en-US') }}
-      <span class="text-default-600 text-xl font-normal">秒</span>
+      <span class="text-2xl md:text-4xl">秒</span>
     </p>
-    <p class="recap-rise text-lg" style="--i: 3">
-      共计
-      <span class="text-default-900 text-2xl font-bold">
-        <AnnualRecapNumber :value="days" />
-      </span>
-      天，<AnnualRecapVoice text="谢谢{u}！" />
+    <p
+      class="recap-rise recap-display recap-sticker text-3xl md:text-5xl"
+      style="--i: 2"
+    >
+      <span class="text-xl md:text-3xl">共</span>
+      <AnnualRecapNumber :value="days" />
+      <span class="text-xl md:text-3xl">天</span>
     </p>
-    <p class="recap-rise text-default-600 text-sm" style="--i: 4">
-      <AnnualRecapVoice
-        text="上面的数字还在走哦，{u}每多看一秒，就多陪一秒。"
-      />
-    </p>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

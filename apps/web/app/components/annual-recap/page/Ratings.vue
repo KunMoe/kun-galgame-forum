@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
-import { recapRatingTrait } from '~/constants/annualRecap'
+import { ratingsLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ ratings: NonNullable<AnnualRecap['ratings']> }>()
 
@@ -15,67 +15,55 @@ const cover = computed(() => {
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="ratings"
-    tone="warning"
-    mascot="rating"
-    mascot-alt="莲戴着圆眼镜举起一颗星星"
-    reverse
+    speaker="ren"
+    figure="ratings"
+    figure-alt="莲推了推眼镜，腋下夹着红色本子"
+    :line="ratingsLine(ratings)"
+    is-tall
   >
-    <h2
-      class="recap-rise text-default-900 text-2xl font-bold sm:text-3xl"
-      style="--i: 1"
-    >
-      <AnnualRecapVoice text="{u}认真写下了" />
-      <span class="text-warning-700 mx-2 text-5xl sm:text-6xl">
-        <AnnualRecapNumber :value="ratings.rating_count" />
-      </span>
-      份评分
-    </h2>
-    <dl class="recap-rise grid grid-cols-2 gap-3 text-left" style="--i: 2">
-      <div class="rounded-2xl bg-white/60 px-4 py-3 dark:bg-white/10">
-        <dt class="text-default-600 text-sm">平均给分</dt>
-        <dd class="text-default-900 text-3xl font-bold">
-          <AnnualRecapNumber :value="ratings.average_overall" :digits="2" />
-        </dd>
-      </div>
-      <div class="rounded-2xl bg-white/60 px-4 py-3 dark:bg-white/10">
-        <dt class="text-default-600 text-sm">全站平均</dt>
-        <dd class="text-default-900 text-3xl font-bold">
-          <AnnualRecapNumber
-            :value="ratings.site_average_overall"
-            :digits="2"
-          />
-        </dd>
-      </div>
+    <AnnualRecapBig
+      label="今年写下了"
+      :value="ratings.rating_count"
+      unit="份评分"
+    />
+    <dl class="recap-rise grid grid-cols-2 gap-2.5 md:gap-3" style="--i: 2">
+      <AnnualRecapStat
+        label="平均给分"
+        :value="ratings.average_overall"
+        :digits="2"
+      />
+      <AnnualRecapStat
+        label="全站平均"
+        :value="ratings.site_average_overall"
+        :digits="2"
+      />
     </dl>
-    <p class="recap-rise text-lg" style="--i: 3">
-      <AnnualRecapVoice :text="recapRatingTrait(ratings)" />
-    </p>
     <KunLink
       v-if="best"
       :to="`/galgame/${best.id}`"
       color="default"
       underline="none"
-      class-name="recap-rise bg-white/60 hover:bg-white/90 dark:bg-white/10 dark:hover:bg-white/20 flex items-center gap-4 rounded-2xl p-3 text-left transition-colors"
-      style="--i: 4"
+      class-name="recap-rise recap-paper recap-paper-link text-foreground flex -rotate-[0.6deg] items-center gap-4 rounded-xl p-3 text-left shadow-md transition-colors"
+      style="--i: 3"
     >
       <img
         v-if="cover"
         :src="cover.url"
         alt=""
         loading="lazy"
-        class="h-24 w-17 shrink-0 rounded-lg object-cover"
+        class="h-24 w-17 shrink-0 rounded-md object-cover md:h-32 md:w-23"
       />
       <span class="min-w-0 flex-1">
         <span class="text-default-600 block text-sm">今年的最高分</span>
-        <span class="text-default-900 line-clamp-2 font-bold">
+        <span class="line-clamp-2 text-lg font-bold md:text-xl">
           {{ nameOf(best).name }}
         </span>
       </span>
-      <span class="text-warning-700 shrink-0 text-4xl font-bold">
+      <span class="recap-display shrink-0 text-5xl text-[#5f5acb]">
         {{ ratings.best_work_overall }}
       </span>
     </KunLink>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

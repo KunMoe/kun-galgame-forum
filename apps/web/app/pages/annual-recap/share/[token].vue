@@ -38,11 +38,16 @@ useKunSeoMeta(() => ({
 
 <template>
   <div>
-    <AnnualRecapStory v-if="data" :recap="data" :is-owner="false" />
+    <AnnualRecapStory
+      v-if="data"
+      :recap="data"
+      :is-owner="false"
+      :place-key="token"
+    />
     <AnnualRecapAbsent
       v-else-if="problem"
       title="年终总结暂时打不开"
-      text="鲲翻箱倒柜没有拿出来，{u}过一会儿再来试试。"
+      text="鲲翻了半天没有翻出来……才、才不是弄丢了！过一会儿再来。"
     >
       <KunButton @click="() => refresh()">重试</KunButton>
     </AnnualRecapAbsent>

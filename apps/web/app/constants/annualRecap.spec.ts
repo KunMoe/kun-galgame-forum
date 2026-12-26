@@ -4,7 +4,30 @@ import { describe, expect, it } from 'vitest'
 import type { AnnualRecap } from '#shared/utils/api/schemas'
 import { wrapPosterText } from '~/utils/annualRecapPoster'
 import {
-  ANNUAL_RECAP_ADDRESSES,
+  appLine,
+  calendarLine,
+  contributionLine,
+  daysLine,
+  drawLine,
+  endingLine,
+  feedbackLine,
+  gamesLine,
+  growthLine,
+  indexLine,
+  openSourceLine,
+  quizLine,
+  ratingsLine,
+  responseLine,
+  sisterLine,
+  sitesLine,
+  talkLine,
+  visitorEndingLine
+} from './annualRecapLines'
+import displayFont from './annualRecapFont.json'
+import { RECAP_SCENE, RECAP_SPEAKER } from './annualRecapScene'
+import {
+  ANNUAL_RECAP_NAMES,
+  ANNUAL_RECAP_PERSONA,
   recapDateText,
   recapGrowthText,
   recapDays,
@@ -37,38 +60,142 @@ const filesIn = (dir: string): string[] =>
       : [join(dir, entry.name)]
   )
 
+const scores = (over: object) =>
+  ({
+    is_private: false,
+    played_count: 0,
+    finished_count: 0,
+    wished_count: 0,
+    collected_count: 0,
+    liked_work_count: 0,
+    favorite_tags: [],
+    favorite_maker: null,
+    ...over
+  }) as NonNullable<AnnualRecap['games']>
+
+// Every branch of every line, so a stray brace or a name in all of them shows.
+const allLines = [
+  daysLine(1153),
+  ...[0, 1, 2].map((i) =>
+    sitesLine({ has_visited_moyu: i === 1, has_visited_letmoe: i === 2 })
+  ),
+  gamesLine(scores({ collected_count: 80 })),
+  gamesLine(scores({ collected_count: 3 })),
+  gamesLine(scores({ collected_count: 80, played_count: 5 })),
+  gamesLine(scores({ played_count: 10, finished_count: 9 })),
+  gamesLine(scores({ played_count: 10, finished_count: 1 })),
+  gamesLine(scores({ played_count: 4, finished_count: 1, wished_count: 25 })),
+  gamesLine(scores({ played_count: 4, finished_count: 1 })),
+  ...[8.5, 6, 7.4].map((average_overall) =>
+    ratingsLine({
+      average_overall,
+      site_average_overall: 7.44
+    } as NonNullable<AnnualRecap['ratings']>)
+  ),
+  ...[0, 4, 40, 400].map((posts) => talkLine(posts, '某人')),
+  ...[
+    [5, 5000],
+    [5, 10],
+    [0, 0]
+  ].map(([resource_count, download_count]) =>
+    contributionLine({
+      resource_count,
+      download_count
+    } as NonNullable<AnnualRecap['contribution']>)
+  ),
+  sisterLine(),
+  ...[
+    [0, 5],
+    [3, 90],
+    [300, 5],
+    [9, 9]
+  ].map(([received_like_count, given_reaction_count]) =>
+    responseLine({
+      received_like_count,
+      given_reaction_count,
+      received_upvote_count: 0
+    } as NonNullable<AnnualRecap['response']>)
+  ),
+  ...[9, 6, 2].map((correct_count) =>
+    quizLine({ answer_count: 10, correct_count })
+  ),
+  ...[0, 40, 150].map(calendarLine),
+  ...[1, 5, 150, 900, 2000].map((rank) => indexLine(rank, 2118)),
+  growthLine(),
+  openSourceLine(),
+  appLine(),
+  ...[null, 60, 120, 200, 312].map(drawLine),
+  feedbackLine(),
+  endingLine(),
+  visitorEndingLine()
+]
+
 describe('how the recap addresses its reader', () => {
-  it('replaces every {u} and never the same way twice in a row', () => {
+  it('fills both kinds of name and never repeats one in a row', () => {
     for (let seed = 0; seed < 300; seed++) {
-      const names = recapTextParts('{u}和{u}还有{u}', seed)
+      const names = recapTextParts('{u}和{u}，还有{U}和{U}', seed)
         .filter((part) => part.isAddress)
         .map((part) => part.text)
-      expect(names).toHaveLength(3)
+      expect(names).toHaveLength(4)
       expect(names[0]).not.toBe(names[1])
-      expect(names[1]).not.toBe(names[2])
-      expect(recapText('{u}！', seed)).not.toContain('{u}')
+      expect(names[2]).not.toBe(names[3])
+      expect(names[2]).toMatch(/^你这/)
     }
   })
 
-  it('uses all three names, and the same ones for the same seed', () => {
-    const drawn = Array.from({ length: 300 }, (_, seed) =>
-      recapText('{u}', seed)
-    )
-    expect(new Set(drawn)).toEqual(new Set(ANNUAL_RECAP_ADDRESSES))
+  it('uses every name, and the same ones for the same seed', () => {
+    for (const token of ['u', 'U'] as const) {
+      const drawn = Array.from({ length: 900 }, (_, seed) =>
+        recapText(`{${token}}`, seed)
+      )
+      expect(new Set(drawn)).toEqual(new Set(ANNUAL_RECAP_NAMES[token]))
+    }
     expect(recapText('谢谢{u}', 42)).toBe(recapText('谢谢{u}', 42))
   })
 
-  it('never says 你 or 您', () => {
+  it('says 你 only inside a name, and 您 never', () => {
     const files = [
       ...filesIn('app/components/annual-recap'),
       ...filesIn('app/pages/annual-recap'),
       'app/constants/annualRecap.ts',
+      'app/constants/annualRecapLines.ts',
+      'app/constants/annualRecapScene.ts',
       'app/utils/annualRecapPoster.ts'
     ]
-    expect(files.length).toBeGreaterThan(15)
+    expect(files.length).toBeGreaterThan(25)
     for (const file of files) {
-      expect(readFileSync(file, 'utf8'), file).not.toMatch(/[你您]/)
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/你(?!这)|您/)
     }
+  })
+
+  it('leaves no token unfilled and names the reader at most twice a line', () => {
+    for (const line of allLines) {
+      expect(recapText(line, 7)).not.toMatch(/[{}]|undefined|NaN/)
+      const names = recapTextParts(line, 7).filter((part) => part.isAddress)
+      expect(names.length, line).toBeLessThanOrEqual(2)
+    }
+    // A name in every line stops being teasing.
+    expect(allLines.some((line) => !/\{[uU]\}/.test(line))).toBe(true)
+  })
+})
+
+describe('the display font', () => {
+  it('holds every character it is asked to set', () => {
+    const wanted = [
+      ...Object.values(RECAP_SCENE).flatMap((s) => [
+        s.title,
+        s.english,
+        s.time
+      ]),
+      ...Object.values(RECAP_SPEAKER).map((s) => s.name),
+      ...Object.values(ANNUAL_RECAP_PERSONA).map((p) => p.title),
+      '0123456789,./ 部 Galgame 份评分 份资源 份喜欢 个条目 道题 句 次 天 秒 共',
+      '萌萌点 致 偷看 的一年 从头开始 排行榜 回论坛 写给鲲 称号 2026 年终总结 kungal App'
+    ].join('')
+    const missing = [...new Set(wanted)].filter(
+      (char) => !displayFont.characters.includes(char)
+    )
+    expect(missing).toEqual([])
   })
 })
 

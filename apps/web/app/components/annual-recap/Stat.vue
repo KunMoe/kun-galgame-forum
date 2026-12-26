@@ -1,12 +1,14 @@
 <script setup lang="ts">
-defineProps<{ label: string; value: number }>()
+defineProps<{ label: string; value: number; digits?: number }>()
 </script>
 
 <template>
-  <div class="rounded-2xl bg-white/60 px-4 py-3 dark:bg-white/10">
+  <div
+    class="recap-paper text-foreground rounded-xl px-4 py-2.5 shadow-md odd:-rotate-[0.6deg] even:rotate-[0.6deg]"
+  >
     <dt class="text-default-600 text-sm">{{ label }}</dt>
-    <dd class="text-default-900 text-2xl font-bold sm:text-3xl">
-      <AnnualRecapNumber :value="value" />
+    <dd class="text-2xl font-bold sm:text-3xl">
+      <AnnualRecapNumber :value="value" :digits="digits ?? 0" />
     </dd>
   </div>
 </template>

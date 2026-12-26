@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { appLine } from '~/constants/annualRecapLines'
+
 const features = [
   { icon: 'lucide:smartphone', text: 'Android、iOS、Windows、Linux 都能用' },
   { icon: 'lucide:library', text: '查作品、看资料、找资源，走到哪里都方便' },
@@ -10,44 +12,47 @@ const features = [
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="app"
-    tone="primary"
-    mascot="app"
-    mascot-alt="鲲抱着一台大手机，小鲸鱼趴在手机上"
+    speaker="kun"
+    figure="app"
+    figure-alt="鲲举着手机眨眼，食指放在嘴前"
+    :line="appLine()"
+    is-tall
   >
-    <p class="recap-rise text-lg" style="--i: 1">明年，隆重推出</p>
-    <h2
-      class="recap-rise text-primary-700 text-4xl font-bold sm:text-6xl"
-      style="--i: 2"
+    <p
+      class="recap-rise recap-paper text-foreground -rotate-1 self-start rounded-md px-3 py-1 font-semibold md:text-lg"
+      style="--i: 0"
+    >
+      明年，隆重推出
+    </p>
+    <p
+      class="recap-rise recap-display recap-sticker text-6xl leading-none md:text-8xl"
+      style="--i: 1"
     >
       kungal App
-    </h2>
+    </p>
     <p
-      class="recap-rise text-default-900 text-xl font-bold sm:text-2xl"
-      style="--i: 3"
+      class="recap-rise recap-paper text-foreground rotate-1 self-start rounded-md px-4 py-1.5 text-xl font-bold md:text-3xl"
+      style="--i: 2"
     >
       <AnnualRecapVoice text="{u}的第一个 Galgame App" />
     </p>
-    <ul class="space-y-2 text-left">
+    <ul
+      class="recap-rise recap-paper text-foreground space-y-2 rounded-xl px-4 py-2.5 text-sm shadow-md md:space-y-2.5 md:text-lg"
+      style="--i: 3"
+    >
       <li
-        v-for="(feature, i) in features"
+        v-for="feature in features"
         :key="feature.icon"
-        class="recap-rise flex items-center gap-3 rounded-2xl bg-white/60 px-4 py-3 text-wrap dark:bg-white/10"
-        :style="{ '--i': i + 4 }"
+        class="flex items-center gap-3"
       >
         <KunIcon
           :name="feature.icon"
-          class="text-primary-600 size-6 shrink-0"
+          class="size-5 shrink-0 text-[#1d7be8] md:size-6"
         />
         {{ feature.text }}
       </li>
     </ul>
-    <div class="recap-rise" style="--i: 7">
-      <KunButton href="/app" variant="flat">
-        <KunIcon name="lucide:arrow-right" />
-        去 App 页面看看
-      </KunButton>
-    </div>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnnualRecap } from '#shared/utils/api/schemas'
+import { calendarLine } from '~/constants/annualRecapLines'
 
 const props = defineProps<{ recap: AnnualRecap }>()
 
@@ -15,38 +16,37 @@ const countedFrom = computed(() => {
 </script>
 
 <template>
-  <AnnualRecapPanel
+  <AnnualRecapScene
     name="calendar"
-    tone="info"
-    mascot="checkin"
-    mascot-alt="鲲踮着脚往日历上盖章"
+    speaker="kun"
+    figure="calendar"
+    figure-alt="鲲举着大红印章，吐了吐舌头"
+    :line="calendarLine(recap.checkin?.checkin_count ?? 0)"
+    is-tall
   >
-    <template v-if="recap.checkin">
-      <p class="recap-rise text-lg" style="--i: 1">
-        <AnnualRecapVoice text="今年{u}一共签到了" />
-      </p>
-      <p
-        class="recap-rise text-default-900 text-5xl font-bold sm:text-6xl"
-        style="--i: 2"
-      >
-        <AnnualRecapNumber :value="recap.checkin.checkin_count" />
-        <span class="text-default-600 text-xl font-normal">天</span>
-      </p>
-      <p class="recap-rise text-default-600 text-sm" style="--i: 3">
-        最长连续 {{ recap.checkin.longest_run_count }} 天。签到从
-        {{ countedFrom }}起才有记录，更早的数不出来。
-      </p>
-    </template>
-
-    <div v-if="peak > 0" class="recap-rise space-y-3" style="--i: 4">
-      <p class="text-lg">
-        <AnnualRecapVoice text="{u}最闹腾的月份是" />
-        <span class="text-default-900 font-bold">{{ peakMonth + 1 }} 月</span>
-      </p>
+    <AnnualRecapBig
+      v-if="recap.checkin"
+      label="今年来盖过章"
+      :value="recap.checkin.checkin_count"
+      unit="天"
+    />
+    <p
+      v-if="recap.checkin"
+      class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 text-sm"
+      style="--i: 2"
+    >
+      最长连续 {{ recap.checkin.longest_run_count }} 天。签到从
+      {{ countedFrom }}起才有记录。
+    </p>
+    <div v-if="peak > 0" class="recap-rise space-y-2" style="--i: 3">
       <AnnualRecapMonthBars :counts="counts" unit="次" label="每月互动次数" />
-      <p class="text-default-600 text-xs">
-        发帖、评分、上传、编辑、答题、点赞都算一次互动
+      <p
+        class="recap-paper text-foreground inline-block rounded-md px-3 py-1 text-sm max-md:hidden"
+      >
+        最闹腾的是
+        <span class="font-bold">{{ peakMonth + 1 }} 月</span>
+        。发帖、评分、上传、编辑、答题、点赞都算一次。
       </p>
     </div>
-  </AnnualRecapPanel>
+  </AnnualRecapScene>
 </template>
