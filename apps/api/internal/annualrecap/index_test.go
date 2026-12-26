@@ -43,36 +43,42 @@ func TestIndexHidesPrivatePlay(t *testing.T) {
 	}
 }
 
-func TestDrawIsAFoldedNormalInsideItsRange(t *testing.T) {
-	r := rand.New(rand.NewPCG(10, 7))
-	const n = 200_000
-	sum, small, above := 0, 0, 0
+func TestDrawIsMostlySmallWithARareJackpot(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 11))
+	const n = 400_000
+	var sum, small, above, jackpot, top int
 	for range n {
-		p := drawPoints(r.NormFloat64)
+		p := drawPoints(r)
 		if p < MinDraw || p > MaxDraw {
 			t.Fatalf("drew %d, outside %d–%d", p, MinDraw, MaxDraw)
 		}
 		sum += p
+		top = max(top, p)
 		if float64(p-MinDraw) <= drawSpread {
 			small++
 		}
 		if p > 300 {
 			above++
 		}
+		if p >= jackpotFrom {
+			jackpot++
+		}
 	}
-	if mean := float64(sum) / n; math.Abs(mean-146) > 1 {
-		t.Errorf("mean draw %.1f, want about 146", mean)
+	share := func(count int) float64 { return float64(count) / n }
+	if mean := float64(sum) / n; math.Abs(mean-149) > 1 {
+		t.Errorf("mean draw %.1f, want about 149", mean)
 	}
-	if share := float64(small) / n; math.Abs(share-0.683) > 0.01 {
-		t.Errorf("%.3f of draws fall within one deviation of the smallest, want 0.683", share)
+	if got := share(small); math.Abs(got-0.68) > 0.01 {
+		t.Errorf("%.3f of draws fall within one deviation of the smallest, want 0.68", got)
 	}
-	if share := float64(above) / n; share >= 0.05 || share < 0.02 {
-		t.Errorf("%.3f of draws pass 300, want fewer than 0.05 and still some", share)
+	if got := share(above); got >= 0.05 || got < 0.03 {
+		t.Errorf("%.4f of draws pass 300, want fewer than 0.05 and still some", got)
 	}
-
-	beyond := []float64{8.1, -9, 0}
-	if p := drawPoints(func() float64 { v := beyond[0]; beyond = beyond[1:]; return v }); p != MinDraw {
-		t.Errorf("draws beyond the top gave %d, want them drawn again down to %d", p, MinDraw)
+	if got := share(jackpot); math.Abs(got-0.0052) > 0.0006 {
+		t.Errorf("%.4f of draws reach %d, want about one in 200", got, jackpotFrom)
+	}
+	if top != MaxDraw {
+		t.Errorf("the best of %d draws is %d, want %d to be within reach", n, top, MaxDraw)
 	}
 }
 

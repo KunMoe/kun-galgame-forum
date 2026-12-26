@@ -47,23 +47,27 @@ func TestMergeAddsEachExportAndDropsStrangers(t *testing.T) {
 	}
 }
 
-func TestEligibleHasPublishedSomething(t *testing.T) {
+func TestEligibleHasAYearToLookBackOn(t *testing.T) {
 	all := sources(t, `
-{"user_id":9,"checkin_count":200}
-{"user_id":3,"checkin_count":1}
+{"user_id":9,"checkin_count":9}
+{"user_id":8,"checkin_count":10}
+{"user_id":3}
 {"user_id":2}
 {"user_id":1}
 {"user_id":4}
-{"user_id":5}`,
+{"user_id":5}
+{"user_id":6}
+{"user_id":7}`,
 		`{"user_id":9,"given_reaction_count":80,"liked_work_count":12}
 {"user_id":3,"reply_count":1}
 {"user_id":2,"rating_count":1}`,
-		`{"user_id":9,"collected_count":400,"wished_count":60}`,
+		`{"user_id":6,"collected_count":3,"wished_count":2}
+{"user_id":7,"collected_count":3,"wished_count":1}`,
 		`{"user_id":1,"moyu":{"resource_count":1}}
 {"user_id":5,"moyu":{"favorite_count":9}}`,
 		`{"user_id":4,"wall_comment_count":1}`)
-	if got := ids(Eligible(all)); !slices.Equal(got, []int{1, 2, 3, 4}) {
-		t.Errorf("eligible = %v, want [1 2 3 4]: collecting, checking in and reacting publish nothing", got)
+	if got := ids(Eligible(all)); !slices.Equal(got, []int{1, 2, 3, 4, 6, 8}) {
+		t.Errorf("eligible = %v, want [1 2 3 4 6 8]: published anything, checked in ten days, or kept five works", got)
 	}
 }
 

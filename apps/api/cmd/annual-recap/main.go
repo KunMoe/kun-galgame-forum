@@ -126,7 +126,7 @@ func choose(dir, only string) ([]*annualrecap.Source, error) {
 		fmt.Printf("指定 %d 位用户\n", len(users))
 	} else {
 		users = annualrecap.Eligible(all)
-		fmt.Printf("过了门槛 %d 位，今年发布过内容的 %d 位\n", len(all), len(users))
+		fmt.Printf("过了门槛 %d 位，今年有东西可总结的 %d 位\n", len(all), len(users))
 	}
 
 	personas := map[annualrecap.Persona]int{}

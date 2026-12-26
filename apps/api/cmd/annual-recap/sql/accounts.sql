@@ -1,6 +1,6 @@
 -- Database kun_galgame_infra. One JSON object per line for every account that
 -- passes the gate: registered for more than 90 days and holding more than 100
--- moemoepoint. The command then drops those who published nothing.
+-- moemoepoint. The command then drops those with no year to look back on.
 WITH w AS (
   SELECT :'since'::timestamptz AS since, :'until'::timestamptz AS until, now() AS at
 ), member AS (

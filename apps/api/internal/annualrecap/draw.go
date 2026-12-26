@@ -13,20 +13,22 @@ import (
 
 // A draw is normal around MinDraw and folded onto the side above it, so the
 // commonest prize is the smallest. The owner wants fewer than one draw in
-// twenty above 300: with this spread it is one in 27, the mean draw is about
-// 146, and MaxDraw is a ceiling nobody will meet.
+// twenty above 300 and still a real chance of a big one: the spread puts one in
+// 27 above 300, and one draw in 200 is a jackpot instead, anything from
+// jackpotFrom to MaxDraw alike. The mean draw is about 149.
 const (
-	MinDraw    = 50
-	MaxDraw    = 1007
-	drawSpread = 120.0
+	MinDraw      = 50
+	MaxDraw      = 1007
+	drawSpread   = 120.0
+	jackpotFrom  = 500
+	jackpotShare = 0.005
 )
 
-func drawPoints(normal func() float64) int {
-	for {
-		if n := MinDraw + int(math.Round(math.Abs(normal())*drawSpread)); n <= MaxDraw {
-			return n
-		}
+func drawPoints(r *rand.Rand) int {
+	if r.Float64() < jackpotShare {
+		return jackpotFrom + r.IntN(MaxDraw-jackpotFrom+1)
 	}
+	return min(MaxDraw, MinDraw+int(math.Round(math.Abs(r.NormFloat64())*drawSpread)))
 }
 
 var (
@@ -43,7 +45,7 @@ type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string) error
 func (s *Store) Draw(ctx context.Context, userID, year int, award AwardFunc) (*Recap, error) {
 	db := s.db.WithContext(ctx)
 	if err := db.Exec(`UPDATE annual_recap SET draw_points = ? WHERE user_id = ? AND year = ? AND draw_points IS NULL`,
-		drawPoints(rand.NormFloat64), userID, year).Error; err != nil {
+		drawPoints(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))), userID, year).Error; err != nil {
 		return nil, err
 	}
 	row, err := s.Get(ctx, userID, year)
