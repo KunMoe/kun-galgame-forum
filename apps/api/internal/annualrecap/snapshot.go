@@ -139,26 +139,32 @@ func (s *Source) Snapshot() Snapshot {
 // The divisors put a typical regular of each kind near 1: the 75th percentile
 // of the 2026 users who did that thing at all. The persona is public with the
 // recap, so an owner who hides their play records never gets one that names them.
+//
+// Standing out is not enough for a title, which says somebody never stops: 139
+// of 240 users called 论坛话痨 had posted fewer than ten times all year.
 func (s *Source) persona() Persona {
-	played, shelved := float64(s.PlayedCount), float64(s.CollectedCount+s.WishedCount)
+	played, shelved := s.PlayedCount, s.CollectedCount+s.WishedCount
 	if s.IsPlayPrivate {
 		played, shelved = 0, 0
 	}
-	best, score := PersonaWanderer, 0.2
+	posts := s.TopicCount + s.ReplyCount + s.commentCount()
+	best, score := PersonaWanderer, 0.0
 	for _, c := range []struct {
 		persona Persona
+		did     int
+		atLeast int
 		score   float64
 	}{
-		{PersonaUploader, float64(s.ResourceCount)/6 + float64(s.EditCount)/5 + float64(s.QuizCount)/3},
-		{PersonaCritic, float64(s.RatingCount) / 3},
-		{PersonaTalker, float64(s.TopicCount*3+s.ReplyCount+s.commentCount()) / 6},
-		{PersonaPlayer, played / 5},
-		{PersonaCollector, shelved / 40},
-		{PersonaQuizzer, float64(s.AnswerCount) / 10},
-		{PersonaRegular, float64(s.CheckinCount) / 40},
-		{PersonaCheerleader, float64(s.GivenReactions) / 10},
+		{PersonaUploader, s.ResourceCount + s.EditCount + s.QuizCount, 5, float64(s.ResourceCount)/6 + float64(s.EditCount)/5 + float64(s.QuizCount)/3},
+		{PersonaCritic, s.RatingCount, 5, float64(s.RatingCount) / 3},
+		{PersonaTalker, posts, 10, float64(posts+2*s.TopicCount) / 6},
+		{PersonaPlayer, played, 5, float64(played) / 5},
+		{PersonaCollector, shelved, 10, float64(shelved) / 40},
+		{PersonaQuizzer, s.AnswerCount, 10, float64(s.AnswerCount) / 10},
+		{PersonaRegular, s.CheckinCount, 10, float64(s.CheckinCount) / 40},
+		{PersonaCheerleader, s.GivenReactions, 10, float64(s.GivenReactions) / 10},
 	} {
-		if c.score > score {
+		if c.did >= c.atLeast && c.score > score {
 			best, score = c.persona, c.score
 		}
 	}

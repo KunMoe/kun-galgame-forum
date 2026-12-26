@@ -84,3 +84,18 @@ func TestPersonaOfAPrivatePlayerNamesNoGames(t *testing.T) {
 		t.Errorf("persona = %s, want wanderer when nothing stands out", p)
 	}
 }
+
+func TestPersonaNeedsMoreThanStandingOut(t *testing.T) {
+	quiet := Source{ReplyCount: 3, RatingCount: 1, CheckinCount: 9}
+	if p := quiet.persona(); p != PersonaWanderer {
+		t.Errorf("persona = %s, want wanderer: three replies are not somebody who never stops talking", p)
+	}
+	quiet.CheckinCount = 10
+	if p := quiet.persona(); p != PersonaRegular {
+		t.Errorf("persona = %s, want the next thing that was enough", p)
+	}
+	quiet.ReplyCount = 10
+	if p := quiet.persona(); p != PersonaTalker {
+		t.Errorf("persona = %s, want talker at ten posts", p)
+	}
+}
