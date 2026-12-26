@@ -22,7 +22,7 @@ run() { # file database command...
     echo "SET default_transaction_read_only = on; SET statement_timeout = '120s'; SET timezone = 'Asia/Shanghai';"
     cat "$here/sql/$name.sql"
   } | "$@" -X -q -At -v ON_ERROR_STOP=1 \
-    -v since="$year-01-01 00:00:00+08" -v until="$((year + 1))-01-01 00:00:00+08" -v min_points=500 \
+    -v since="$year-01-01 00:00:00+08" -v until="$((year + 1))-01-01 00:00:00+08" \
     ${KUN_RECAP_DB_FLAG:--d} "${KUN_RECAP_DB_PREFIX:-}$db" >"$out/$name.jsonl"
   echo "$name: $(wc -l <"$out/$name.jsonl") rows, ${SECONDS}s"
 }

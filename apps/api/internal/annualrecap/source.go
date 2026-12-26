@@ -35,8 +35,6 @@ type Source struct {
 
 	RegisteredAt         time.Time `json:"registered_at"`
 	RegisteredDayCount   int       `json:"registered_day_count"`
-	Moemoepoint          int       `json:"moemoepoint"`
-	IsActive             bool      `json:"is_active"`
 	HasVisitedLetmoe     bool      `json:"has_visited_letmoe"`
 	HasVisitedMoyu       bool      `json:"has_visited_moyu"`
 	CheckinCount         int       `json:"checkin_count"`

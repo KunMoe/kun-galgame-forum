@@ -1,6 +1,7 @@
 package annualrecap
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -29,7 +30,7 @@ func ids(users []*Source) []int {
 
 func TestMergeAddsEachExportAndDropsStrangers(t *testing.T) {
 	all := sources(t,
-		`{"user_id":1,"moemoepoint":20,"is_active":true,"checkin_count":3}`,
+		`{"user_id":1,"has_visited_letmoe":false,"checkin_count":3}`,
 		"{\"user_id\":1,\"reply_count\":4,\"topic_comment_count\":2,\"months\":{\"6\":5}}\n{\"user_id\":9,\"reply_count\":8}",
 		`{"user_id":1,"wall_comment_count":3,"wall_months":{"6":1,"12":2}}`,
 		`{"user_id":1,"has_visited_moyu":true}`,
@@ -46,34 +47,23 @@ func TestMergeAddsEachExportAndDropsStrangers(t *testing.T) {
 	}
 }
 
-func TestEligibleIsActiveOrRich(t *testing.T) {
+func TestEligibleHasPublishedSomething(t *testing.T) {
 	all := sources(t, `
-{"user_id":1,"moemoepoint":7,"is_active":true,"checkin_count":10}
-{"user_id":2,"moemoepoint":1001,"is_active":false,"checkin_count":10}
-{"user_id":3,"moemoepoint":1000,"is_active":false,"checkin_count":10}
-{"user_id":4,"moemoepoint":5000,"is_active":true,"checkin_count":9}`)
-
-	rule := Rule{MinPoints: 1000, FallbackPoints: 500, MinUsers: 2, MinAreas: 1}
-	got, points := rule.Eligible(all)
-	if points != 1000 || len(got) != 2 || ids(got)[0] != 1 || ids(got)[1] != 2 {
-		t.Errorf("eligible = %v at %d, want [1 2] at 1000", ids(got), points)
-	}
-
-	rule.MinUsers = 3
-	got, points = rule.Eligible(all)
-	if points != 500 || len(got) != 3 {
-		t.Errorf("eligible = %v at %d, want three users at the fallback 500", ids(got), points)
-	}
-}
-
-func TestARatingIsNotAlsoAGame(t *testing.T) {
-	s := Source{RatingCount: 6, PlayedCount: 6}
-	if n := s.Areas(); n != 1 {
-		t.Errorf("six rated works count as %d areas, want 1", n)
-	}
-	s.PlayedCount = 11
-	if n := s.Areas(); n != 2 {
-		t.Errorf("five more played works count as %d areas, want 2", n)
+{"user_id":9,"checkin_count":200}
+{"user_id":3,"checkin_count":1}
+{"user_id":2}
+{"user_id":1}
+{"user_id":4}
+{"user_id":5}`,
+		`{"user_id":9,"given_reaction_count":80,"liked_work_count":12}
+{"user_id":3,"reply_count":1}
+{"user_id":2,"rating_count":1}`,
+		`{"user_id":9,"collected_count":400,"wished_count":60}`,
+		`{"user_id":1,"moyu":{"resource_count":1}}
+{"user_id":5,"moyu":{"favorite_count":9}}`,
+		`{"user_id":4,"wall_comment_count":1}`)
+	if got := ids(Eligible(all)); !slices.Equal(got, []int{1, 2, 3, 4}) {
+		t.Errorf("eligible = %v, want [1 2 3 4]: collecting, checking in and reacting publish nothing", got)
 	}
 }
 

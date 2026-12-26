@@ -1,14 +1,13 @@
 -- Database kun_galgame_infra. One JSON object per line for every account that
--- could pass the gate: a full year registered, and either active in the last
--- week or above the lower moemoepoint threshold. The command applies the rest.
+-- passes the gate: registered for more than 90 days and holding more than 100
+-- moemoepoint. The command then drops those who published nothing.
 WITH w AS (
   SELECT :'since'::timestamptz AS since, :'until'::timestamptz AS until, now() AS at
 ), member AS (
-  SELECT u.id, u.created_at, u.moemoepoint, u.last_active_at > w.at - interval '7 days' AS is_active
+  SELECT u.id, u.created_at
   FROM users u, w
   WHERE u.status = 0 AND u.anonymized_at IS NULL AND u.deleted_at IS NULL
-    AND u.created_at <= w.at - interval '1 year'
-    AND (u.last_active_at > w.at - interval '7 days' OR u.moemoepoint > :min_points)
+    AND u.created_at < w.at - interval '90 days' AND u.moemoepoint > 100
 ), checkin AS (
   SELECT DISTINCT a.user_id, (t.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day
   FROM ledger_transfers t
@@ -42,8 +41,6 @@ SELECT json_build_object(
   'user_id', m.id,
   'registered_at', m.created_at,
   'registered_day_count', (SELECT least(w.at, w.until)::date FROM w) - m.created_at::date,
-  'moemoepoint', m.moemoepoint,
-  'is_active', coalesce(m.is_active, false),
   'has_visited_letmoe', l.user_id IS NOT NULL,
   'checkin_count', coalesce(c.days, 0),
   'longest_checkin_streak', coalesce(c.longest, 0),

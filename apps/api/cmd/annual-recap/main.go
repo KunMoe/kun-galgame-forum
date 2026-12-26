@@ -33,11 +33,6 @@ func main() {
 	year := flag.Int("year", 2026, "the year to recap")
 	in := flag.String("in", "", "count / import: directory written by export.sh")
 	only := flag.String("only", "", "count / import: comma-separated user ids, qualified or not; for a trial run")
-	rule := annualrecap.DefaultRule
-	flag.IntVar(&rule.MinPoints, "min-points", rule.MinPoints, "moemoepoint above which an inactive user qualifies")
-	flag.IntVar(&rule.FallbackPoints, "fallback-points", rule.FallbackPoints, "threshold used instead when too few users qualify; export.sh reads down to 500")
-	flag.IntVar(&rule.MinUsers, "min-users", rule.MinUsers, "how many users are too few")
-	flag.IntVar(&rule.MinAreas, "min-areas", rule.MinAreas, "how many of the eight areas a user needs something in")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "用法: annual-recap [flags] count|import|notify")
 		flag.PrintDefaults()
@@ -47,16 +42,16 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(context.Background(), flag.Arg(0), *year, *in, *only, rule); err != nil {
+	if err := run(context.Background(), flag.Arg(0), *year, *in, *only); err != nil {
 		slog.Error("annual-recap 失败", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, step string, year int, in, only string, rule annualrecap.Rule) error {
+func run(ctx context.Context, step string, year int, in, only string) error {
 	switch step {
 	case "count", "import":
-		users, err := choose(in, only, rule)
+		users, err := choose(in, only)
 		if err != nil || step == "count" {
 			return err
 		}
@@ -101,7 +96,7 @@ func openStore() (*annualrecap.Store, error) {
 	return annualrecap.NewStore(database.NewPostgres(cfg.Database, cfg.Server.Mode)), nil
 }
 
-func choose(dir, only string, rule annualrecap.Rule) ([]*annualrecap.Source, error) {
+func choose(dir, only string) ([]*annualrecap.Source, error) {
 	if dir == "" {
 		return nil, errors.New("缺少 -in")
 	}
@@ -130,9 +125,8 @@ func choose(dir, only string, rule annualrecap.Rule) ([]*annualrecap.Source, err
 		}
 		fmt.Printf("指定 %d 位用户\n", len(users))
 	} else {
-		var points int
-		users, points = rule.Eligible(all)
-		fmt.Printf("候选 %d 位，萌萌点门槛 %d，至少 %d 个领域：%d 位符合条件\n", len(all), points, rule.MinAreas, len(users))
+		users = annualrecap.Eligible(all)
+		fmt.Printf("过了门槛 %d 位，今年发布过内容的 %d 位\n", len(all), len(users))
 	}
 
 	personas := map[annualrecap.Persona]int{}
