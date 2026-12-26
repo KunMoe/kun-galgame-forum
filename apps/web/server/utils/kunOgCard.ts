@@ -12,6 +12,7 @@ import { settle } from '../../shared/utils/api/problem'
 import { documentPlainText } from '../../shared/utils/content/plainText'
 import { truncateRunes } from '../../shared/utils/format'
 import type { KunOgCardKind } from '../../shared/utils/ogCard'
+import { buildAnnualRecap } from './annualRecapOgCard'
 import { resourceTypeLabel } from '../../shared/utils/galgameResourceVocab'
 
 export interface KunOgCard {
@@ -254,7 +255,8 @@ const builders: Record<
   galgame: buildGalgame,
   character: buildCharacter,
   staff: buildStaff,
-  official: buildOfficial
+  official: buildOfficial,
+  'annual-recap': buildAnnualRecap
 }
 
 /**

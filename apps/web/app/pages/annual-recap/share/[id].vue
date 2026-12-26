@@ -36,11 +36,19 @@ useKunSeoMeta(() => ({
   title: seo.value?.title ?? '年终总结',
   description: seo.value?.description,
   ogType: 'profile',
+  // The picture with the owner's own numbers, or the one drawn for their persona
+  // where the renderer is off.
+  ogCard: data.value
+    ? { kind: 'annual-recap', id: Number(id.value) }
+    : undefined,
   ogImage: seo.value?.ogImage,
   ogImageSize: seo.value?.ogImageSize,
   noindex: !data.value
 }))
-useRecapPreview(() => seo.value?.title)
+useRecapPreview(
+  () => seo.value?.title,
+  useRuntimeConfig().public.ogCardEnabled ? 'image/webp' : 'image/jpeg'
+)
 
 useSchemaOrg([
   defineWebPage({

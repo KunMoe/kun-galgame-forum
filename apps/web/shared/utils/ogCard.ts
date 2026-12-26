@@ -3,7 +3,8 @@ export const KUN_OG_CARD_KINDS = [
   'galgame',
   'character',
   'staff',
-  'official'
+  'official',
+  'annual-recap'
 ] as const
 
 export type KunOgCardKind = (typeof KUN_OG_CARD_KINDS)[number]
