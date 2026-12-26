@@ -205,6 +205,7 @@ func (r *PurgeRepository) PurgeUserContent(userID, operatorID int) (PurgeReceipt
 		}
 
 		for _, q := range []string{
+			"DELETE FROM annual_recap WHERE user_id = ?",
 			"DELETE FROM topic_reply WHERE user_id = ?",
 			"DELETE FROM topic_comment WHERE user_id = ?",
 			"DELETE FROM galgame_resource WHERE user_id = ?",

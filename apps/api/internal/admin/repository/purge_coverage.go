@@ -22,6 +22,7 @@ type UserColumn struct {
 // covered about 30 of the 58 tables that had one.
 var UserColumns = []UserColumn{
 	{"activity_push_sent", "actor_id", HandlingKeep, "sync bookkeeping: a tombstone needs the author id after the content is gone"},
+	{"annual_recap", "user_id", HandlingDelete, ""},
 	{"chat_message", "receiver_id", HandlingDelete, "the private room goes with its sender"},
 	{"config_secret", "updated_by", HandlingKeep, "operator record of who stored a deployment secret"},
 	{"config_secret_audit", "user_id", HandlingKeep, "operator audit of the config store"},

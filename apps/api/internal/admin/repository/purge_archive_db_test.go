@@ -143,6 +143,8 @@ func (w *purgeWorld) populate(t *testing.T) {
 	s.insert("topic_lottery_entry", map[string]any{"lottery_id": pwLottO, "user_id": pwTarget, "created": at, "updated": at})
 	s.insert("topic_lottery_entry", map[string]any{"lottery_id": pwLottO, "user_id": pwThird, "created": at, "updated": at})
 	s.insert("topic_draft", map[string]any{"user_id": pwTarget, "created": at, "updated": at})
+	s.insert("annual_recap", map[string]any{"user_id": pwTarget, "year": 2026, "data": `{}`})
+	s.insert("annual_recap", map[string]any{"user_id": pwOther, "year": 2026, "data": `{}`})
 
 	s.insert("galgame_like", map[string]any{"work_id": pwGalgame, "user_id": pwTarget, "created": at, "updated": at})
 	s.insert("galgame_like", map[string]any{"work_id": pwGalgame, "user_id": pwThird, "created": at, "updated": at})
