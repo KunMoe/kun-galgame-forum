@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
 	adminRepo "kun-galgame-api/internal/admin/repository"
+	"kun-galgame-api/internal/annualrecap"
 	galgameRepo "kun-galgame-api/internal/galgame/repository"
 	galgameService "kun-galgame-api/internal/galgame/service"
 	"kun-galgame-api/internal/galgame/workrepr"
@@ -61,22 +63,27 @@ func (a *App) newUserV1() *userapiv1.Users {
 	if a.DB != nil && a.ResourceCatalog != nil {
 		works = workrepr.NewHydrator(a.ResourceCatalog, a.DB, cdn)
 	}
+	var unviewedRecap func(context.Context, int) (*int, error)
+	if a.DB != nil {
+		unviewedRecap = annualrecap.NewStore(a.DB).UnviewedYear
+	}
 	return userapiv1.New(userapiv1.Deps{
-		Users:       users,
-		Creators:    creators,
-		OAuth:       oauthClient,
-		Accounts:    a.UserClient,
-		Content:     content,
-		Paths:       paths,
-		Works:       works,
-		Resources:   a.newGalgameResourceV1(),
-		Community:   a.Community,
-		Wall:        a.WallV1,
-		Contributed: a.ContributedWorkIDs,
-		Redis:       a.Redis,
-		State:       state,
-		Purge:       a.AdminPurge,
-		CDN:         cdn,
+		Users:         users,
+		Creators:      creators,
+		OAuth:         oauthClient,
+		Accounts:      a.UserClient,
+		Content:       content,
+		Paths:         paths,
+		Works:         works,
+		Resources:     a.newGalgameResourceV1(),
+		Community:     a.Community,
+		Wall:          a.WallV1,
+		Contributed:   a.ContributedWorkIDs,
+		UnviewedRecap: unviewedRecap,
+		Redis:         a.Redis,
+		State:         state,
+		Purge:         a.AdminPurge,
+		CDN:           cdn,
 
 		DirectMessagesMoved: a.Config != nil && a.Config.Chat.Enabled,
 	})

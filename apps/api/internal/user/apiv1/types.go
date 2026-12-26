@@ -15,6 +15,7 @@ type Me struct {
 	HasUnreadMessages       bool           `json:"has_unread_messages" doc:"Whether the caller has an unread notification of a type they have not muted, or, until direct messages moved to NextMoe chat, an unread private message while private messages are not muted. After the move this field no longer counts direct messages: their unread state is NextMoe chat's, at /api/v1/chat/state."`
 	IsCreator               bool           `json:"is_creator" doc:"Whether the caller holds the creator role, including via a site role."`
 	ToolsetUploadTodayBytes int64          `json:"toolset_upload_today_bytes" minimum:"0" doc:"Bytes of toolset uploads counted against the caller today."`
+	UnviewedAnnualRecapYear *int           `json:"unviewed_annual_recap_year" minimum:"1970" maximum:"9999" doc:"The newest year the caller has an annual recap for and has not opened it. null when there is none."`
 }
 
 type CheckIn struct {

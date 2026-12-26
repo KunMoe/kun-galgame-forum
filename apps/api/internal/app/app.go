@@ -10,6 +10,7 @@ import (
 	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
 	adminRepo "kun-galgame-api/internal/admin/repository"
 	adminService "kun-galgame-api/internal/admin/service"
+	"kun-galgame-api/internal/annualrecap"
 	"kun-galgame-api/internal/apiv1"
 	"kun-galgame-api/internal/apiv1/content"
 	"kun-galgame-api/internal/community/anchor"
@@ -106,6 +107,7 @@ type App struct {
 	GalgameWalkthroughV1 *walkthroughapiv1.Service
 	GalgameRatingV1      *ratingapiv1.Service
 	QuizCatalog          quizapiv1.Catalog
+	AnnualRecapAward     annualrecap.AwardFunc
 	ResourceCatalog      resourceapiv1.Catalog
 	ResourceClaim        resourceapiv1.ClaimFunc
 	ResourceChecker      resourceapiv1.ShareChecker

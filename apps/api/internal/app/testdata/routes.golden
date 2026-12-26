@@ -59,6 +59,8 @@ DELETE /api/v1/works/:work_id/resource-publish-ban    cors.New → v1Headers →
 GET    /api/v1/account-prices                         cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/activities                             cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/activity-groups/:group_id/items        cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/admin/annual-recaps/:year              cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/admin/annual-recaps/:year/feedback     cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/admin/docs/:doc_id                     cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/admin/friend-links/:friend_link_id     cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/admin/galgame-resource-deletions       cors.New → v1Headers → fiberAdapter.Handle
@@ -85,6 +87,8 @@ GET    /api/v1/admin/work-merge-folds                 cors.New → v1Headers →
 GET    /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
 GET    /api/v1/agent/runs/:id/stream                  cors.New → v1Headers → Relay.Stream
 GET    /api/v1/agent/uploads/:id                      cors.New → v1Headers → Relay.Upload
+GET    /api/v1/annual-recap-rankings/:year            cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/annual-recaps/:share_token             cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/app/version                            cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/characters                             cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/characters/:character_id               cors.New → v1Headers → fiberAdapter.Handle
@@ -126,6 +130,8 @@ GET    /api/v1/lotteries/:lottery_id/winners/:winner_id cors.New → v1Headers �
 GET    /api/v1/me                                     cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/me/account                             cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/me/activity-settings                   cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/me/annual-recaps                       cors.New → v1Headers → fiberAdapter.Handle
+GET    /api/v1/me/annual-recaps/:year                 cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/me/answered-quizzes                    cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/me/blocked-tags                        cors.New → v1Headers → fiberAdapter.Handle
 GET    /api/v1/me/blocked-tags/:tag_id                cors.New → v1Headers → fiberAdapter.Handle
@@ -304,6 +310,7 @@ PATCH  /api/v1/comments/:comment_id                   cors.New → v1Headers →
 PATCH  /api/v1/galgame-resources/:resource_id         cors.New → v1Headers → fiberAdapter.Handle
 PATCH  /api/v1/lotteries/:lottery_id                  cors.New → v1Headers → fiberAdapter.Handle
 PATCH  /api/v1/lotteries/:lottery_id/winners/:winner_id cors.New → v1Headers → fiberAdapter.Handle
+PATCH  /api/v1/me/annual-recaps/:year                 cors.New → v1Headers → fiberAdapter.Handle
 PATCH  /api/v1/me/conversations/:user_id/messages/:message_id cors.New → v1Headers → fiberAdapter.Handle
 PATCH  /api/v1/me/following/:user_id                  cors.New → v1Headers → fiberAdapter.Handle
 PATCH  /api/v1/me/news-submissions/:news_submission_id cors.New → v1Headers → fiberAdapter.Handle
@@ -341,6 +348,7 @@ POST   /api/v1/images                                 cors.New → v1Headers →
 POST   /api/v1/letmoe-resources/:resource_id/downloads cors.New → v1Headers → fiberAdapter.Handle
 POST   /api/v1/lotteries/:lottery_id/code-reveals     cors.New → v1Headers → fiberAdapter.Handle
 POST   /api/v1/lotteries/:lottery_id/returned-code-reveals cors.New → v1Headers → fiberAdapter.Handle
+POST   /api/v1/me/annual-recaps/:year/draw            cors.New → v1Headers → fiberAdapter.Handle
 POST   /api/v1/me/check-ins                           cors.New → v1Headers → fiberAdapter.Handle
 POST   /api/v1/me/conversations/:user_id/messages     cors.New → v1Headers → fiberAdapter.Handle
 POST   /api/v1/me/creator-applications                cors.New → v1Headers → fiberAdapter.Handle
@@ -386,6 +394,8 @@ PUT    /api/v1/comments/:comment_id/like              cors.New → v1Headers →
 PUT    /api/v1/galgame-resources/:resource_id/like    cors.New → v1Headers → fiberAdapter.Handle
 PUT    /api/v1/lotteries/:lottery_id/entries/me       cors.New → v1Headers → fiberAdapter.Handle
 PUT    /api/v1/me/activity-settings                   cors.New → v1Headers → fiberAdapter.Handle
+PUT    /api/v1/me/annual-recaps/:year/feedback        cors.New → v1Headers → fiberAdapter.Handle
+PUT    /api/v1/me/annual-recaps/:year/view            cors.New → v1Headers → fiberAdapter.Handle
 PUT    /api/v1/me/avatar                              cors.New → v1Headers → fiberAdapter.Handle
 PUT    /api/v1/me/blocked-tags/:tag_id                cors.New → v1Headers → fiberAdapter.Handle
 PUT    /api/v1/me/conversations/:user_id/read-marker  cors.New → v1Headers → fiberAdapter.Handle

@@ -810,6 +810,99 @@
         "type": "string",
         "x-vocabulary-closed": true
       },
+      "AdminAnnualRecapFeedback": {
+        "properties": {
+          "object": {
+            "const": "admin_annual_recap_feedback",
+            "description": "Type discriminant. Always admin_annual_recap_feedback.",
+            "maxLength": 27,
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Who wrote it."
+          },
+          "recap_feedback": {
+            "description": "What they wrote, as plain text. Free text; never use it as a decision input.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent_at": {
+            "description": "When they last changed it.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "owner",
+          "recap_feedback",
+          "sent_at"
+        ],
+        "type": "object"
+      },
+      "AdminAnnualRecapUsage": {
+        "properties": {
+          "drawn_count": {
+            "description": "Owners who have drawn.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "drawn_moemoepoint": {
+            "description": "Moemoepoint those draws gave in all.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "object": {
+            "const": "admin_annual_recap_usage",
+            "description": "Type discriminant. Always admin_annual_recap_usage.",
+            "maxLength": 24,
+            "type": "string"
+          },
+          "public_count": {
+            "description": "Published right now.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recap_count": {
+            "description": "Recaps made.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recap_feedback_count": {
+            "description": "Owners who left feedback.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "viewed_count": {
+            "description": "Opened by their owner.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "recap_count",
+          "viewed_count",
+          "public_count",
+          "drawn_count",
+          "drawn_moemoepoint",
+          "recap_feedback_count"
+        ],
+        "type": "object"
+      },
       "AdminDoc": {
         "properties": {
           "banner": {
@@ -1464,6 +1557,1044 @@
           "url",
           "file_size",
           "sha256"
+        ],
+        "type": "object"
+      },
+      "AnnualRecap": {
+        "properties": {
+          "checkin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapCheckin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily check-ins. null when there were none."
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapContribution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the owner added for others. null when there was nothing."
+          },
+          "discussion": {
+            "$ref": "#/components/schemas/AnnualRecapDiscussion",
+            "description": "What the owner wrote. All zero for an owner who only read."
+          },
+          "galgame_index": {
+            "$ref": "#/components/schemas/AnnualRecapIndex",
+            "description": "The year in one number, and the owner's place in the ranking."
+          },
+          "games": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapGames"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Works the owner marked, collected or liked. null when there were none, and in the public recap of an owner who keeps their play records private."
+          },
+          "is_public": {
+            "description": "Whether anyone with the share token may read this recap.",
+            "type": "boolean"
+          },
+          "joined_at": {
+            "description": "When the owner's account was created.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
+          "letmoe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapSisterSite"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the owner did on letmoe.com. null when there was nothing."
+          },
+          "monthly_action_counts": {
+            "description": "What the owner posted, rated, uploaded, edited, answered or reacted to on this forum, per month, January first.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "type": "array"
+          },
+          "moyu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapSisterSite"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the owner did on moyu.moe. null when there was nothing."
+          },
+          "object": {
+            "const": "annual_recap",
+            "description": "Type discriminant. Always annual_recap.",
+            "maxLength": 12,
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Whose year it is."
+          },
+          "owner_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapOwnerState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the owner did with the recap. null in the public recap."
+          },
+          "persona": {
+            "$ref": "#/components/schemas/AnnualRecapPersona",
+            "description": "What the owner did most of this year, relative to how much of it a typical user does. wanderer when nothing stands out."
+          },
+          "quiz_answers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapQuiz"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quiz answers. null when there were none."
+          },
+          "ratings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapRatings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ratings the owner published. null when there were none."
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reactions the owner received and gave. null when there were none."
+          },
+          "share_token": {
+            "description": "Path segment of the public recap. null while the recap is private. Withdrawing and publishing again gives a new one.",
+            "maxLength": 22,
+            "minLength": 22,
+            "pattern": "^[A-Za-z0-9_-]{22}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualSiteReport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the site itself did that year; the same in every recap. null when it was not made."
+          },
+          "sites": {
+            "$ref": "#/components/schemas/AnnualRecapSites",
+            "description": "Which sister sites the owner signed in to this year."
+          },
+          "year": {
+            "description": "The calendar year the recap covers, in Asia/Shanghai.",
+            "format": "int64",
+            "maximum": 9999,
+            "minimum": 1970,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "year",
+          "owner",
+          "joined_at",
+          "persona",
+          "is_public",
+          "share_token",
+          "sites",
+          "monthly_action_counts",
+          "games",
+          "ratings",
+          "discussion",
+          "contribution",
+          "response",
+          "quiz_answers",
+          "checkin",
+          "moyu",
+          "letmoe",
+          "galgame_index",
+          "site_report",
+          "owner_state"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapCheckin": {
+        "properties": {
+          "checkin_count": {
+            "description": "Days checked in on this forum since counted_from_date.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "counted_from_date": {
+            "description": "The first day check-ins were recorded, or 1 January when that is later.",
+            "format": "date",
+            "maxLength": 10,
+            "minLength": 10,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "type": "string"
+          },
+          "longest_run_count": {
+            "description": "The most days checked in one after another.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checkin_count",
+          "longest_run_count",
+          "counted_from_date"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapCompany": {
+        "properties": {
+          "company_id": {
+            "description": "Company id.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "company_name": {
+            "description": "Company name as of the recap. Free text; never use it as a decision input.",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "work_count": {
+            "description": "How many of the works it made.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "company_id",
+          "company_name",
+          "work_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapContribution": {
+        "properties": {
+          "download_count": {
+            "description": "Downloads of those resources on this forum.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "edit_count": {
+            "description": "Edits to works.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "quiz_count": {
+            "description": "Quizzes made.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "resource_count": {
+            "description": "Galgame resources published, those that later moved to LetMoe included.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource_count",
+          "download_count",
+          "edit_count",
+          "quiz_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapDimension": {
+        "enum": [
+          "play",
+          "shelf",
+          "taste",
+          "talk",
+          "contribute",
+          "bond"
+        ],
+        "maxLength": 10,
+        "type": "string",
+        "x-vocabulary-closed": true
+      },
+      "AnnualRecapDimensionScore": {
+        "properties": {
+          "dimension": {
+            "$ref": "#/components/schemas/AnnualRecapDimension",
+            "description": "play: works played and finished. shelf: collected, wanted and liked. taste: ratings and right quiz answers. talk: topics, replies and comments. contribute: resources, edits and quizzes, moyu and LetMoe included. bond: check-ins, reactions and time since registration."
+          },
+          "dimension_score": {
+            "description": "0–100.",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dimension",
+          "dimension_score"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapDiscussion": {
+        "properties": {
+          "comment_count": {
+            "description": "Comments posted, on topics and on works, ratings and resources.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hottest_topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapTopic"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's topic with the most likes, favorites and replies. null when there is none or it is hidden, and in the public recap when it is NSFW or not open to everyone."
+          },
+          "latest_night_at": {
+            "description": "The post written deepest into a night, between 00:00 and 06:00 in Asia/Shanghai. null when there was none.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_count": {
+            "description": "Topic replies posted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "topic_count": {
+            "description": "Topics posted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_count",
+          "reply_count",
+          "comment_count",
+          "hottest_topic",
+          "latest_night_at"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapDraw": {
+        "properties": {
+          "credited_at": {
+            "description": "When it was added to the balance.",
+            "format": "date-time",
+            "maxLength": 20,
+            "minLength": 20,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "type": "string"
+          },
+          "moemoepoint_awarded": {
+            "description": "What the draw gave.",
+            "format": "int64",
+            "maximum": 1007,
+            "minimum": 50,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moemoepoint_awarded",
+          "credited_at"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapEntry": {
+        "properties": {
+          "is_public": {
+            "description": "Whether the caller has published it.",
+            "type": "boolean"
+          },
+          "is_viewed": {
+            "description": "Whether the caller has opened it.",
+            "type": "boolean"
+          },
+          "object": {
+            "const": "annual_recap_entry",
+            "description": "Type discriminant. Always annual_recap_entry.",
+            "maxLength": 18,
+            "type": "string"
+          },
+          "year": {
+            "description": "The calendar year the recap covers.",
+            "format": "int64",
+            "maximum": 9999,
+            "minimum": 1970,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "year",
+          "is_public",
+          "is_viewed"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapFeedbackPut": {
+        "properties": {
+          "recap_feedback": {
+            "description": "What to tell the site, as plain text, trimmed. null or blank takes it back. Free text; never use it as a decision input.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "recap_feedback"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapGames": {
+        "properties": {
+          "collected_count": {
+            "description": "Works added to the owner's own collections this year. Collections copied from someone else are left out.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "favorite_maker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapCompany"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The maker of the most works played or collected. null when no maker has two."
+          },
+          "favorite_tags": {
+            "description": "Genres and settings that stand out among the works played or collected, against how common each is overall. Never adult tags.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualRecapTag"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "finished_count": {
+            "description": "Works marked as finished this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_private": {
+            "description": "Whether the owner keeps their play records private, so the public recap leaves games out.",
+            "type": "boolean"
+          },
+          "liked_work_count": {
+            "description": "Works liked this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "played_count": {
+            "description": "Works marked as playing, finished, on hold or dropped, rated, or given a playtime this year. When a work was played is not recorded, only when it was marked.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wished_count": {
+            "description": "Works marked as wanted this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "is_private",
+          "played_count",
+          "finished_count",
+          "wished_count",
+          "collected_count",
+          "liked_work_count",
+          "favorite_tags",
+          "favorite_maker"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapIndex": {
+        "properties": {
+          "dimension_scores": {
+            "description": "The six dimensions, always in the same order.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualRecapDimensionScore"
+            },
+            "maxItems": 6,
+            "type": "array"
+          },
+          "index_score": {
+            "description": "0–1007. Each dimension grows with the logarithm of what the owner did, so the first few of anything count most.",
+            "format": "int64",
+            "maximum": 1007,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "is_games_excluded": {
+            "description": "Whether play and shelf score 0 because the owner keeps their play records private.",
+            "type": "boolean"
+          },
+          "ranking": {
+            "description": "1 is the highest. Owners with equal scores share a place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "recap_count": {
+            "description": "How many recaps the ranking holds.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "index_score",
+          "ranking",
+          "recap_count",
+          "is_games_excluded",
+          "dimension_scores"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapOwnerState": {
+        "properties": {
+          "draw": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnualRecapDraw"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's draw. null until they have drawn."
+          },
+          "is_viewed": {
+            "description": "Whether the owner has opened the recap before.",
+            "type": "boolean"
+          },
+          "recap_feedback": {
+            "description": "What the owner wrote to the site. null when nothing. Free text; never use it as a decision input.",
+            "maxLength": 2000,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "is_viewed",
+          "draw",
+          "recap_feedback"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapPatch": {
+        "properties": {
+          "is_public": {
+            "description": "true publishes the recap and mints a share token if it has none; false withdraws it and the old token stops working for good.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_public"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapPersona": {
+        "enum": [
+          "uploader",
+          "critic",
+          "talker",
+          "player",
+          "collector",
+          "quizzer",
+          "regular",
+          "cheerleader",
+          "wanderer"
+        ],
+        "maxLength": 11,
+        "type": "string",
+        "x-vocabulary-closed": true
+      },
+      "AnnualRecapQuiz": {
+        "properties": {
+          "answer_count": {
+            "description": "Quizzes answered.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "correct_count": {
+            "description": "Answers that were right.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "answer_count",
+          "correct_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapRankingEntry": {
+        "properties": {
+          "index_score": {
+            "description": "The owner's score.",
+            "format": "int64",
+            "maximum": 1007,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "object": {
+            "const": "annual_recap_ranking_entry",
+            "description": "Type discriminant. Always annual_recap_ranking_entry.",
+            "maxLength": 26,
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/UserRef",
+            "description": "Whose recap it is."
+          },
+          "persona": {
+            "$ref": "#/components/schemas/AnnualRecapPersona",
+            "description": "The owner's persona, as in their recap."
+          },
+          "ranking": {
+            "description": "1 is the highest. Equal scores share a place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "ranking",
+          "owner",
+          "persona",
+          "index_score"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapRatings": {
+        "properties": {
+          "average_overall": {
+            "description": "Their mean overall score.",
+            "format": "double",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "number"
+          },
+          "best_work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The work the owner scored highest, the latest one on a tie. null when it is gone, and in the public recap when it is NSFW."
+          },
+          "best_work_overall": {
+            "description": "The score of the highest rating.",
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rating_count": {
+            "description": "Ratings published this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "site_average_overall": {
+            "description": "The mean overall score of every rating this forum shows from the same year.",
+            "format": "double",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "rating_count",
+          "average_overall",
+          "site_average_overall",
+          "best_work",
+          "best_work_overall"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapResponse": {
+        "properties": {
+          "favorited_topic_count": {
+            "description": "Topics the owner saved.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given_reaction_count": {
+            "description": "Reactions, likes and upvotes the owner gave.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "received_like_count": {
+            "description": "Likes and other reactions the owner's posts, resources and ratings received from others.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "received_upvote_count": {
+            "description": "Upvotes the owner's topics received from others.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "received_like_count",
+          "received_upvote_count",
+          "given_reaction_count",
+          "favorited_topic_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapSisterSite": {
+        "properties": {
+          "checkin_count": {
+            "description": "Days checked in there since 5 June 2026. Always 0 for LetMoe, which has no check-in.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "comment_count": {
+            "description": "Comments posted there.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "download_count": {
+            "description": "Downloads of those.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "favorite_count": {
+            "description": "Things saved there.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "resource_count": {
+            "description": "Patches or resources published there. A resource that moved to LetMoe from this forum is counted here on the forum only.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource_count",
+          "download_count",
+          "comment_count",
+          "favorite_count",
+          "checkin_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapSites": {
+        "properties": {
+          "has_visited_letmoe": {
+            "description": "Whether the owner signed in to letmoe.com this year.",
+            "type": "boolean"
+          },
+          "has_visited_moyu": {
+            "description": "Whether the owner signed in to moyu.moe this year.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_visited_moyu",
+          "has_visited_letmoe"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapTag": {
+        "properties": {
+          "tag_name": {
+            "description": "Tag name in Chinese. Free text; never use it as a decision input.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "work_count": {
+            "description": "How many of the works carry it.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag_name",
+          "work_count"
+        ],
+        "type": "object"
+      },
+      "AnnualRecapTopic": {
+        "properties": {
+          "like_count": {
+            "description": "Likes as of this read.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reply_count": {
+            "description": "Replies as of this read.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Topic title as of this read. Free text; never use it as a decision input.",
+            "maxLength": 233,
+            "type": "string"
+          },
+          "topic_id": {
+            "description": "Topic id.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "title",
+          "like_count",
+          "reply_count"
+        ],
+        "type": "object"
+      },
+      "AnnualSiteGrowth": {
+        "properties": {
+          "all_time_count": {
+            "description": "How many there were when the report was made.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_year_count": {
+            "description": "Added the year before. null when it did not exist for the whole of that year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "metric": {
+            "$ref": "#/components/schemas/AnnualSiteMetric",
+            "description": "What was counted. user counts NextMoe accounts, which every site shares."
+          },
+          "monthly_counts": {
+            "description": "Added per month of this year, January first.",
+            "items": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "type": "array"
+          },
+          "new_count": {
+            "description": "Added this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "metric",
+          "new_count",
+          "last_year_count",
+          "all_time_count",
+          "monthly_counts"
+        ],
+        "type": "object"
+      },
+      "AnnualSiteMetric": {
+        "enum": [
+          "user",
+          "topic",
+          "reply",
+          "comment",
+          "work",
+          "resource",
+          "rating"
+        ],
+        "maxLength": 8,
+        "type": "string",
+        "x-vocabulary-closed": true
+      },
+      "AnnualSiteOpenSource": {
+        "properties": {
+          "commit_count": {
+            "description": "Commits to their default branches this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "repositories": {
+            "description": "The first ten by stars plus commits.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualSiteRepository"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "repository_count": {
+            "description": "How many repositories.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "star_count": {
+            "description": "Their stars, of all time.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repository_count",
+          "star_count",
+          "commit_count",
+          "repositories"
+        ],
+        "type": "object"
+      },
+      "AnnualSiteReport": {
+        "properties": {
+          "growth": {
+            "description": "One entry per kind of content, always in the same order.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualSiteGrowth"
+            },
+            "maxItems": 7,
+            "type": "array"
+          },
+          "open_source": {
+            "$ref": "#/components/schemas/AnnualSiteOpenSource",
+            "description": "The public repositories of the GitHub accounts kungal, KunMoe and next-moe, forks left out."
+          }
+        },
+        "required": [
+          "growth",
+          "open_source"
+        ],
+        "type": "object"
+      },
+      "AnnualSiteRepository": {
+        "properties": {
+          "commit_count": {
+            "description": "Commits to the default branch this year.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "repository_name": {
+            "description": "Repository name. Free text; never use it as a decision input.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "repository_owner": {
+            "description": "GitHub account. Free text; never use it as a decision input.",
+            "maxLength": 39,
+            "type": "string"
+          },
+          "star_count": {
+            "description": "Stars, of all time.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repository_owner",
+          "repository_name",
+          "star_count",
+          "commit_count"
         ],
         "type": "object"
       },
@@ -9236,6 +10367,34 @@
         ],
         "type": "object"
       },
+      "ListAnnualRecapEntry": {
+        "properties": {
+          "items": {
+            "description": "Members of this page. Empty array, never null.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualRecapEntry"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Opaque keyset cursor. Omitted on the last page.",
+            "maxLength": 512,
+            "pattern": "^cur_[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "object": {
+            "const": "list",
+            "description": "Type discriminant. Always list.",
+            "maxLength": 4,
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "items"
+        ],
+        "type": "object"
+      },
       "ListCollectionSummary": {
         "properties": {
           "items": {
@@ -11888,6 +13047,16 @@
             "format": "int64",
             "minimum": 0,
             "type": "integer"
+          },
+          "unviewed_annual_recap_year": {
+            "description": "The newest year the caller has an annual recap for and has not opened it. null when there is none.",
+            "format": "int64",
+            "maximum": 9999,
+            "minimum": 1970,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -11897,7 +13066,8 @@
           "has_checked_in_today",
           "has_unread_messages",
           "is_creator",
-          "toolset_upload_today_bytes"
+          "toolset_upload_today_bytes",
+          "unviewed_annual_recap_year"
         ],
         "type": "object"
       },
@@ -13264,6 +14434,74 @@
           "website_count",
           "website_comment_count",
           "direct_message_count"
+        ],
+        "type": "object"
+      },
+      "PageListAdminAnnualRecapFeedback": {
+        "properties": {
+          "items": {
+            "description": "Members of this page. Empty array, never null.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnnualRecapFeedback"
+            },
+            "type": "array"
+          },
+          "object": {
+            "const": "list",
+            "description": "Type discriminant. Always list.",
+            "maxLength": 4,
+            "type": "string"
+          },
+          "total": {
+            "description": "Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_relation": {
+            "$ref": "#/components/schemas/TotalRelation",
+            "description": "eq when total is exact, gte when the source could only count a lower bound and there are at least that many."
+          }
+        },
+        "required": [
+          "object",
+          "items",
+          "total",
+          "total_relation"
+        ],
+        "type": "object"
+      },
+      "PageListAnnualRecapRankingEntry": {
+        "properties": {
+          "items": {
+            "description": "Members of this page. Empty array, never null.",
+            "items": {
+              "$ref": "#/components/schemas/AnnualRecapRankingEntry"
+            },
+            "type": "array"
+          },
+          "object": {
+            "const": "list",
+            "description": "Type discriminant. Always list.",
+            "maxLength": 4,
+            "type": "string"
+          },
+          "total": {
+            "description": "Members matching the filters, under the same predicate as items. Exact unless total_relation is gte. page × limit may still not exceed 10000, so the last reachable page is min(ceil(total / limit), floor(10000 / limit)).",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_relation": {
+            "$ref": "#/components/schemas/TotalRelation",
+            "description": "eq when total is exact, gte when the source could only count a lower bound and there are at least that many."
+          }
+        },
+        "required": [
+          "object",
+          "items",
+          "total",
+          "total_relation"
         ],
         "type": "object"
       },
@@ -32891,6 +34129,243 @@
         ]
       }
     },
+    "/admin/annual-recaps/{year}": {
+      "get": {
+        "description": "It needs the admin.dashboard permission, which a Bearer request never carries.",
+        "operationId": "getAdminAnnualRecapUsage",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnnualRecapUsage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PERMISSION_REQUIRED when the caller lacks admin.dashboard."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get how a year's recaps are doing",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/annual-recaps/{year}/feedback": {
+      "get": {
+        "description": "Newest first. A page-number collection: page × limit may not exceed 10000. It needs the admin.dashboard permission, which a Bearer request never carries.",
+        "operationId": "listAdminAnnualRecapFeedback",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number. page × limit may not exceed 10000.",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "description": "1-based page number. page × limit may not exceed 10000.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageListAdminAnnualRecapFeedback"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "PERMISSION_REQUIRED when the caller lacks admin.dashboard."
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List what owners told the site",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/doc-order": {
       "put": {
         "description": "Replaces the display order that listDocs sorts position_asc by. The list must name every doc exactly once, so a list made before someone else created or deleted a doc is refused rather than half applied. It needs the doc.edit permission.",
@@ -39244,6 +40719,205 @@
         "summary": "List work merge folds",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/annual-recap-rankings/{year}": {
+      "get": {
+        "description": "Highest score first. Signed-in users only. A page-number collection: page × limit may not exceed 10000. Banned and deleted accounts are left out of items and still counted in total. Empty for a year without recaps.",
+        "operationId": "listAnnualRecapRankings",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1-based page number. page × limit may not exceed 10000.",
+            "explode": false,
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "description": "1-based page number. page × limit may not exceed 10000.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "description": "Page size. 1–100, default 20. Values above 100 are rejected, not clamped.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageListAnnualRecapRankingEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SERVICE_UNAVAILABLE when the account service did not answer."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a year's recaps by Galgame index",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/annual-recaps/{share_token}": {
+      "get": {
+        "description": "Readable by anyone who has the token. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.",
+        "operationId": "getAnnualRecap",
+        "parameters": [
+          {
+            "description": "The token of a published recap.",
+            "in": "path",
+            "name": "share_token",
+            "required": true,
+            "schema": {
+              "description": "The token of a published recap.",
+              "maxLength": 22,
+              "minLength": 22,
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND for an unknown or withdrawn token, and when the owner's account is banned or gone."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a published recap",
+        "tags": [
+          "users"
         ]
       }
     },
@@ -47807,6 +49481,701 @@
         "summary": "Hide or show the caller's activity",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/me/annual-recaps": {
+      "get": {
+        "description": "The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who were registered through the whole year and active enough. Empty for everyone else.",
+        "operationId": "listMyAnnualRecaps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAnnualRecapEntry"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the caller's annual recaps",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/annual-recaps/{year}": {
+      "get": {
+        "description": "The numbers were frozen when the recap was made. Names, titles and covers are read now.",
+        "operationId": "getMyAnnualRecap",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when the caller has no recap for that year."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the caller's recap of one year",
+        "tags": [
+          "users"
+        ]
+      },
+      "patch": {
+        "description": "Publishing gives the recap a share token that anyone can read it with. Publishing a published recap keeps its token.",
+        "operationId": "updateMyAnnualRecap",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnualRecapPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when the caller has no recap for that year."
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED when is_public is missing or not a boolean."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish or withdraw the caller's recap",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/annual-recaps/{year}/draw": {
+      "post": {
+        "description": "One draw per recap, 50 to 1007, normally distributed around 50 and folded upward, so small draws are the common ones. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.",
+        "operationId": "createMyAnnualRecapDraw",
+        "parameters": [
+          {
+            "description": "Caller-generated UUID (canonical 8-4-4-4-12 hex, any version) or 26-character Crockford ULID. Scoped to (user, operation, key) for 24 hours.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "description": "Caller-generated UUID (canonical 8-4-4-4-12 hex, any version) or 26-character Crockford ULID. Scoped to (user, operation, key) for 24 hours.",
+              "maxLength": 36,
+              "minLength": 26,
+              "pattern": "^([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}|[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26})$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecapDraw"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when the caller has no recap for that year."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "ALREADY_EXISTS when the caller has drawn already."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SERVICE_UNAVAILABLE when the account service did not take the grant."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Draw moemoepoint with the caller's recap",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/annual-recaps/{year}/feedback": {
+      "put": {
+        "description": "One message per recap, replaced on every call. Only staff with admin.dashboard read it.",
+        "operationId": "putMyAnnualRecapFeedback",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnualRecapFeedbackPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when the caller has no recap for that year."
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_FAILED when recap_feedback is missing or longer than 2000."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tell the site what the caller thinks of it",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/me/annual-recaps/{year}/view": {
+      "put": {
+        "description": "getMe stops naming the year in unviewed_annual_recap_year. Repeating it changes nothing.",
+        "operationId": "putMyAnnualRecapView",
+        "parameters": [
+          {
+            "description": "The calendar year.",
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The calendar year.",
+              "format": "int64",
+              "maximum": 9999,
+              "minimum": 1970,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnualRecap"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when the caller has no recap for that year."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mark the caller's recap as opened",
+        "tags": [
+          "users"
         ]
       }
     },

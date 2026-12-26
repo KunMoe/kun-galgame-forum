@@ -3,6 +3,7 @@ package apiv1
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	v1 "kun-galgame-api/internal/apiv1"
 	"kun-galgame-api/internal/apiv1/repr"
@@ -29,6 +30,12 @@ func (s *Users) getMe(ctx context.Context, _ *struct{}) (*getMeOutput, error) {
 		}
 		return nil, problem.Internal(err)
 	}
+	var recapYear *int
+	if s.unviewedRecap != nil {
+		if recapYear, err = s.unviewedRecap(ctx, user.ID); err != nil {
+			slog.Warn("me: unviewed annual recap not read", "user_id", user.ID, "err", err)
+		}
+	}
 	return &getMeOutput{Body: Me{
 		Object:                  "me",
 		ID:                      repr.ID(user.ID),
@@ -37,5 +44,6 @@ func (s *Users) getMe(ctx context.Context, _ *struct{}) (*getMeOutput, error) {
 		HasUnreadMessages:       st.HasUnreadMessages,
 		IsCreator:               st.IsCreator,
 		ToolsetUploadTodayBytes: st.ToolsetUploadTodayBytes,
+		UnviewedAnnualRecapYear: recapYear,
 	}}, nil
 }

@@ -3,6 +3,7 @@ package app
 import (
 	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
 	"kun-galgame-api/internal/agent"
+	annualrecapapiv1 "kun-galgame-api/internal/annualrecap/apiv1"
 	"kun-galgame-api/internal/apiv1"
 	"kun-galgame-api/internal/apiv1/content"
 	"kun-galgame-api/internal/apiv1/entitypreview"
@@ -109,6 +110,7 @@ func (a *App) setupRoutes() {
 		imageapiv1.Register(a.ImagesV1),
 		stickerapiv1.Register(a.StickersV1),
 		shopapiv1.Register(a.newShopV1()),
+		annualrecapapiv1.Register(a.newAnnualRecapV1()),
 	)
 
 	// Deliberately touches neither DB nor Redis: the container HEALTHCHECK reads

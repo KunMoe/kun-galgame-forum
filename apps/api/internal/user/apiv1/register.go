@@ -24,21 +24,22 @@ import (
 )
 
 type Users struct {
-	users       *service.UserService
-	creators    *galgameService.CreatorService
-	oauth       *oauth.Client
-	accounts    *userclient.Client
-	content     *repository.UserContentRepository
-	paths       *repository.MoemoepointPathRepository
-	works       *workrepr.Hydrator
-	resources   *resourceapiv1.Service
-	community   *communityclient.Client
-	wall        *wallapiv1.Service
-	contributed func(context.Context, int64) ([]int, error)
-	redis       *redis.Client
-	state       *repository.StateRepository
-	purge       *adminService.PurgeService
-	cdn         string
+	users         *service.UserService
+	creators      *galgameService.CreatorService
+	oauth         *oauth.Client
+	accounts      *userclient.Client
+	content       *repository.UserContentRepository
+	paths         *repository.MoemoepointPathRepository
+	works         *workrepr.Hydrator
+	resources     *resourceapiv1.Service
+	community     *communityclient.Client
+	wall          *wallapiv1.Service
+	contributed   func(context.Context, int64) ([]int, error)
+	unviewedRecap func(context.Context, int) (*int, error)
+	redis         *redis.Client
+	state         *repository.StateRepository
+	purge         *adminService.PurgeService
+	cdn           string
 
 	directMessagesMoved bool
 
@@ -48,42 +49,44 @@ type Users struct {
 }
 
 type Deps struct {
-	Users       *service.UserService
-	Creators    *galgameService.CreatorService
-	OAuth       *oauth.Client
-	Accounts    *userclient.Client
-	Content     *repository.UserContentRepository
-	Paths       *repository.MoemoepointPathRepository
-	Works       *workrepr.Hydrator
-	Resources   *resourceapiv1.Service
-	Community   *communityclient.Client
-	Wall        *wallapiv1.Service
-	Contributed func(context.Context, int64) ([]int, error)
-	Redis       *redis.Client
-	State       *repository.StateRepository
-	Purge       *adminService.PurgeService
-	CDN         string
+	Users         *service.UserService
+	Creators      *galgameService.CreatorService
+	OAuth         *oauth.Client
+	Accounts      *userclient.Client
+	Content       *repository.UserContentRepository
+	Paths         *repository.MoemoepointPathRepository
+	Works         *workrepr.Hydrator
+	Resources     *resourceapiv1.Service
+	Community     *communityclient.Client
+	Wall          *wallapiv1.Service
+	Contributed   func(context.Context, int64) ([]int, error)
+	UnviewedRecap func(context.Context, int) (*int, error)
+	Redis         *redis.Client
+	State         *repository.StateRepository
+	Purge         *adminService.PurgeService
+	CDN           string
 
 	DirectMessagesMoved bool
 }
 
 func New(d Deps) *Users {
 	return &Users{
-		users:       d.Users,
-		creators:    d.Creators,
-		oauth:       d.OAuth,
-		accounts:    d.Accounts,
-		content:     d.Content,
-		paths:       d.Paths,
-		works:       d.Works,
-		resources:   d.Resources,
-		community:   d.Community,
-		wall:        d.Wall,
-		contributed: d.Contributed,
-		redis:       d.Redis,
-		state:       d.State,
-		purge:       d.Purge,
-		cdn:         d.CDN,
+		users:         d.Users,
+		creators:      d.Creators,
+		oauth:         d.OAuth,
+		accounts:      d.Accounts,
+		content:       d.Content,
+		paths:         d.Paths,
+		works:         d.Works,
+		resources:     d.Resources,
+		community:     d.Community,
+		wall:          d.Wall,
+		contributed:   d.Contributed,
+		unviewedRecap: d.UnviewedRecap,
+		redis:         d.Redis,
+		state:         d.State,
+		purge:         d.Purge,
+		cdn:           d.CDN,
 
 		directMessagesMoved: d.DirectMessagesMoved,
 	}
