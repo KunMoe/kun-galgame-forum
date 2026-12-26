@@ -1,7 +1,8 @@
 <script setup lang="ts">
-const props = defineProps<{ vndbId: string }>()
+const props = defineProps<{ workId: string; vndbId?: string }>()
 
-const { data: games } = useFetch(() => `/play-online/${props.vndbId}`, {
+const { data: games } = useFetch(() => `/play-online/${props.workId}`, {
+  query: computed(() => ({ vndb: props.vndbId })),
   lazy: true
 })
 </script>
