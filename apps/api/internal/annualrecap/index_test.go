@@ -46,7 +46,7 @@ func TestIndexHidesPrivatePlay(t *testing.T) {
 func TestDrawIsAFoldedNormalInsideItsRange(t *testing.T) {
 	r := rand.New(rand.NewPCG(10, 7))
 	const n = 200_000
-	sum, small, large := 0, 0, 0
+	sum, small, above := 0, 0, 0
 	for range n {
 		p := drawPoints(r.NormFloat64)
 		if p < MinDraw || p > MaxDraw {
@@ -56,21 +56,21 @@ func TestDrawIsAFoldedNormalInsideItsRange(t *testing.T) {
 		if float64(p-MinDraw) <= drawSpread {
 			small++
 		}
-		if p >= 900 {
-			large++
+		if p > 300 {
+			above++
 		}
 	}
-	if mean := float64(sum) / n; math.Abs(mean-303) > 4 {
-		t.Errorf("mean draw %.1f, want about 303", mean)
+	if mean := float64(sum) / n; math.Abs(mean-146) > 1 {
+		t.Errorf("mean draw %.1f, want about 146", mean)
 	}
 	if share := float64(small) / n; math.Abs(share-0.683) > 0.01 {
 		t.Errorf("%.3f of draws fall within one deviation of the smallest, want 0.683", share)
 	}
-	if large == 0 {
-		t.Error("nobody ever draws 900 or more, so the advertised top is a lie")
+	if share := float64(above) / n; share >= 0.05 || share < 0.02 {
+		t.Errorf("%.3f of draws pass 300, want fewer than 0.05 and still some", share)
 	}
 
-	beyond := []float64{4, -3.5, 0}
+	beyond := []float64{8.1, -9, 0}
 	if p := drawPoints(func() float64 { v := beyond[0]; beyond = beyond[1:]; return v }); p != MinDraw {
 		t.Errorf("draws beyond the top gave %d, want them drawn again down to %d", p, MinDraw)
 	}

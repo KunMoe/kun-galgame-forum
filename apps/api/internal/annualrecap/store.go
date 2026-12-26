@@ -237,12 +237,12 @@ func (s *Store) Save(ctx context.Context, year int, users []*Source) error {
 	})
 }
 
-// The web's ANNUAL_RECAP_ADDRESSES: the recap never says 你.
-var addresses = []string{"杂鱼♡", "臭杂鱼♡", "笨萝莉"}
+// Short names out of the web's ANNUAL_RECAP_NAMES.
+var names = []string{"杂鱼♡", "臭杂鱼♡", "笨萝莉", "小杂鱼♡"}
 
 func noticeFor(year int) string {
-	return fmt.Sprintf("%s 的 %d 年终总结出炉了，快来看看这一年都干了些什么！",
-		addresses[mathrand.IntN(len(addresses))], year)
+	return fmt.Sprintf("喂，%s！%d 年终总结写好了。这一年干了什么，鲲全都知道哦？不敢看的话就算了♡",
+		names[mathrand.IntN(len(names))], year)
 }
 
 // Notify tells every user who has this year's recap, once: running it again

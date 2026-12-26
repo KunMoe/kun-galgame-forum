@@ -7480,7 +7480,7 @@ export interface components {
         AnnualSiteReport: {
             /** @description One entry per kind of content, always in the same order. */
             growth: components["schemas"]["AnnualSiteGrowth"][];
-            /** @description The public repositories of the GitHub accounts kungal, KunMoe and next-moe, forks left out. */
+            /** @description The public repositories of the GitHub accounts kungal, KunMoe and next-moe, without forks and the TouchGal repositories. */
             open_source: components["schemas"]["AnnualSiteOpenSource"];
         };
         AnnualSiteRepository: {

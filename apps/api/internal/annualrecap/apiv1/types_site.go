@@ -47,7 +47,7 @@ func (Metric) Schema(huma.Registry) *huma.Schema {
 
 type AnnualSiteReport struct {
 	Growth     []AnnualSiteGrowth   `json:"growth" maxItems:"7" doc:"One entry per kind of content, always in the same order."`
-	OpenSource AnnualSiteOpenSource `json:"open_source" doc:"The public repositories of the GitHub accounts kungal, KunMoe and next-moe, forks left out."`
+	OpenSource AnnualSiteOpenSource `json:"open_source" doc:"The public repositories of the GitHub accounts kungal, KunMoe and next-moe, without forks and the TouchGal repositories."`
 }
 
 type AnnualSiteGrowth struct {

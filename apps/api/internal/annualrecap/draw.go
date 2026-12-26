@@ -12,13 +12,13 @@ import (
 )
 
 // A draw is normal around MinDraw and folded onto the side above it, so the
-// commonest prize is the smallest. drawSpread puts MaxDraw three standard
-// deviations out: the mean draw is about 305, one in five passes 450, one in
-// a hundred passes 870. What still lands beyond MaxDraw is drawn again.
+// commonest prize is the smallest. The owner wants fewer than one draw in
+// twenty above 300: with this spread it is one in 27, the mean draw is about
+// 146, and MaxDraw is a ceiling nobody will meet.
 const (
 	MinDraw    = 50
 	MaxDraw    = 1007
-	drawSpread = float64(MaxDraw-MinDraw) / 3
+	drawSpread = 120.0
 )
 
 func drawPoints(normal func() float64) int {

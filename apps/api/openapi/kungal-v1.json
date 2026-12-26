@@ -2556,7 +2556,7 @@
           },
           "open_source": {
             "$ref": "#/components/schemas/AnnualSiteOpenSource",
-            "description": "The public repositories of the GitHub accounts kungal, KunMoe and next-moe, forks left out."
+            "description": "The public repositories of the GitHub accounts kungal, KunMoe and next-moe, without forks and the TouchGal repositories."
           }
         },
         "required": [
