@@ -40,7 +40,7 @@ const { data, problem, pending, form, isDirty, isSaving, save, reset } =
     <div class="space-y-2">
       <p class="text-sm font-medium">各平台下载地址</p>
       <p class="text-default-500 text-xs">
-        留空时指向 https://www.kungal.com/app 下载页
+        还没有下载地址就留空，接口会返回网站首页
       </p>
       <div class="grid gap-4 sm:grid-cols-2">
         <KunInput v-model="form.app_android_download_url" label="Android" />

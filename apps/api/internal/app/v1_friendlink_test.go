@@ -286,7 +286,7 @@ func TestV1AppVersion(t *testing.T) {
 
 	body := version()
 	downloads, _ := body["downloads"].(map[string]any)
-	if body["min_version"] != "0.1.0" || body["latest_version"] != "0.1.0" || downloads["android"] != "https://www.kungal.com/app" {
+	if body["min_version"] != "0.1.0" || body["latest_version"] != "0.1.0" || downloads["android"] != "https://www.kungal.com" {
 		t.Errorf("defaults %+v", body)
 	}
 
@@ -298,7 +298,7 @@ func TestV1AppVersion(t *testing.T) {
 	body = version()
 	downloads, _ = body["downloads"].(map[string]any)
 	if body["min_version"] != "1.2.0" || body["latest_version"] != "1.3.4" ||
-		downloads["windows"] != "https://dl.example/kungal.exe" || downloads["ios"] != "https://www.kungal.com/app" {
+		downloads["windows"] != "https://dl.example/kungal.exe" || downloads["ios"] != "https://www.kungal.com" {
 		t.Errorf("after publish %+v", body)
 	}
 	if pkg, has := body["android_package"]; !has || pkg != nil {

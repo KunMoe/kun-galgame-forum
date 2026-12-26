@@ -40,7 +40,8 @@ type appVersionOutput struct {
 
 var errUnconfigured = errors.New("apiv1 app version: no settings store")
 
-const downloadPage = "https://www.kungal.com/app"
+// The app is not out yet and has no page of its own.
+const downloadPage = "https://www.kungal.com"
 
 type Service struct {
 	settings *setting.Store
