@@ -127,7 +127,7 @@ const allLines = [
   growthLine(),
   openSourceLine(),
   appLine(),
-  ...[null, 60, 120, 200, 312].map(drawLine),
+  ...[null, 60, 120, 200, 312, 777].map(drawLine),
   feedbackLine(),
   endingLine(),
   visitorEndingLine(),
@@ -196,7 +196,7 @@ describe('the display font', () => {
       ...Object.values(RECAP_SPEAKER).map((s) => s.name),
       ...Object.values(ANNUAL_RECAP_PERSONA).map((p) => p.title),
       '0123456789,./ 部 Galgame 份评分 份资源 份喜欢 个条目 道题 句 次 天 秒 共',
-      '萌萌点 致 偷看 的一年 从头开始 排行榜 回论坛 写给鲲 明年再来 称号 2026 年终总结 kungal App'
+      '萌萌点 致 偷看 的一年 从头开始 排行榜 回论坛 写给鲲 明年再来 BGM 开 关 称号 2026 年终总结 kungal App'
     ].join('')
     const missing = [...new Set(wanted)].filter(
       (char) => !displayFont.characters.includes(char)

@@ -25,6 +25,7 @@ describe('useRecapPage', () => {
             leaving,
             hasMoved: ref(true),
             isOwner: true,
+            music: { isOn: ref(false), toggle: () => undefined },
             next: () => undefined
           })
           return () => h(Page)

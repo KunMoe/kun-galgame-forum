@@ -147,6 +147,9 @@ export const drawLine = (points: number | null) => {
   if (points === null) {
     return '感谢有{u}陪着鲲。……干、干嘛，鲲偶尔也是会说谢谢的啦！喏，扭蛋机借出来转一次。转出什么都不许哭哦？'
   }
+  if (points >= 500) {
+    return `大、大奖？！${n(points)}？！两百颗里才藏着一颗的，怎么偏偏被{U}转到了……还给鲲！……开玩笑的啦。拿好，不许到处炫耀♡`
+  }
   if (points > 300) {
     return `骗人的吧？！${n(points)}？！鲲的扭蛋机是不是坏掉了……{U}，今年的运气肯定已经全部用光了，噗噗。`
   }

@@ -3,7 +3,8 @@ import type { AnnualRecap } from '#shared/utils/api/schemas'
 
 defineProps<{ recap: AnnualRecap; ownerName: string }>()
 
-const { isOwner, next } = inject(RECAP_STAGE)!
+const { isOwner, music, next } = inject(RECAP_STAGE)!
+const isMusicOn = music.isOn
 const { armed, seen } = useRecapPage('opening')
 </script>
 
@@ -83,6 +84,14 @@ const { armed, seen } = useRecapPage('opening')
         <NuxtLink to="/" class="recap-menu recap-display text-lg md:text-xl">
           回论坛
         </NuxtLink>
+        <button
+          type="button"
+          class="recap-menu recap-display text-lg md:text-xl"
+          :aria-pressed="isMusicOn"
+          @click="music.toggle"
+        >
+          BGM {{ isMusicOn ? '开' : '关' }}
+        </button>
       </nav>
     </div>
 
@@ -110,10 +119,15 @@ const { armed, seen } = useRecapPage('opening')
 }
 
 .recap-menu:hover,
-.recap-menu:focus-visible {
+.recap-menu:focus-visible,
+.recap-menu[aria-pressed='true'] {
   background: #1d7be8;
-  padding-left: 1.8em;
   color: white;
+}
+
+.recap-menu:hover,
+.recap-menu:focus-visible {
+  padding-left: 1.8em;
 }
 
 @media (prefers-reduced-motion: no-preference) {

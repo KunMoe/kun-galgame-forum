@@ -19,7 +19,7 @@ web = Path(__file__).resolve().parent.parent
 source = sys.argv[1] if len(sys.argv) > 1 else "/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc"
 
 text = "".join(chr(c) for c in range(0x20, 0x7F)) + (
-    "部份天秒道次点萌个条目句共题资源喜欢评分致偷看的一年从头开始排行榜回论坛写给鲲称号终总结明年再来"
+    "部份天秒道次点萌个条目句共题资源喜欢评分致偷看的一年从头开始排行榜回论坛写给鲲称号终总结明年再来开关"
 )
 for name in ("annualRecap.ts", "annualRecapScene.ts"):
     body = (web / "app/constants" / name).read_text()

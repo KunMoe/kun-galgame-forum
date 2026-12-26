@@ -286,6 +286,8 @@ export const ICON_NAMES: string[] = [
   'lucide:users-round',
   'lucide:venus-and-mars',
   'lucide:video',
+  'lucide:volume-2',
+  'lucide:volume-x',
   'lucide:wrench',
   'lucide:x',
   'lucide:zap',

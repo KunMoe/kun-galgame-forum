@@ -115,7 +115,8 @@ const turn = async () => {
         </KunButton>
       </div>
       <p class="recap-rise recap-note self-start text-sm" style="--i: 3">
-        每人一次，最少 50 萌萌点，越大越难得，超过 300 的不到二十分之一。
+        每人一次，最少 50 萌萌点。超过 300
+        的不到二十分之一，两百颗里还藏着一颗大奖，500 到 1007 都有可能。
       </p>
     </template>
 

@@ -13,5 +13,6 @@ export const RECAP_STAGE: InjectionKey<{
   leaving: Ref<string | null>
   hasMoved: Ref<boolean>
   isOwner: boolean
+  music: { isOn: Ref<boolean>; toggle: () => void }
   next: () => void
 }> = Symbol('annual-recap-stage')

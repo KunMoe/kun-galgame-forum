@@ -24,7 +24,7 @@ import PageSites from './page/Sites.vue'
 const props = defineProps<{
   recap: AnnualRecap
   isOwner: boolean
-  // What the saved place belongs to: the year, or a shared link's token.
+  // What the saved place belongs to: the year, or whose shared recap it is.
   placeKey: string
 }>()
 const emit = defineEmits<{ update: [recap: AnnualRecap] }>()
@@ -155,11 +155,14 @@ const leaving = computed(() =>
 )
 const position = computed(() => `${index.value + 1} / ${pages.value.length}`)
 const hasMoved = ref(false)
+const music = useRecapMusic()
+const isMusicOn = music.isOn
 provide(RECAP_STAGE, {
   current,
   leaving,
   hasMoved,
   isOwner: props.isOwner,
+  music,
   next: deck.next
 })
 
@@ -229,15 +232,26 @@ useHead({
     </div>
 
     <div class="pointer-events-none absolute inset-0 z-20">
-      <NuxtLink
+      <div
         v-if="index > 0"
-        to="/"
-        aria-label="回论坛"
-        title="回论坛"
-        class="pointer-events-auto absolute top-4 left-4 flex size-10 items-center justify-center rounded-full bg-white text-slate-800 shadow-md transition-transform hover:scale-110"
+        class="absolute top-4 left-4 flex gap-2 *:pointer-events-auto *:flex *:size-10 *:cursor-pointer *:items-center *:justify-center *:rounded-full *:bg-white *:text-slate-800 *:shadow-md *:transition-transform *:hover:scale-110 md:flex-col"
       >
-        <KunIcon name="lucide:x" class="size-5" />
-      </NuxtLink>
+        <NuxtLink to="/" aria-label="回论坛" title="回论坛">
+          <KunIcon name="lucide:x" class="size-5" />
+        </NuxtLink>
+        <button
+          type="button"
+          aria-label="BGM"
+          :aria-pressed="isMusicOn"
+          :title="isMusicOn ? '关掉 BGM' : '打开 BGM'"
+          @click="music.toggle"
+        >
+          <KunIcon
+            :name="isMusicOn ? 'lucide:volume-2' : 'lucide:volume-x'"
+            class="size-5"
+          />
+        </button>
+      </div>
 
       <p
         v-if="index > 0"

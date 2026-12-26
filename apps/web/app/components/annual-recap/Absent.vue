@@ -30,6 +30,7 @@ provide(RECAP_STAGE, {
   leaving: ref(null),
   hasMoved: ref(false),
   isOwner: true,
+  music: { isOn: ref(false), toggle: () => undefined },
   next: () => undefined
 })
 
