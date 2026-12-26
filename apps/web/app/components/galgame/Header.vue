@@ -112,6 +112,13 @@ const galgameAliasArray = computed(() => {
   return extra && !aliases.includes(extra) ? [extra, ...aliases] : aliases
 })
 
+const vndbId = computed(
+  () =>
+    props.galgame.external_refs.find(
+      (r) => r.site === 'vndb' && /^v\d+$/.test(r.external_id)
+    )?.external_id
+)
+
 const isRecordOpen = ref(false)
 const openRecord = () => {
   if (!id) {
@@ -383,6 +390,8 @@ const coverUrl = computed(() =>
                 <KunIcon name="lucide:star" />评分
               </span>
             </KunButton>
+
+            <GalgamePlayOnline v-if="vndbId" :vndb-id="vndbId" />
 
             <GalgameDlsitePurchase
               v-if="galgame.dlsite"
