@@ -27,18 +27,22 @@ func withTimeZone(dsn string) string {
 }
 
 func NewPostgres(cfg config.DatabaseConfig, mode string) *gorm.DB {
-	logLevel := logger.Warn
+	// In production a line per query over 200 ms, values included, was 40 KB/s
+	// of log at the 2026-12-26 peak: everything is slow then, and logging it
+	// took more of the CPU that was missing.
+	logLevel, slow := logger.Warn, time.Second
 	if mode == "dev" {
-		logLevel = logger.Info
+		logLevel, slow = logger.Info, 200*time.Millisecond
 	}
 
 	gormLogger := logger.New(
 		log.New(os.Stdout, "\r\n", log.LstdFlags),
 		logger.Config{
-			SlowThreshold:             200 * time.Millisecond,
+			SlowThreshold:             slow,
 			LogLevel:                  logLevel,
 			IgnoreRecordNotFoundError: true,
-			Colorful:                  true,
+			Colorful:                  mode == "dev",
+			ParameterizedQueries:      mode != "dev",
 		},
 	)
 

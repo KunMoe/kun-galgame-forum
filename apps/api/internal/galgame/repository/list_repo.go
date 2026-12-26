@@ -22,6 +22,7 @@ const ratingAggJoin = "LEFT JOIN (SELECT work_id, SUM(overall) AS rsum, " +
 	"ON rt.work_id = g.id"
 
 type GalgameListRepository struct {
+	totals listTotals
 	db     *gorm.DB
 	listed listedWorks
 }
@@ -109,7 +110,10 @@ func (r *GalgameListRepository) ListIDs(f model.GalgameListFilter) (ids []int, t
 			}
 			return q
 		}
-		if err = build().Select("COUNT(*)").Scan(&total).Error; err != nil {
+		if total, err = r.totals.get(f, func() (n int64, err error) {
+			err = build().Select("COUNT(*)").Scan(&n).Error
+			return n, err
+		}); err != nil {
 			return nil, 0, err
 		}
 		var rows []idRow
@@ -168,7 +172,10 @@ func (r *GalgameListRepository) ListIDs(f model.GalgameListFilter) (ids []int, t
 		inner = applyRatingFilter(inner, f, bayes)
 	}
 
-	if err = r.db.Table("(?) AS sub", inner).Select("COUNT(*)").Scan(&total).Error; err != nil {
+	if total, err = r.totals.get(f, func() (n int64, err error) {
+		err = r.db.Table("(?) AS sub", inner).Select("COUNT(*)").Scan(&n).Error
+		return n, err
+	}); err != nil {
 		return nil, 0, err
 	}
 
