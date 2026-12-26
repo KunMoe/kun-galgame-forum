@@ -167,3 +167,12 @@ export const endingLine = () =>
 
 export const visitorEndingLine = () =>
   '偷看别人的一年，看得还开心吗，{u}？想看自己的，就自己去翻呀。鲲可是每一个人的都写了……嗯，差不多每一个人。'
+
+export const absentLine = () =>
+  '哈～？翻来翻去全是白的。{U}，这一年到底躲到哪里偷懒去了呀？……努力一点，明年再来。这一页，鲲先给{u}留着♡'
+
+export const signInLine = () =>
+  '站住。门口那只，先报上名字。……不登录的话，谁分得清是哪一只{u}。登录了就放行，规矩而已，才不是想知道名字。'
+
+export const lostLine = () =>
+  '鲲翻了半天，没有翻出来……才、才不是弄丢了！过一会儿再来翻一次，{u}不许笑！'

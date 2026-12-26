@@ -14,7 +14,7 @@ withDefaults(
   <p class="recap-rise" style="--i: 1">
     <span
       v-if="label"
-      class="recap-paper text-foreground inline-block -rotate-1 rounded-md px-3 py-1 text-base font-semibold md:text-lg"
+      class="recap-tag inline-block -rotate-1 text-base md:text-lg"
     >
       {{ label }}
     </span>

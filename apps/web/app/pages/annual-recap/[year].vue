@@ -4,12 +4,12 @@ import type { AnnualRecap } from '#shared/utils/api/schemas'
 
 definePageMeta({
   layout: false,
+  colorMode: 'light',
   validate: (route) => /^20\d{2}$/.test(String(route.params.year ?? ''))
 })
 
 const route = useRoute()
 const year = computed(() => Number((route.params as { year: string }).year))
-const { id } = storeToRefs(usePersistUserStore())
 
 const { data, problem, refresh } = await useKunApi<AnnualRecap>(
   () => `annual-recap:${year.value}`,
@@ -49,6 +49,25 @@ onMounted(() => {
   )
 })
 
+// The gate in cmd/annual-recap, in the reader's words.
+const HOMEWORK = [
+  {
+    icon: 'lucide:calendar-days',
+    title: '注册满 90 天',
+    text: '急也没用，乖乖等着就好。'
+  },
+  {
+    icon: 'lucide:sparkles',
+    title: '萌萌点超过 100',
+    text: '每天来签到，很快就攒够了。'
+  },
+  {
+    icon: 'lucide:pencil-line',
+    title: '这一年里发布过内容',
+    text: '话题、回复、评论、评分、资源、题目，一样就够。'
+  }
+]
+
 const signIn = () => startOAuthLogin({ returnTo: route.fullPath })
 
 useKunDisableSeo(`${year.value} 年终总结`)
@@ -63,26 +82,65 @@ useKunDisableSeo(`${year.value} 年终总结`)
       :place-key="String(year)"
       @update="(next: AnnualRecap) => (updated = next)"
     />
-    <AnnualRecapAbsent
-      v-else-if="isSignedOut"
-      title="先登录，鲲才知道是哪一只{u}"
-      text="一人一份，可不能乱拿。登录之后，鲲再把属于{u}的那份翻出来。"
-    >
-      <KunButton @click="signIn">登录</KunButton>
+    <AnnualRecapAbsent v-else-if="isSignedOut" name="sign-in">
+      <h1 class="recap-tag -rotate-1 self-start md:text-lg">
+        {{ year }} 年终总结
+      </h1>
+      <p class="recap-card recap-taped p-4 pl-7 md:p-6 md:pl-9 md:text-xl">
+        <AnnualRecapVoice
+          text="一人一份，只给本人看。登录之后，属于{u}的那份才会翻出来。"
+        />
+      </p>
+      <div class="flex flex-wrap gap-3">
+        <KunButton size="lg" @click="signIn">登录</KunButton>
+        <KunButton size="lg" color="default" href="/">回论坛</KunButton>
+      </div>
     </AnnualRecapAbsent>
-    <AnnualRecapAbsent
-      v-else-if="isMissing"
-      :title="`噗，{u}没有 ${year} 年终总结`"
-      text="只有注册满一年、最近还常来玩的人才有哦。{U}，明年多来几次的话，鲲就考虑写一份。"
-    >
-      <KunButton v-if="id" :href="`/user/${id}`">去个人主页</KunButton>
+    <AnnualRecapAbsent v-else-if="isMissing" name="absent">
+      <h1 class="recap-tag -rotate-1 self-start max-md:sr-only md:text-lg">
+        {{ year }} 年终总结
+      </h1>
+      <p
+        class="recap-display recap-sticker text-5xl leading-tight md:text-7xl xl:text-8xl"
+      >
+        明年再来
+      </p>
+      <section
+        aria-label="明年的作业"
+        class="recap-card space-y-2 px-4 pt-3 pb-6 md:space-y-3 md:px-6 md:pt-4 md:pb-7"
+      >
+        <h2 class="font-bold md:text-xl">留给明年的作业，三样都要做到</h2>
+        <ol class="space-y-2">
+          <li
+            v-for="task in HOMEWORK"
+            :key="task.title"
+            class="flex items-start gap-3"
+          >
+            <KunIcon
+              :name="task.icon"
+              class="mt-0.5 size-5 shrink-0 text-(--recap-accent) md:size-6"
+            />
+            <span class="min-w-0">
+              <span class="block font-semibold md:text-lg">
+                {{ task.title }}
+              </span>
+              <span class="text-default-600 block text-sm max-md:hidden">
+                {{ task.text }}
+              </span>
+            </span>
+          </li>
+        </ol>
+      </section>
+      <div class="flex flex-wrap gap-3">
+        <KunButton size="lg" href="/topic">现在就去补作业</KunButton>
+        <KunButton size="lg" color="default" href="/">回论坛</KunButton>
+      </div>
     </AnnualRecapAbsent>
-    <AnnualRecapAbsent
-      v-else-if="problem"
-      title="年终总结暂时打不开"
-      text="鲲翻了半天没有翻出来……才、才不是弄丢了！过一会儿再来。"
-    >
-      <KunButton @click="() => refresh()">重试</KunButton>
+    <AnnualRecapAbsent v-else-if="problem" name="lost">
+      <div class="flex flex-wrap gap-3">
+        <KunButton size="lg" @click="() => refresh()">再翻一次</KunButton>
+        <KunButton size="lg" color="default" href="/">回论坛</KunButton>
+      </div>
     </AnnualRecapAbsent>
     <div v-else class="flex min-h-dvh items-center justify-center">
       <KunLoading />

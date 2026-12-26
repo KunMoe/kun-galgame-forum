@@ -9,7 +9,8 @@ export const RECAP_PANEL: InjectionKey<{
 
 export const RECAP_STAGE: InjectionKey<{
   current: Ref<string>
-  position: Ref<string>
+  // The page a turn is covering, until it is covered.
+  leaving: Ref<string | null>
   hasMoved: Ref<boolean>
   isOwner: boolean
   next: () => void

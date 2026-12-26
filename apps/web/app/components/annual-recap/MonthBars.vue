@@ -1,18 +1,9 @@
 <script setup lang="ts">
-const props = withDefaults(
-  defineProps<{
-    counts: number[]
-    unit: string
-    label: string
-    color?: 'info' | 'success'
-  }>(),
-  { color: 'info' }
-)
-
-const fills = {
-  info: { base: 'bg-info-400', active: 'bg-info-600' },
-  success: { base: 'bg-success-400', active: 'bg-success-600' }
-}
+const props = defineProps<{
+  counts: number[]
+  unit: string
+  label: string
+}>()
 
 const peak = computed(() => Math.max(1, ...props.counts))
 const hovered = ref<number | null>(null)
@@ -34,7 +25,7 @@ const summary = computed(() =>
   <div
     role="img"
     :aria-label="`${label}：${summary}`"
-    class="recap-paper text-foreground rounded-xl px-4 pt-8 pb-3 shadow-md"
+    class="recap-card recap-taped px-4 pt-8 pb-3 [--recap-motif:none]"
     @mouseleave="hovered = null"
   >
     <div class="border-default-300 flex h-20 items-end border-b md:h-28">
@@ -49,7 +40,7 @@ const summary = computed(() =>
           :class="
             cn(
               'relative w-full max-w-6 rounded-t-sm transition-all',
-              labelled === i ? fills[color].active : fills[color].base
+              labelled === i ? 'bg-(--recap-accent)' : 'bg-(--recap-bar)'
             )
           "
           :style="{ height: height(count) }"

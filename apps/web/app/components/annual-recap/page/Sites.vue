@@ -45,12 +45,12 @@ const missing = computed(() =>
       rel="noopener"
       color="default"
       underline="none"
-      class-name="recap-rise recap-paper recap-paper-link text-foreground flex items-center gap-4 rounded-xl p-4 text-left shadow-md transition-colors even:rotate-[0.6deg] odd:-rotate-[0.6deg] md:p-6"
+      class-name="recap-rise recap-card recap-taped flex items-center gap-4 p-4 pl-6 even:rotate-[0.6deg] odd:-rotate-[0.6deg] md:p-6 md:pl-9"
       :style="{ '--i': i }"
     >
       <KunIcon
         :name="site.icon"
-        class="size-9 shrink-0 text-[#6f6bd8] md:size-12"
+        class="size-9 shrink-0 text-(--recap-accent) md:size-12"
       />
       <span class="min-w-0 flex-1">
         <span

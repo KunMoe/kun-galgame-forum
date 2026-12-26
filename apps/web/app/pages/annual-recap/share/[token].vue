@@ -4,6 +4,7 @@ import type { AnnualRecap } from '#shared/utils/api/schemas'
 
 definePageMeta({
   layout: false,
+  colorMode: 'light',
   validate: (route) =>
     /^[A-Za-z0-9_-]{22}$/.test(String(route.params.token ?? ''))
 })
@@ -44,12 +45,11 @@ useKunSeoMeta(() => ({
       :is-owner="false"
       :place-key="token"
     />
-    <AnnualRecapAbsent
-      v-else-if="problem"
-      title="年终总结暂时打不开"
-      text="鲲翻了半天没有翻出来……才、才不是弄丢了！过一会儿再来。"
-    >
-      <KunButton @click="() => refresh()">重试</KunButton>
+    <AnnualRecapAbsent v-else-if="problem" name="lost">
+      <div class="flex flex-wrap gap-3">
+        <KunButton size="lg" @click="() => refresh()">再翻一次</KunButton>
+        <KunButton size="lg" color="default" href="/">回论坛</KunButton>
+      </div>
     </AnnualRecapAbsent>
     <div v-else class="flex min-h-dvh items-center justify-center">
       <KunLoading />

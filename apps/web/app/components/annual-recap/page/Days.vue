@@ -29,10 +29,7 @@ const days = computed(() => recapDays(props.recap.joined_at, now.value))
     figure-alt="琥珀用袖子掩着嘴笑，另一只手托着沙漏"
     :line="daysLine(days)"
   >
-    <p
-      class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 font-semibold md:text-lg"
-      style="--i: 0"
-    >
+    <p class="recap-rise recap-tag self-start md:text-lg" style="--i: 0">
       从{{ joinedOn }}起，陪着鲲走过了
     </p>
     <p

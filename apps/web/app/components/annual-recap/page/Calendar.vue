@@ -32,7 +32,7 @@ const countedFrom = computed(() => {
     />
     <p
       v-if="recap.checkin"
-      class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 text-sm"
+      class="recap-rise recap-note self-start text-sm"
       style="--i: 2"
     >
       最长连续 {{ recap.checkin.longest_run_count }} 天。签到从
@@ -40,9 +40,7 @@ const countedFrom = computed(() => {
     </p>
     <div v-if="peak > 0" class="recap-rise space-y-2" style="--i: 3">
       <AnnualRecapMonthBars :counts="counts" unit="次" label="每月互动次数" />
-      <p
-        class="recap-paper text-foreground inline-block rounded-md px-3 py-1 text-sm max-md:hidden"
-      >
+      <p class="recap-note inline-block text-sm max-md:hidden">
         最闹腾的是
         <span class="font-bold">{{ peakMonth + 1 }} 月</span>
         。发帖、评分、上传、编辑、答题、点赞都算一次。

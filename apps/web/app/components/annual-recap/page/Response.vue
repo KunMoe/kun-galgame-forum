@@ -25,6 +25,7 @@ const stats = computed(() =>
     figure="response"
     figure-alt="白花把一封粉色的信举到脸旁边"
     :line="responseLine(response)"
+    is-tall
   >
     <AnnualRecapBig
       :label="received > 0 ? '今年收到了' : '今年送出去'"

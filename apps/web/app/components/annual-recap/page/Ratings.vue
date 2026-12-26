@@ -19,7 +19,7 @@ const cover = computed(() => {
     name="ratings"
     speaker="ren"
     figure="ratings"
-    figure-alt="莲推了推眼镜，腋下夹着红色本子"
+    figure-alt="莲捧着红色本子，用红笔指过来，从眼镜上方斜眼看人"
     :line="ratingsLine(ratings)"
     is-tall
   >
@@ -33,6 +33,7 @@ const cover = computed(() => {
         label="平均给分"
         :value="ratings.average_overall"
         :digits="2"
+        is-marked
       />
       <AnnualRecapStat
         label="全站平均"
@@ -45,7 +46,7 @@ const cover = computed(() => {
       :to="`/galgame/${best.id}`"
       color="default"
       underline="none"
-      class-name="recap-rise recap-paper recap-paper-link text-foreground flex -rotate-[0.6deg] items-center gap-4 rounded-xl p-3 text-left shadow-md transition-colors"
+      class-name="recap-rise recap-card recap-taped flex -rotate-[0.6deg] items-center gap-4 p-3 pl-5"
       style="--i: 3"
     >
       <img
@@ -61,7 +62,9 @@ const cover = computed(() => {
           {{ nameOf(best).name }}
         </span>
       </span>
-      <span class="recap-display shrink-0 text-5xl text-[#5f5acb]">
+      <span
+        class="recap-display recap-marked mx-1 shrink-0 text-4xl text-(--recap-accent) md:mr-3 md:text-5xl"
+      >
         {{ ratings.best_work_overall }}
       </span>
     </KunLink>

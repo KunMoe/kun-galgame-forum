@@ -56,10 +56,10 @@ const sites = computed(() =>
         rel="noopener"
         color="default"
         underline="none"
-        class-name="recap-paper recap-paper-link text-foreground inline-flex -rotate-1 items-center gap-2 rounded-md px-3 py-1 font-bold md:text-lg"
+        class-name="recap-tag inline-flex -rotate-1 items-center gap-2 text-(--recap-tag-ink)! md:text-lg"
       >
         {{ site.name }}
-        <KunIcon name="lucide:arrow-up-right" class="text-default-500" />
+        <KunIcon name="lucide:arrow-up-right" />
       </KunLink>
       <dl class="grid grid-cols-2 gap-2.5 *:last:odd:col-span-2 md:gap-3">
         <AnnualRecapStat

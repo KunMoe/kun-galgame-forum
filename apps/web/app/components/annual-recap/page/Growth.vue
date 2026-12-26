@@ -37,10 +37,10 @@ const current = computed(
         :aria-pressed="current?.metric === item.metric"
         :class="
           cn(
-            'recap-paper text-foreground cursor-pointer rounded-xl border-3 px-2.5 py-2 text-left shadow-md transition-all md:px-3',
+            'cursor-pointer rounded-xl border-2 border-dashed px-2.5 py-2 text-left transition-all md:px-3',
             current?.metric === item.metric
-              ? '-rotate-1 border-[#d6457f]'
-              : 'border-transparent hover:-rotate-1'
+              ? 'recap-picked -rotate-1 border-white bg-(--recap-deep)'
+              : 'border-(--recap-bar) bg-(--recap-sheet) hover:-rotate-1'
           )
         "
         @click="selected = item.metric"
@@ -51,7 +51,7 @@ const current = computed(
         <span class="block text-lg font-bold md:text-2xl">
           <AnnualRecapNumber :value="item.new_count" />
         </span>
-        <span class="block text-xs font-semibold text-[#d6457f]">
+        <span class="block text-xs font-semibold text-(--recap-accent)">
           {{
             recapGrowthText(item.new_count, item.last_year_count) ||
             '今年满一岁'
@@ -64,11 +64,8 @@ const current = computed(
         :counts="current.monthly_counts"
         :unit="ANNUAL_SITE_METRIC[current.metric].unit"
         :label="`${year} 年每月新增${ANNUAL_SITE_METRIC[current.metric].label}`"
-        color="success"
       />
-      <p
-        class="recap-paper text-foreground inline-block rounded-md px-3 py-1 text-sm"
-      >
+      <p class="recap-note inline-block text-sm">
         {{ year }} 年每月新增{{
           ANNUAL_SITE_METRIC[current.metric].label
         }}，累计
@@ -79,3 +76,10 @@ const current = computed(
     </div>
   </AnnualRecapScene>
 </template>
+
+<style scoped>
+.recap-picked,
+.recap-picked :deep(*) {
+  color: white;
+}
+</style>

@@ -1,0 +1,262 @@
+@font-face {
+  font-family: 'Kun Recap Display';
+  src: url('/fonts/annual-recap.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+
+@layer base {
+  /* KunUI gives every element the text colour outright, so nothing inherits. */
+  .recap-sticker,
+  .recap-sticker span {
+    color: var(--recap-accent, #e8590c);
+  }
+}
+
+@layer components {
+  .recap-display {
+    font-family:
+      'Kun Recap Display', 'Noto Serif CJK SC', 'Source Han Serif SC',
+      'Songti SC', serif;
+    font-weight: 900;
+  }
+
+  /* Lettering with a white edge, readable over any part of a painting. */
+  .recap-sticker {
+    -webkit-text-stroke: 0.16em white;
+    paint-order: stroke fill;
+  }
+
+  /* Each mascot writes on her own paper. The paintings have one light, so the
+     papers do too: these pages are fixed to the light theme. */
+  [data-recap-paper] {
+    --color-foreground: var(--recap-ink);
+    --color-default-500: var(--recap-soft);
+    --color-default-600: var(--recap-soft);
+    --color-default-300: var(--recap-line);
+    --color-default-200: var(--recap-line);
+    --color-default-100: var(--recap-field);
+    --color-content1: var(--recap-field);
+    --color-primary: var(--recap-deep);
+    --recap-tag-ink: white;
+  }
+
+  [data-recap-paper='kun'] {
+    --recap-accent: #1a6fd6;
+    --recap-deep: #1560bd;
+    --recap-ink: #16305c;
+    --recap-soft: #4a628c;
+    --recap-line: #cfe2f8;
+    --recap-field: #eaf4ff;
+    --recap-bar: #8fc1f7;
+    --recap-sheet: #ffffff;
+  }
+
+  [data-recap-paper='ren'] {
+    --recap-accent: #5f5acb;
+    --recap-deep: #544fbd;
+    --recap-ink: #2b2b48;
+    --recap-soft: #5b5b7c;
+    --recap-line: #d9def3;
+    --recap-field: #f1f2fc;
+    --recap-bar: #b3b0ec;
+    --recap-sheet: #fffef9;
+  }
+
+  [data-recap-paper='kohaku'] {
+    --recap-accent: #c2410c;
+    --recap-deep: #a8340a;
+    --recap-tag-ink: #fff3dc;
+    --recap-ink: #43241a;
+    --recap-soft: #7a5644;
+    --recap-line: #efd9b4;
+    --recap-field: #fbead0;
+    --recap-bar: #eab38c;
+    --recap-sheet: #fdf5e4;
+  }
+
+  [data-recap-paper='shirohana'] {
+    --recap-accent: #c92a63;
+    --recap-deep: #b8295b;
+    --recap-ink: #4d2437;
+    --recap-soft: #85526a;
+    --recap-line: #f9d3e0;
+    --recap-field: #ffe9f0;
+    --recap-bar: #f3a9c3;
+    --recap-sheet: #fff6f9;
+  }
+
+  /* A short label: a flag, a bookmark, a wooden tag or a stitched ribbon. */
+  .recap-tag {
+    background: var(--recap-deep);
+    padding: 0.3em 0.9em;
+    font-weight: 600;
+  }
+
+  .recap-tag,
+  .recap-tag * {
+    color: var(--recap-tag-ink);
+  }
+
+  [data-recap-paper='kun'] .recap-tag {
+    padding-right: 1.7em;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.8em) 100%, 0 100%);
+  }
+
+  [data-recap-paper='ren'] .recap-tag {
+    padding-right: 1.6em;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.7em) 50%, 100% 100%, 0 100%);
+  }
+
+  [data-recap-paper='kohaku'] .recap-tag {
+    padding-inline: 1.1em;
+    clip-path: polygon(
+      0.5em 0,
+      calc(100% - 0.5em) 0,
+      100% 0.5em,
+      100% calc(100% - 0.5em),
+      calc(100% - 0.5em) 100%,
+      0.5em 100%,
+      0 calc(100% - 0.5em),
+      0 0.5em
+    );
+  }
+
+  [data-recap-paper='shirohana'] .recap-tag {
+    border-radius: 999px;
+    padding-inline: 1.2em;
+    outline: 1.5px dashed rgb(255 255 255 / 0.85);
+    outline-offset: -4px;
+  }
+
+  /* Small print. */
+  .recap-note {
+    background: var(--recap-sheet);
+    border-left: 4px solid var(--recap-deep);
+    padding: 0.35em 0.8em;
+  }
+
+  .recap-card {
+    position: relative;
+    isolation: isolate;
+    text-align: left;
+  }
+
+  /* The sheet lies over the frame's inner edge: a tilted border image shows
+     hairlines between its slices. */
+  .recap-card::before {
+    position: absolute;
+    z-index: -1;
+    background-color: var(--recap-sheet);
+    background-repeat: no-repeat;
+    content: '';
+  }
+
+  [data-recap-paper='kun'] .recap-card {
+    border: 3px solid var(--recap-accent);
+    border-radius: 1.1rem;
+    background: var(--recap-sheet);
+    box-shadow: 0 5px 0 #0f4f9e;
+  }
+
+  [data-recap-paper='kun'] .recap-card::before {
+    inset: 0;
+    border-radius: 0.85rem;
+    background-image: url('~/assets/annual-recap/kun-wave.svg');
+    background-position: 0 100%;
+    background-repeat: repeat-x;
+  }
+
+  [data-recap-paper='ren'] .recap-card {
+    border: 1px solid #c5cae6;
+    border-radius: 2px;
+    background: var(--recap-sheet);
+    box-shadow: 4px 5px 0 rgb(43 43 72 / 0.32);
+  }
+
+  [data-recap-paper='ren'] .recap-card::before {
+    inset: 0;
+    border-left: 1.5px solid #f2a0ab;
+    margin-left: 0.6rem;
+    background-image:
+      url('~/assets/annual-recap/ren-fold.svg'),
+      url('~/assets/annual-recap/ren-line.svg');
+    background-position:
+      100% 100%,
+      0 var(--recap-rule-top, 0.6rem);
+    background-repeat: no-repeat, repeat;
+    background-size:
+      1.1rem 1.1rem,
+      8px var(--recap-rule, 1.75rem);
+  }
+
+  [data-recap-paper='ren'] .recap-taped::after {
+    position: absolute;
+    top: -0.65rem;
+    right: 1.5rem;
+    width: 4.5rem;
+    height: 1.25rem;
+    rotate: 5deg;
+    background: url('~/assets/annual-recap/ren-tape.svg') center / 100% 100%
+      no-repeat;
+    pointer-events: none;
+    content: '';
+  }
+
+  [data-recap-paper='kohaku'] .recap-card {
+    border: 13px solid transparent;
+    border-image: url('~/assets/annual-recap/kohaku-frame.svg') 20 / 13px
+      stretch;
+    filter: drop-shadow(0 4px 0 rgb(94 32 8 / 0.42));
+  }
+
+  [data-recap-paper='kohaku'] .recap-card::before {
+    inset: -5px;
+    background-image: var(
+      --recap-motif,
+      url('~/assets/annual-recap/kohaku-leaf.svg')
+    );
+    background-position: calc(100% + 1rem) calc(100% + 1.4rem);
+  }
+
+  [data-recap-paper='shirohana'] .recap-card {
+    border: 15px solid transparent;
+    border-image: url('~/assets/annual-recap/shirohana-lace.svg') 20 / 15px
+      round;
+    filter: drop-shadow(0 4px 0 rgb(140 32 78 / 0.32));
+  }
+
+  [data-recap-paper='shirohana'] .recap-card::before {
+    inset: -4px;
+    background-image: var(
+      --recap-motif,
+      url('~/assets/annual-recap/shirohana-paw.svg')
+    );
+    background-position: calc(100% - 0.1rem) calc(100% - 0.1rem);
+    background-size: 1.9rem;
+  }
+
+  /* The window's corner belongs to the mark that waits there. */
+  .recap-window {
+    --recap-motif: none;
+  }
+
+  /* Red pencil round a mark on Ren's papers. */
+  .recap-marked {
+    display: inline-block;
+    margin: -0.15em -0.4em;
+    background: url('~/assets/annual-recap/ren-circle.svg') center / 100% 100%
+      no-repeat;
+    padding: 0.2em 0.55em;
+  }
+
+  a.recap-card,
+  button.recap-card {
+    transition: translate 0.2s;
+  }
+
+  a.recap-card:hover,
+  button.recap-card:hover {
+    translate: 0 -3px;
+  }
+}

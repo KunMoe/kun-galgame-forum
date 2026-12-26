@@ -21,25 +21,25 @@ const features = [
     is-tall
   >
     <p
-      class="recap-rise recap-paper text-foreground -rotate-1 self-start rounded-md px-3 py-1 font-semibold md:text-lg"
+      class="recap-rise recap-tag -rotate-1 self-start md:text-lg"
       style="--i: 0"
     >
       明年，隆重推出
     </p>
     <p
-      class="recap-rise recap-display recap-sticker text-6xl leading-none md:text-8xl"
+      class="recap-rise recap-display recap-sticker text-5xl leading-tight whitespace-nowrap sm:text-6xl xl:text-7xl"
       style="--i: 1"
     >
       kungal App
     </p>
     <p
-      class="recap-rise recap-paper text-foreground rotate-1 self-start rounded-md px-4 py-1.5 text-xl font-bold md:text-3xl"
+      class="recap-rise recap-note rotate-1 self-start text-xl font-bold md:text-3xl"
       style="--i: 2"
     >
       <AnnualRecapVoice text="{u}的第一个 Galgame App" />
     </p>
     <ul
-      class="recap-rise recap-paper text-foreground space-y-2 rounded-xl px-4 py-2.5 text-sm shadow-md md:space-y-2.5 md:text-lg"
+      class="recap-rise recap-card space-y-2 px-4 pt-3 pb-5 text-sm md:space-y-2.5 md:text-lg"
       style="--i: 3"
     >
       <li
@@ -49,7 +49,7 @@ const features = [
       >
         <KunIcon
           :name="feature.icon"
-          class="size-5 shrink-0 text-[#1d7be8] md:size-6"
+          class="size-5 shrink-0 text-(--recap-accent) md:size-6"
         />
         {{ feature.text }}
       </li>

@@ -43,9 +43,7 @@ const copyLink = () =>
 </script>
 
 <template>
-  <div
-    class="recap-paper text-foreground space-y-4 rounded-xl p-4 shadow-md md:p-5"
-  >
+  <div class="recap-card space-y-4 p-4 pb-6 md:p-5 md:pb-7">
     <div class="flex flex-wrap gap-3">
       <KunButton size="lg" :disabled="!posterUrl" @click="download">
         <KunIcon name="lucide:download" />

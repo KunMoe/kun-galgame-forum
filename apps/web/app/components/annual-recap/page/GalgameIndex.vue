@@ -27,7 +27,7 @@ const index = computed(() => props.recap.galgame_index)
         :unit="`/ ${ANNUAL_RECAP_INDEX_MAX}`"
       />
       <p
-        class="recap-rise recap-paper text-foreground mb-3 rotate-1 rounded-xl px-4 py-2 shadow-md"
+        class="recap-rise recap-card mb-3 rotate-1 py-2 pr-5 pl-6"
         style="--i: 2"
       >
         <span class="text-default-600 block text-xs">
@@ -39,7 +39,7 @@ const index = computed(() => props.recap.galgame_index)
       </p>
     </div>
     <dl
-      class="recap-rise recap-paper text-foreground space-y-2.5 rounded-xl p-4 shadow-md md:p-5"
+      class="recap-rise recap-card recap-taped space-y-2.5 p-4 pl-6 md:p-5 md:pl-8"
       style="--i: 3"
     >
       <div
@@ -54,7 +54,7 @@ const index = computed(() => props.recap.galgame_index)
         <dd class="flex flex-1 items-center gap-3">
           <span class="bg-default-200 h-3 flex-1 overflow-hidden rounded-full">
             <span
-              class="block h-full rounded-full bg-[#6f6bd8] transition-[width] duration-1000 ease-out"
+              class="block h-full rounded-full bg-(--recap-accent) transition-[width] duration-1000 ease-out"
               :style="{ width: `${item.dimension_score}%` }"
             />
           </span>

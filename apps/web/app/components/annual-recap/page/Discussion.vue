@@ -25,6 +25,8 @@ const night = computed(() =>
     "
     :line="talkLine(posts, ownerName)"
     side="right"
+    :is-dense="!!discussion.hottest_topic && !!night"
+    is-tall
   >
     <AnnualRecapBig label="今年一共说了" :value="posts" unit="句" />
     <dl
@@ -41,7 +43,7 @@ const night = computed(() =>
       :to="`/topic/${discussion.hottest_topic.topic_id}`"
       color="default"
       underline="none"
-      class-name="recap-rise recap-paper recap-paper-link text-foreground block rotate-[0.6deg] rounded-xl p-4 text-left shadow-md transition-colors"
+      class-name="recap-rise recap-card block rotate-[0.6deg] px-3 py-2"
       style="--i: 3"
     >
       <span class="text-default-600 block text-sm">今年最热闹的话题</span>
@@ -61,10 +63,13 @@ const night = computed(() =>
     </KunLink>
     <p
       v-if="night"
-      class="recap-rise recap-paper text-foreground flex -rotate-[0.6deg] items-center gap-3 self-start rounded-xl px-4 py-2.5 shadow-md"
+      class="recap-rise recap-note flex -rotate-[0.6deg] items-center gap-3 self-start"
       style="--i: 4"
     >
-      <KunIcon name="lucide:moon-star" class="size-6 shrink-0 text-[#1d7be8]" />
+      <KunIcon
+        name="lucide:moon-star"
+        class="size-6 shrink-0 text-(--recap-accent)"
+      />
       <span>
         <span class="font-bold">{{ night }}</span>
         还在说话。坏孩子，不用睡觉的吗？

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   RECAP_SCENE,
-  RECAP_SPEAKER,
   type RecapSceneName,
   type RecapSpeaker
 } from '~/constants/annualRecapScene'
@@ -13,6 +12,8 @@ const props = withDefaults(
     figure: string
     figureAlt: string
     line: string
+    // The painting, when it is not the one named after the page.
+    backdrop?: string
     // Which side the figure stands on.
     side?: 'left' | 'right'
     // Pages with a long list give it the room on a phone.
@@ -20,14 +21,21 @@ const props = withDefaults(
     // Pages whose cards reach further down a phone get a shorter figure, or the
     // cards cover her face.
     isTall?: boolean
+    figureClass?: string
+    // Nothing follows the line.
+    isLast?: boolean
   }>(),
-  { side: 'left', isDense: false, isTall: false }
+  {
+    backdrop: undefined,
+    figureClass: '',
+    side: 'left',
+    isDense: false,
+    isTall: false,
+    isLast: false
+  }
 )
 
-const { current, hasMoved } = inject(RECAP_STAGE)!
-const seen = computed(() => current.value === props.name)
-const armed = ref(hasMoved.value || !seen.value)
-provide(RECAP_PANEL, { armed, seen })
+const { armed, seen } = useRecapPage(props.name)
 
 const scene = computed(() => RECAP_SCENE[props.name])
 const isLeft = computed(() => props.side === 'left')
@@ -38,11 +46,11 @@ const isLeft = computed(() => props.side === 'left')
     :aria-label="scene.title"
     :data-seen="seen || undefined"
     :data-armed="armed || undefined"
+    :data-recap-paper="speaker"
     class="recap-scene absolute inset-0 overflow-hidden"
-    :style="{ '--recap-accent': RECAP_SPEAKER[speaker].accent }"
   >
     <img
-      :src="`/annual-recap/scene/${name}.webp`"
+      :src="`/annual-recap/scene/${backdrop ?? name}.webp`"
       alt=""
       draggable="false"
       class="recap-backdrop absolute inset-0 size-full object-cover select-none"
@@ -71,7 +79,8 @@ const isLeft = computed(() => props.side === 'left')
             ? 'left-[-4vw] md:left-[4vw] lg:left-[7vw]'
             : 'right-[-4vw] md:right-[4vw] lg:right-[9vw]',
           isTall ? 'h-[33dvh]' : 'h-[44dvh]',
-          isDense && 'max-md:hidden'
+          isDense && 'max-md:hidden',
+          figureClass
         )
       "
     />
@@ -80,7 +89,7 @@ const isLeft = computed(() => props.side === 'left')
     <h2
       :class="
         cn(
-          'recap-strip recap-display absolute top-0 z-10 hidden bg-white px-4 pt-20 pb-9 text-slate-800 md:block',
+          'recap-strip recap-display absolute top-0 z-10 hidden px-4 pt-20 pb-9 md:block',
           isLeft ? 'right-[7vw]' : 'left-[5vw]'
         )
       "
@@ -105,7 +114,7 @@ const isLeft = computed(() => props.side === 'left')
       <div class="flex min-h-full flex-col gap-3 md:justify-center md:gap-4">
         <h2
           aria-hidden="true"
-          class="recap-display self-start bg-white px-3 py-1 text-xl tracking-widest text-slate-800 md:hidden"
+          class="recap-tag recap-display self-start text-xl tracking-widest md:hidden"
         >
           {{ scene.title }}
         </h2>
@@ -123,7 +132,7 @@ const isLeft = computed(() => props.side === 'left')
         )
       "
     >
-      <AnnualRecapDialogue :speaker="speaker" :text="line" />
+      <AnnualRecapDialogue :speaker="speaker" :text="line" :is-last="isLast" />
     </div>
   </section>
 </template>
@@ -135,7 +144,12 @@ const isLeft = computed(() => props.side === 'left')
 }
 
 .recap-strip {
+  background: var(--recap-deep);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 1.1rem), 0 100%);
+}
+
+.recap-strip * {
+  color: var(--recap-tag-ink);
 }
 
 .recap-board {
@@ -172,6 +186,7 @@ const isLeft = computed(() => props.side === 'left')
   }
 
   .recap-scene[data-armed]:not([data-seen]) .recap-strip {
+    background: var(--recap-deep);
     translate: 0 -100%;
   }
 

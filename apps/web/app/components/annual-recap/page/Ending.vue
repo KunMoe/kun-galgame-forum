@@ -14,10 +14,8 @@ const emit = defineEmits<{
   retry: []
 }>()
 
-const { current, hasMoved, isOwner } = inject(RECAP_STAGE)!
-const seen = computed(() => current.value === 'ending')
-const armed = ref(hasMoved.value || !seen.value)
-provide(RECAP_PANEL, { armed, seen })
+const { isOwner } = inject(RECAP_STAGE)!
+const { armed, seen } = useRecapPage('ending')
 
 const persona = computed(() => ANNUAL_RECAP_PERSONA[props.recap.persona])
 </script>
@@ -27,6 +25,7 @@ const persona = computed(() => ANNUAL_RECAP_PERSONA[props.recap.persona])
     aria-label="称号"
     :data-seen="seen || undefined"
     :data-armed="armed || undefined"
+    data-recap-paper="kun"
     class="recap-ending absolute inset-0 overflow-hidden"
   >
     <img
@@ -71,7 +70,7 @@ const persona = computed(() => ANNUAL_RECAP_PERSONA[props.recap.persona])
         class="flex w-full max-w-xl flex-col gap-4 md:max-w-none md:min-w-0 md:flex-1 md:gap-5"
       >
         <p
-          class="recap-rise recap-paper text-foreground -rotate-1 self-start rounded-md px-3 py-1 font-semibold md:text-lg"
+          class="recap-rise recap-tag -rotate-1 self-start md:text-lg"
           style="--i: 1"
         >
           {{ recap.year }} 年，鲲颁发的称号是
@@ -83,7 +82,7 @@ const persona = computed(() => ANNUAL_RECAP_PERSONA[props.recap.persona])
           {{ persona.title }}
         </h2>
         <p
-          class="recap-rise recap-paper text-foreground rounded-xl px-4 py-3 shadow-md md:text-lg"
+          class="recap-rise recap-card px-4 pt-3 pb-5 md:text-lg"
           style="--i: 3"
         >
           <AnnualRecapVoice :text="persona.description" />
@@ -100,6 +99,7 @@ const persona = computed(() => ANNUAL_RECAP_PERSONA[props.recap.persona])
           <AnnualRecapDialogue
             speaker="kun"
             :text="isOwner ? endingLine() : visitorEndingLine()"
+            is-last
           />
         </div>
         <div class="recap-rise flex flex-wrap gap-3" style="--i: 6">

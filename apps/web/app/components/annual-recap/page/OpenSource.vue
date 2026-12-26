@@ -21,7 +21,7 @@ defineProps<{ source: AnnualSiteReport['open_source']; year: number }>()
       <AnnualRecapStat :label="`${year} 提交`" :value="source.commit_count" />
     </dl>
     <ol
-      class="recap-rise recap-paper text-foreground divide-default-200 divide-y rounded-xl px-4 py-1 text-sm shadow-md"
+      class="recap-rise recap-card divide-default-200 divide-y py-1 pr-4 pl-6 text-sm"
       style="--i: 2"
     >
       <li
@@ -61,10 +61,7 @@ defineProps<{ source: AnnualSiteReport['open_source']; year: number }>()
         </span>
       </li>
     </ol>
-    <p
-      class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 text-xs"
-      style="--i: 3"
-    >
+    <p class="recap-rise recap-note self-start text-xs" style="--i: 3">
       kungal、KunMoe、next-moe 的公开仓库，按 star 加今年提交数排序
     </p>
   </AnnualRecapScene>

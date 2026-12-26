@@ -74,7 +74,7 @@ const turn = async () => {
       <AnnualRecapBig label="扭蛋里装着" :value="awarded" unit="萌萌点" />
       <p
         v-if="hasTotal"
-        class="recap-rise recap-paper text-foreground -rotate-1 self-start rounded-xl px-5 py-3 text-xl shadow-md md:text-3xl"
+        class="recap-rise recap-card -rotate-1 self-start px-5 pt-3 pb-5 text-xl md:text-3xl"
         style="--i: 2"
         aria-live="polite"
       >
@@ -83,7 +83,7 @@ const turn = async () => {
           <span class="tabular-nums">
             {{ (moemoepoint - awarded).toLocaleString('en-US') }}
           </span>
-          <span class="font-bold text-[#1d7be8] tabular-nums">
+          <span class="font-bold text-(--recap-accent) tabular-nums">
             + {{ awarded.toLocaleString('en-US') }}
           </span>
           <span class="text-default-500 mx-1.5">=</span>
@@ -114,16 +114,13 @@ const turn = async () => {
           转动扭蛋机
         </KunButton>
       </div>
-      <p
-        class="recap-rise recap-paper text-foreground self-start rounded-md px-3 py-1 text-sm"
-        style="--i: 3"
-      >
+      <p class="recap-rise recap-note self-start text-sm" style="--i: 3">
         每人一次，最少 50 萌萌点，越大越难得，超过 300 的不到二十分之一。
       </p>
     </template>
 
     <p
-      class="recap-rise recap-paper text-foreground flex rotate-[0.6deg] items-center gap-3 self-start rounded-xl px-4 py-2.5 shadow-md"
+      class="recap-rise recap-note flex rotate-[0.6deg] items-center gap-3 self-start"
       style="--i: 4"
     >
       <KunIcon name="lucide:medal" class="text-warning-600 size-6 shrink-0" />

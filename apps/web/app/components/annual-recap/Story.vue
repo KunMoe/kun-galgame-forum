@@ -150,11 +150,14 @@ const deck = useRecapDeck({
 const { index, previous, direction, drag } = deck
 
 const current = computed(() => pages.value[index.value]?.name ?? 'opening')
+const leaving = computed(() =>
+  previous.value === null ? null : (pages.value[previous.value]?.name ?? null)
+)
 const position = computed(() => `${index.value + 1} / ${pages.value.length}`)
 const hasMoved = ref(false)
 provide(RECAP_STAGE, {
   current,
-  position,
+  leaving,
   hasMoved,
   isOwner: props.isOwner,
   next: deck.next
@@ -231,7 +234,7 @@ useHead({
         to="/"
         aria-label="回论坛"
         title="回论坛"
-        class="recap-paper text-foreground recap-paper-link pointer-events-auto absolute top-4 left-4 flex size-10 items-center justify-center rounded-full shadow-md transition-colors"
+        class="pointer-events-auto absolute top-4 left-4 flex size-10 items-center justify-center rounded-full bg-white text-slate-800 shadow-md transition-transform hover:scale-110"
       >
         <KunIcon name="lucide:x" class="size-5" />
       </NuxtLink>
@@ -290,53 +293,7 @@ useHead({
   </main>
 </template>
 
-<style>
-@font-face {
-  font-family: 'Kun Recap Display';
-  src: url('/fonts/annual-recap.woff2') format('woff2');
-  font-weight: 900;
-  font-display: swap;
-}
-
-.recap-display {
-  font-family:
-    'Kun Recap Display', 'Noto Serif CJK SC', 'Source Han Serif SC',
-    'Songti SC', serif;
-  font-weight: 900;
-}
-
-/* Not the page background: that one follows the reader's transparency setting
-   and lets a painting through until the text on it cannot be read. */
-.recap-paper {
-  background: rgb(255 255 255 / 0.93);
-}
-
-.recap-paper-link:hover {
-  background: white;
-}
-
-.kun-dark-mode .recap-paper {
-  background: rgb(27 31 46 / 0.92);
-}
-
-.kun-dark-mode .recap-paper-link:hover {
-  background: rgb(27 31 46);
-}
-
-/* Lettering with a white edge, readable over any part of a painting. */
-@layer base {
-  /* KunUI gives every element the text colour outright, so nothing inherits. */
-  .recap-sticker,
-  .recap-sticker span {
-    color: var(--recap-accent, #e8590c);
-  }
-}
-
-.recap-sticker {
-  -webkit-text-stroke: 0.16em white;
-  paint-order: stroke fill;
-}
-</style>
+<style src="./recap.css"></style>
 
 <style scoped>
 .recap-page {

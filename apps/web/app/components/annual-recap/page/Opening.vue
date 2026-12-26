@@ -3,9 +3,8 @@ import type { AnnualRecap } from '#shared/utils/api/schemas'
 
 defineProps<{ recap: AnnualRecap; ownerName: string }>()
 
-const { current, hasMoved, isOwner, next } = inject(RECAP_STAGE)!
-const seen = computed(() => current.value === 'opening')
-const armed = ref(hasMoved.value || !seen.value)
+const { isOwner, next } = inject(RECAP_STAGE)!
+const { armed, seen } = useRecapPage('opening')
 </script>
 
 <template>

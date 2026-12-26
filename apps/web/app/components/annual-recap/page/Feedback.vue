@@ -48,9 +48,10 @@ const send = async () => {
     figure-alt="琥珀围着红围巾，递出一个白色信封"
     :line="feedbackLine()"
     side="right"
+    is-tall
   >
     <div
-      class="recap-rise recap-paper text-foreground -rotate-[0.6deg] space-y-3 rounded-xl p-4 shadow-lg md:p-6"
+      class="recap-rise recap-card -rotate-[0.6deg] space-y-3 p-2 md:p-4"
       style="--i: 1"
     >
       <p class="recap-display text-xl md:text-2xl">写给鲲</p>

@@ -1,33 +1,14 @@
 export type RecapSpeaker = 'kun' | 'ren' | 'kohaku' | 'shirohana'
 
+// cue: the mark that hops at the end of a line, waiting for the next page.
 export const RECAP_SPEAKER: Record<
   RecapSpeaker,
-  { name: string; plate: string; text: string; accent: string }
+  { name: string; cue: string }
 > = {
-  kun: {
-    name: '鲲',
-    plate: 'bg-primary-500',
-    text: 'text-primary-600',
-    accent: '#1d7be8'
-  },
-  ren: {
-    name: '莲',
-    plate: 'bg-[#6f6bd8]',
-    text: 'text-[#6f6bd8]',
-    accent: '#5f5acb'
-  },
-  kohaku: {
-    name: '琥珀',
-    plate: 'bg-[#c2410c]',
-    text: 'text-[#c2410c]',
-    accent: '#d9480f'
-  },
-  shirohana: {
-    name: '白花',
-    plate: 'bg-[#d6457f]',
-    text: 'text-[#d6457f]',
-    accent: '#d6336c'
-  }
+  kun: { name: '鲲', cue: 'lucide:droplet' },
+  ren: { name: '莲', cue: 'lucide:pencil' },
+  kohaku: { name: '琥珀', cue: 'lucide:flower-2' },
+  shirohana: { name: '白花', cue: 'lucide:paw-print' }
 }
 
 // One day with the mascots, dawn to New Year's fireworks: a page's place in the
@@ -50,7 +31,11 @@ export const RECAP_SCENE = {
   app: { title: '明年', english: 'COMING NEXT', time: '21:00' },
   draw: { title: '扭蛋', english: 'LUCKY DRAW', time: '22:07' },
   feedback: { title: '写给鲲', english: 'LETTER', time: '23:20' },
-  ending: { title: '称号', english: 'SEE YOU', time: '00:00' }
+  ending: { title: '称号', english: 'SEE YOU', time: '00:00' },
+  // In place of a recap, so no hour of the day belongs to them.
+  absent: { title: '白纸一张', english: 'BLANK PAGE', time: '' },
+  'sign-in': { title: '报上名来', english: 'WHO IS IT', time: '' },
+  lost: { title: '翻不到了', english: 'LOST PAGE', time: '' }
 } satisfies Record<string, { title: string; english: string; time: string }>
 
 export type RecapSceneName = keyof typeof RECAP_SCENE

@@ -1,26 +1,61 @@
 <script setup lang="ts">
-defineProps<{ title: string; text: string }>()
+import { absentLine, lostLine, signInLine } from '~/constants/annualRecapLines'
+
+const props = defineProps<{ name: 'absent' | 'sign-in' | 'lost' }>()
+
+const page = computed(() =>
+  props.name === 'sign-in'
+    ? ({
+        speaker: 'ren',
+        backdrop: 'sites',
+        figure: 'sites',
+        figureAlt: '莲单手叉腰，用大拇指指向身后的门',
+        figureClass: '',
+        side: 'right',
+        line: signInLine()
+      } as const)
+    : ({
+        speaker: 'kun',
+        backdrop: 'absent',
+        figure: 'absent',
+        figureAlt: '鲲鼓着脸，把一本空白的相册举到面前',
+        figureClass: 'md:left-[-3vw] lg:left-[0vw]',
+        side: 'left',
+        line: props.name === 'absent' ? absentLine() : lostLine()
+      } as const)
+)
+
+provide(RECAP_STAGE, {
+  current: ref(props.name),
+  leaving: ref(null),
+  hasMoved: ref(false),
+  isOwner: true,
+  next: () => undefined
+})
+
+useHead({
+  htmlAttrs: { style: 'scrollbar-gutter: auto; overflow: hidden' }
+})
 </script>
 
 <template>
-  <div
-    class="bg-info-50 text-default-800 flex min-h-dvh flex-col items-center justify-center gap-5 px-6 py-16 text-center"
-  >
-    <img
-      src="/annual-recap/talk-quiet.webp"
-      alt="白花躲在猫咪玩偶后面"
-      class="h-[38dvh] w-auto select-none"
-      draggable="false"
-    />
-    <h1 class="text-default-900 text-2xl font-bold sm:text-3xl">
-      <AnnualRecapVoice :text="title" />
-    </h1>
-    <p class="max-w-md">
-      <AnnualRecapVoice :text="text" />
-    </p>
-    <div class="flex flex-wrap justify-center gap-3">
+  <main class="fixed inset-0 z-30 overflow-hidden bg-slate-800">
+    <AnnualRecapScene
+      :key="name"
+      :name="name"
+      :speaker="page.speaker"
+      :backdrop="page.backdrop"
+      :figure="page.figure"
+      :figure-alt="page.figureAlt"
+      :figure-class="page.figureClass"
+      :side="page.side"
+      :line="page.line"
+      is-tall
+      is-last
+    >
       <slot />
-      <KunButton href="/" variant="flat">回论坛</KunButton>
-    </div>
-  </div>
+    </AnnualRecapScene>
+  </main>
 </template>
+
+<style src="./recap.css"></style>

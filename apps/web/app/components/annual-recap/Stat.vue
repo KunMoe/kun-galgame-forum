@@ -1,14 +1,25 @@
 <script setup lang="ts">
-defineProps<{ label: string; value: number; digits?: number }>()
+defineProps<{
+  label: string
+  value: number
+  digits?: number
+  // Circled in red pencil.
+  isMarked?: boolean
+}>()
 </script>
 
 <template>
   <div
-    class="recap-paper text-foreground rounded-xl px-4 py-2.5 shadow-md odd:-rotate-[0.6deg] even:rotate-[0.6deg]"
+    class="recap-card px-3 py-2 odd:-rotate-[0.7deg] even:rotate-[0.7deg] md:px-4"
   >
     <dt class="text-default-600 text-sm">{{ label }}</dt>
-    <dd class="text-2xl font-bold sm:text-3xl">
-      <AnnualRecapNumber :value="value" :digits="digits ?? 0" />
+    <dd class="recap-display text-2xl text-(--recap-accent) sm:text-3xl">
+      <span
+        class="text-(--recap-accent)"
+        :class="isMarked && 'recap-marked mt-1'"
+      >
+        <AnnualRecapNumber :value="value" :digits="digits ?? 0" />
+      </span>
     </dd>
   </div>
 </template>

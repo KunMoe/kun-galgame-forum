@@ -44,7 +44,7 @@ const stats = computed(() =>
     </dl>
     <div
       v-if="games.favorite_tags.length || games.favorite_maker"
-      class="recap-rise recap-paper text-foreground space-y-2 rounded-xl px-4 py-3 shadow-md"
+      class="recap-rise recap-card space-y-2 px-3 py-2"
       style="--i: 3"
     >
       <p
