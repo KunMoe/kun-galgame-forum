@@ -5,6 +5,15 @@
   font-display: swap;
 }
 
+/* Nothing scrolls here, so the gutter every other page reserves for its
+   scrollbar would be a bare strip down the right edge. This was an inline style
+   set through useHead; after a client-side visit it stayed on <html> and no
+   page could be scrolled until a reload. */
+html:has([data-recap-root]) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 @layer base {
   /* KunUI gives every element the text colour outright, so nothing inherits. */
   .recap-sticker,

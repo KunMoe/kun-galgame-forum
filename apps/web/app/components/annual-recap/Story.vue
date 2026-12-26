@@ -187,17 +187,12 @@ const stateOf = (i: number) => {
   }
   return i === previous.value ? 'recap-page-leaving' : 'recap-page-idle'
 }
-
-// Nothing scrolls here, so the gutter every other page reserves for its
-// scrollbar would be a bare strip down the right edge.
-useHead({
-  htmlAttrs: { style: 'scrollbar-gutter: auto; overflow: hidden' }
-})
 </script>
 
 <template>
   <main
     ref="root"
+    data-recap-root
     class="fixed inset-0 z-30 touch-none overflow-hidden bg-slate-800 select-none"
   >
     <div

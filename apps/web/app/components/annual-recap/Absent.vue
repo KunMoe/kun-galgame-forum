@@ -33,14 +33,10 @@ provide(RECAP_STAGE, {
   music: { isOn: ref(false), toggle: () => undefined },
   next: () => undefined
 })
-
-useHead({
-  htmlAttrs: { style: 'scrollbar-gutter: auto; overflow: hidden' }
-})
 </script>
 
 <template>
-  <main class="fixed inset-0 z-30 overflow-hidden bg-slate-800">
+  <main data-recap-root class="fixed inset-0 z-30 overflow-hidden bg-slate-800">
     <AnnualRecapScene
       :key="name"
       :name="name"
