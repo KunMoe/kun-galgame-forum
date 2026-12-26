@@ -30,7 +30,7 @@ func Register(s *Service) func(huma.API) {
 			Method:      http.MethodGet,
 			Path:        "/me/annual-recaps",
 			Summary:     "List the caller's annual recaps",
-			Description: "The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who were registered through the whole year and active enough. Empty for everyone else.",
+			Description: "The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who had been around for a while and did something that year. Empty for everyone else.",
 			Tags:        []string{"users"},
 		}), s.list)
 
@@ -51,7 +51,7 @@ func Register(s *Service) func(huma.API) {
 			Method:      http.MethodPatch,
 			Path:        "/me/annual-recaps/{year}",
 			Summary:     "Publish or withdraw the caller's recap",
-			Description: "Publishing gives the recap a share token that anyone can read it with. Publishing a published recap keeps its token.",
+			Description: "A published recap is open to everyone at getAnnualRecap, under the caller's user id.",
 			Tags:        []string{"users"},
 			Responses: problemResponses(map[int]string{
 				404: "NOT_FOUND when the caller has no recap for that year.",
@@ -65,12 +65,12 @@ func Register(s *Service) func(huma.API) {
 		huma.Register(api, v1.Public(huma.Operation{
 			OperationID: "getAnnualRecap",
 			Method:      http.MethodGet,
-			Path:        "/annual-recaps/{share_token}",
-			Summary:     "Get a published recap",
-			Description: "Readable by anyone who has the token. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.",
+			Path:        "/annual-recaps/{user_id}",
+			Summary:     "Get a user's published recap",
+			Description: "The newest one the user has published, readable by anyone. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.",
 			Tags:        []string{"users"},
 			Responses: problemResponses(map[int]string{
-				404: "NOT_FOUND for an unknown or withdrawn token, and when the owner's account is banned or gone.",
+				404: "NOT_FOUND when the user has published no recap, and when their account is banned or gone.",
 			}),
 		}), s.shared)
 	}
@@ -108,7 +108,7 @@ func registerOwner(api huma.API, s *Service) {
 		Path:          "/me/annual-recaps/{year}/draw",
 		Summary:       "Draw moemoepoint with the caller's recap",
 		DefaultStatus: http.StatusCreated,
-		Description: "One draw per recap, 50 to 1007, normally distributed around 50 and folded upward, so small draws are the common ones. " +
+		Description: "One draw per recap, 50 to 1007: normally distributed around 50 and folded upward, so small draws are the common ones, and one in 200 is a jackpot of 500 or more. " +
 			"The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.",
 		Tags: []string{"users"},
 		Responses: problemResponses(map[int]string{

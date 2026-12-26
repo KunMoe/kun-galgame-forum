@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"kun-galgame-api/internal/annualrecap"
 	v1 "kun-galgame-api/internal/apiv1"
@@ -51,11 +52,11 @@ type yearInput struct {
 }
 
 type sharedInput struct {
-	ShareToken string `path:"share_token" pattern:"^[A-Za-z0-9_-]{22}$" minLength:"22" maxLength:"22" doc:"The token of a published recap."`
+	UserID repr.DecimalID `path:"user_id" doc:"Whose published recap to read."`
 }
 
 type AnnualRecapPatch struct {
-	IsPublic bool `json:"is_public" doc:"true publishes the recap and mints a share token if it has none; false withdraws it and the old token stops working for good."`
+	IsPublic bool `json:"is_public" doc:"true lets anyone read the recap at getAnnualRecap; false withdraws it."`
 }
 
 type patchInput struct {
@@ -84,7 +85,7 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	}
 	items := make([]AnnualRecapEntry, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, AnnualRecapEntry{Object: "annual_recap_entry", Year: r.Year, IsPublic: r.ShareToken != nil, IsViewed: r.ViewedAt != nil})
+		items = append(items, AnnualRecapEntry{Object: "annual_recap_entry", Year: r.Year, IsPublic: r.IsPublic, IsViewed: r.ViewedAt != nil})
 	}
 	return &listOutput{Body: repr.NewList(items, nil)}, nil
 }
@@ -122,18 +123,22 @@ func (s *Service) shared(ctx context.Context, in *sharedInput) (*recapOutput, er
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	row, err := s.store.ByToken(ctx, in.ShareToken)
+	id, ok := repr.ParseID(in.UserID)
+	if !ok || id > math.MaxInt32 {
+		return nil, notFound()
+	}
+	row, err := s.store.Public(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if row == nil {
 		return nil, notFound()
 	}
-	owner, ok, err := s.users.User(ctx, row.UserID)
+	owner, known, err := s.users.User(ctx, row.UserID)
 	if err != nil {
 		return nil, problem.Unavailable(err)
 	}
-	if !ok || !userclient.IsRenderable(owner) {
+	if !known || !userclient.IsRenderable(owner) {
 		return nil, notFound()
 	}
 	return s.render(ctx, row, owner, true)
@@ -150,8 +155,7 @@ func (s *Service) render(ctx context.Context, row *annualrecap.Recap, owner user
 		Owner:               repr.NewUserRef(s.cdn, owner),
 		JoinedAt:            repr.Timestamp(snap.RegisteredAt),
 		Persona:             Persona(snap.Persona),
-		IsPublic:            row.ShareToken != nil,
-		ShareToken:          row.ShareToken,
+		IsPublic:            row.IsPublic,
 		Sites:               AnnualRecapSites{HasVisitedMoyu: snap.HasVisitedMoyu, HasVisitedLetmoe: snap.HasVisitedLetmoe},
 		MonthlyActionCounts: snap.Months[:],
 		Discussion: AnnualRecapDiscussion{

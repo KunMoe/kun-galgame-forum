@@ -49,7 +49,7 @@ export const useRecapPoster = (recap: Ref<AnnualRecap>, isOwner: boolean) => {
         window.requestIdleCallback ??
         ((run: () => void) => setTimeout(run, 1200))
       idle(() => void render())
-      watch(() => recap.value.share_token, render)
+      watch(() => recap.value.is_public, render)
     })
     onBeforeUnmount(() => {
       round++

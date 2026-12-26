@@ -1604,7 +1604,7 @@
             "description": "Works the owner marked, collected or liked. null when there were none, and in the public recap of an owner who keeps their play records private."
           },
           "is_public": {
-            "description": "Whether anyone with the share token may read this recap.",
+            "description": "Whether the owner has published this recap, so that anyone may read it through getAnnualRecap.",
             "type": "boolean"
           },
           "joined_at": {
@@ -1706,16 +1706,6 @@
             ],
             "description": "Reactions the owner received and gave. null when there were none."
           },
-          "share_token": {
-            "description": "Path segment of the public recap. null while the recap is private. Withdrawing and publishing again gives a new one.",
-            "maxLength": 22,
-            "minLength": 22,
-            "pattern": "^[A-Za-z0-9_-]{22}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "site_report": {
             "anyOf": [
               {
@@ -1746,7 +1736,6 @@
           "joined_at",
           "persona",
           "is_public",
-          "share_token",
           "sites",
           "monthly_action_counts",
           "games",
@@ -2161,7 +2150,7 @@
       "AnnualRecapPatch": {
         "properties": {
           "is_public": {
-            "description": "true publishes the recap and mints a share token if it has none; false withdraws it and the old token stops working for good.",
+            "description": "true lets anyone read the recap at getAnnualRecap; false withdraws it.",
             "type": "boolean"
           }
         },
@@ -40854,21 +40843,21 @@
         ]
       }
     },
-    "/annual-recaps/{share_token}": {
+    "/annual-recaps/{user_id}": {
       "get": {
-        "description": "Readable by anyone who has the token. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.",
+        "description": "The newest one the user has published, readable by anyone. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.",
         "operationId": "getAnnualRecap",
         "parameters": [
           {
-            "description": "The token of a published recap.",
+            "description": "Whose published recap to read.",
             "in": "path",
-            "name": "share_token",
+            "name": "user_id",
             "required": true,
             "schema": {
-              "description": "The token of a published recap.",
-              "maxLength": 22,
-              "minLength": 22,
-              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "description": "Whose published recap to read.",
+              "maxLength": 20,
+              "minLength": 1,
+              "pattern": "^[0-9]+$",
               "type": "string"
             }
           }
@@ -40902,7 +40891,7 @@
                 }
               }
             },
-            "description": "NOT_FOUND for an unknown or withdrawn token, and when the owner's account is banned or gone."
+            "description": "NOT_FOUND when the user has published no recap, and when their account is banned or gone."
           },
           "500": {
             "content": {
@@ -40915,7 +40904,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get a published recap",
+        "summary": "Get a user's published recap",
         "tags": [
           "users"
         ]
@@ -49486,7 +49475,7 @@
     },
     "/me/annual-recaps": {
       "get": {
-        "description": "The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who were registered through the whole year and active enough. Empty for everyone else.",
+        "description": "The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who had been around for a while and did something that year. Empty for everyone else.",
         "operationId": "listMyAnnualRecaps",
         "responses": {
           "200": {
@@ -49659,7 +49648,7 @@
         ]
       },
       "patch": {
-        "description": "Publishing gives the recap a share token that anyone can read it with. Publishing a published recap keeps its token.",
+        "description": "A published recap is open to everyone at getAnnualRecap, under the caller's user id.",
         "operationId": "updateMyAnnualRecap",
         "parameters": [
           {
@@ -49804,7 +49793,7 @@
     },
     "/me/annual-recaps/{year}/draw": {
       "post": {
-        "description": "One draw per recap, 50 to 1007, normally distributed around 50 and folded upward, so small draws are the common ones. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.",
+        "description": "One draw per recap, 50 to 1007: normally distributed around 50 and folded upward, so small draws are the common ones, and one in 200 is a jackpot of 500 or more. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.",
         "operationId": "createMyAnnualRecapDraw",
         "parameters": [
           {

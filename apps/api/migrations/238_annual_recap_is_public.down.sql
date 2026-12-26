@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE annual_recap DROP COLUMN IF EXISTS is_public;
+
+COMMIT;

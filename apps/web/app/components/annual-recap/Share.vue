@@ -50,7 +50,7 @@ const copyLink = () =>
         下载分享图
       </KunButton>
       <KunButton
-        v-if="recap.share_token"
+        v-if="recap.is_public"
         size="lg"
         color="secondary"
         @click="copyLink"
@@ -63,7 +63,7 @@ const copyLink = () =>
       :model-value="recap.is_public"
       :disabled="saving"
       label="公开我的年终总结"
-      description="打开后，拿到链接的人不登录也能看。关掉后旧链接立即失效。"
+      description="打开后，任何人都能在分享链接看到，不登录也行。关掉后马上就看不到了。"
       @update:model-value="setPublic"
     />
     <p v-if="recap.games?.is_private" class="text-default-600 text-xs">

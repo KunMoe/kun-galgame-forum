@@ -24,8 +24,8 @@ export type RecapPoster = {
 
 // The site also answers on its backup domain, so a link names the one in use.
 export const recapShareLink = (recap: AnnualRecap) =>
-  recap.share_token
-    ? `${window.location.origin}/annual-recap/share/${recap.share_token}`
+  recap.is_public
+    ? `${window.location.origin}/annual-recap/share/${recap.owner.id}`
     : window.location.origin
 
 const loadImage = (src: string) =>

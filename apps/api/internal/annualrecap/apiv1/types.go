@@ -35,13 +35,12 @@ type AnnualRecapEntry struct {
 }
 
 type AnnualRecap struct {
-	Object     string        `json:"object" enum:"annual_recap" maxLength:"12" doc:"Type discriminant. Always annual_recap."`
-	Year       int           `json:"year" minimum:"1970" maximum:"9999" doc:"The calendar year the recap covers, in Asia/Shanghai."`
-	Owner      repr.UserRef  `json:"owner" doc:"Whose year it is."`
-	JoinedAt   repr.DateTime `json:"joined_at" doc:"When the owner's account was created."`
-	Persona    Persona       `json:"persona" doc:"What the owner did most of this year, relative to how much of it a typical user does. wanderer when nothing stands out."`
-	IsPublic   bool          `json:"is_public" doc:"Whether anyone with the share token may read this recap."`
-	ShareToken *string       `json:"share_token" pattern:"^[A-Za-z0-9_-]{22}$" minLength:"22" maxLength:"22" doc:"Path segment of the public recap. null while the recap is private. Withdrawing and publishing again gives a new one."`
+	Object   string        `json:"object" enum:"annual_recap" maxLength:"12" doc:"Type discriminant. Always annual_recap."`
+	Year     int           `json:"year" minimum:"1970" maximum:"9999" doc:"The calendar year the recap covers, in Asia/Shanghai."`
+	Owner    repr.UserRef  `json:"owner" doc:"Whose year it is."`
+	JoinedAt repr.DateTime `json:"joined_at" doc:"When the owner's account was created."`
+	Persona  Persona       `json:"persona" doc:"What the owner did most of this year, relative to how much of it a typical user does. wanderer when nothing stands out."`
+	IsPublic bool          `json:"is_public" doc:"Whether the owner has published this recap, so that anyone may read it through getAnnualRecap."`
 
 	Sites               AnnualRecapSites         `json:"sites" doc:"Which sister sites the owner signed in to this year."`
 	MonthlyActionCounts []int                    `json:"monthly_action_counts" minItems:"12" maxItems:"12" minimum:"0" doc:"What the owner posted, rated, uploaded, edited, answered or reacted to on this forum, per month, January first."`

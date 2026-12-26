@@ -2,8 +2,6 @@ package annualrecap
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +20,7 @@ type Recap struct {
 	Year         int             `gorm:"column:year;primaryKey"`
 	Data         json.RawMessage `gorm:"column:data;type:jsonb"`
 	GalgameIndex int             `gorm:"column:galgame_index"`
-	ShareToken   *string         `gorm:"column:share_token"`
+	IsPublic     bool            `gorm:"column:is_public"`
 	ViewedAt     *time.Time      `gorm:"column:viewed_at"`
 	DrawPoints   *int            `gorm:"column:draw_points"`
 	DrawnAt      *time.Time      `gorm:"column:drawn_at"`
@@ -53,7 +51,7 @@ func NewStore(db *gorm.DB) *Store { return &Store{db: db} }
 
 func (s *Store) List(ctx context.Context, userID int) ([]Recap, error) {
 	var rows []Recap
-	err := s.db.WithContext(ctx).Select("user_id, year, share_token, viewed_at").
+	err := s.db.WithContext(ctx).Select("user_id, year, is_public, viewed_at").
 		Where("user_id = ?", userID).Order("year DESC").Find(&rows).Error
 	return rows, err
 }
@@ -62,8 +60,9 @@ func (s *Store) Get(ctx context.Context, userID, year int) (*Recap, error) {
 	return s.one(s.db.WithContext(ctx).Where("user_id = ? AND year = ?", userID, year))
 }
 
-func (s *Store) ByToken(ctx context.Context, token string) (*Recap, error) {
-	return s.one(s.db.WithContext(ctx).Where("share_token = ?", token))
+// Public is the newest recap the user has published.
+func (s *Store) Public(ctx context.Context, userID int) (*Recap, error) {
+	return s.one(s.db.WithContext(ctx).Where("user_id = ? AND is_public", userID).Order("year DESC"))
 }
 
 func (s *Store) one(q *gorm.DB) (*Recap, error) {
@@ -76,27 +75,9 @@ func (s *Store) one(q *gorm.DB) (*Recap, error) {
 	return &row, nil
 }
 
-// SetPublic mints a token for a private recap and leaves a published one's
-// token alone; withdrawing clears it for good.
 func (s *Store) SetPublic(ctx context.Context, userID, year int, public bool) error {
-	q := s.db.WithContext(ctx).Model(&Recap{}).Where("user_id = ? AND year = ?", userID, year)
-	if !public {
-		return q.Updates(map[string]any{"share_token": nil, "updated_at": time.Now()}).Error
-	}
-	token, err := newToken()
-	if err != nil {
-		return err
-	}
-	return q.Where("share_token IS NULL").
-		Updates(map[string]any{"share_token": token, "updated_at": time.Now()}).Error
-}
-
-func newToken() (string, error) {
-	raw := make([]byte, 16)
-	if _, err := rand.Read(raw); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(raw), nil
+	return s.db.WithContext(ctx).Model(&Recap{}).Where("user_id = ? AND year = ?", userID, year).
+		Updates(map[string]any{"is_public": public, "updated_at": time.Now()}).Error
 }
 
 // Topic returns the author's topic while it is still up. forPublic also leaves
@@ -200,7 +181,7 @@ type Usage struct {
 func (s *Store) Usage(ctx context.Context, year int) (Usage, error) {
 	var u Usage
 	err := s.db.WithContext(ctx).Raw(`SELECT count(*) AS recipient_count, count(viewed_at) AS viewed_count,
-			count(share_token) AS public_count, count(drawn_at) AS drawn_count,
+			count(*) FILTER (WHERE is_public) AS public_count, count(drawn_at) AS drawn_count,
 			coalesce(sum(draw_points) FILTER (WHERE drawn_at IS NOT NULL), 0) AS drawn_points, count(feedback) AS feedback_count
 		FROM annual_recap WHERE year = ?`, year).Scan(&u).Error
 	return u, err

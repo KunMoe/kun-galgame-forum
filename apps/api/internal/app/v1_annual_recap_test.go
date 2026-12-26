@@ -75,9 +75,9 @@ func (f *recapFix) publish(t *testing.T, public bool) map[string]any {
 	return body
 }
 
-func (f *recapFix) shared(t *testing.T, token any) (*http.Response, map[string]any) {
+func (f *recapFix) shared(t *testing.T, userID int) (*http.Response, map[string]any) {
 	t.Helper()
-	return f.qz(t, http.MethodGet, fmt.Sprintf("/api/v1/annual-recaps/%v", token), "/annual-recaps/{share_token}", "", "", nil)
+	return f.qz(t, http.MethodGet, fmt.Sprintf("/api/v1/annual-recaps/%d", userID), "/annual-recaps/{user_id}", "", "", nil)
 }
 
 func TestV1AnnualRecapIsTheOwnersAlone(t *testing.T) {
@@ -94,7 +94,7 @@ func TestV1AnnualRecapIsTheOwnersAlone(t *testing.T) {
 	wantProblem(t, resp, body, http.StatusUnprocessableEntity, "VALIDATION_FAILED")
 
 	resp, body = f.mine(t, "sess-alice")
-	if resp.StatusCode != http.StatusOK || body["is_public"] != false || body["share_token"] != nil {
+	if resp.StatusCode != http.StatusOK || body["is_public"] != false {
 		t.Fatalf("own recap: %d %+v", resp.StatusCode, body)
 	}
 	if body["joined_at"] != "2024-01-02T03:04:05Z" || body["persona"] != "player" {
@@ -119,27 +119,34 @@ func TestV1AnnualRecapIsTheOwnersAlone(t *testing.T) {
 func TestV1AnnualRecapPublishAndWithdraw(t *testing.T) {
 	f := newRecapFix(t)
 	f.save(t, nil)
-
-	token := f.publish(t, true)["share_token"]
-	if again := f.publish(t, true)["share_token"]; again != token {
-		t.Errorf("publishing twice changed the token from %v to %v", token, again)
+	missing := func(why string, userID int) {
+		t.Helper()
+		resp, body := f.shared(t, userID)
+		if resp.StatusCode != http.StatusNotFound || body["code"] != "NOT_FOUND" {
+			t.Errorf("%s: %d %+v, want NOT_FOUND", why, resp.StatusCode, body)
+		}
 	}
+	missing("a recap nobody published", w3UserAlice)
+	missing("a user without a recap", w3UserBob)
+
+	f.publish(t, true)
 	f.save(t, func(s *annualrecap.Source) { s.CheckinCount = 99 })
-	resp, body := f.shared(t, token)
+	resp, body := f.shared(t, w3UserAlice)
 	if resp.StatusCode != http.StatusOK || body["checkin"].(map[string]any)["checkin_count"] != float64(99) {
-		t.Fatalf("importing again lost the link or the new numbers: %d %+v", resp.StatusCode, body)
+		t.Fatalf("importing again withdrew the recap or kept the old numbers: %d %+v", resp.StatusCode, body)
 	}
 
 	f.publish(t, false)
-	resp, body = f.shared(t, token)
-	wantProblem(t, resp, body, http.StatusNotFound, "NOT_FOUND")
-	if next := f.publish(t, true)["share_token"]; next == token {
-		t.Error("the withdrawn token came back to life")
+	missing("a withdrawn recap", w3UserAlice)
+
+	f.publish(t, true)
+	next := &annualrecap.Source{UserID: w3UserAlice, RegisteredAt: time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC), CheckinCount: 1}
+	if err := annualrecap.NewStore(f.db).Save(t.Context(), 2027, []*annualrecap.Source{next}); err != nil {
+		t.Fatal(err)
 	}
-	resp, body = f.shared(t, token)
-	wantProblem(t, resp, body, http.StatusNotFound, "NOT_FOUND")
-	resp, body = f.shared(t, "AAAAAAAAAAAAAAAAAAAAAA")
-	wantProblem(t, resp, body, http.StatusNotFound, "NOT_FOUND")
+	if _, body = f.shared(t, w3UserAlice); body["year"] != float64(2026) {
+		t.Errorf("year = %v, want the published one and not the newer private one", body["year"])
+	}
 }
 
 func TestV1AnnualRecapPublicLeavesOut(t *testing.T) {
@@ -147,7 +154,8 @@ func TestV1AnnualRecapPublicLeavesOut(t *testing.T) {
 	both := func(t *testing.T, edit func(*annualrecap.Source)) (own, public map[string]any) {
 		t.Helper()
 		f.save(t, edit)
-		_, public = f.shared(t, f.publish(t, true)["share_token"])
+		f.publish(t, true)
+		_, public = f.shared(t, w3UserAlice)
 		_, own = f.mine(t, "sess-alice")
 		return own, public
 	}
@@ -184,11 +192,7 @@ func TestV1AnnualRecapOfABannedOwnerIsGone(t *testing.T) {
 	if err := annualrecap.NewStore(f.db).SetPublic(t.Context(), w3UserBanned, 2026, true); err != nil {
 		t.Fatal(err)
 	}
-	var token string
-	if err := f.db.Raw(`SELECT share_token FROM annual_recap WHERE user_id = ?`, w3UserBanned).Row().Scan(&token); err != nil {
-		t.Fatal(err)
-	}
-	resp, body := f.shared(t, token)
+	resp, body := f.shared(t, w3UserBanned)
 	wantProblem(t, resp, body, http.StatusNotFound, "NOT_FOUND")
 }
 

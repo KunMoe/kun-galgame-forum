@@ -884,7 +884,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/annual-recaps/{share_token}": {
+    "/annual-recaps/{user_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -892,8 +892,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a published recap
-         * @description Readable by anyone who has the token. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.
+         * Get a user's published recap
+         * @description The newest one the user has published, readable by anyone. It leaves out what the owner's own copy may hold: an NSFW best work, a topic that is NSFW or not open to everyone, and every game number of an owner who keeps their play records private.
          */
         get: operations["getAnnualRecap"];
         put?: never;
@@ -2033,7 +2033,7 @@ export interface paths {
         };
         /**
          * List the caller's annual recaps
-         * @description The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who were registered through the whole year and active enough. Empty for everyone else.
+         * @description The years the caller has a recap for, newest first; one page holds them all. Recaps are made once after a year ends, for users who had been around for a while and did something that year. Empty for everyone else.
          */
         get: operations["listMyAnnualRecaps"];
         put?: never;
@@ -2063,7 +2063,7 @@ export interface paths {
         head?: never;
         /**
          * Publish or withdraw the caller's recap
-         * @description Publishing gives the recap a share token that anyone can read it with. Publishing a published recap keeps its token.
+         * @description A published recap is open to everyone at getAnnualRecap, under the caller's user id.
          */
         patch: operations["updateMyAnnualRecap"];
         trace?: never;
@@ -2079,7 +2079,7 @@ export interface paths {
         put?: never;
         /**
          * Draw moemoepoint with the caller's recap
-         * @description One draw per recap, 50 to 1007, normally distributed around 50 and folded upward, so small draws are the common ones. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.
+         * @description One draw per recap, 50 to 1007: normally distributed around 50 and folded upward, so small draws are the common ones, and one in 200 is a jackpot of 500 or more. The number is fixed by the first call. When adding it to the balance fails the answer is SERVICE_UNAVAILABLE, and calling again adds the same number.
          */
         post: operations["createMyAnnualRecapDraw"];
         delete?: never;
@@ -7071,7 +7071,7 @@ export interface components {
             galgame_index: components["schemas"]["AnnualRecapIndex"];
             /** @description Works the owner marked, collected or liked. null when there were none, and in the public recap of an owner who keeps their play records private. */
             games: components["schemas"]["AnnualRecapGames"] | null;
-            /** @description Whether anyone with the share token may read this recap. */
+            /** @description Whether the owner has published this recap, so that anyone may read it through getAnnualRecap. */
             is_public: boolean;
             /**
              * Format: date-time
@@ -7101,8 +7101,6 @@ export interface components {
             ratings: components["schemas"]["AnnualRecapRatings"] | null;
             /** @description Reactions the owner received and gave. null when there were none. */
             response: components["schemas"]["AnnualRecapResponse"] | null;
-            /** @description Path segment of the public recap. null while the recap is private. Withdrawing and publishing again gives a new one. */
-            share_token: string | null;
             /** @description How the site itself did that year; the same in every recap. null when it was not made. */
             site_report: components["schemas"]["AnnualSiteReport"] | null;
             /** @description Which sister sites the owner signed in to this year. */
@@ -7293,7 +7291,7 @@ export interface components {
             recap_feedback: string | null;
         };
         AnnualRecapPatch: {
-            /** @description true publishes the recap and mints a share token if it has none; false withdraws it and the old token stops working for good. */
+            /** @description true lets anyone read the recap at getAnnualRecap; false withdraws it. */
             is_public: boolean;
         };
         /** @enum {string} */
@@ -24180,8 +24178,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The token of a published recap. */
-                share_token: string;
+                /** @description Whose published recap to read. */
+                user_id: string;
             };
             cookie?: never;
         };
@@ -24205,7 +24203,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description NOT_FOUND for an unknown or withdrawn token, and when the owner's account is banned or gone. */
+            /** @description NOT_FOUND when the user has published no recap, and when their account is banned or gone. */
             404: {
                 headers: {
                     [name: string]: unknown;

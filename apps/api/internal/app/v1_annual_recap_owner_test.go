@@ -132,7 +132,8 @@ func TestV1AnnualRecapFeedback(t *testing.T) {
 	resp, body = list("sess-alice")
 	wantProblem(t, resp, body, http.StatusForbidden, "PERMISSION_REQUIRED")
 
-	_, public := f.shared(t, f.publish(t, true)["share_token"])
+	f.publish(t, true)
+	_, public := f.shared(t, w3UserAlice)
 	if public["owner_state"] != nil {
 		t.Errorf("the public recap carries the owner's state: %v", public["owner_state"])
 	}
@@ -209,7 +210,8 @@ func TestV1AnnualRecapCarriesTheSiteReport(t *testing.T) {
 	if err := annualrecap.NewStore(f.db).SaveSite(t.Context(), 2026, site); err != nil {
 		t.Fatal(err)
 	}
-	_, public := f.shared(t, f.publish(t, true)["share_token"])
+	f.publish(t, true)
+	_, public := f.shared(t, w3UserAlice)
 	report := public["site_report"].(map[string]any)
 	growth := report["growth"].([]any)
 	first, second := growth[0].(map[string]any), growth[1].(map[string]any)

@@ -5,18 +5,17 @@ import type { AnnualRecap } from '#shared/utils/api/schemas'
 definePageMeta({
   layout: false,
   colorMode: 'light',
-  validate: (route) =>
-    /^[A-Za-z0-9_-]{22}$/.test(String(route.params.token ?? ''))
+  validate: (route) => /^[1-9]\d{0,9}$/.test(String(route.params.id ?? ''))
 })
 
 const route = useRoute()
-const token = computed(() => (route.params as { token: string }).token)
+const id = computed(() => (route.params as { id: string }).id)
 
 const { data, problem, refresh } = await useKunApi<AnnualRecap>(
-  () => `annual-recap-shared:${token.value}`,
+  () => `annual-recap-shared:${id.value}`,
   (api, { signal }) =>
-    api.GET('/annual-recaps/{share_token}', {
-      params: { path: { share_token: token.value } },
+    api.GET('/annual-recaps/{user_id}', {
+      params: { path: { user_id: id.value } },
       signal
     }),
   { critical: true }
@@ -43,7 +42,7 @@ useKunSeoMeta(() => ({
       v-if="data"
       :recap="data"
       :is-owner="false"
-      :place-key="token"
+      :place-key="`share-${id}`"
     />
     <AnnualRecapAbsent v-else-if="problem" name="lost">
       <div class="flex flex-wrap gap-3">
