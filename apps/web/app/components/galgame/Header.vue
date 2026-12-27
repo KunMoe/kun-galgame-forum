@@ -391,7 +391,7 @@ const coverUrl = computed(() =>
               </span>
             </KunButton>
 
-            <GalgamePlayOnline v-if="vndbId" :vndb-id="vndbId" />
+            <GalgamePlayOnline :work-id="galgame.id" :vndb-id="vndbId" />
 
             <GalgameDlsitePurchase
               v-if="galgame.dlsite"
