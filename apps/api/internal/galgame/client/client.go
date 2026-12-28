@@ -91,6 +91,8 @@ type GalgameClient struct {
 
 	tagFactsMu    sync.RWMutex
 	tagFactsCache map[batchCacheKey]batchCacheEntry[CatalogTagFacts]
+
+	members memberCache
 }
 
 func New(baseURL, apiKey, imageCDNBase string) *GalgameClient {
