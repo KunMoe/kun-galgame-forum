@@ -401,8 +401,9 @@ func (c *GalgameClient) CatalogLabelRollupMembers(ctx context.Context, labelID, 
 	return c.catalogMembers(ctx, q, isSFW, pageCap)
 }
 
-func (c *GalgameClient) catalogMembers(ctx context.Context, filter url.Values, isSFW bool, pageCap int) ([]CatalogRollupMember, *errors.AppError) {
+func (c *GalgameClient) walkCatalogMembers(ctx context.Context, filter url.Values, isSFW bool, pageCap int) ([]CatalogRollupMember, *errors.AppError) {
 	members := []CatalogRollupMember{}
+	vias := map[int64]*CatalogLabelVia{}
 	cursor := ""
 	for page := 0; page < pageCap; page++ {
 		q := url.Values{}
@@ -422,11 +423,16 @@ func (c *GalgameClient) catalogMembers(ctx context.Context, filter url.Values, i
 			if !res.Items[i].isRenderable() {
 				continue
 			}
+			via := res.Items[i].ViaLabel
+			if via != nil {
+				if seen := vias[via.ID]; seen != nil {
+					via = seen
+				} else {
+					vias[via.ID] = via
+				}
+			}
 			if id := int(res.Items[i].ID); id > 0 {
-				members = append(members, CatalogRollupMember{
-					WorkID: id,
-					Via:    res.Items[i].ViaLabel,
-				})
+				members = append(members, CatalogRollupMember{WorkID: id, Via: via})
 			}
 		}
 		if res.NextCursor == "" {
