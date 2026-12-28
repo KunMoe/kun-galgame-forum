@@ -522,6 +522,37 @@ func TestResolveIdentity(t *testing.T) {
 	})
 }
 
+func TestALateWinnerDoesNotSpendATokenAlreadySpent(t *testing.T) {
+	h := newIdentHarness(t)
+	read := sampleSession(true)
+	late := read
+	putSession(t, h.rdb, sessToken, read)
+	good := newOAuthClient(t, http.StatusOK, oauthTokenOK, http.StatusOK, oauthUserOK)
+	if outcome, err := refreshSession(t.Context(), h.rdb, good, sessToken, &read, nil); outcome != IdentitySessionOK {
+		t.Fatalf("first winner: %s, %v", outcome, err)
+	}
+	spent := newOAuthClient(t, http.StatusUnauthorized, oauthDead, http.StatusOK, oauthUserOK)
+	outcome, err := refreshSession(t.Context(), h.rdb, spent, sessToken, &late, nil)
+	if outcome != IdentitySessionOK {
+		t.Fatalf("late winner: %s, %v; the session it lost the race for is still good", outcome, err)
+	}
+	if late.OAuthAccessToken != "new-access" || !h.mr.Exists(SessionKey(sessToken)) {
+		t.Errorf("late winner holds %q, want the first winner's token and a live session", late.OAuthAccessToken)
+	}
+}
+
+func TestRefreshDoesNotResurrectALoggedOutSession(t *testing.T) {
+	h := newIdentHarness(t)
+	read := sampleSession(true)
+	good := newOAuthClient(t, http.StatusOK, oauthTokenOK, http.StatusOK, oauthUserOK)
+	if outcome, _ := refreshSession(t.Context(), h.rdb, good, sessToken, &read, nil); outcome != IdentitySessionMissing {
+		t.Errorf("outcome = %s, want %s", outcome, IdentitySessionMissing)
+	}
+	if h.mr.Exists(SessionKey(sessToken)) {
+		t.Error("the refresh wrote back a session the reader signed out of")
+	}
+}
+
 func TestResolveIdentityBearerShortcut(t *testing.T) {
 	h := newIdentHarness(t)
 	h.verifier = stubVerifier{err: stderrors.New("verify must not run")}

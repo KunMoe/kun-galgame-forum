@@ -122,6 +122,26 @@ func refreshSession(
 	session *SessionData,
 	marshal func(any) ([]byte, error),
 ) (IdentityOutcome, error) {
+	// The session was read before the lock was won. Another request may have
+	// finished a refresh in between, and spending its old token again would have
+	// OAuth refuse it and the reader signed out.
+	val, err := rdb.Get(ctx, SessionKey(token)).Result()
+	if err == redis.Nil {
+		return IdentitySessionMissing, err
+	}
+	if err != nil {
+		return IdentitySessionStoreError, err
+	}
+	var fresh SessionData
+	if err := json.Unmarshal([]byte(val), &fresh); err != nil {
+		return IdentitySessionMissing, err
+	}
+	rotated := fresh.OAuthExpiresAt > session.OAuthExpiresAt
+	*session = fresh
+	if rotated {
+		return IdentitySessionOK, nil
+	}
+
 	refreshed, err := oauthClient.RefreshOAuthToken(session.OAuthRefreshToken)
 	if err != nil {
 		switch {
