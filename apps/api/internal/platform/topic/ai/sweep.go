@@ -6,10 +6,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/setting"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 
 	"gorm.io/gorm"
-
-	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 const (

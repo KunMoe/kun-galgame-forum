@@ -1,10 +1,10 @@
 package apiv1
 
 import (
-	"github.com/danielgtaylor/huma/v2"
-
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 const defaultLimit = 24

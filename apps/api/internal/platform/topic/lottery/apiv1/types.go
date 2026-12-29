@@ -5,11 +5,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
-	"github.com/danielgtaylor/huma/v2"
-
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 const (

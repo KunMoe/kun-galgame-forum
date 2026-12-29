@@ -5,11 +5,10 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func truncateRunes(s string, maxLen int) string {

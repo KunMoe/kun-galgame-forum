@@ -11,17 +11,15 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/topic/apiv1"
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/topic/model"
-
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/topic/apiv1"
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 type prizePlan struct {

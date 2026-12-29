@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/moyuclient"
@@ -107,10 +107,10 @@ func newMoyuFix(t *testing.T, works fakeWorks, apiKey string) *moyuFix {
 
 	moyu := moyuclient.New(moyuclient.Config{BaseURL: srv.URL, APIKey: apiKey})
 	f.app = &App{
-		Fiber:     newFiber(),
-		Config:    testConfig(),
-		Redis:     rdb,
-		GalgameV1: galgameapiv1.New(works, moyu, fakeUsers{}, rdb, "https://image.test.example"),
+		Fiber:   newFiber(),
+		Config:  testConfig(),
+		Redis:   rdb,
+		Galgame: galgame.New(galgame.Deps{Works: works, Users: fakeUsers{}, Moyu: moyu, Redis: rdb, CDN: "https://image.test.example"}),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

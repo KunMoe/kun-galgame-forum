@@ -14,12 +14,9 @@ import (
 	"unicode/utf8"
 
 	"kun-galgame-api/internal/platform/setting"
-
-	"kun-galgame-api/internal/platform/topic/model"
-
-	"kun-galgame-api/pkg/aiclient"
-
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
+	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/pkg/aiclient"
 )
 
 const (

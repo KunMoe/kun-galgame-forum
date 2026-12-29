@@ -1,8 +1,9 @@
 package repository
 
 import (
-	"gorm.io/gorm"
 	"kun-galgame-api/internal/platform/topic/model"
+
+	"gorm.io/gorm"
 )
 
 func (r *TopicRepository) FindAccessGrants(topicID int) ([]model.TopicAccessGrant, error) {

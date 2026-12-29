@@ -19,9 +19,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/entityapiv1"
+	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	legacyErrors "kun-galgame-api/pkg/errors"
 
 	"github.com/gofiber/fiber/v3"
@@ -744,8 +744,8 @@ func (f *fakeCatalog) calHasNext(key string) bool {
 	return f.calMax[key] != "" && f.calMax[key] > key
 }
 
-var _ entityapiv1.Catalog = (*fakeCatalog)(nil)
-var _ calendarapiv1.Catalog = (*fakeCatalog)(nil)
+var _ entityapiv1x.Catalog = (*fakeCatalog)(nil)
+var _ calendarapiv1x.Catalog = (*fakeCatalog)(nil)
 
 type geFix struct {
 	app  *App
@@ -771,7 +771,7 @@ func newGEFix(t *testing.T) *geFix {
 	f.seedLocal(t)
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = geCDN
-	f.app = &App{Fiber: newFiber(), Config: cfg, DB: db, GalgameEntityV1: entityapiv1.New(cat, db, geCDN)}
+	f.app = &App{Fiber: newFiber(), Config: cfg, DB: db, GalgameEntityV1: entityapiv1x.New(cat, db, geCDN)}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	return f

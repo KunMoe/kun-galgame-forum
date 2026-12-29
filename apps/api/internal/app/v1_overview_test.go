@@ -13,17 +13,15 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-
 	"kun-galgame-api/internal/platform/auth/oauth"
 	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 	"kun-galgame-api/pkg/perm"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
-	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 )
 
 const (

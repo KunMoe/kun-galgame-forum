@@ -6,7 +6,6 @@ import (
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
-
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 

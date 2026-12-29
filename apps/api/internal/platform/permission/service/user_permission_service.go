@@ -6,10 +6,9 @@ import (
 	"log/slog"
 	"slices"
 
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
-
-	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type userOverrideStore interface {

@@ -9,9 +9,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gorm.io/gorm"
-
 	"kun-galgame-api/internal/platform/moemoepoint"
+
+	"gorm.io/gorm"
 )
 
 func replyBody(t *testing.T, body []byte) map[string]any {

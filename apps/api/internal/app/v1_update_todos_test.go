@@ -6,9 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	updateRepo "kun-galgame-api/internal/platform/update/repository"
-
 	updateModel "kun-galgame-api/internal/platform/update/model"
+	updateRepo "kun-galgame-api/internal/platform/update/repository"
 )
 
 func TestV1TodosWalk(t *testing.T) {

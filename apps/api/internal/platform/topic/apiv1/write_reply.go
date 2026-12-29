@@ -10,14 +10,13 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/internal/platform/topic/service"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*createReplyOutput, error) {

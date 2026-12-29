@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"gorm.io/gorm"
-
 	updateModel "kun-galgame-api/internal/platform/update/model"
+
+	"gorm.io/gorm"
 )
 
 var ErrNotFound = errors.New("update: row not found")

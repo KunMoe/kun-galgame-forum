@@ -17,13 +17,11 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
-
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/userclient"
 
 	"gorm.io/gorm"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
 const drawSweepBatch = 50

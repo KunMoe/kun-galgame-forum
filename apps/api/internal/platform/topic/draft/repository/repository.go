@@ -1,9 +1,9 @@
 package repository
 
 import (
-	"gorm.io/gorm"
-
 	draftModel "kun-galgame-api/internal/platform/topic/draft/model"
+
+	"gorm.io/gorm"
 )
 
 type TopicDraftRepository struct {

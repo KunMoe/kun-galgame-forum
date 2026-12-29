@@ -12,6 +12,8 @@ import (
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	quizRepo "kun-galgame-api/internal/platform/quiz/repository"
 	toolsetRepo "kun-galgame-api/internal/platform/toolset/repository"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
 	updateRepo "kun-galgame-api/internal/platform/update/repository"
@@ -20,9 +22,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"gorm.io/gorm"
-
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
-	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {

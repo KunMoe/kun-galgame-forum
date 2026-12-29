@@ -13,13 +13,11 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/communityclient"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 const (

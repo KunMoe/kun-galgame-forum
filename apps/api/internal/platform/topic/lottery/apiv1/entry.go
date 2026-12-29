@@ -10,14 +10,12 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
 	"gorm.io/gorm"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 func (l *Lotteries) enterLottery(ctx context.Context, in *lotteryInput) (*lotteryOutput, error) {

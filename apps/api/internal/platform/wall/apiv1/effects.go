@@ -11,10 +11,9 @@ import (
 	"kun-galgame-api/internal/platform/content"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/wall/repository"
 	"kun-galgame-api/pkg/communityclient"
-
-	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const feedPreviewLength = 100

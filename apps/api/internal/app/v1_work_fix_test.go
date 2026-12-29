@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
 )
@@ -38,6 +38,7 @@ type workFix struct {
 }
 
 type fakeCatalogUser struct {
+	fakeTagBlocks
 	scopeFolders bool
 	holdings     map[int64]bool
 	containing   map[int64]bool
@@ -255,7 +256,10 @@ func newWorkFix(t *testing.T) *workFix {
 		holdings:   map[int64]bool{g4WorkLive: true},
 		containing: map[int64]bool{g4WorkLive: true},
 	}
-	f.GalgameV1 = galgameapiv1.New(cat, nil, f.UserClient, f.rdb, geCDN).WithWork(f.db, user, nil, f.recordAward)
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
+		DB: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)

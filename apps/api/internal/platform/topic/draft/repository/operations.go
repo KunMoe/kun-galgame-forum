@@ -3,9 +3,9 @@ package repository
 import (
 	"time"
 
-	"gorm.io/gorm"
-
 	draftModel "kun-galgame-api/internal/platform/topic/draft/model"
+
+	"gorm.io/gorm"
 )
 
 const draftSummaryChars = 120

@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
-	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	"kun-galgame-api/internal/platform/galgame"
+	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/entityapiv1"
+	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
@@ -64,9 +64,9 @@ func newG5Fix(t *testing.T) *g5Fix {
 		Fiber:           newFiber(),
 		Config:          cfg,
 		DB:              db,
-		GalgameV1:       galgameapiv1.New(cat, nil, nil, nil, geCDN).WithWork(db, nil, nil, nil),
-		GalgameEntityV1: entityapiv1.New(cat, db, geCDN),
-		GalgameCalendarV1: calendarapiv1.New(cat, db, geCDN).WithClock(func() time.Time {
+		Galgame:         galgame.New(galgame.Deps{Works: cat, DB: db, CDN: geCDN}),
+		GalgameEntityV1: entityapiv1x.New(cat, db, geCDN),
+		GalgameCalendarV1: calendarapiv1x.New(cat, db, geCDN).WithClock(func() time.Time {
 			loc, err := time.LoadLocation("Asia/Tokyo")
 			if err != nil {
 				loc = time.UTC

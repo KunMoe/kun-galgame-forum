@@ -18,16 +18,14 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
-
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
-
-	"kun-galgame-api/internal/platform/purge"
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 func main() {

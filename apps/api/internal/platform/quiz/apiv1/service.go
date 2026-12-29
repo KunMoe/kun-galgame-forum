@@ -11,9 +11,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/model"
+	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/internal/platform/setting"
@@ -261,7 +261,7 @@ func (s *Service) worksOf(ctx context.Context, workIDs []int, hide bool, seeKey 
 			continue
 		}
 		cp := row
-		out = append(out, galgameapiv1.WorkRefOf(ctx, &cp, s.cdn))
+		out = append(out, workapiv1.WorkRefOf(ctx, &cp, s.cdn))
 	}
 	return out, nil
 }

@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
-	"gorm.io/gorm"
-
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+
+	"gorm.io/gorm"
 )
 
 func writeAudit(tx *gorm.DB, operatorID int, subjectKind, subject string, before, after []permissionModel.AuditDelta) error {

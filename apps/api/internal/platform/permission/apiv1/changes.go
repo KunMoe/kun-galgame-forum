@@ -6,10 +6,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
-	"kun-galgame-api/pkg/problem"
-
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+	"kun-galgame-api/pkg/problem"
 )
 
 type listPermissionChangesInput struct {

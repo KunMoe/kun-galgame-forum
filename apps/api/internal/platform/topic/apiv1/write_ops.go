@@ -3,11 +3,10 @@ package apiv1
 import (
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/topic/ai"
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/imageclient"
-
-	"kun-galgame-api/internal/platform/topic/ai"
 )
 
 type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string)

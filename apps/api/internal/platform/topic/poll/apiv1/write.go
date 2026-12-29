@@ -9,16 +9,14 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/model"
-
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/topic/apiv1"
-	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 func pollDeadlineInvalid() problem.FieldError {

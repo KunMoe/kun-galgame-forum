@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-
 	"kun-galgame-api/internal/platform/auth/oauth"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
+	"kun-galgame-api/internal/platform/purge"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -21,8 +21,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/redis/go-redis/v9"
-
-	"kun-galgame-api/internal/platform/purge"
 )
 
 type Users struct {
@@ -33,7 +31,7 @@ type Users struct {
 	content       *repository.UserContentRepository
 	paths         *repository.MoemoepointPathRepository
 	works         *workrepr.Hydrator
-	resources     *resourceapiv1.Service
+	resources     *resourceapiv1x.Service
 	community     *communityclient.Client
 	wall          *wallapiv1.Service
 	contributed   func(context.Context, int64) ([]int, error)
@@ -58,7 +56,7 @@ type Deps struct {
 	Content       *repository.UserContentRepository
 	Paths         *repository.MoemoepointPathRepository
 	Works         *workrepr.Hydrator
-	Resources     *resourceapiv1.Service
+	Resources     *resourceapiv1x.Service
 	Community     *communityclient.Client
 	Wall          *wallapiv1.Service
 	Contributed   func(context.Context, int64) ([]int, error)

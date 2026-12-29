@@ -10,6 +10,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/section/repository"
 	"kun-galgame-api/pkg/imageclient"
@@ -17,8 +18,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
-
-	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const (

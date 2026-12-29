@@ -3,12 +3,12 @@ package apiv1
 import (
 	"context"
 	"errors"
-	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"strings"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
+	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/ranking/repository"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
@@ -205,7 +205,7 @@ func (s *Service) listWorkRanking(ctx context.Context, in *workRankingInput) (*w
 			ref := repr.NewUserRef(s.cdn, u)
 			creator = &ref
 		}
-		work := galgameapiv1.WorkRefOf(ctx, &it, s.cdn)
+		work := workapiv1.WorkRefOf(ctx, &it, s.cdn)
 		items = append(items, WorkRankingEntry{
 			Object:      "work_ranking_entry",
 			Rank:        len(items) + 1,

@@ -11,14 +11,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
-
-	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
-
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	draftModel "kun-galgame-api/internal/platform/topic/draft/model"
 	draftRepo "kun-galgame-api/internal/platform/topic/draft/repository"
+	"kun-galgame-api/pkg/problem"
+
+	"gorm.io/gorm"
 )
 
 const MaxTopicDraftsPerUser = 30

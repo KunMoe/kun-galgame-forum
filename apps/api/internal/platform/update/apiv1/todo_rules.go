@@ -2,10 +2,8 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/middleware"
-
-	"kun-galgame-api/pkg/perm"
-
 	updateModel "kun-galgame-api/internal/platform/update/model"
+	"kun-galgame-api/pkg/perm"
 )
 
 var stateTokens = [...]string{

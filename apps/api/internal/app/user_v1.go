@@ -10,11 +10,10 @@ import (
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
-
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 func (a *App) newUserV1() *userapiv1.Users {

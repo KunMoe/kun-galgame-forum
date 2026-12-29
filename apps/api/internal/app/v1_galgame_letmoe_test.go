@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/pkg/letmoeclient"
 
 	"github.com/alicebob/miniredis/v2"
@@ -70,10 +70,10 @@ func newLetmoeFix(t *testing.T) *letmoeFix {
 
 	letmoe := letmoeclient.New(letmoeclient.Config{BaseURL: srv.URL, APIKey: "nmk_live_test"})
 	f.app = &App{
-		Fiber:     newFiber(),
-		Config:    testConfig(),
-		Redis:     rdb,
-		GalgameV1: galgameapiv1.New(fakeWorks{}, nil, fakeUsers{}, rdb, "https://image.test.example").WithLetmoe(letmoe),
+		Fiber:   newFiber(),
+		Config:  testConfig(),
+		Redis:   rdb,
+		Galgame: galgame.New(galgame.Deps{Works: fakeWorks{}, Users: fakeUsers{}, Letmoe: letmoe, Redis: rdb, CDN: "https://image.test.example"}),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

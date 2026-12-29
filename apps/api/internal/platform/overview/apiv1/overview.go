@@ -8,11 +8,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 )
 
 var errUnconfigured = errors.New("overview v1 is not configured")

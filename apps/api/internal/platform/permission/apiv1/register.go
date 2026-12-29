@@ -5,13 +5,11 @@ import (
 	"net/http"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
-
-	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
-	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 var errUnconfigured = errors.New("permission v1 is not configured")

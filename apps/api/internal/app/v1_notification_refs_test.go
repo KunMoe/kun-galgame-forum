@@ -14,10 +14,9 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 
 	"gorm.io/gorm"
-
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 func notifRef(typ, kind string, id int, rootKind string, rootID int) string {

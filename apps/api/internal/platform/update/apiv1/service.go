@@ -8,14 +8,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
-
 	"kun-galgame-api/internal/platform/trust/gate"
+	updateModel "kun-galgame-api/internal/platform/update/model"
 	"kun-galgame-api/internal/platform/update/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 var errUnconfigured = errors.New("apiv1 update: service is not configured")

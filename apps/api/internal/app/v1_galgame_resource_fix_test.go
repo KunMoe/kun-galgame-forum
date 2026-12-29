@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/trust/gate"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -92,7 +92,9 @@ func newResourceFix(t *testing.T, checker gate.Checker) *resourceFix {
 	f.ResourceCatalog = cat
 	f.ResourceClaim = claim.call
 	f.ResourceChecker = shares
-	f.GalgameV1 = galgameapiv1.New(cat, nil, f.UserClient, f.rdb, geCDN).WithWork(f.db, nil, nil, f.recordAward)
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: cat, Users: f.UserClient, Award: f.recordAward, DB: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)

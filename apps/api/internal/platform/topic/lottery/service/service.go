@@ -10,14 +10,12 @@ import (
 
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	topicModel "kun-galgame-api/internal/platform/topic/model"
-
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/secretbox"
 	"kun-galgame-api/pkg/userclient"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 )
 
 type AwardFunc func(userID, delta int, reason, ref, key string)

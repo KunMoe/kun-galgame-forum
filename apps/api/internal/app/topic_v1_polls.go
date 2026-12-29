@@ -4,11 +4,9 @@ import (
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-
-	"kun-galgame-api/internal/platform/trust/gate"
-
 	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
+	"kun-galgame-api/internal/platform/trust/gate"
 )
 
 func (a *App) newTopicV1Polls(reads *topicapiv1.Service) *pollapiv1.Polls {

@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
 	"kun-galgame-api/pkg/errors"
+
+	"golang.org/x/sync/singleflight"
 )
 
 const (

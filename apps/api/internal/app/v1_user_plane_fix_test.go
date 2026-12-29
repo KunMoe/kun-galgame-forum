@@ -11,9 +11,8 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/middleware"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 )
@@ -56,6 +55,7 @@ type g6Fix struct {
 }
 
 type g6User struct {
+	fakeTagBlocks
 	mu              sync.Mutex
 	folders         map[int64]catalogclient.Folder
 	items           map[int64][]catalogclient.FolderItem
@@ -147,10 +147,10 @@ func newG6FixWith(t *testing.T, checker gate.Checker) *g6Fix {
 	cat.details[g6WorkLive] = g6LiveDetail(t)
 
 	user := newG6User()
-	repo := galgameRepo.NewGalgameCollectionRepository(f.db)
-	f.GalgameV1 = galgameapiv1.New(cat, nil, f.UserClient, f.rdb, geCDN).
-		WithWork(f.db, user, nil, f.recordAward).
-		WithUserPlane(f.TrustCheck, nil, repo)
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
+		Check: f.TrustCheck, DB: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)

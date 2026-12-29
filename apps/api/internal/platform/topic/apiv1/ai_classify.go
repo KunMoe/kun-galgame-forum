@@ -10,9 +10,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
-	"kun-galgame-api/pkg/problem"
-
 	"kun-galgame-api/internal/platform/topic/ai"
+	"kun-galgame-api/pkg/problem"
 )
 
 type TopicClassifyRequest struct {

@@ -10,11 +10,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/setting"
-
-	"kun-galgame-api/pkg/aiclient"
-
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
+	"kun-galgame-api/pkg/aiclient"
 )
 
 // fakeModel answers chat completions with whatever the test last set.

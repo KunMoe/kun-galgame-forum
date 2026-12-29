@@ -8,12 +8,10 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
-
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 type pollCaps struct {

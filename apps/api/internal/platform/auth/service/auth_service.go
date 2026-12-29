@@ -10,7 +10,6 @@ import (
 
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
-
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/role"

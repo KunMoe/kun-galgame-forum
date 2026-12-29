@@ -3,8 +3,6 @@ package apiv1
 import (
 	"context"
 	"fmt"
-	"kun-galgame-api/internal/platform/galgame/resourcevocab"
-	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,8 +11,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/internal/platform/content"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
+	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
+	"kun-galgame-api/internal/platform/galgame/resourcevocab"
+	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -45,7 +46,7 @@ func (s ids) list() []int {
 }
 
 type batch struct {
-	collections   map[int64]galgameapiv1.CollectionSummary
+	collections   map[int64]collectionapiv1.CollectionSummary
 	topicOf       map[int]int
 	topics        map[int]repository.TopicCardRow
 	sections      map[int][]string
@@ -279,7 +280,7 @@ func collectionIDOf(r repository.FeedRow) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-func (s *Service) collectionsOf(ctx context.Context, rows []repository.FeedRow, includeNSFW bool) map[int64]galgameapiv1.CollectionSummary {
+func (s *Service) collectionsOf(ctx context.Context, rows []repository.FeedRow, includeNSFW bool) map[int64]collectionapiv1.CollectionSummary {
 	if s.collections == nil {
 		return nil
 	}
@@ -344,7 +345,7 @@ func (s *Service) build(ctx context.Context, r repository.FeedRow, b *batch) *Ac
 		if !ok {
 			return nil
 		}
-		ref := galgameapiv1.WorkRefOf(ctx, &row, s.cdn)
+		ref := workapiv1.WorkRefOf(ctx, &row, s.cdn)
 		a.Work = &ref
 	}
 

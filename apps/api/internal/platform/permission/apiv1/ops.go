@@ -6,11 +6,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 // A role gate on purpose, not a permission key: overrides must never be able

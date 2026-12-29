@@ -4,10 +4,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/repository"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/topic/repository"
 )
 
 type PollTotals struct {

@@ -10,9 +10,8 @@ import (
 	"kun-galgame-api/internal/platform/community/anchor"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/message/model"
-	"kun-galgame-api/pkg/communityclient"
-
 	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/pkg/communityclient"
 )
 
 func MapNotification(n communityclient.NotificationView, post *communityclient.PostView, target *anchor.Target) *model.Message {

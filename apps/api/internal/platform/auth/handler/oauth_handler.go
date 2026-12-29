@@ -2,14 +2,12 @@ package handler
 
 import (
 	"kun-galgame-api/internal/middleware"
+	authService "kun-galgame-api/internal/platform/auth/service"
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
-
 	"kun-galgame-api/pkg/response"
 	"kun-galgame-api/pkg/utils"
 
 	"github.com/gofiber/fiber/v3"
-
-	authService "kun-galgame-api/internal/platform/auth/service"
 )
 
 type OAuthHandler struct {

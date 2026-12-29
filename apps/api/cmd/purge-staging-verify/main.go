@@ -7,13 +7,12 @@ import (
 	"os"
 	"strconv"
 
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/communityclient"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
-
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 const stagingDBName = "kungalgame_purge_staging"

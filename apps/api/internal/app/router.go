@@ -14,13 +14,12 @@ import (
 	docapiv1 "kun-galgame-api/internal/platform/doc/apiv1"
 	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
 	friendlinkapiv1 "kun-galgame-api/internal/platform/friendlink/apiv1"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
-	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
-	galgameentityv1 "kun-galgame-api/internal/platform/galgame/entityapiv1"
-	"kun-galgame-api/internal/platform/galgame/foldapiv1"
-	ratingapiv1 "kun-galgame-api/internal/platform/galgame/ratingapiv1"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
-	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthroughapiv1"
+	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	mergeapiv1 "kun-galgame-api/internal/platform/galgame/merge/apiv1"
+	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	walkthroughapiv1x "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	messageapiv1 "kun-galgame-api/internal/platform/message/apiv1"
 	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
@@ -34,6 +33,10 @@ import (
 	stickerapiv1 "kun-galgame-api/internal/platform/sticker/apiv1"
 	toolsetapiv1 "kun-galgame-api/internal/platform/toolset/apiv1"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	draftapiv1 "kun-galgame-api/internal/platform/topic/draft/apiv1"
+	lotteryapiv1 "kun-galgame-api/internal/platform/topic/lottery/apiv1"
+	moderationapiv1 "kun-galgame-api/internal/platform/topic/moderation/apiv1"
+	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	sectionapiv1 "kun-galgame-api/internal/platform/topic/section/apiv1"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
@@ -45,11 +48,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	fiberCors "github.com/gofiber/fiber/v3/middleware/cors"
-
-	draftapiv1 "kun-galgame-api/internal/platform/topic/draft/apiv1"
-	lotteryapiv1 "kun-galgame-api/internal/platform/topic/lottery/apiv1"
-	moderationapiv1 "kun-galgame-api/internal/platform/topic/moderation/apiv1"
-	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
 )
 
 // Fiber matches routes in REGISTRATION ORDER, and an empty-prefix Group
@@ -84,12 +82,12 @@ func (a *App) setupRoutes() {
 		draftapiv1.RegisterDrafts(a.newTopicV1Drafts()),
 		lotteryapiv1.RegisterLotteries(a.newTopicV1Lotteries(topicReads)),
 		moderationapiv1.RegisterAdminTopics(a.newTopicV1Admin(topicReads)),
-		galgameapiv1.Register(a.GalgameV1),
-		resourceapiv1.Register(a.newGalgameResourceV1()),
-		galgameentityv1.Register(a.GalgameEntityV1),
-		calendarapiv1.Register(a.GalgameCalendarV1),
-		walkthroughapiv1.Register(a.GalgameWalkthroughV1),
-		ratingapiv1.Register(a.GalgameRatingV1),
+		a.Galgame.Register,
+		resourceapiv1x.Register(a.newGalgameResourceV1()),
+		entityapiv1.Register(a.GalgameEntityV1),
+		calendarapiv1x.Register(a.GalgameCalendarV1),
+		walkthroughapiv1x.Register(a.GalgameWalkthroughV1),
+		ratingapiv1x.Register(a.GalgameRatingV1),
 		wallapiv1.Register(a.WallV1),
 		userapiv1.Register(a.newUserV1()),
 		messageapiv1.Register(a.newMessageV1()),
@@ -99,7 +97,7 @@ func (a *App) setupRoutes() {
 		updateapiv1.Register(a.newUpdateV1()),
 		trustapiv1.Register(a.newTrustV1(a.newUserV1())),
 		permissionapiv1.Register(a.newPermissionV1()),
-		foldapiv1.Register(a.newWorkMergeFoldV1()),
+		mergeapiv1.Register(a.newWorkMergeFoldV1()),
 		docapiv1.Register(a.newDocV1()),
 		friendlinkapiv1.Register(a.newFriendLinkV1()),
 		appreleaseapiv1.Register(a.newAppReleaseV1()),

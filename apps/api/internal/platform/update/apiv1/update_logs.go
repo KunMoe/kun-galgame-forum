@@ -11,12 +11,10 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
-
+	updateModel "kun-galgame-api/internal/platform/update/model"
 	"kun-galgame-api/internal/platform/update/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 const listSort = "created_at_desc"

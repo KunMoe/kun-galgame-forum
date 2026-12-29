@@ -14,9 +14,8 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -182,10 +181,10 @@ func newG7aFixWith(t *testing.T, checker gate.Checker) *g7aFix {
 		{id: g7aTwin, name: "TwinTitle"},
 	}
 
-	repo := galgameRepo.NewGalgameCollectionRepository(f.db)
-	f.GalgameV1 = galgameapiv1.New(works, nil, f.UserClient, f.rdb, geCDN).
-		WithWork(f.db, user, nil, f.recordAward).
-		WithUserPlane(f.TrustCheck, nil, repo)
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: works, Votes: user, Folders: user, Claims: user, Users: f.UserClient, Award: f.recordAward,
+		Check: f.TrustCheck, DB: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)

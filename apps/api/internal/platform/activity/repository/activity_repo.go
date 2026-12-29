@@ -2,6 +2,7 @@ package repository
 
 import (
 	"encoding/json"
+
 	galgameModel "kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/playstate"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"

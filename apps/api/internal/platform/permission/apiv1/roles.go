@@ -3,10 +3,9 @@ package apiv1
 import (
 	"context"
 
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 type matrixOutput struct {

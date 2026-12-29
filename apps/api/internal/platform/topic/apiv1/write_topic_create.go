@@ -8,15 +8,13 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/moemoepoint"
-
-	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*createTopicOutput, error) {

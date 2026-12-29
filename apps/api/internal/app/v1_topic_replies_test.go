@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"gorm.io/gorm"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -12,6 +11,8 @@ import (
 	"testing"
 
 	"kun-galgame-api/pkg/problem"
+
+	"gorm.io/gorm"
 )
 
 func TestV1ListTopicRepliesTraversalParity(t *testing.T) {

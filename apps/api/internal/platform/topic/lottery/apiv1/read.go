@@ -10,15 +10,13 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
-
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 type lotteryBundle struct {

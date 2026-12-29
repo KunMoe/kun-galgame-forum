@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
-	"gorm.io/gorm"
-
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+
+	"gorm.io/gorm"
 )
 
 type UserPermissionRepository struct {

@@ -10,11 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/pkg/catalogclient"
-	"kun-galgame-api/pkg/communityclient"
-
 	"kun-galgame-api/internal/platform/purge"
 	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
+	"kun-galgame-api/pkg/catalogclient"
+	"kun-galgame-api/pkg/communityclient"
 )
 
 const (

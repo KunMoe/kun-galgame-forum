@@ -12,14 +12,12 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/topic/ai"
-
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
-
-	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 type TopicSectionRequest struct {

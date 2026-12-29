@@ -4,11 +4,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	"kun-galgame-api/internal/platform/topic/model"
 
 	"gorm.io/gorm"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
 type LotteryRepository struct {

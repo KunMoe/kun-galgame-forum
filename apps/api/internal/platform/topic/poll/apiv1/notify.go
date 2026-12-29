@@ -2,12 +2,10 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/platform/topic/model"
-
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/topic/service"
 
 	"gorm.io/gorm"
-
-	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 func (p *Polls) notifyDroppedVotes(tx *gorm.DB, editorID int, poll *model.TopicPoll, title string, open bool,

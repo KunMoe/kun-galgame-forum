@@ -7,14 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/role"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/google/uuid"
-
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 type PurgeService struct {

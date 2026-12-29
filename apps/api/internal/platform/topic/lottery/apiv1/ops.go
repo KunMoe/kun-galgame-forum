@@ -10,18 +10,16 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/platform/topic/apiv1"
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/topic/model"
-
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/platform/topic/apiv1"
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 type Lotteries struct {

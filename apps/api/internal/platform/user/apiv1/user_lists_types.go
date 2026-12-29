@@ -3,7 +3,7 @@ package apiv1
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
 )
@@ -92,7 +92,7 @@ type listUserWorksOutput struct {
 }
 
 type listUserGalgameResourcesOutput struct {
-	Body repr.PageList[resourceapiv1.GalgameResource]
+	Body repr.PageList[resourceapiv1x.GalgameResource]
 }
 
 type listUserWallCommentsOutput struct {

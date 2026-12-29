@@ -6,11 +6,10 @@ import (
 	"slices"
 	"testing"
 
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type fakeUserStore struct {

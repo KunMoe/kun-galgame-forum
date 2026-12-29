@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	msgService "kun-galgame-api/internal/platform/message/service"
-
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 

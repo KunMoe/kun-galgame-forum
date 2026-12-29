@@ -25,7 +25,8 @@ import (
 	"kun-galgame-api/internal/platform/galgame/client"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
-
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/artifactclient"
@@ -39,9 +40,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 const (

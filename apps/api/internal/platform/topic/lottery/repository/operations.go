@@ -3,12 +3,11 @@ package repository
 import (
 	"time"
 
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	"kun-galgame-api/internal/platform/topic/model"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
 func (r *LotteryRepository) FindByTopicNewestFirst(topicID int) ([]lotteryModel.TopicLottery, error) {

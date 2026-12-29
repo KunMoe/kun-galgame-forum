@@ -10,8 +10,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/community/anchor"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
@@ -151,7 +151,7 @@ func (s *Service) wallWorks(ctx context.Context, targets map[anchor.Ref]anchor.T
 	}
 	for id := range rows {
 		row := rows[id]
-		out[id] = galgameapiv1.WorkRefOf(ctx, &row, s.cdn)
+		out[id] = workapiv1.WorkRefOf(ctx, &row, s.cdn)
 	}
 	return out, true
 }

@@ -203,6 +203,10 @@ func scanLocaleText(root string) []string {
 	files, errs := sourceFiles(root)
 	for _, gf := range files {
 		ast.Inspect(gf.file, func(n ast.Node) bool {
+			// A tag quotes examples of source text for the document's readers.
+			if field, ok := n.(*ast.Field); ok && field.Tag != nil {
+				return false
+			}
 			lit, ok := n.(*ast.BasicLit)
 			if ok && lit.Kind == token.STRING && localeText.MatchString(lit.Value) {
 				p := gf.fset.Position(lit.Pos())

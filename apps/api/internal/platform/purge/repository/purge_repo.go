@@ -6,10 +6,10 @@ import (
 	"slices"
 	"time"
 
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-
-	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
 type PurgeRepository struct {

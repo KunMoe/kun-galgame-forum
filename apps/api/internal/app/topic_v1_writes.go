@@ -7,14 +7,12 @@ import (
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/setting"
 	settingapiv1 "kun-galgame-api/internal/platform/setting/apiv1"
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/config"
-
-	"kun-galgame-api/internal/platform/topic/ai"
-	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {

@@ -8,13 +8,11 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
+	"kun-galgame-api/internal/platform/purge"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-
-	"kun-galgame-api/internal/platform/purge"
 )
 
 type UserContent struct {

@@ -3,11 +3,11 @@ package content
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
-
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
+
+	"github.com/danielgtaylor/huma/v2"
 )
 
 type WorkPreview struct {

@@ -14,22 +14,23 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
-
 	"kun-galgame-api/internal/platform/annualrecap"
+	authHandler "kun-galgame-api/internal/platform/auth/handler"
 	"kun-galgame-api/internal/platform/auth/oauth"
+	authService "kun-galgame-api/internal/platform/auth/service"
 	"kun-galgame-api/internal/platform/community/anchor"
 	communitynotify "kun-galgame-api/internal/platform/community/notify"
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
 	"kun-galgame-api/internal/platform/content"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
-	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	"kun-galgame-api/internal/platform/galgame"
+	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
-	galgameentityv1 "kun-galgame-api/internal/platform/galgame/entityapiv1"
-	ratingapiv1 "kun-galgame-api/internal/platform/galgame/ratingapiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
-	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthroughapiv1"
+	walkthroughapiv1x "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -37,6 +38,11 @@ import (
 	"kun-galgame-api/internal/platform/moemoepoint"
 	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
 	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	quizapiv1 "kun-galgame-api/internal/platform/quiz/apiv1"
 	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
 	rankingRepo "kun-galgame-api/internal/platform/ranking/repository"
@@ -45,14 +51,17 @@ import (
 	"kun-galgame-api/internal/platform/setting"
 	stickerapiv1 "kun-galgame-api/internal/platform/sticker/apiv1"
 	"kun-galgame-api/internal/platform/storelink"
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	topicService "kun-galgame-api/internal/platform/topic/service"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
 	"kun-galgame-api/internal/platform/trust/enforce"
 	"kun-galgame-api/internal/platform/trust/gate"
 	trustHandler "kun-galgame-api/internal/platform/trust/handler"
-
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -81,19 +90,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
-	authHandler "kun-galgame-api/internal/platform/auth/handler"
-	authService "kun-galgame-api/internal/platform/auth/service"
-	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
-	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
-	permissionService "kun-galgame-api/internal/platform/permission/service"
-	"kun-galgame-api/internal/platform/purge"
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
-
-	"kun-galgame-api/internal/platform/topic/ai"
-	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
-	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
-	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 type App struct {
@@ -113,16 +109,16 @@ type App struct {
 	CreatorService       *galgameService.CreatorService
 	Authn                *middleware.Authenticator
 	ImageMeta            func(hashes []string) map[string]imageclient.ImageMeta
-	GalgameV1            *galgameapiv1.Service
-	GalgameEntityV1      *galgameentityv1.Service
-	GalgameCalendarV1    *calendarapiv1.Service
-	GalgameWalkthroughV1 *walkthroughapiv1.Service
-	GalgameRatingV1      *ratingapiv1.Service
+	Galgame              *galgame.Module
+	GalgameEntityV1      *entityapiv1.Service
+	GalgameCalendarV1    *calendarapiv1x.Service
+	GalgameWalkthroughV1 *walkthroughapiv1x.Service
+	GalgameRatingV1      *ratingapiv1x.Service
 	QuizCatalog          quizapiv1.Catalog
 	AnnualRecapAward     annualrecap.AwardFunc
-	ResourceCatalog      resourceapiv1.Catalog
-	ResourceClaim        resourceapiv1.ClaimFunc
-	ResourceChecker      resourceapiv1.ShareChecker
+	ResourceCatalog      resourceapiv1x.Catalog
+	ResourceClaim        resourceapiv1x.ClaimFunc
+	ResourceChecker      resourceapiv1x.ShareChecker
 	StoreLinks           *storelink.Resolver
 	WallV1               *wallapiv1.Service
 	Community            *communityclient.Client
@@ -365,7 +361,7 @@ func New(cfg *config.Config) *App {
 		},
 	))
 
-	var linkChecker resourceapiv1.ShareChecker
+	var linkChecker resourceapiv1x.ShareChecker
 	if cfg.LinkChecker.BaseURL != "" && cfg.LinkChecker.APIKey != "" {
 		linkChecker = linkcheck.New(linkcheck.Config{
 			BaseURL:              cfg.LinkChecker.BaseURL,
@@ -409,7 +405,6 @@ func New(cfg *config.Config) *App {
 	galgameCommunityPostRepo := galgameRepo.NewCommunityPostRepository(db)
 	creatorSvc := galgameService.NewCreatorService(galgameRepo.NewRatingStore(db), galgameUserStatsSvc, uc)
 	galgameContributorRepo := galgameRepo.NewGalgameContributorRepository(db)
-	galgameCollectionRepo := galgameRepo.NewGalgameCollectionRepository(db)
 	galgamePlaytimeSvc := galgameService.NewPlaytimeService(gc, catalogCli)
 	galgameClaimSync := galgameService.NewGalgameClaimEventSync(catalogCli, galgameLocalRepo, rdb)
 	galgameRevisionSync := galgameService.NewGalgameEditRevisionSync(catalogCli, gc, db, rdb)
@@ -434,7 +429,11 @@ func New(cfg *config.Config) *App {
 		WithCurrentRating(catalogCli.CurrentRating)
 	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, galgameRepo.NewRatingStore(database.Quiet(db))).
 		WithRestoredWorks(workFate, catalogCli.CurrentRating)
-	galgameV1 := galgameapiv1.New(gc, moyuCli, uc, rdb, cfg.NextMoeAPI.ImageCDNBase).WithWork(db, catalogCli, storeLinks, moemoepoint.Award).WithUserPlane(trustCheck, trustScan, galgameCollectionRepo).WithLetmoe(letmoeCli)
+	galgames := galgame.New(galgame.Deps{
+		Works: gc, Votes: catalogCli, Folders: catalogCli, Reader: catalogCli, Claims: catalogCli,
+		Users: uc, Check: trustCheck, Scan: trustScan, StoreLinks: storeLinks, Moyu: moyuCli, Letmoe: letmoeCli,
+		DB: db, Redis: rdb, CDN: cfg.NextMoeAPI.ImageCDNBase,
+	})
 
 	adminOverviewRepo := overviewRepo.NewOverviewRepository(db)
 	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
@@ -512,11 +511,11 @@ func New(cfg *config.Config) *App {
 		CreatorService:       creatorSvc,
 		Authn:                authn,
 		ImageMeta:            imageMetaResolve(imageMeta),
-		GalgameV1:            galgameV1,
-		GalgameEntityV1:      galgameentityv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameCalendarV1:    calendarapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameWalkthroughV1: walkthroughapiv1.New(gc),
-		GalgameRatingV1:      newRatingV1(db, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgameV1.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
+		Galgame:              galgames,
+		GalgameEntityV1:      entityapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameCalendarV1:    calendarapiv1x.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameWalkthroughV1: walkthroughapiv1x.New(gc),
+		GalgameRatingV1:      newRatingV1(db, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
 		QuizCatalog:          gc,
 		ResourceCatalog:      gc,
 		ResourceClaim: func(ctx context.Context, token string, workID int64) *errors.AppError {
@@ -532,7 +531,7 @@ func New(cfg *config.Config) *App {
 		WallV1:             newWallV1(db, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
 		Community:          communityCli,
 		ContributedWorkIDs: galgameUserStatsSvc.ContributedWorkIDs,
-		ActivityV1:         newActivityV1(db, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgameV1.CollectionSummariesByID),
+		ActivityV1:         newActivityV1(db, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
 		OAuthHandler:       authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
 		LotteryService:     lotterySvc,
 		OverviewV1:         overviewapiv1.New(adminOverviewRepo, nil),
@@ -563,7 +562,7 @@ func New(cfg *config.Config) *App {
 		PlatformStop:        platform.Start(),
 		CommunityNotifyStop: communitynotify.New(communityCli, messageRepository, anchorResolver, rdb).Start(),
 	}
-	app.LetmoeChangesStop = galgameV1.StartLetmoeChanges()
+	app.LetmoeChangesStop = galgames.Partners.StartLetmoeChanges()
 	app.ActivityV1.WithEntities(app.entityResolver(cfg.NextMoeAPI.ImageCDNBase))
 	app.ActivityPushStop = startActivityPush(db, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
 	app.AnchorPresentationStop = startAnchorPresentations(db, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)

@@ -2,7 +2,6 @@ package app
 
 import (
 	permissionapiv1 "kun-galgame-api/internal/platform/permission/apiv1"
-
 	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
 	permissionService "kun-galgame-api/internal/platform/permission/service"
 )

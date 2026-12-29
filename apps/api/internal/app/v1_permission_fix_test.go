@@ -16,8 +16,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-
 	"kun-galgame-api/internal/platform/auth/oauth"
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
 
@@ -25,9 +26,6 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
-
-	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
-	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 const (

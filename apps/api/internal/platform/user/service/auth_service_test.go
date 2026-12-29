@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/platform/auth/oauth"
-
 	authService "kun-galgame-api/internal/platform/auth/service"
 )
 

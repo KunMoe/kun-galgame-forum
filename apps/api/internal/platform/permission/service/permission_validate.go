@@ -4,10 +4,9 @@ import (
 	"fmt"
 	"slices"
 
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 // Checks run in three stages, structure, possession, hierarchy, and only the

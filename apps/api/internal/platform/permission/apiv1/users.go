@@ -5,11 +5,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 type userPermissionsInput struct {

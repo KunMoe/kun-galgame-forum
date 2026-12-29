@@ -4,9 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"kun-galgame-api/pkg/perm"
-
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+	"kun-galgame-api/pkg/perm"
 )
 
 type overrideStore interface {

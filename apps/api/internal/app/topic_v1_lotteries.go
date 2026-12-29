@@ -3,7 +3,6 @@ package app
 import (
 	"kun-galgame-api/internal/platform/moemoepoint"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-
 	lotteryapiv1 "kun-galgame-api/internal/platform/topic/lottery/apiv1"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )

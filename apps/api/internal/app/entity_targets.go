@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
@@ -95,7 +95,7 @@ func (a *App) buildEntityResolver(cdn string) content.EntityResolver {
 	if a.DB == nil || a.UserClient == nil {
 		return nil
 	}
-	catalog := func() resourceapiv1.Catalog { return a.ResourceCatalog }
+	catalog := func() resourceapiv1x.Catalog { return a.ResourceCatalog }
 	works := func(ctx context.Context, ids []int) (map[int]content.EntityTarget, error) {
 		cat := catalog()
 		if cat == nil {
@@ -117,7 +117,7 @@ func (a *App) buildEntityResolver(cdn string) content.EntityResolver {
 	}
 	lookups := map[content.EntityType]previewLookup{
 		content.EntityTopic: lookup(topicapiv1.Previews(topicRepo.NewTopicRepository(a.DB), a.UserClient, a.ImageMeta, cdn), content.TopicTarget),
-		content.EntityGalgameResource: lookup(resourceapiv1.Previews(galgameRepo.NewResourceV1Store(a.DB), a.UserClient, catalog, cdn),
+		content.EntityGalgameResource: lookup(resourceapiv1x.Previews(galgameRepo.NewResourceV1Store(a.DB), a.UserClient, catalog, cdn),
 			content.GalgameResourceTarget),
 		content.EntityWork: works,
 	}

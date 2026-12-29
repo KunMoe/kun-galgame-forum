@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
-
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/role"
+
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
 const veteranAge = 30 * 24 * time.Hour
