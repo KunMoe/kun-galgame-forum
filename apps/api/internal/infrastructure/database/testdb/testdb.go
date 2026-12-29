@@ -198,6 +198,16 @@ func Record(t testing.TB) (*pgxpool.Pool, *Recorder) {
 	return pool, recorder
 }
 
+// FailInserts makes the inserts into table that match when raise until the test
+// ends. when reads the row as NEW.
+func FailInserts(t testing.TB, db database.Conn, table, when string) {
+	t.Helper()
+	Exec(t, db, `CREATE OR REPLACE FUNCTION testdb_refuse() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'injected failure'; END $$`)
+	Exec(t, db, `CREATE TRIGGER testdb_refuse BEFORE INSERT ON `+table+` FOR EACH ROW WHEN (`+when+`) EXECUTE FUNCTION testdb_refuse()`)
+	t.Cleanup(func() { Exec(t, db, `DROP TRIGGER testdb_refuse ON `+table) })
+}
+
 func redact(msg, dsn string) string {
 	msg = strings.ReplaceAll(msg, dsn, "<"+EnvVar+">")
 	for _, part := range dsnParts(dsn) {

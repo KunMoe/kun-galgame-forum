@@ -23,7 +23,7 @@ func (s *Service) listMyAnsweredQuizzes(ctx context.Context, in *listMyAnsweredI
 	if p := pg.CheckDepth(); p != nil {
 		return nil, p
 	}
-	authors, err := s.store.DistinctAnsweredAuthors(user.ID)
+	authors, err := s.store.DistinctAnsweredAuthors(ctx, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -31,12 +31,12 @@ func (s *Service) listMyAnsweredQuizzes(ctx context.Context, in *listMyAnsweredI
 	if p != nil {
 		return nil, p
 	}
-	total, err := s.store.CountAnswered(user.ID, keep)
+	total, err := s.store.CountAnswered(ctx, user.ID, keep)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	n, rel := total, "eq"
-	rows, err := s.store.ListAnswered(user.ID, keep, pg.Offset(), pg.Limit)
+	rows, err := s.store.ListAnswered(ctx, user.ID, keep, pg.Offset(), pg.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -72,7 +72,7 @@ func (s *Service) listMyQuizStates(ctx context.Context, in *listMyQuizStatesInpu
 	if p != nil {
 		return nil, p
 	}
-	favorited, err := s.store.FavoritedSet(user.ID, unique)
+	favorited, err := s.store.FavoritedSet(ctx, user.ID, unique)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -116,7 +116,7 @@ func (s *Service) readableQuizzes(ctx context.Context, ids []int) (map[int]bool,
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.store.FindManyRendered(ids)
+	rows, err := s.store.FindManyRendered(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

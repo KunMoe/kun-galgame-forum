@@ -2,16 +2,14 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
-
-	"gorm.io/gorm"
 )
 
 func replyBody(t *testing.T, body []byte) map[string]any {
@@ -494,21 +492,9 @@ func TestV1ReplyAwardsWaitForTheCommit(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	// A reply to another user's topic writes the "replied" message, queues the
-	// award, and only then writes the mention message. Failing that second
-	// insert rolls the reply back with an award already queued.
-	const cb = "w3_fail_second_message_insert"
-	var inserts atomic.Int32
-	if err := f.db.Callback().Create().Before("gorm:create").Register(cb, func(tx *gorm.DB) {
-		if tx.Statement == nil || tx.Statement.Table != "message" {
-			return
-		}
-		if inserts.Add(1) >= 2 {
-			_ = tx.AddError(errors.New("message insert refused by the test"))
-		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Callback().Create().Remove(cb) })
+	// award, and only then writes the mention message. Failing that
+	// last insert rolls the reply back with an award already queued.
+	testdb.FailInserts(t, database.PoolOf(f.db), "message", "NEW.type = 'mentioned'")
 
 	resp, out := f.createReply(t, w3TopicFloors, "sess-bob", "55555555-5555-4555-8555-555555555555",
 		mentionBody(w3MentionMin))

@@ -1,12 +1,14 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/model"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -473,11 +475,11 @@ func (s *ResourceV1Store) SetStatus(tx *gorm.DB, resourceID, status int) error {
 	return tx.Exec(`UPDATE galgame_resource SET status = ? WHERE id = ?`, status, resourceID).Error
 }
 
-func (s *ResourceV1Store) CreateResourceMessage(tx *gorm.DB, senderID, receiverID int, msgType, content string, workID, resourceID int) error {
+func (s *ResourceV1Store) CreateResourceMessage(ctx context.Context, tx *gorm.DB, senderID, receiverID int, msgType, content string, workID, resourceID int) error {
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: msgType, Content: content, Link: "/galgame/" + strconv.Itoa(workID), Status: "unread",
 		Ref: msgModel.ResourceRef(resourceID, workID),

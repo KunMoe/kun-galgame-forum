@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/client"
 	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
@@ -145,7 +146,7 @@ func newRankingFix(t *testing.T) *rkFix {
 		Redis:      rdb,
 		UserClient: uc,
 	}
-	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(db), uc, f.works, f.app.newTopicV1(), "https://image.test.example")
+	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(database.PoolOf(db)), uc, f.works, f.app.newTopicV1(), "https://image.test.example")
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	f.seed(t)

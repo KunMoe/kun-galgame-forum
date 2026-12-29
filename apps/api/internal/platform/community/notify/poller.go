@@ -121,13 +121,13 @@ func (p *Poller) writePage(ctx context.Context, notes []communityclient.Notifica
 	if err != nil {
 		return err
 	}
-	targets := p.anchors.Resolve(refs)
+	targets := p.anchors.Resolve(ctx, refs)
 
 	for i := range notes {
 		n := notes[i]
 		if namesNoThread(n.Kind) {
 			if n.Kind == communityclient.InboxFolloweeActivity && n.ItemCount == 0 {
-				if err := p.messages.DeleteCommunityMirror(n.ID, n.Seq); err != nil {
+				if err := p.messages.DeleteCommunityMirror(ctx, n.ID, n.Seq); err != nil {
 					return err
 				}
 				continue
@@ -136,7 +136,7 @@ func (p *Poller) writePage(ctx context.Context, notes []communityclient.Notifica
 			if msg == nil {
 				continue
 			}
-			if err := p.messages.UpsertCommunityMirror(msg); err != nil {
+			if err := p.messages.UpsertCommunityMirror(ctx, msg); err != nil {
 				return err
 			}
 			continue
@@ -155,7 +155,7 @@ func (p *Poller) writePage(ctx context.Context, notes []communityclient.Notifica
 		if msg == nil {
 			continue
 		}
-		if err := p.messages.UpsertCommunityMirror(msg); err != nil {
+		if err := p.messages.UpsertCommunityMirror(ctx, msg); err != nil {
 			return err
 		}
 	}
@@ -196,7 +196,7 @@ func (p *Poller) resolvePosts(ctx context.Context, ids []int64) (map[int64]commu
 func (p *Poller) readCursor(ctx context.Context) (int64, error) {
 	v, err := p.rdb.Get(ctx, cursorKey).Int64()
 	if err == redis.Nil {
-		max, mErr := p.messages.MaxCommunitySeq()
+		max, mErr := p.messages.MaxCommunitySeq(ctx)
 		if mErr != nil {
 			return 0, mErr
 		}

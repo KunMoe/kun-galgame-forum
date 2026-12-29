@@ -55,7 +55,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 		if utf8.RuneCountInString(preview) > moemoepoint.TextPreviewLength {
 			preview = string([]rune(preview)[:moemoepoint.TextPreviewLength])
 		}
-		return s.Notify(tx, viewer.ID, r.UserID, preview, r.WorkID, r.ID)
+		return s.Notify(ctx, tx, viewer.ID, r.UserID, preview, r.WorkID, r.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

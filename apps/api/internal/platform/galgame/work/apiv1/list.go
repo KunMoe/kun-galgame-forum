@@ -75,7 +75,7 @@ func (s *Service) listWorks(ctx context.Context, in *listWorksInput) (*WorkSumma
 		Page:                 pg.Page,
 		Limit:                pg.Limit,
 	}
-	ids, total, err := s.lists.ListIDs(f)
+	ids, total, err := s.lists.ListIDs(ctx, f)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 
@@ -279,7 +280,7 @@ func (s *Store) Notify(ctx context.Context, year int) (int, error) {
 	}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, id := range ids {
-			if err := msgRepo.InsertOnce(tx, &msgModel.Message{
+			if err := msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 				ReceiverID: id,
 				Type:       "notice",
 				Status:     "unread",

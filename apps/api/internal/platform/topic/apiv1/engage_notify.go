@@ -1,6 +1,9 @@
 package apiv1
 
 import (
+	"context"
+
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/content"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -31,11 +34,11 @@ func replyPlainPreview(reply model.TopicReply) string {
 	return content.PlainText(reply.Content, 500)
 }
 
-func dedupMessage(tx *gorm.DB, senderID, receiverID int, msgType, content, link string, ref msgModel.Ref) error {
+func dedupMessage(ctx context.Context, tx *gorm.DB, senderID, receiverID int, msgType, content, link string, ref msgModel.Ref) error {
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
@@ -46,15 +49,15 @@ func dedupMessage(tx *gorm.DB, senderID, receiverID int, msgType, content, link 
 	})
 }
 
-func notifyTopicLink(tx *gorm.DB, senderID, receiverID int, msgType, content string, topicID, replyFloor int, ref msgModel.Ref) error {
-	return dedupMessage(tx, senderID, receiverID, msgType, content, msgService.BuildTopicLink(topicID, replyFloor, 0), ref)
+func notifyTopicLink(ctx context.Context, tx *gorm.DB, senderID, receiverID int, msgType, content string, topicID, replyFloor int, ref msgModel.Ref) error {
+	return dedupMessage(ctx, tx, senderID, receiverID, msgType, content, msgService.BuildTopicLink(topicID, replyFloor, 0), ref)
 }
 
-func (x *Interactions) emitSolution(tx *gorm.DB, senderID, receiverID int, content string, reply *model.TopicReply) error {
+func (x *Interactions) emitSolution(ctx context.Context, tx *gorm.DB, senderID, receiverID int, content string, reply *model.TopicReply) error {
 	if x.notify == nil {
 		return nil
 	}
-	return x.notify.Emit(tx, msgService.Spec{
+	return x.notify.Emit(ctx, database.ConnOf(tx), msgService.Spec{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Kind:       msgService.NotifySolution,

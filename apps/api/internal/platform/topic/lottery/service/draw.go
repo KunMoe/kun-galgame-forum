@@ -167,8 +167,8 @@ func (d *LotteryDrawer) Run() {
 
 	ctx := context.Background()
 	drawn := d.svc.sweepDueLotteries(ctx)
-	closed := d.svc.sweepClosedPolls()
-	expired := d.svc.sweepExpiredClaims()
+	closed := d.svc.sweepClosedPolls(ctx)
+	expired := d.svc.sweepExpiredClaims(ctx)
 	if drawn > 0 || closed > 0 || expired > 0 {
 		slog.Info("话题小程序到点处理完成",
 			"lotteries_drawn", drawn, "polls_closed", closed, "claims_expired", expired)
@@ -326,7 +326,7 @@ func (s *LotteryService) draw(ctx context.Context, lottery *lotteryModel.TopicLo
 		return errors.ErrInternal("开奖失败")
 	}
 
-	s.afterDraw(lottery, slots, winners, pool, refund)
+	s.afterDraw(ctx, lottery, slots, winners, pool, refund)
 	return nil
 }
 
@@ -423,7 +423,7 @@ func escrowRefund(escrow int, winners []lotteryModel.TopicLotteryEntry) int {
 	return escrow - paid
 }
 
-func (s *LotteryService) afterDraw(
+func (s *LotteryService) afterDraw(ctx context.Context,
 	lottery *lotteryModel.TopicLottery,
 	slots []lotteryModel.TopicLotteryPrize,
 	winners, pool []lotteryModel.TopicLotteryEntry,
@@ -483,7 +483,7 @@ func (s *LotteryService) afterDraw(
 	if spec, ok := drawLeftovers(lottery, slots, len(winners), refund); ok {
 		specs = append(specs, spec)
 	}
-	if err := s.notifier.EmitMany(nil, specs); err != nil {
+	if err := s.notifier.EmitMany(ctx, nil, specs); err != nil {
 		slog.Warn("开奖通知发送失败", "lottery_id", lottery.ID, "error", err)
 	}
 }
@@ -498,7 +498,7 @@ func EscrowRefundKey(lotteryID int) string {
 // existed since the poll mini-app shipped with no reader and no writer anywhere
 // in the tree: "tell the voters the poll closed" was declared in the schema and
 // never built, so a deadline passed in silence.
-func (s *LotteryService) sweepClosedPolls() int {
+func (s *LotteryService) sweepClosedPolls(ctx context.Context) int {
 	polls, err := s.lotteryRepo.ClaimPollsPastDeadline(time.Now(), drawSweepBatch)
 	if err != nil {
 		slog.Warn("投票截止扫描失败", "error", err)
@@ -521,7 +521,7 @@ func (s *LotteryService) sweepClosedPolls() int {
 				Ref:        msgModel.PollRef(poll.ID, poll.TopicID),
 			})
 		}
-		if err := s.notifier.EmitMany(nil, specs); err != nil {
+		if err := s.notifier.EmitMany(ctx, nil, specs); err != nil {
 			slog.Warn("投票截止通知发送失败", "poll_id", poll.ID, "error", err)
 		}
 	}
@@ -531,7 +531,7 @@ func (s *LotteryService) sweepClosedPolls() int {
 // sweepExpiredClaims voids a code prize the winner never revealed. The code goes
 // back to the lottery's author, who reads it with revealLotteryReturnedCodes;
 // it is never drawn again for someone else.
-func (s *LotteryService) sweepExpiredClaims() int {
+func (s *LotteryService) sweepExpiredClaims(ctx context.Context) int {
 	expired, err := s.lotteryRepo.ClaimExpiredCodeWins(time.Now(), drawSweepBatch)
 	if err != nil {
 		slog.Warn("兑换码领取期限扫描失败", "error", err)
@@ -556,7 +556,7 @@ func (s *LotteryService) sweepExpiredClaims() int {
 			Ref:     msgModel.LotteryRef(lottery.ID, lottery.TopicID),
 		}, expiredCodeReturned(lottery, entry.UserID))
 	}
-	if err := s.notifier.EmitMany(nil, specs); err != nil {
+	if err := s.notifier.EmitMany(ctx, nil, specs); err != nil {
 		slog.Warn("兑换码过期通知发送失败", "error", err)
 	}
 	return len(expired)

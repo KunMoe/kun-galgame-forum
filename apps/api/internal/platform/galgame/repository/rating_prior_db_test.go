@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -34,7 +35,7 @@ func TestRatingPriorMeanLeavesOutHiddenWorks(t *testing.T) {
 		return m
 	}
 
-	got, err := RatingPriorMean(db)
+	got, err := RatingPriorMean(t.Context(), database.PoolOf(db))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestRatingPriorMeanLeavesOutHiddenWorks(t *testing.T) {
 	}
 
 	run(`UPDATE galgame SET catalog_rendered = true WHERE id = ?`, hidden)
-	got, err = RatingPriorMean(db)
+	got, err = RatingPriorMean(t.Context(), database.PoolOf(db))
 	if err != nil {
 		t.Fatal(err)
 	}

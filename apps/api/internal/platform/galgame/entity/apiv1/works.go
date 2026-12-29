@@ -203,14 +203,14 @@ func (s *Service) memberPage(
 	f.RestrictIDs = ids
 	if service.EntityUsesLocalList(f) {
 		f.SFWOnly = !p.IncludeNSFW
-		pageIDs, total, err := s.lists.ListIDs(f)
+		pageIDs, total, err := s.lists.ListIDs(ctx, f)
 		if err != nil {
 			return nil, nil, 0, problem.Internal(err)
 		}
 		return pageIDs, via, int(total), nil
 	}
 	if catalogSort == "" {
-		ids = s.lists.OrderRestrictIDs(ids, f)
+		ids = s.lists.OrderRestrictIDs(ctx, ids, f)
 	}
 	return pageOf(ids, p.Page, p.Limit), via, len(ids), nil
 }

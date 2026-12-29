@@ -2,15 +2,14 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"sync"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func TestV1TopicLikeSetRepeatRemove(t *testing.T) {
@@ -281,14 +280,7 @@ func TestV1EngageAwardsWaitForTheCommit(t *testing.T) {
 	f := newEngageFix(t)
 	sess := f.asBob(t)
 
-	const cb = "engage_award_commit_test"
-	_ = f.db.Callback().Create().Before("gorm:create").Register(cb, func(tx *gorm.DB) {
-		if tx.Statement == nil || tx.Statement.Table != "message" {
-			return
-		}
-		_ = tx.AddError(errors.New("message insert refused by the test"))
-	})
-	t.Cleanup(func() { _ = f.db.Callback().Create().Remove(cb) })
+	testdb.FailInserts(t, database.PoolOf(f.db), "message", "true")
 
 	resp, body := f.do(t, http.MethodPut,
 		"/api/v1/topics/"+strID(e1TopicPublic)+"/reactions/like", sess,

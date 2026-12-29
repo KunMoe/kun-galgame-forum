@@ -7,19 +7,17 @@ import (
 	"strconv"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/model"
 	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	quizModel "kun-galgame-api/internal/platform/quiz/model"
 	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/internal/platform/trust/gate"
-	"kun-galgame-api/internal/platform/viewstats"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -55,7 +53,7 @@ type Service struct {
 }
 
 func (s *Service) bumpCutoff() time.Time {
-	return model.QuizBumpCutoff(time.Now(), s.settings.Int(setting.QuizBumpWindowDays))
+	return quizModel.QuizBumpCutoff(time.Now(), s.settings.Int(setting.QuizBumpWindowDays))
 }
 
 func New(
@@ -157,12 +155,12 @@ func (s *Service) flushAwards(jobs []pendingAward) {
 	}
 }
 
-func (s *Service) visibleQuiz(ctx context.Context, rawID string) (*model.GalgameQuiz, map[int]userclient.User, *problem.Problem) {
+func (s *Service) visibleQuiz(ctx context.Context, rawID string) (*quizModel.GalgameQuiz, map[int]userclient.User, *problem.Problem) {
 	id, ok := repr.ParsePathID(rawID)
 	if !ok {
 		return nil, nil, httpapi.NotFound()
 	}
-	row, err := s.store.FindRendered(id)
+	row, err := s.store.FindRendered(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, httpapi.NotFound()
@@ -193,7 +191,7 @@ func (s *Service) keepAuthors(ctx context.Context, ids []int) ([]int, *problem.P
 	return keep, nil
 }
 
-func (s *Service) summaries(ctx context.Context, rows []model.GalgameQuiz, viewer *middleware.UserInfo) ([]QuizSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, rows []quizModel.GalgameQuiz, viewer *middleware.UserInfo) ([]QuizSummary, *problem.Problem) {
 	if len(rows) == 0 {
 		return []QuizSummary{}, nil
 	}
@@ -210,7 +208,7 @@ func (s *Service) summaries(ctx context.Context, rows []model.GalgameQuiz, viewe
 	var answers map[int]repository.ViewerAnswer
 	if viewer != nil {
 		var err error
-		answers, err = s.store.FindViewerAnswers(quizIDs, viewer.ID)
+		answers, err = s.store.FindViewerAnswers(ctx, quizIDs, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -282,7 +280,7 @@ func (s *Service) lookupWorks(ctx context.Context, workIDs []int) (map[int]clien
 	return rows, nil
 }
 
-func seeKey(row *model.GalgameQuiz, viewer *middleware.UserInfo, answer *model.GalgameQuizAnswer) bool {
+func seeKey(row *quizModel.GalgameQuiz, viewer *middleware.UserInfo, answer *quizModel.GalgameQuizAnswer) bool {
 	if viewer == nil {
 		return false
 	}
@@ -295,8 +293,8 @@ func seeKey(row *model.GalgameQuiz, viewer *middleware.UserInfo, answer *model.G
 	return answer != nil && answer.Role == "answerer"
 }
 
-func (s *Service) detail(ctx context.Context, row *model.GalgameQuiz, users map[int]userclient.User, viewer *middleware.UserInfo) (*Quiz, *problem.Problem) {
-	sums, p := s.summaries(ctx, []model.GalgameQuiz{*row}, viewer)
+func (s *Service) detail(ctx context.Context, row *quizModel.GalgameQuiz, users map[int]userclient.User, viewer *middleware.UserInfo) (*Quiz, *problem.Problem) {
+	sums, p := s.summaries(ctx, []quizModel.GalgameQuiz{*row}, viewer)
 	if p != nil {
 		return nil, p
 	}
@@ -308,15 +306,15 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameQuiz, users map[
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	var answer *model.GalgameQuizAnswer
+	var answer *quizModel.GalgameQuizAnswer
 	if viewer != nil {
-		answer, err = s.store.FindAnswer(row.ID, viewer.ID)
+		answer, err = s.store.FindAnswer(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
 	}
 	okKey := seeKey(row, viewer, answer)
-	workIDs, err := s.store.WorkIDs(row.ID)
+	workIDs, err := s.store.WorkIDs(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -342,7 +340,7 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameQuiz, users map[
 		out.Solution = sol
 	}
 	if viewer != nil {
-		fav, err := s.store.HasFavorited(row.ID, viewer.ID)
+		fav, err := s.store.HasFavorited(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -368,7 +366,7 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameQuiz, users map[
 	return &out, nil
 }
 
-func (s *Service) solutionOf(ctx context.Context, row *model.GalgameQuiz) (*QuizSolution, *problem.Problem) {
+func (s *Service) solutionOf(ctx context.Context, row *quizModel.GalgameQuiz) (*QuizSolution, *problem.Problem) {
 	indexes, judge, err := parseKey(row.Type, row.Content)
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -383,7 +381,7 @@ func (s *Service) solutionOf(ctx context.Context, row *model.GalgameQuiz) (*Quiz
 	}, nil
 }
 
-func (s *Service) sourceOf(row *model.GalgameQuiz, workIDs []int) (QuizSource, *problem.Problem) {
+func (s *Service) sourceOf(row *quizModel.GalgameQuiz, workIDs []int) (QuizSource, *problem.Problem) {
 	choices, err := parseChoices(row.Type, row.Content)
 	if err != nil {
 		return QuizSource{}, problem.Internal(err)
@@ -402,13 +400,13 @@ func (s *Service) sourceOf(row *model.GalgameQuiz, workIDs []int) (QuizSource, *
 }
 
 func (s *Service) bumpView(ctx context.Context, id int) *problem.Problem {
-	if err := s.store.IncrementView(id); err != nil {
+	if err := s.store.IncrementView(ctx, id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return httpapi.NotFound()
 		}
 		return problem.Internal(err)
 	}
-	if err := viewstats.BumpDaily(ctx, database.PoolOf(s.store.DB()), viewstats.QuizDaily, id); err != nil {
+	if err := s.store.CountViewToday(ctx, id); err != nil {
 		return problem.Internal(err)
 	}
 	return nil

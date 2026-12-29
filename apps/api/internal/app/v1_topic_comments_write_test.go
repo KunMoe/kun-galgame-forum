@@ -1,14 +1,14 @@
 package app
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1CreateCommentValuesAndSideEffects(t *testing.T) {
@@ -227,14 +227,7 @@ func TestV1CommentTextLength(t *testing.T) {
 func TestV1CommentAwardsWaitForTheCommit(t *testing.T) {
 	f := newCommentFix(t, nil)
 
-	const cb = "comment_award_commit_test"
-	_ = f.db.Callback().Create().Before("gorm:create").Register(cb, func(tx *gorm.DB) {
-		if tx.Statement == nil || tx.Statement.Table != "message" {
-			return
-		}
-		_ = tx.AddError(errors.New("message insert refused by the test"))
-	})
-	t.Cleanup(func() { _ = f.db.Callback().Create().Remove(cb) })
+	testdb.FailInserts(t, database.PoolOf(f.db), "message", "true")
 
 	before := len(f.snapshotAwards())
 	resp, out := f.postComment(t, w3ReplyMin, "sess-alice", keyUUID(50), map[string]any{"text": "boom"})

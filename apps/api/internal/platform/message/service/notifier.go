@@ -1,13 +1,13 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
-
-	"gorm.io/gorm"
 )
 
 type NotifyKind string
@@ -64,8 +64,8 @@ type Spec struct {
 }
 
 type Notifier interface {
-	Emit(tx *gorm.DB, spec Spec) error
-	EmitMany(tx *gorm.DB, specs []Spec) error
+	Emit(ctx context.Context, tx database.Conn, spec Spec) error
+	EmitMany(ctx context.Context, tx database.Conn, specs []Spec) error
 }
 
 type notifier struct {
@@ -76,7 +76,7 @@ func NewNotifier(repo *msgRepo.MessageRepository) Notifier {
 	return &notifier{repo: repo}
 }
 
-func (n *notifier) Emit(tx *gorm.DB, spec Spec) error {
+func (n *notifier) Emit(ctx context.Context, tx database.Conn, spec Spec) error {
 	if spec.ReceiverID == 0 || spec.SenderID == spec.ReceiverID {
 		return nil
 	}
@@ -86,12 +86,11 @@ func (n *notifier) Emit(tx *gorm.DB, spec Spec) error {
 	}
 	content := truncateNotifyContent(spec.Content)
 
-	db := tx
-	if db == nil {
-		db = n.repo.DB()
+	if tx == nil {
+		tx = n.repo.Pool()
 	}
 
-	return msgRepo.InsertOnce(db, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, tx, &msgModel.Message{
 		SenderID:   spec.SenderID,
 		ReceiverID: spec.ReceiverID,
 		Type:       string(spec.Kind),
@@ -101,9 +100,9 @@ func (n *notifier) Emit(tx *gorm.DB, spec Spec) error {
 	})
 }
 
-func (n *notifier) EmitMany(tx *gorm.DB, specs []Spec) error {
+func (n *notifier) EmitMany(ctx context.Context, tx database.Conn, specs []Spec) error {
 	for _, s := range specs {
-		if err := n.Emit(tx, s); err != nil {
+		if err := n.Emit(ctx, tx, s); err != nil {
 			return err
 		}
 	}

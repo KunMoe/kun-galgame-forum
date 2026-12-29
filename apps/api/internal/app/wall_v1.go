@@ -89,9 +89,9 @@ func newWallV1(
 		}
 		return int(folder.OwnerUID), folder.ContentRating == "r18", true, nil
 	}
-	return wallapiv1.New(wallRepo.NewStore(db), community, users, convert, resolve, exist, moemoepoint.Award, cdn).
+	return wallapiv1.New(wallRepo.NewStore(database.PoolOf(db)), community, users, convert, resolve, exist, moemoepoint.Award, cdn).
 		WithWalkthroughs(walkthrough).
 		WithCollections(collection).
-		WithFollowing(msgRepo.NewMessageRepository(db).MarkCommunityThreadRead, works,
+		WithFollowing(msgRepo.NewMessageRepository(database.PoolOf(db)).MarkCommunityThreadRead, works,
 			websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), users, images, cdn).SummariesByIDs)
 }

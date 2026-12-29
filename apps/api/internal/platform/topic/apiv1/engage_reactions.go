@@ -23,7 +23,7 @@ func (x *Interactions) setTopicReaction(ctx context.Context, in *topicReactionIn
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		return x.applyTopicReactionSet(tx, topic, user.ID, tok, &jobs)
+		return x.applyTopicReactionSet(ctx, tx, topic, user.ID, tok, &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
 		return nil, MapEngageErr(err)
@@ -47,7 +47,7 @@ func (x *Interactions) removeTopicReaction(ctx context.Context, in *topicReactio
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }
 
-func (x *Interactions) applyTopicReactionSet(tx *gorm.DB, topic *model.Topic, userID int, tok string, jobs *[]pendingAward) error {
+func (x *Interactions) applyTopicReactionSet(ctx context.Context, tx *gorm.DB, topic *model.Topic, userID int, tok string, jobs *[]pendingAward) error {
 	switch tok {
 	case "like":
 		if err := x.applyTopicReactionRemove(tx, topic, userID, "dislike", jobs); err != nil {
@@ -74,7 +74,7 @@ func (x *Interactions) applyTopicReactionSet(tx *gorm.DB, topic *model.Topic, us
 			ref:    moemoepoint.Ref("topic", topic.ID),
 			key:    moemoepoint.Key("liked", "topic_reaction_"+strconv.Itoa(id)),
 		})
-		return notifyTopicLink(tx, userID, topic.UserID, "liked", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
+		return notifyTopicLink(ctx, tx, userID, topic.UserID, "liked", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	case "dislike":
 		return x.reads.Topics.AdjustTopicCount(tx, topic.ID, "dislike_count", 1)
 	}
@@ -116,7 +116,7 @@ func (x *Interactions) setReplyReaction(ctx context.Context, in *replyReactionIn
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		return x.applyReplyReactionSet(tx, topic, reply, user.ID, tok, &jobs)
+		return x.applyReplyReactionSet(ctx, tx, topic, reply, user.ID, tok, &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
 		return nil, MapEngageErr(err)
@@ -140,7 +140,7 @@ func (x *Interactions) removeReplyReaction(ctx context.Context, in *replyReactio
 	return x.replyEngagementOut(ctx, topic, reply.ID, user)
 }
 
-func (x *Interactions) applyReplyReactionSet(tx *gorm.DB, topic *model.Topic, reply *model.TopicReply, userID int, tok string, jobs *[]pendingAward) error {
+func (x *Interactions) applyReplyReactionSet(ctx context.Context, tx *gorm.DB, topic *model.Topic, reply *model.TopicReply, userID int, tok string, jobs *[]pendingAward) error {
 	switch tok {
 	case "like":
 		if err := x.applyReplyReactionRemove(tx, reply, userID, "dislike", jobs); err != nil {
@@ -167,7 +167,7 @@ func (x *Interactions) applyReplyReactionSet(tx *gorm.DB, topic *model.Topic, re
 			ref:    moemoepoint.Ref("topic_reply", reply.ID),
 			key:    moemoepoint.Key("liked", "topic_reply_reaction_"+strconv.Itoa(id)),
 		})
-		return notifyTopicLink(tx, userID, reply.UserID, "liked", replyContentPreview(reply.Content), topic.ID, reply.Floor, msgModel.ReplyRef(reply.ID, topic.ID))
+		return notifyTopicLink(ctx, tx, userID, reply.UserID, "liked", replyContentPreview(reply.Content), topic.ID, reply.Floor, msgModel.ReplyRef(reply.ID, topic.ID))
 	case "dislike":
 		return x.reads.replies.AdjustReplyCount(tx, reply.ID, "dislike_count", 1)
 	}

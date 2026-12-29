@@ -123,14 +123,14 @@ func (s *Service) listDirectMessages(ctx context.Context, in *listDirectMessages
 	if limit <= 0 {
 		limit = collect.DefaultLimit
 	}
-	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
+	roomID, err := s.chats.FindRoomByName(ctx, repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if roomID == 0 {
 		return &listDirectMessagesOutput{Body: repr.NewList([]DirectMessage{}, nil)}, nil
 	}
-	rows, err := s.chats.FindDirectMessagesKeyset(roomID, limit+1, pos)
+	rows, err := s.chats.FindDirectMessagesKeyset(ctx, roomID, limit+1, pos)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -176,7 +176,7 @@ func (s *Service) sendDirectMessage(ctx context.Context, in *sendDirectMessageIn
 	if p != nil {
 		return nil, p
 	}
-	row, err := s.chats.SendDirectMessage(user.ID, peerID, user.Name, normalized)
+	row, err := s.chats.SendDirectMessage(ctx, user.ID, peerID, user.Name, normalized)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -208,14 +208,14 @@ func (s *Service) updateDirectMessage(ctx context.Context, in *updateDirectMessa
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
+	roomID, err := s.chats.FindRoomByName(ctx, repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if roomID == 0 {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.chats.FindDirectMessage(msgID, roomID)
+	row, err := s.chats.FindDirectMessage(ctx, msgID, roomID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -227,7 +227,7 @@ func (s *Service) updateDirectMessage(ctx context.Context, in *updateDirectMessa
 	}
 	if !row.IsRecall {
 		now := time.Now().UTC()
-		if err := s.chats.RecallDirectMessage(row.ID, roomID, now); err != nil {
+		if err := s.chats.RecallDirectMessage(ctx, row.ID, roomID, now); err != nil {
 			return nil, problem.Internal(err)
 		}
 		row.IsRecall = true
@@ -258,14 +258,14 @@ func (s *Service) getDirectMessage(ctx context.Context, in *getDirectMessageInpu
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
+	roomID, err := s.chats.FindRoomByName(ctx, repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if roomID == 0 {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.chats.FindDirectMessage(msgID, roomID)
+	row, err := s.chats.FindDirectMessage(ctx, msgID, roomID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

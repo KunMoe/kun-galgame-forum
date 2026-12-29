@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"math"
@@ -9,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 
@@ -53,7 +55,7 @@ func listSortColumn(field string) string {
 	}
 }
 
-func (r *GalgameListRepository) ListIDs(f model.GalgameListFilter) (ids []int, total int64, err error) {
+func (r *GalgameListRepository) ListIDs(ctx context.Context, f model.GalgameListFilter) (ids []int, total int64, err error) {
 	sortCol := listSortColumn(f.SortField)
 	isSubquerySort := f.SortField == "view_1d"
 
@@ -62,7 +64,7 @@ func (r *GalgameListRepository) ListIDs(f model.GalgameListFilter) (ids []int, t
 
 	var bayes string
 	if ratingSort || ratingFilter {
-		bayes = r.bayesianExpr()
+		bayes = r.bayesianExpr(ctx)
 	}
 
 	order := sortDirection(f.SortOrder)
@@ -215,7 +217,7 @@ func (r *GalgameListRepository) ListIDs(f model.GalgameListFilter) (ids []int, t
 // that, not NULLS LAST: view_1d COALESCEs to 0 and the bayesian score falls back
 // to the prior mean, so a member the forum has never seen would otherwise tie
 // with real rows instead of dropping out of the ranking.
-func (r *GalgameListRepository) OrderRestrictIDs(ids []int, f model.GalgameListFilter) []int {
+func (r *GalgameListRepository) OrderRestrictIDs(ctx context.Context, ids []int, f model.GalgameListFilter) []int {
 	if len(ids) < 2 {
 		return ids
 	}
@@ -227,7 +229,7 @@ func (r *GalgameListRepository) OrderRestrictIDs(ids []int, f model.GalgameListF
 	orderClause := listSortColumn(f.SortField) + " " + order + " NULLS LAST"
 	if f.SortField == "rating" {
 		q = q.Joins(ratingAggJoin)
-		orderClause = "(rt.rcnt IS NULL), " + r.bayesianExpr() + " " + order
+		orderClause = "(rt.rcnt IS NULL), " + r.bayesianExpr(ctx) + " " + order
 	}
 
 	type idRow struct {
@@ -254,11 +256,9 @@ func (r *GalgameListRepository) OrderRestrictIDs(ids []int, f model.GalgameListF
 
 // RatingPriorMean is the Bayesian prior: the mean of the ratings on works
 // catalog still shows, so a deleted work's ratings stop moving every score.
-func RatingPriorMean(db *gorm.DB) (float64, error) {
-	var m float64
-	err := db.Raw(`SELECT COALESCE(AVG(r.overall), 0) FROM galgame_rating r
-		LEFT JOIN galgame g ON g.id = r.work_id WHERE COALESCE(g.catalog_rendered, true)`).Scan(&m).Error
-	return m, err
+func RatingPriorMean(ctx context.Context, db database.Conn) (float64, error) {
+	return database.Value[float64](ctx, db, `SELECT COALESCE(AVG(r.overall), 0)::float8 FROM galgame_rating r
+		LEFT JOIN galgame g ON g.id = r.work_id WHERE COALESCE(g.catalog_rendered, true)`)
 }
 
 // The prior is an AVG over every rating, and the card scores, rating-sorted
@@ -272,20 +272,20 @@ var ratingPrior struct {
 	at   time.Time
 }
 
-func CachedRatingPriorMean(db *gorm.DB) float64 {
+func CachedRatingPriorMean(ctx context.Context, db database.Conn) float64 {
 	ratingPrior.Lock()
 	defer ratingPrior.Unlock()
 	if time.Since(ratingPrior.at) < ratingPriorTTL {
 		return ratingPrior.mean
 	}
-	if m, err := RatingPriorMean(db); err == nil {
+	if m, err := RatingPriorMean(ctx, db); err == nil {
 		ratingPrior.mean, ratingPrior.at = m, time.Now()
 	}
 	return ratingPrior.mean
 }
 
-func (r *GalgameListRepository) bayesianExpr() string {
-	m := CachedRatingPriorMean(r.db)
+func (r *GalgameListRepository) bayesianExpr(ctx context.Context) string {
+	m := CachedRatingPriorMean(ctx, database.PoolOf(r.db))
 	c := strconv.FormatFloat(bayesianPriorC, 'f', -1, 64)
 	ms := strconv.FormatFloat(m, 'f', 6, 64)
 	return "(" + c + " * " + ms + " + COALESCE(rt.rsum, 0)) / (" +
@@ -321,12 +321,12 @@ func (r *GalgameListRepository) ListCollectedCalendar(isSFW bool) ([]CollectedMo
 	return rows, err
 }
 
-func (r *GalgameListRepository) BayesianRatings(ids []int) map[int]RatingInfo {
+func (r *GalgameListRepository) BayesianRatings(ctx context.Context, ids []int) map[int]RatingInfo {
 	out := make(map[int]RatingInfo, len(ids))
 	if len(ids) == 0 {
 		return out
 	}
-	m := CachedRatingPriorMean(r.db)
+	m := CachedRatingPriorMean(ctx, database.PoolOf(r.db))
 
 	type aggRow struct {
 		WorkID int     `gorm:"column:work_id"`

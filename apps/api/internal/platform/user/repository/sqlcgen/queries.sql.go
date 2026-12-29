@@ -296,36 +296,15 @@ func (q *Queries) ListUpvoteTopics(ctx context.Context, ids []int64) ([]ListUpvo
 	return items, nil
 }
 
-const lockState = `-- name: LockState :one
-SELECT user_id, moemoepoint, daily_check_in, daily_image_count, daily_toolset_upload_count, daily_toolset_upload_bytes, muted_notification_types, created
-FROM kungal_user_state WHERE user_id = $1 FOR UPDATE
+const lockBalance = `-- name: LockBalance :one
+SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1 FOR UPDATE
 `
 
-type LockStateRow struct {
-	UserID                  int       `db:"user_id"`
-	Moemoepoint             int       `db:"moemoepoint"`
-	DailyCheckIn            int       `db:"daily_check_in"`
-	DailyImageCount         int       `db:"daily_image_count"`
-	DailyToolsetUploadCount int       `db:"daily_toolset_upload_count"`
-	DailyToolsetUploadBytes int64     `db:"daily_toolset_upload_bytes"`
-	MutedNotificationTypes  []string  `db:"muted_notification_types"`
-	CreatedAt               time.Time `db:"created"`
-}
-
-func (q *Queries) LockState(ctx context.Context, userID int) (LockStateRow, error) {
-	row := q.db.QueryRow(ctx, lockState, userID)
-	var i LockStateRow
-	err := row.Scan(
-		&i.UserID,
-		&i.Moemoepoint,
-		&i.DailyCheckIn,
-		&i.DailyImageCount,
-		&i.DailyToolsetUploadCount,
-		&i.DailyToolsetUploadBytes,
-		&i.MutedNotificationTypes,
-		&i.CreatedAt,
-	)
-	return i, err
+func (q *Queries) LockBalance(ctx context.Context, userID int) (int, error) {
+	row := q.db.QueryRow(ctx, lockBalance, userID)
+	var moemoepoint int
+	err := row.Scan(&moemoepoint)
+	return moemoepoint, err
 }
 
 const muteType = `-- name: MuteType :one

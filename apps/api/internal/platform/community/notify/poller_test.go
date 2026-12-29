@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/community/anchor"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -19,7 +20,7 @@ import (
 func TestWritePageKind8Followed(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_000_801
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
@@ -79,7 +80,7 @@ func TestWritePageKind8Followed(t *testing.T) {
 func TestWritePageKind9WritesNothing(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_000_901
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
@@ -110,7 +111,7 @@ func TestWritePageKind9WritesNothing(t *testing.T) {
 func TestWritePageKind10FolloweeActivity(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_000_101
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
@@ -184,7 +185,7 @@ func TestWritePageKind10FolloweeActivity(t *testing.T) {
 func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_001_101
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
@@ -252,7 +253,7 @@ func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_000_102
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
@@ -293,7 +294,7 @@ func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
 func TestWritePageKind10RetractDeletesReadRow(t *testing.T) {
 	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_100_000_103
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })

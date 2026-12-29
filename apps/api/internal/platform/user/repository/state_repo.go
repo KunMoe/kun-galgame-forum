@@ -42,12 +42,9 @@ func (r *StateRepository) FindByID(ctx context.Context, userID int) (*model.Kung
 	return stateOf(row), nil
 }
 
-func (r *StateRepository) LockForUpdate(ctx context.Context, tx database.Conn, userID int) (*model.KungalUserState, error) {
-	row, err := sqlcgen.New(tx).LockState(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return stateOf(sqlcgen.GetStateRow(row)), nil
+// LockBalance holds the account's row until tx ends and answers what it has.
+func (r *StateRepository) LockBalance(ctx context.Context, tx database.Conn, userID int) (int, error) {
+	return sqlcgen.New(tx).LockBalance(ctx, userID)
 }
 
 func (r *StateRepository) CheckIn(ctx context.Context, userID int) (bool, error) {

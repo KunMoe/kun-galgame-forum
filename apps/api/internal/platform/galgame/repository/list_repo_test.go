@@ -56,7 +56,7 @@ func TestListIDsSFWFilter(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := tc.filter
 			f.RestrictIDs, f.Page, f.Limit, f.SortOrder = all, 1, 10, "desc"
-			ids, total, err := repo.ListIDs(f)
+			ids, total, err := repo.ListIDs(t.Context(), f)
 			if err != nil {
 				t.Fatalf("ListIDs: %v", err)
 			}
@@ -130,7 +130,7 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 	}
 
 	repo := NewGalgameListRepository(db)
-	got := repo.OrderRestrictIDs(all, model.GalgameListFilter{
+	got := repo.OrderRestrictIDs(t.Context(), all, model.GalgameListFilter{
 		SortField: "view", SortOrder: "desc",
 	})
 	want := []int{busy, middling, quiet, absent, absentToo}
@@ -145,7 +145,7 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 
 	// Ascending must not promote the members with no row: their view count is
 	// unknown, not zero, and treating it as zero buries every ranked entry.
-	got = repo.OrderRestrictIDs(all, model.GalgameListFilter{
+	got = repo.OrderRestrictIDs(t.Context(), all, model.GalgameListFilter{
 		SortField: "view", SortOrder: "asc",
 	})
 	want = []int{quiet, middling, busy, absent, absentToo}
@@ -160,7 +160,7 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 	for _, field := range []string{
 		"time", "created", "view", "view_1d", "view_7d", "view_30d", "release_date", "rating",
 	} {
-		got = repo.OrderRestrictIDs(all, model.GalgameListFilter{
+		got = repo.OrderRestrictIDs(t.Context(), all, model.GalgameListFilter{
 			SortField: field, SortOrder: "desc",
 		})
 		if len(got) != len(all) {
@@ -232,7 +232,7 @@ func TestListIDsCollectedFilter(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := tc.filter
 			f.RestrictIDs, f.Page, f.Limit, f.SortOrder = all, 1, 10, "desc"
-			ids, total, err := repo.ListIDs(f)
+			ids, total, err := repo.ListIDs(t.Context(), f)
 			if err != nil {
 				t.Fatalf("ListIDs: %v", err)
 			}

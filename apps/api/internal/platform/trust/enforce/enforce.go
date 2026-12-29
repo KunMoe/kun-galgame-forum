@@ -5,7 +5,9 @@ import (
 	"log/slog"
 	"strconv"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/trust/enforce/sqlcgen"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -28,20 +30,18 @@ type Registry map[string]Adapter
 type WarnFunc func(ctx context.Context, userID int, reasonCode string) error
 
 type Service struct {
-	db       *gorm.DB
+	q        *sqlcgen.Queries
 	registry Registry
 	warn     WarnFunc
 }
 
-func NewService(db *gorm.DB, registry Registry, warn WarnFunc) *Service {
-	return &Service{db: db, registry: registry, warn: warn}
+func NewService(pool *pgxpool.Pool, registry Registry, warn WarnFunc) *Service {
+	return &Service{q: sqlcgen.New(pool), registry: registry, warn: warn}
 }
 
 func (s *Service) Apply(ctx context.Context, cb TrustCallback) error {
-	var exists bool
-	if err := s.db.WithContext(ctx).
-		Raw("SELECT EXISTS(SELECT 1 FROM trust_disposition_applied WHERE disposition_id = ?)", cb.DispositionID).
-		Scan(&exists).Error; err != nil {
+	exists, err := s.q.IsApplied(ctx, cb.DispositionID)
+	if err != nil {
 		return err
 	}
 	if exists {
@@ -52,10 +52,7 @@ func (s *Service) Apply(ctx context.Context, cb TrustCallback) error {
 		return err
 	}
 
-	return s.db.WithContext(ctx).Exec(
-		"INSERT INTO trust_disposition_applied (disposition_id, action) VALUES (?, ?) ON CONFLICT DO NOTHING",
-		cb.DispositionID, cb.Action,
-	).Error
+	return s.q.MarkApplied(ctx, sqlcgen.MarkAppliedParams{DispositionID: cb.DispositionID, Action: int(cb.Action)})
 }
 
 func (s *Service) dispatch(ctx context.Context, cb TrustCallback) error {

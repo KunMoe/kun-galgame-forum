@@ -3,6 +3,7 @@ package repository
 import (
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -17,7 +18,7 @@ func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rows, err := NewRankingRepository(db).TopWorks("views", true, true, true, 2, nil)
+	rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", true, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +43,7 @@ func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rows, err := NewRankingRepository(db).TopWorks("views", false, true, true, 2, nil)
+	rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", false, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
 	}
 
 	got := func(includeAll bool) []int {
-		rows, err := NewRankingRepository(db).TopWorks("views", true, true, includeAll, 4, nil)
+		rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", true, true, includeAll, 4, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +110,7 @@ func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
 
 	value := func() float64 {
 		t.Helper()
-		rows, err := NewRankingRepository(db).TopUsers("resources", 1_000_000)
+		rows, err := NewRankingRepository(database.PoolOf(db)).TopUsers(t.Context(), "resources", 1_000_000)
 		if err != nil {
 			t.Fatal(err)
 		}

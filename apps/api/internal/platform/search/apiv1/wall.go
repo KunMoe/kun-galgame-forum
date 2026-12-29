@@ -67,8 +67,8 @@ func (s *Service) searchWallComments(ctx context.Context, in *wallInput) (*wallO
 		refs = append(refs, anchor.Ref{Kind: row.Thread.AnchorKind, ID: row.Thread.AnchorID})
 		uids = append(uids, int(row.Post.AuthorID))
 	}
-	targets := s.anchors.Resolve(refs)
-	hidden, err := s.anchors.OnHiddenWorks(refs)
+	targets := s.anchors.Resolve(ctx, refs)
+	hidden, err := s.anchors.OnHiddenWorks(ctx, refs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

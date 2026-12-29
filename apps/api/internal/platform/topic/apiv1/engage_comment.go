@@ -37,7 +37,7 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 			key:    moemoepoint.Key("liked", "topic_comment_like_"+strconv.Itoa(id)),
 		})
 		preview := truncateRunes(comment.Content, moemoepoint.TextPreviewLength)
-		return dedupMessage(tx, user.ID, comment.UserID, "liked", preview,
+		return dedupMessage(ctx, tx, user.ID, comment.UserID, "liked", preview,
 			msgService.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {

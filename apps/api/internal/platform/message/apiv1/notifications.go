@@ -82,7 +82,7 @@ func (s *Service) listNotifications(ctx context.Context, in *listNotificationsIn
 	if p != nil {
 		return nil, p
 	}
-	mutedTypes, _, p := s.mutedTypes(user.ID)
+	mutedTypes, _, p := s.mutedTypes(ctx, user.ID)
 	if p != nil {
 		return nil, p
 	}
@@ -120,7 +120,7 @@ func (s *Service) listNotifications(ctx context.Context, in *listNotificationsIn
 		if rem := maxScan - scanned; rem < batch {
 			batch = rem
 		}
-		rows, err := s.messages.FindNotificationsKeyset(user.ID, in.IsMuted, mutedTypes, onlyType, pos, batch)
+		rows, err := s.messages.FindNotificationsKeyset(ctx, user.ID, in.IsMuted, mutedTypes, onlyType, pos, batch)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -135,7 +135,7 @@ func (s *Service) listNotifications(ctx context.Context, in *listNotificationsIn
 			haveLast = true
 			n, ok := s.mapNotification(row, users)
 			if ok {
-				items = append(items, kept{item: n, created: row.Created, id: row.ID})
+				items = append(items, kept{item: n, created: row.CreatedAt, id: row.ID})
 			}
 			if len(items) == limit+1 {
 				break
@@ -148,7 +148,7 @@ func (s *Service) listNotifications(ctx context.Context, in *listNotificationsIn
 			exhausted = true
 			break
 		}
-		pos = &repository.V1NotificationPos{Created: last.Created, ID: last.ID}
+		pos = &repository.V1NotificationPos{Created: last.CreatedAt, ID: last.ID}
 	}
 
 	var next *string
@@ -158,7 +158,7 @@ func (s *Service) listNotifications(ctx context.Context, in *listNotificationsIn
 		cur := encodeNotificationCursor(notificationSort, fp, lastKept.created, lastKept.id)
 		next = &cur
 	} else if haveLast && scanned >= maxScan && !exhausted {
-		cur := encodeNotificationCursor(notificationSort, fp, last.Created, last.ID)
+		cur := encodeNotificationCursor(notificationSort, fp, last.CreatedAt, last.ID)
 		next = &cur
 	}
 	out := make([]Notification, len(items))
@@ -176,7 +176,7 @@ func (s *Service) getNotificationSummary(ctx context.Context, _ *getNotification
 	if p != nil {
 		return nil, p
 	}
-	mutedTypes, chatMuted, p := s.mutedTypes(user.ID)
+	mutedTypes, chatMuted, p := s.mutedTypes(ctx, user.ID)
 	if p != nil {
 		return nil, p
 	}
@@ -184,16 +184,16 @@ func (s *Service) getNotificationSummary(ctx context.Context, _ *getNotification
 	if p != nil {
 		return nil, p
 	}
-	unread, err := s.messages.CountUnreadPartition(user.ID, false, mutedTypes)
+	unread, err := s.messages.CountUnreadPartition(ctx, user.ID, false, mutedTypes)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	mutedUnread, err := s.messages.CountUnreadPartition(user.ID, true, mutedTypes)
+	mutedUnread, err := s.messages.CountUnreadPartition(ctx, user.ID, true, mutedTypes)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 
-	rows, err := s.messages.FindNotificationsKeyset(user.ID, false, mutedTypes, "", nil, pageRefillFactor)
+	rows, err := s.messages.FindNotificationsKeyset(ctx, user.ID, false, mutedTypes, "", nil, pageRefillFactor)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -231,11 +231,11 @@ func (s *Service) markNotificationsRead(ctx context.Context, in *markNotificatio
 	if p != nil {
 		return nil, p
 	}
-	mutedTypes, _, p := s.mutedTypes(user.ID)
+	mutedTypes, _, p := s.mutedTypes(ctx, user.ID)
 	if p != nil {
 		return nil, p
 	}
-	marked, ids, unread, err := s.messages.MarkReadUpTo(user.ID, upTo, in.Body.IsMuted, mutedTypes)
+	marked, ids, unread, err := s.messages.MarkReadUpTo(ctx, user.ID, upTo, in.Body.IsMuted, mutedTypes)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -259,7 +259,7 @@ func (s *Service) deleteNotification(ctx context.Context, in *deleteNotification
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	status, commID, found, err := s.messages.DeleteNotification(id, user.ID)
+	status, commID, found, err := s.messages.DeleteNotification(ctx, id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -284,7 +284,7 @@ func (s *Service) getNotification(ctx context.Context, in *getNotificationInput)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.messages.FindNotification(id, user.ID)
+	row, err := s.messages.FindNotification(ctx, id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

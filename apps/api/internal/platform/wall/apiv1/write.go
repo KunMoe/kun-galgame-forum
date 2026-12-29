@@ -198,7 +198,7 @@ func (s *Service) updateWallComment(ctx context.Context, in *updateInput) (*comm
 			return nil, upstreamProblem(err)
 		}
 		if loc.sub.spec.typ == "galgame" {
-			s.notifyNewMentions(viewer.ID, loc.sub.id, post.ContentRaw, body, post.ID)
+			s.notifyNewMentions(ctx, viewer.ID, loc.sub.id, post.ContentRaw, body, post.ID)
 		}
 		post = *edited
 	}
@@ -231,6 +231,6 @@ func (s *Service) deleteWallComment(ctx context.Context, in *commentInput) (*str
 	if err := s.community.DeletePost(ctx, loc.post.ID, int64(viewer.ID), !isAuthor); err != nil {
 		return nil, upstreamProblem(err)
 	}
-	s.afterDelete(loc.sub, loc.post.ID)
+	s.afterDelete(ctx, loc.sub, loc.post.ID)
 	return nil, nil
 }

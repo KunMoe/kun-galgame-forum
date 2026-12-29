@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/community/anchor"
@@ -185,9 +186,9 @@ func newSearchFix(t *testing.T) *searchFix {
 		Authn:      middleware.NewAuthenticator(f.rdb, nil, middleware.NewBearer(w3Verifier{}, f.rdb, nil)),
 	}
 	f.app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
-		Repo: searchRepo.NewSearchRepository(f.db), Topics: f.app.newTopicV1(), Users: uc, Galgame: gc,
+		Repo: searchRepo.NewSearchRepository(database.PoolOf(f.db)), Topics: f.app.newTopicV1(), Users: uc, Galgame: gc,
 		Works:     workrepr.NewHydrator(gc, f.db, "https://image.test.example"),
-		Community: cc, Anchors: anchor.New(f.db, gc), CDN: "https://image.test.example",
+		Community: cc, Anchors: anchor.New(database.PoolOf(f.db), gc), CDN: "https://image.test.example",
 	})
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

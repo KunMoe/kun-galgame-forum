@@ -12,7 +12,6 @@ import (
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
-	"kun-galgame-api/internal/platform/wall/repository"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -37,23 +36,23 @@ func truncateRunes(s string, n int) string {
 func (s *Service) afterCreate(ctx context.Context, sub *subject, authorID int, body string, post *communityclient.PostView) {
 	switch {
 	case sub.spec.typ == "galgame":
-		if err := s.store.BumpGalgame(sub.id, 1); err != nil {
+		if err := s.store.BumpGalgame(ctx, sub.id, 1); err != nil {
 			slog.Warn("wall counter bump failed (best-effort)", "subject", sub.spec.typ, "id", sub.id, "error", err)
 		}
 	case sub.spec.counterTable != "":
-		if err := s.store.BumpCount(sub.spec.counterTable, sub.id, 1); err != nil {
+		if err := s.store.BumpCount(ctx, sub.spec.counterTable, sub.id, 1); err != nil {
 			slog.Warn("wall counter bump failed (best-effort)", "subject", sub.spec.typ, "id", sub.id, "error", err)
 		}
 	}
 
 	if sub.spec.hasOwner && sub.spec.typ != "galgame_rating" && post.ReplyToPostID == 0 &&
 		sub.ownerID > 0 && sub.ownerID != authorID && !s.ownerFollows(ctx, sub, post.ThreadID) {
-		msg := repository.Message{
+		msg := &msgModel.Message{
 			SenderID: authorID, ReceiverID: sub.ownerID, Type: "commented",
 			Content: content.PlainText(body, moemoepoint.TextPreviewLength), Link: sub.pageLink(),
 			Ref: msgModel.CommunityPostRef(post.ID, msgModel.Of(sub.spec.rootKind, int64(sub.id))),
 		}
-		if err := s.store.InsertMessageOnce(msg); err != nil {
+		if err := s.store.InsertMessageOnce(ctx, msg); err != nil {
 			slog.Warn("wall owner notification failed (best-effort)", "receiver_id", sub.ownerID, "link", msg.Link, "error", err)
 		}
 	}
@@ -69,7 +68,7 @@ func (s *Service) afterCreate(ctx context.Context, sub *subject, authorID int, b
 	if sub.spec.typ == "galgame" {
 		workID = sub.id
 	}
-	if err := s.store.FeedUpsert(sub.spec.feedType, post.ID, authorID, workID,
+	if err := s.store.FeedUpsert(ctx, sub.spec.feedType, post.ID, authorID, workID,
 		truncateRunes(body, feedPreviewLength), sub.pageLink(), sub.isNSFW, created); err != nil {
 		slog.Warn("wall feed upsert failed (best-effort)", "post_id", post.ID, "error", err)
 	}
@@ -95,33 +94,33 @@ func (s *Service) ownerFollows(ctx context.Context, sub *subject, threadID int64
 	return err == nil && len(as.States) > 0
 }
 
-func (s *Service) afterDelete(sub *subject, postID int64) {
+func (s *Service) afterDelete(ctx context.Context, sub *subject, postID int64) {
 	switch {
 	case sub.spec.typ == "galgame":
-		if err := s.store.BumpGalgame(sub.id, -1); err != nil {
+		if err := s.store.BumpGalgame(ctx, sub.id, -1); err != nil {
 			slog.Warn("wall counter bump failed (best-effort)", "subject", sub.spec.typ, "id", sub.id, "error", err)
 		}
 	case sub.spec.counterTable != "":
-		if err := s.store.BumpCount(sub.spec.counterTable, sub.id, -1); err != nil {
+		if err := s.store.BumpCount(ctx, sub.spec.counterTable, sub.id, -1); err != nil {
 			slog.Warn("wall counter bump failed (best-effort)", "subject", sub.spec.typ, "id", sub.id, "error", err)
 		}
 	}
 	if sub.spec.feedType == "" {
 		return
 	}
-	if err := s.store.FeedDelete(sub.spec.feedType, postID); err != nil {
+	if err := s.store.FeedDelete(ctx, sub.spec.feedType, postID); err != nil {
 		slog.Warn("wall feed delete failed (best-effort)", "post_id", postID, "error", err)
 	}
-	legacy, err := s.store.LegacyFeedID(sub.spec.typ == "galgame", sub.spec.legacyKey, postID)
+	legacy, err := s.store.LegacyFeedID(ctx, sub.spec.typ == "galgame", sub.spec.legacyKey, postID)
 	if err == nil && legacy > 0 {
-		err = s.store.FeedDelete(sub.spec.feedType, int64(legacy))
+		err = s.store.FeedDelete(ctx, sub.spec.feedType, int64(legacy))
 	}
 	if err != nil {
 		slog.Warn("wall legacy feed delete failed (best-effort)", "post_id", postID, "error", err)
 	}
 }
 
-func (s *Service) notifyNewMentions(editorID, workID int, oldBody, newBody string, postID int64) {
+func (s *Service) notifyNewMentions(ctx context.Context, editorID, workID int, oldBody, newBody string, postID int64) {
 	old := map[int]bool{}
 	for _, id := range markdown.ExtractMentionIDs(oldBody) {
 		old[id] = true
@@ -138,7 +137,7 @@ func (s *Service) notifyNewMentions(editorID, workID int, oldBody, newBody strin
 	preview := truncateRunes(markdown.StripReferenceTokens(newBody), 233)
 	var h galgameService.InteractionHelpers
 	for _, id := range added {
-		if err := h.CreateGalgameCommentMention(s.store.DB(), editorID, id, preview, workID, postID); err != nil {
+		if err := h.CreateGalgameCommentMention(ctx, s.store.Conn(), editorID, id, preview, workID, postID); err != nil {
 			slog.Warn("wall mention notification failed (best-effort)", "work_id", workID, "post_id", postID, "receiver_id", id, "error", err)
 		}
 	}

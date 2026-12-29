@@ -70,9 +70,9 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	resources := galgameRepo.NewResourceV1Store(a.DB)
 	galgames := galgameRepo.NewGalgameRepository(a.DB)
 	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
-	quizzes := quizRepo.NewStore(a.DB)
+	quizzes := quizRepo.NewStore(database.PoolOf(a.DB))
 	toolsets := toolsetRepo.NewStore(database.PoolOf(a.DB))
-	anchors := anchor.New(a.DB, nil)
+	anchors := anchor.New(database.PoolOf(a.DB), nil)
 
 	topicTitle := func(id int) string {
 		if t, err := topics.FindByID(id); err == nil {
@@ -204,7 +204,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			}, nil
 		},
 		"galgame_quiz": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			q, err := quizzes.Find(id)
+			q, err := quizzes.Find(ctx, id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, quizRepo.ErrNotFound)
 			}
@@ -264,7 +264,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: int(p.Post.AuthorID), CreatedAt: postCreated(p.Post),
 			}
 			ref := anchor.Ref{Kind: p.Thread.AnchorKind, ID: p.Thread.AnchorID}
-			if target, ok := anchors.Resolve([]anchor.Ref{ref})[ref]; ok {
+			if target, ok := anchors.Resolve(ctx, []anchor.Ref{ref})[ref]; ok {
 				sub.ParentPath = target.Link
 				sub.Path = target.Link
 				if target.WorkID > 0 {

@@ -390,7 +390,7 @@ func (s *Service) deleteGalgameResource(ctx context.Context, in *deleteResourceI
 		if !byOther {
 			return nil
 		}
-		return s.store.CreateResourceMessage(tx, 0, row.UserID,
+		return s.store.CreateResourceMessage(ctx, tx, 0, row.UserID,
 			notifytype.ToDB(notifytype.ResourceRemoved), notice, row.WorkID, row.ID)
 	})
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -31,7 +32,7 @@ func TestDeleteReadBefore(t *testing.T) {
 	insert("solution", "read", 400*day)
 	insert("liked", "read", 300*day)
 
-	n, err := NewMessageRepository(db).DeleteReadBefore(now.Add(-365*day), 2)
+	n, err := NewMessageRepository(database.PoolOf(db)).DeleteReadBefore(t.Context(), now.Add(-365*day), 2)
 	if err != nil {
 		t.Fatal(err)
 	}

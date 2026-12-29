@@ -1,6 +1,7 @@
 package app
 
 import (
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	quizapiv1 "kun-galgame-api/internal/platform/quiz/apiv1"
 	quizRepo "kun-galgame-api/internal/platform/quiz/repository"
@@ -22,7 +23,7 @@ func (a *App) newQuizV1() *quizapiv1.Service {
 		award = moemoepoint.Award
 	}
 	return quizapiv1.New(
-		quizRepo.NewStore(a.DB),
+		quizRepo.NewStore(database.PoolOf(a.DB)),
 		a.UserClient,
 		convert,
 		a.TrustCheck,

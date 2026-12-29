@@ -7,9 +7,8 @@ ON CONFLICT DO NOTHING;
 SELECT user_id, moemoepoint, daily_check_in, daily_image_count, daily_toolset_upload_count, daily_toolset_upload_bytes, muted_notification_types, created
 FROM kungal_user_state WHERE user_id = @user_id;
 
--- name: LockState :one
-SELECT user_id, moemoepoint, daily_check_in, daily_image_count, daily_toolset_upload_count, daily_toolset_upload_bytes, muted_notification_types, created
-FROM kungal_user_state WHERE user_id = @user_id FOR UPDATE;
+-- name: LockBalance :one
+SELECT moemoepoint FROM kungal_user_state WHERE user_id = @user_id FOR UPDATE;
 
 -- name: CheckIn :execrows
 UPDATE kungal_user_state SET daily_check_in = 1, updated = now()

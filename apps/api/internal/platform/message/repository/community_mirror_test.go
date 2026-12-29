@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/message/model"
 )
@@ -24,7 +25,7 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 			t.Fatalf("ensure schema: %v", err)
 		}
 	}
-	repo := NewMessageRepository(db)
+	repo := NewMessageRepository(database.PoolOf(db))
 
 	const nid int64 = 9_000_000_101
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
@@ -46,7 +47,7 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 		CommunityNotificationID: &id, CommunitySeq: &seq10, CommunityThreadID: &thread,
 		CommunityPostNumber: &postN, ItemCount: 2, ActorCount: 1,
 	}
-	if err := repo.UpsertCommunityMirror(first); err != nil {
+	if err := repo.UpsertCommunityMirror(t.Context(), first); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 
@@ -54,12 +55,19 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 	older.Status = "read"
 	older.Content = "stale"
 	older.CommunitySeq = &seq5
-	if err := repo.UpsertCommunityMirror(&older); err != nil {
+	if err := repo.UpsertCommunityMirror(t.Context(), &older); err != nil {
 		t.Fatalf("older seq: %v", err)
 	}
 
-	var row model.Message
-	if err := db.Where("community_notification_id = ?", nid).First(&row).Error; err != nil {
+	var row struct {
+		Status       string
+		Content      string
+		CommunitySeq *int64
+	}
+	reload := func() error {
+		return db.Raw(`SELECT status, content, community_seq FROM message WHERE community_notification_id = ?`, nid).Scan(&row).Error
+	}
+	if err := reload(); err != nil {
 		t.Fatalf("reload: %v", err)
 	}
 	if row.Status != "unread" || row.Content != "hello" || row.CommunitySeq == nil || *row.CommunitySeq != 10 {
@@ -69,10 +77,10 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 	replay := *first
 	replay.Status = "unread"
 	replay.CommunitySeq = &seq10again
-	if err := repo.UpsertCommunityMirror(&replay); err != nil {
+	if err := repo.UpsertCommunityMirror(t.Context(), &replay); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
-	if err := db.Where("community_notification_id = ?", nid).First(&row).Error; err != nil {
+	if err := reload(); err != nil {
 		t.Fatalf("reload after replay: %v", err)
 	}
 	if row.Status != "unread" || row.CommunitySeq == nil || *row.CommunitySeq != 10 {
@@ -83,10 +91,10 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 	read.Status = "read"
 	seq20 := int64(20)
 	read.CommunitySeq = &seq20
-	if err := repo.UpsertCommunityMirror(&read); err != nil {
+	if err := repo.UpsertCommunityMirror(t.Context(), &read); err != nil {
 		t.Fatalf("newer seq: %v", err)
 	}
-	if err := db.Where("community_notification_id = ?", nid).First(&row).Error; err != nil {
+	if err := reload(); err != nil {
 		t.Fatalf("reload after newer: %v", err)
 	}
 	if row.Status != "read" {
@@ -109,7 +117,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 			t.Fatalf("ensure schema: %v", err)
 		}
 	}
-	repo := NewMessageRepository(db)
+	repo := NewMessageRepository(database.PoolOf(db))
 
 	const nid int64 = 9_000_000_201
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
@@ -118,14 +126,14 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 	})
 
 	id, seq20 := nid, int64(20)
-	if err := repo.UpsertCommunityMirror(&model.Message{
+	if err := repo.UpsertCommunityMirror(t.Context(), &model.Message{
 		Link: "/topic/1", Status: "unread", Type: "followee-activity", SenderID: 9, ReceiverID: 3,
 		CreatedAt: time.Now(), CommunityNotificationID: &id, CommunitySeq: &seq20, ItemCount: 2, ActorCount: 1,
 	}); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
 
-	if err := repo.DeleteCommunityMirror(nid, 10); err != nil {
+	if err := repo.DeleteCommunityMirror(t.Context(), nid, 10); err != nil {
 		t.Fatalf("older seq: %v", err)
 	}
 	var n int64
@@ -134,7 +142,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 		t.Fatalf("older seq deleted the row, count=%d", n)
 	}
 
-	if err := repo.DeleteCommunityMirror(nid, 30); err != nil {
+	if err := repo.DeleteCommunityMirror(t.Context(), nid, 30); err != nil {
 		t.Fatalf("newer seq: %v", err)
 	}
 	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
@@ -143,7 +151,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 	}
 
 	seq40 := int64(40)
-	if err := repo.UpsertCommunityMirror(&model.Message{
+	if err := repo.UpsertCommunityMirror(t.Context(), &model.Message{
 		Link: "/topic/1", Status: "unread", Type: "followee-activity", SenderID: 9, ReceiverID: 3,
 		CreatedAt: time.Now(), CommunityNotificationID: &id, CommunitySeq: &seq40, ItemCount: 1, ActorCount: 1,
 	}); err != nil {
@@ -157,7 +165,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 
 func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 	db := testdb.Gorm(t)
-	repo := NewMessageRepository(db)
+	repo := NewMessageRepository(database.PoolOf(db))
 
 	const receiver = 900_000_101
 	const nid int64 = 9_000_000_102
@@ -167,19 +175,19 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 	})
 
 	id, seq := nid, int64(1)
-	if err := repo.UpsertCommunityMirror(&model.Message{
+	if err := repo.UpsertCommunityMirror(t.Context(), &model.Message{
 		Link: "/galgame/1", Status: "unread", Type: "followed", SenderID: 9, ReceiverID: receiver,
 		CreatedAt: time.Now(), CommunityNotificationID: &id, CommunitySeq: &seq, ItemCount: 1, ActorCount: 1,
 	}); err != nil {
 		t.Fatalf("insert mirrored: %v", err)
 	}
-	if err := db.Create(&model.Message{
-		Link: "/topic/1", Status: "unread", Type: "replied", SenderID: 9, ReceiverID: receiver,
-	}).Error; err != nil {
+	if err := InsertOnce(t.Context(), database.PoolOf(db), &model.Message{
+		Link: "/topic/1", Type: "replied", SenderID: 9, ReceiverID: receiver,
+	}); err != nil {
 		t.Fatalf("insert local: %v", err)
 	}
 
-	marked, ids, unreadLeft, err := repo.MarkReadUpTo(receiver, math.MaxInt32, false, nil)
+	marked, ids, unreadLeft, err := repo.MarkReadUpTo(t.Context(), receiver, math.MaxInt32, false, nil)
 	if err != nil {
 		t.Fatalf("MarkReadUpTo: %v", err)
 	}
@@ -190,7 +198,7 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 		t.Fatalf("ids = %v, want [%d]", ids, nid)
 	}
 	var unread int64
-	db.Model(&model.Message{}).Where("receiver_id = ? AND status = 'unread'", receiver).Count(&unread)
+	db.Raw(`SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread'`, receiver).Scan(&unread)
 	if unread != 0 {
 		t.Fatalf("unread = %d, want 0", unread)
 	}
@@ -198,7 +206,7 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 
 func TestUpsertCommunityMirrorRefs(t *testing.T) {
 	db := testdb.Gorm(t)
-	repo := NewMessageRepository(db)
+	repo := NewMessageRepository(database.PoolOf(db))
 	const nid int64 = 9_000_000_301
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
 	t.Cleanup(func() {
@@ -208,7 +216,7 @@ func TestUpsertCommunityMirrorRefs(t *testing.T) {
 	upsert := func(seq int64, ref model.Ref) {
 		t.Helper()
 		id := nid
-		if err := repo.UpsertCommunityMirror(&model.Message{
+		if err := repo.UpsertCommunityMirror(t.Context(), &model.Message{
 			Link: "/galgame/4178?comment=100", Status: "unread", Type: "followed", SenderID: 9, ReceiverID: 3,
 			CreatedAt: time.Now(), CommunityNotificationID: &id, CommunitySeq: &seq, ItemCount: 1, ActorCount: 1,
 			Ref: ref,

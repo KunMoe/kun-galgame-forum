@@ -15,7 +15,7 @@ func TestResolveKnownAnchors(t *testing.T) {
 		{Kind: communityclient.AnchorSiteResource, ID: "rating:11"},
 		{Kind: communityclient.AnchorSiteResource, ID: "resource:42"},
 	}
-	got := anchor.New(nil, nil).Resolve(refs)
+	got := anchor.New(nil, nil).Resolve(t.Context(), refs)
 
 	want := map[anchor.Ref]string{
 		refs[0]: "/galgame/1207",
@@ -51,7 +51,7 @@ func TestResolveDropsUnlinkableAnchors(t *testing.T) {
 		{Kind: communityclient.AnchorSiteGame, ID: "0"},
 		{Kind: communityclient.AnchorSiteGame, ID: "abc"},
 	}
-	got := anchor.New(nil, nil).Resolve(refs)
+	got := anchor.New(nil, nil).Resolve(t.Context(), refs)
 	if len(got) != 0 {
 		t.Errorf("resolved %d unlinkable anchors: %v", len(got), got)
 	}

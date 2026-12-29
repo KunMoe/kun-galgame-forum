@@ -14,7 +14,7 @@ import (
 	"kun-galgame-api/pkg/problem"
 )
 
-type ReadSyncFunc func(userID int, threadID int64, lastRead int32) error
+type ReadSyncFunc func(ctx context.Context, userID int, threadID int64, lastRead int32) error
 
 type WorkRefsFunc func(ctx context.Context, workIDs []int) (map[int]repr.WorkRef, error)
 
@@ -215,7 +215,7 @@ func (s *Service) markWallRead(ctx context.Context, in *wallInput) (*wallStateOu
 			return nil, upstreamProblem(err)
 		}
 		st.threadRow = view
-		if err := s.readSync(viewer.ID, st.thread, view.LastReadPostNumber); err != nil {
+		if err := s.readSync(ctx, viewer.ID, st.thread, view.LastReadPostNumber); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}
@@ -271,7 +271,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 	}
 	hidden := map[SubjectType]map[int]bool{}
 	for typ, ids := range workTied {
-		if hidden[typ], err = s.store.OnHiddenWorks(string(typ), ids); err != nil {
+		if hidden[typ], err = s.store.OnHiddenWorks(ctx, string(typ), ids); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}

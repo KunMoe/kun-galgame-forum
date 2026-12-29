@@ -236,11 +236,11 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 		// A moderator could not remove a comment whose author was too poor to
 		// pay for it: the balance was a hard gate and the deletion rolled back.
 		// The charge is best effort now, capped at the cached balance.
-		state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), comment.UserID)
+		balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), comment.UserID)
 		if err != nil {
 			return err
 		}
-		charge := min(penalty, state.Moemoepoint)
+		charge := min(penalty, balance)
 		if err := w.reads.comments.DeleteComment(tx, comment.ID); err != nil {
 			return err
 		}

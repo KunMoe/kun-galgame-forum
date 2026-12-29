@@ -219,7 +219,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 			}
 		}
 		if textChanged {
-			if err := w.notifyTopicMentions(tx, topic.UserID, topic.ID, body); err != nil {
+			if err := w.notifyTopicMentions(ctx, tx, topic.UserID, topic.ID, body); err != nil {
 				return err
 			}
 		}

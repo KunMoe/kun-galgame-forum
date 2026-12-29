@@ -87,7 +87,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 				ref:    moemoepoint.Ref("topic_reply", reply.ID),
 				key:    moemoepoint.KeyNonce("best_answer_set", "topic_reply_"+strconv.Itoa(reply.ID)),
 			})
-			if err := x.emitSolution(tx, user.ID, reply.UserID, replyPlainPreview(*reply), reply); err != nil {
+			if err := x.emitSolution(ctx, tx, user.ID, reply.UserID, replyPlainPreview(*reply), reply); err != nil {
 				return err
 			}
 		}
@@ -169,7 +169,7 @@ func (x *Interactions) pinReply(ctx context.Context, in *setTopicReplyInput) (*t
 		if user.ID == reply.UserID {
 			return nil
 		}
-		return notifyTopicLink(tx, user.ID, reply.UserID, "pin-reply", replyPlainPreview(*reply), topic.ID, reply.Floor, msgModel.ReplyRef(reply.ID, topic.ID))
+		return notifyTopicLink(ctx, tx, user.ID, reply.UserID, "pin-reply", replyPlainPreview(*reply), topic.ID, reply.Floor, msgModel.ReplyRef(reply.ID, topic.ID))
 	})
 	if err != nil {
 		return nil, MapEngageErr(err)

@@ -1,13 +1,16 @@
 package anchor
 
 import (
+	"context"
+	"log/slog"
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/platform/community/anchor/sqlcgen"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/communityclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Ref is a comment wall's anchor as the community service reports it.
@@ -46,18 +49,18 @@ var resourcePrefixes = map[string]struct {
 // Resolver turns anchors back into links. A website wall is the one that needs
 // the database: /website/:domain is keyed by the site's URL, not by its id.
 type Resolver struct {
-	db      *gorm.DB
+	q       *sqlcgen.Queries
 	galgame *client.GalgameClient
 }
 
-func New(db *gorm.DB, galgame *client.GalgameClient) *Resolver {
-	return &Resolver{db: db, galgame: galgame}
+func New(pool *pgxpool.Pool, galgame *client.GalgameClient) *Resolver {
+	return &Resolver{q: sqlcgen.New(pool), galgame: galgame}
 }
 
 // Resolve maps every anchor it recognises. An anchor it does not — a catalog
 // wall another site opened, a source this forum has since retired — is left out
 // rather than linked to a page that would 404.
-func (r *Resolver) Resolve(refs []Ref) map[Ref]Target {
+func (r *Resolver) Resolve(ctx context.Context, refs []Ref) map[Ref]Target {
 	out := make(map[Ref]Target, len(refs))
 	websiteIDs := make([]int, 0)
 	websiteRefs := make(map[int][]Ref)
@@ -98,7 +101,7 @@ func (r *Resolver) Resolve(refs []Ref) map[Ref]Target {
 		}
 	}
 
-	for id, domain := range r.websiteDomains(websiteIDs) {
+	for id, domain := range r.websiteDomains(ctx, websiteIDs) {
 		for _, ref := range websiteRefs[id] {
 			out[ref] = Target{Link: "/website/" + domain, Label: "网站"}
 		}
@@ -108,7 +111,7 @@ func (r *Resolver) Resolve(refs []Ref) map[Ref]Target {
 
 // OnHiddenWorks stays apart from Resolve: the notification poller drops, for
 // good, a notification whose anchor Resolve leaves out.
-func (r *Resolver) OnHiddenWorks(refs []Ref) (map[Ref]bool, error) {
+func (r *Resolver) OnHiddenWorks(ctx context.Context, refs []Ref) (map[Ref]bool, error) {
 	type key struct {
 		source string
 		id     int
@@ -138,56 +141,40 @@ func (r *Resolver) OnHiddenWorks(refs []Ref) (map[Ref]bool, error) {
 	if len(byKey) == 0 {
 		return out, nil
 	}
-	var rows []struct {
-		Source string `gorm:"column:source"`
-		ID     int    `gorm:"column:id"`
-	}
-	err := r.db.Raw(`
-		SELECT 'game' AS source, id FROM galgame WHERE id IN @game AND NOT catalog_rendered
-		UNION ALL
-		SELECT 'resource', t.id FROM galgame_resource t JOIN galgame g ON g.id = t.work_id
-		WHERE t.id IN @resource AND NOT g.catalog_rendered
-		UNION ALL
-		SELECT 'rating', t.id FROM galgame_rating t JOIN galgame g ON g.id = t.work_id
-		WHERE t.id IN @rating AND NOT g.catalog_rendered
-		UNION ALL
-		SELECT DISTINCT 'quiz', t.quiz_id FROM galgame_quiz_galgame t JOIN galgame g ON g.id = t.work_id
-		WHERE t.quiz_id IN @quiz AND NOT g.catalog_rendered
-		UNION ALL
-		SELECT DISTINCT 'walkthrough', t.id FROM (
-			SELECT substring(fa.link FROM '^/galgame-walkthrough/([0-9]{1,18})$')::bigint AS id, fa.work_id
-			FROM feed_activity fa WHERE fa.type = 'GALGAME_WALKTHROUGH_COMMENT_CREATION'
-		) t JOIN galgame g ON g.id = t.work_id
-		WHERE t.id IN @walkthrough AND NOT g.catalog_rendered`,
-		map[string]any{"game": ids["game"], "resource": ids["resource"], "rating": ids["rating"], "quiz": ids["quiz"], "walkthrough": ids["walkthrough"]},
-	).Scan(&rows).Error
+	rows, err := r.q.ListOnHiddenWorks(ctx, sqlcgen.ListOnHiddenWorksParams{
+		Game: ids["game"], Resource: ids["resource"], Rating: ids["rating"], Quiz: ids["quiz"], Walkthrough: big(ids["walkthrough"]),
+	})
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		for _, ref := range byKey[key{row.Source, row.ID}] {
+		for _, ref := range byKey[key{row.Source, int(row.ID)}] {
 			out[ref] = true
 		}
 	}
 	return out, nil
 }
 
-func (r *Resolver) websiteDomains(ids []int) map[int]string {
+func (r *Resolver) websiteDomains(ctx context.Context, ids []int) map[int]string {
 	if len(ids) == 0 {
 		return nil
 	}
-	var rows []struct {
-		ID  int    `gorm:"column:id"`
-		URL string `gorm:"column:url"`
-	}
-	if err := r.db.Table("galgame_website").Select("id, url").Where("id IN ?", ids).Scan(&rows).Error; err != nil {
+	rows, err := r.q.ListWebsiteHosts(ctx, ids)
+	if err != nil {
+		slog.Warn("community anchors: website hosts not read", "error", err)
 		return nil
 	}
 	domains := make(map[int]string, len(rows))
 	for _, row := range rows {
-		if row.URL != "" {
-			domains[row.ID] = row.URL
-		}
+		domains[row.ID] = row.URL
 	}
 	return domains
+}
+
+func big(ids []int) []int64 {
+	out := make([]int64, len(ids))
+	for i, id := range ids {
+		out[i] = int64(id)
+	}
+	return out
 }

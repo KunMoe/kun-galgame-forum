@@ -58,7 +58,7 @@ func (s *Service) searchUsers(ctx context.Context, in *usersInput) (*usersOutput
 	for i, u := range page {
 		ids[i] = u.ID
 	}
-	topics, replies := s.repo.CountUserPosts(ids, authenticated(ctx))
+	topics, replies := s.repo.CountUserPosts(ctx, ids, authenticated(ctx))
 
 	items := make([]UserSearchHit, 0, len(page))
 	for _, u := range page {

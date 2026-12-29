@@ -93,7 +93,7 @@ func (s *Service) mapConversation(
 }
 
 func (s *Service) directMessageUnread(ctx context.Context, userID int) (int, *problem.Problem) {
-	rows, err := s.chats.UnreadByPeer(userID)
+	rows, err := s.chats.UnreadByPeer(ctx, userID)
 	if err != nil {
 		return 0, problem.Internal(err)
 	}
@@ -144,7 +144,7 @@ func (s *Service) listConversations(ctx context.Context, in *listConversationsIn
 		if rem := maxScan - scanned; rem < batch {
 			batch = rem
 		}
-		rows, err := s.chats.FindConversationsKeyset(user.ID, batch, pos)
+		rows, err := s.chats.FindConversationsKeyset(ctx, user.ID, batch, pos)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -230,7 +230,7 @@ func (s *Service) getConversation(ctx context.Context, in *conversationPathInput
 		return nil, p
 	}
 	peer := repr.NewUserRef(s.cdn, peerUser)
-	row, err := s.chats.FindConversation(user.ID, peerID)
+	row, err := s.chats.FindConversation(ctx, user.ID, peerID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -268,7 +268,7 @@ func (s *Service) markDirectMessagesRead(ctx context.Context, in *markDirectMess
 	if p != nil {
 		return nil, p
 	}
-	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
+	roomID, err := s.chats.FindRoomByName(ctx, repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -277,7 +277,7 @@ func (s *Service) markDirectMessagesRead(ctx context.Context, in *markDirectMess
 			Object: "direct_message_read_marker",
 		}}, nil
 	}
-	marked, unread, err := s.chats.MarkDirectReadUpTo(user.ID, roomID, upTo)
+	marked, unread, err := s.chats.MarkDirectReadUpTo(ctx, user.ID, roomID, upTo)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

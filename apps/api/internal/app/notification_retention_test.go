@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 )
@@ -15,7 +16,7 @@ func TestExpireReadNotificationsFollowsRetentionDays(t *testing.T) {
 	clean := func() { db.Exec(`DELETE FROM message WHERE receiver_id = ?`, receiver) }
 	clean()
 	t.Cleanup(clean)
-	repo := msgRepo.NewMessageRepository(db)
+	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
 
 	days := func(n int) func() int { return func() int { return n } }
 	now := time.Now()

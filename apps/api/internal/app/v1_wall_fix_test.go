@@ -568,8 +568,8 @@ func newWallFix(t *testing.T) *wallFix {
 		UserClient: uc,
 		Community:  community,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(rcVerifier{}, rdb, nil)),
-		WallV1: wallapiv1.New(wallRepo.NewStore(db), community, uc, convert, resolve, exist, f.recordAward, "https://image.test.example").
-			WithFollowing(msgRepo.NewMessageRepository(db).MarkCommunityThreadRead, f.workRefs,
+		WallV1: wallapiv1.New(wallRepo.NewStore(database.PoolOf(db)), community, uc, convert, resolve, exist, f.recordAward, "https://image.test.example").
+			WithFollowing(msgRepo.NewMessageRepository(database.PoolOf(db)).MarkCommunityThreadRead, f.workRefs,
 				websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), uc, nil, "https://image.test.example").SummariesByIDs),
 	}
 	f.app.setupRoutes()

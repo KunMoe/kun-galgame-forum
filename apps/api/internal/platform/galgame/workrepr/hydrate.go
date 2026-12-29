@@ -82,7 +82,7 @@ func (h *Hydrator) FromRows(ctx context.Context, rows []client.CatalogWorkListIt
 		ids[i] = int(rows[i].ID)
 	}
 	local := h.galgames.FindLocalBatch(ids)
-	ratings := h.lists.BayesianRatings(ids)
+	ratings := h.lists.BayesianRatings(ctx, ids)
 	axes, err := h.meta.FindResourceAxesBatch(ids)
 	if err != nil {
 		return nil, problem.Internal(err)

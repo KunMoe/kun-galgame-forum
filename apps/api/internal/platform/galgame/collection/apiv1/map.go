@@ -468,7 +468,7 @@ func (s *Service) firstAddSideEffects(ctx context.Context, userID, workID int) {
 		if ownerID <= 0 || ownerID == userID {
 			return nil
 		}
-		if err := s.Store.CreateFavoriteMessage(tx, userID, ownerID, preview, workID); err != nil {
+		if err := s.Store.CreateFavoriteMessage(ctx, tx, userID, ownerID, preview, workID); err != nil {
 			return err
 		}
 		jobs = append(jobs, kernel.PendingAward{

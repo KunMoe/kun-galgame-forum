@@ -97,7 +97,7 @@ func (s *Service) listTopicRanking(ctx context.Context, in *topicRankingInput) (
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	rows, err := s.repo.TopTopics(sortKey(in.Sort), in.IncludeNSFW, in.Limit)
+	rows, err := s.repo.TopTopics(ctx, sortKey(in.Sort), in.IncludeNSFW, in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -125,7 +125,7 @@ func (s *Service) listUserRanking(ctx context.Context, in *userRankingInput) (*u
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	rows, err := s.repo.TopUsers(sortKey(in.Sort), in.Limit)
+	rows, err := s.repo.TopUsers(ctx, sortKey(in.Sort), in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -174,7 +174,7 @@ func (s *Service) listWorkRanking(ctx context.Context, in *workRankingInput) (*w
 	if appErr != nil {
 		return nil, problem.Unavailable(appErr)
 	}
-	rows, err := s.repo.TopWorks(sortKey(in.Sort), in.IncludeNSFW, in.IncludeResourceless, in.IncludeAllOriginalLanguages, in.Limit, excluded)
+	rows, err := s.repo.TopWorks(ctx, sortKey(in.Sort), in.IncludeNSFW, in.IncludeResourceless, in.IncludeAllOriginalLanguages, in.Limit, excluded)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -190,7 +190,7 @@ func (s *Service) listWorkRanking(ctx context.Context, in *workRankingInput) (*w
 	if appErr != nil {
 		return nil, problem.Unavailable(appErr)
 	}
-	users, prob := s.lookupUsers(ctx, rows, func(r repository.RankedRow) int { return r.Owner })
+	users, prob := s.lookupUsers(ctx, rows, func(r repository.RankedRow) int { return r.OwnerID })
 	if prob != nil {
 		return nil, prob
 	}
@@ -201,7 +201,7 @@ func (s *Service) listWorkRanking(ctx context.Context, in *workRankingInput) (*w
 			continue
 		}
 		var creator *repr.UserRef
-		if u, ok := users[r.Owner]; ok && userclient.IsRenderable(u) {
+		if u, ok := users[r.OwnerID]; ok && userclient.IsRenderable(u) {
 			ref := repr.NewUserRef(s.cdn, u)
 			creator = &ref
 		}

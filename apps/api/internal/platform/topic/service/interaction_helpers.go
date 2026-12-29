@@ -1,6 +1,9 @@
 package service
 
 import (
+	"context"
+
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -12,7 +15,7 @@ import (
 
 type InteractionHelpers struct{}
 
-func (InteractionHelpers) CreateTopicMessageWithContent(
+func (InteractionHelpers) CreateTopicMessageWithContent(ctx context.Context,
 	tx *gorm.DB,
 	senderID, receiverID int,
 	msgType, content string,
@@ -22,7 +25,7 @@ func (InteractionHelpers) CreateTopicMessageWithContent(
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
@@ -67,13 +70,13 @@ func RecomputeTopicCounts(tx *gorm.DB, topicID int) error {
 	return recomputeTopicCounts(tx, topicID)
 }
 
-func (h InteractionHelpers) NotifyMentionsLimited(tx *gorm.DB, senderID, topicID, replyFloor, commentID int, ref msgModel.Ref, content string, limit int, muted map[int]bool) error {
+func (h InteractionHelpers) NotifyMentionsLimited(ctx context.Context, tx *gorm.DB, senderID, topicID, replyFloor, commentID int, ref msgModel.Ref, content string, limit int, muted map[int]bool) error {
 	preview := truncate(markdown.StripReferenceTokens(content), moemoepoint.TextPreviewLength)
 	for _, uid := range MentionedIDs(content, limit) {
 		if muted[uid] {
 			continue
 		}
-		if err := h.CreateTopicMessageWithContent(tx, senderID, uid, "mentioned", preview, topicID, replyFloor, commentID, ref); err != nil {
+		if err := h.CreateTopicMessageWithContent(ctx, tx, senderID, uid, "mentioned", preview, topicID, replyFloor, commentID, ref); err != nil {
 			return err
 		}
 	}

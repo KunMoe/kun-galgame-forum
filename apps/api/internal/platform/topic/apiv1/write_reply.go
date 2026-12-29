@@ -74,7 +74,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 			}
 			awards = append(awards, repliedAward(topic.UserID, row.ID))
 		}
-		if err := w.notifyReplyMentions(tx, user.ID, row, body); err != nil {
+		if err := w.notifyReplyMentions(ctx, tx, user.ID, row, body); err != nil {
 			return err
 		}
 		if err := repository.FanOutReply(tx, repository.ReplyFanOut{
@@ -166,7 +166,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 		}); err != nil {
 			return err
 		}
-		return w.notifyReplyMentions(tx, row.UserID, row, body)
+		return w.notifyReplyMentions(ctx, tx, row.UserID, row, body)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -210,11 +210,11 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 				return err
 			}
 			penalty = 3 * (row.LikeCount + int(comments) + 1)
-			state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), row.UserID)
+			balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), row.UserID)
 			if err != nil {
 				return err
 			}
-			if state.Moemoepoint < penalty {
+			if balance < penalty {
 				return TxFail{P: MoemoepointInsufficient(penalty)}
 			}
 		}

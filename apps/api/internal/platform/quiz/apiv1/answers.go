@@ -9,12 +9,10 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/galgame/model"
+	quizModel "kun-galgame-api/internal/platform/quiz/model"
 	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 const answersSort = "created_id_desc"
@@ -44,7 +42,7 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 		}
 		after = &repository.AnswerCursor{Created: t, ID: id}
 	}
-	ids, err := s.store.DistinctAnswererIDs(row.ID)
+	ids, err := s.store.DistinctAnswererIDs(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -56,7 +54,7 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 	if limit < 1 {
 		limit = collect.DefaultLimit
 	}
-	rows, err := s.store.ListAnswers(row.ID, keep, after, limit+1)
+	rows, err := s.store.ListAnswers(ctx, row.ID, keep, after, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -73,9 +71,9 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 		return nil, p
 	}
 	viewer := httpapi.User(ctx)
-	var own *model.GalgameQuizAnswer
+	var own *quizModel.GalgameQuizAnswer
 	if viewer != nil {
-		own, err = s.store.FindAnswer(row.ID, viewer.ID)
+		own, err = s.store.FindAnswer(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -97,7 +95,7 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 	}
 	var total *int
 	if in.IncludeTotal {
-		n, err := s.store.CountAnswers(row.ID, keep)
+		n, err := s.store.CountAnswers(ctx, row.ID, keep)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -106,7 +104,7 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 	return &listAnswersOutput{Body: repr.NewCountedList(items, next, total)}, nil
 }
 
-func (s *Service) answerItem(qtype string, r model.GalgameQuizAnswer, users map[int]userclient.User, show bool) (QuizAnswer, *problem.Problem) {
+func (s *Service) answerItem(qtype string, r quizModel.GalgameQuizAnswer, users map[int]userclient.User, show bool) (QuizAnswer, *problem.Problem) {
 	u, ok := users[r.UserID]
 	if !ok {
 		u = userclient.User{ID: r.UserID}
@@ -141,7 +139,7 @@ func (s *Service) createQuizAnswer(ctx context.Context, in *createAnswerInput) (
 	if user.ID == row.UserID {
 		return nil, selfAnswerForbidden()
 	}
-	existing, err := s.store.FindAnswer(row.ID, user.ID)
+	existing, err := s.store.FindAnswer(ctx, row.ID, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -163,18 +161,18 @@ func (s *Service) createQuizAnswer(ctx context.Context, in *createAnswerInput) (
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	ans := &model.GalgameQuizAnswer{
+	ans := &quizModel.GalgameQuizAnswer{
 		QuizID: row.ID, UserID: user.ID, Role: "answerer",
 		Submitted: submitted, IsCorrect: boolPtr(correct),
 	}
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.InsertAnswer(tx, ans); err != nil {
+	err = s.store.InTx(ctx, func(tx *repository.Tx) error {
+		if err := tx.InsertAnswer(ctx, ans); err != nil {
 			return err
 		}
-		if err := s.store.BumpAnswerStats(tx, row.ID, correct, s.bumpCutoff()); err != nil {
+		if err := tx.BumpAnswerStats(ctx, row.ID, correct, s.bumpCutoff()); err != nil {
 			return err
 		}
-		return s.store.NotifyAnswered(tx, user.ID, row.UserID, ans, repository.AnswerNotice(row.Type, choices, toInts(in.Body.ChoiceIndexes), in.Body.JudgeChoice, correct))
+		return tx.NotifyAnswered(ctx, user.ID, row.UserID, ans, repository.AnswerNotice(row.Type, choices, toInts(in.Body.ChoiceIndexes), in.Body.JudgeChoice, correct))
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrAlreadyExists) {

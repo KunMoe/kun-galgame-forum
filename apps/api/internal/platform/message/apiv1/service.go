@@ -115,8 +115,8 @@ func (s *Service) requirePeer(ctx context.Context, callerID int, raw string) (in
 	return id, u, nil
 }
 
-func (s *Service) mutedTypes(userID int) ([]string, bool, *problem.Problem) {
-	keys, err := s.messages.FindMutedTypes(userID)
+func (s *Service) mutedTypes(ctx context.Context, userID int) ([]string, bool, *problem.Problem) {
+	keys, err := s.messages.FindMutedTypes(ctx, userID)
 	if err != nil {
 		return nil, false, problem.Internal(err)
 	}

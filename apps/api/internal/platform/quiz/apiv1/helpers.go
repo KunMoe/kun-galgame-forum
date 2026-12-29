@@ -15,7 +15,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
-	"kun-galgame-api/internal/platform/galgame/model"
+	quizModel "kun-galgame-api/internal/platform/quiz/model"
 	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -561,7 +561,7 @@ func validateSubmission(qtype string, nChoices int, sub QuizSubmission) []proble
 	return errs
 }
 
-func fromRow(r model.GalgameQuiz) QuizSummary {
+func fromRow(r quizModel.GalgameQuiz) QuizSummary {
 	return QuizSummary{
 		Object: "quiz", ID: repr.ID(r.ID),
 		Prompt: promptDocument(r.Question), QuizType: r.Type, QuizCategory: r.Category,

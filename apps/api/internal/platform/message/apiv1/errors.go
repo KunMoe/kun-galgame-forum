@@ -24,7 +24,7 @@ func permissionRequired() *problem.Problem {
 }
 
 func (s *Service) ready() *problem.Problem {
-	if s == nil || s.messages == nil || s.messages.DB() == nil || s.chats == nil || s.chats.DB() == nil || s.users == nil || s.convert == nil {
+	if s == nil || !s.messages.Ready() || !s.chats.Ready() || s.users == nil || s.convert == nil {
 		return problem.Internal(errUnconfigured)
 	}
 	return nil

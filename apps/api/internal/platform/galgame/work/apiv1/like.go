@@ -61,7 +61,7 @@ func (s *Service) putWorkLike(ctx context.Context, in *workLikeInput) (*workEnga
 		if ownerID <= 0 {
 			return nil
 		}
-		if err := s.Store.CreateLikedMessage(tx, user.ID, ownerID, preview, workID); err != nil {
+		if err := s.Store.CreateLikedMessage(ctx, tx, user.ID, ownerID, preview, workID); err != nil {
 			return err
 		}
 		jobs = append(jobs, kernel.PendingAward{

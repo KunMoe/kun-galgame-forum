@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
@@ -311,7 +312,7 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 		if err := w.ai.Repo.DecideRequest(tx, req.ID, in.Body.State, staffID); err != nil {
 			return err
 		}
-		if err := w.notifyRequestDecision(tx, staffID, authorID, req, in.Body.State); err != nil {
+		if err := w.notifyRequestDecision(ctx, tx, staffID, authorID, req, in.Body.State); err != nil {
 			return err
 		}
 		decided = *req
@@ -366,7 +367,7 @@ func (w *Writes) moveTopicSection(tx *gorm.DB, topicID int, from, to string) (in
 	return topicSectionFootprint(rule.CostsMoemoepoint) - topicSectionFootprint(rules[from].CostsMoemoepoint), nil
 }
 
-func (w *Writes) notifyRequestDecision(tx *gorm.DB, staffID, authorID int, req *aiRepo.TopicSectionRequest, state string) error {
+func (w *Writes) notifyRequestDecision(ctx context.Context, tx *gorm.DB, staffID, authorID int, req *aiRepo.TopicSectionRequest, state string) error {
 	if w.notify == nil || req.RequestedBy == nil {
 		return nil
 	}
@@ -379,7 +380,7 @@ func (w *Writes) notifyRequestDecision(tx *gorm.DB, staffID, authorID int, req *
 		labels[r.Name] = r.Label
 	}
 	content := ai.RequestDecisionNotice(labels[req.FromSection], labels[req.ToSection], state == "approved")
-	return w.notify.Emit(tx, msgService.Spec{
+	return w.notify.Emit(ctx, database.ConnOf(tx), msgService.Spec{
 		SenderID:   staffID,
 		ReceiverID: authorID,
 		Kind:       msgService.NotifySystemNotice,

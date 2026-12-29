@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
@@ -142,12 +143,12 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 	works := galgameRepo.NewWorkV1Store(db)
 	resources := galgameRepo.NewResourceV1Store(db)
 	var ratings galgameService.InteractionHelpers
-	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
+	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db)))
 	for range 2 {
 		for _, err := range []error{
-			works.CreateLikedMessage(db, sender, receiver, "work", work),
-			resources.CreateResourceMessage(db, sender, receiver, "liked", "resource", work, 501),
-			ratings.CreateRatingLikedMessage(db, sender, receiver, "rating", work, 601),
+			works.CreateLikedMessage(t.Context(), db, sender, receiver, "work", work),
+			resources.CreateResourceMessage(t.Context(), db, sender, receiver, "liked", "resource", work, 501),
+			ratings.CreateRatingLikedMessage(t.Context(), db, sender, receiver, "rating", work, 601),
 		} {
 			if err != nil {
 				t.Fatal(err)
@@ -155,7 +156,7 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 		}
 	}
 	for _, proposal := range []int64{701, 702, 701} {
-		if err := notifier.Emit(nil, msgService.Spec{
+		if err := notifier.Emit(t.Context(), nil, msgService.Spec{
 			SenderID: sender, ReceiverID: receiver, Kind: msgService.NotifyRequested,
 			Content: "same work name", WorkID: work, Ref: msgModel.Of(msgModel.KindEditProposal, proposal).Under(msgModel.KindWork, int64(work)),
 		}); err != nil {
@@ -183,7 +184,7 @@ func TestExpiredFoldNoticeLeavesTheSubscriptionWorking(t *testing.T) {
 	if err := f.db.Exec(`UPDATE message SET status = 'read', created = now() - interval '400 days' WHERE id = ?`, first[0].ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := msgRepo.NewMessageRepository(f.db).DeleteReadBefore(time.Now().AddDate(0, 0, -365), 5000); err != nil {
+	if _, err := msgRepo.NewMessageRepository(database.PoolOf(f.db)).DeleteReadBefore(t.Context(), time.Now().AddDate(0, 0, -365), 5000); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.notices(t, w3UserBob, "subscribed-topic"); len(n) != 0 {

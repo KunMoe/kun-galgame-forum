@@ -62,11 +62,11 @@ func (s *Service) render(ctx context.Context, sub *subject, posts []communitycli
 	if err != nil {
 		return nil, problem.Unavailable(err)
 	}
-	likes, err := s.store.LikeCounts(postIDs)
+	likes, err := s.store.LikeCounts(ctx, postIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	liked, err := s.store.LikedSet(viewerID(viewer), postIDs)
+	liked, err := s.store.LikedSet(ctx, viewerID(viewer), postIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -112,7 +112,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 		}
 		return sub, nil
 	case "website":
-		w, werr := s.store.Website(id)
+		w, werr := s.store.Website(ctx, id)
 		if werr != nil {
 			return nil, storeProblem(werr)
 		}
@@ -130,7 +130,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 		if !found {
 			return nil, httpapi.NotFound()
 		}
-		hidden, herr := s.store.WorkHidden(workID)
+		hidden, herr := s.store.WorkHidden(ctx, workID)
 		if herr != nil {
 			return nil, problem.Internal(herr)
 		}
@@ -156,18 +156,18 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 		}
 		return sub, nil
 	case "galgame_rating":
-		sub.ownerID, err = s.store.RatingAuthor(id)
+		sub.ownerID, err = s.store.RatingAuthor(ctx, id)
 	case "galgame_resource":
-		sub.ownerID, err = s.store.ResourceOwner(id)
+		sub.ownerID, err = s.store.ResourceOwner(ctx, id)
 	case "toolset":
-		sub.ownerID, err = s.store.ToolsetOwner(id)
+		sub.ownerID, err = s.store.ToolsetOwner(ctx, id)
 	case "galgame_quiz":
-		q, qerr := s.store.Quiz(id)
+		q, qerr := s.store.Quiz(ctx, id)
 		if qerr != nil {
 			return nil, storeProblem(qerr)
 		}
 		sub.ownerID = q.UserID
-		if p := s.onHiddenWork(spec, id); p != nil {
+		if p := s.onHiddenWork(ctx, spec, id); p != nil {
 			return nil, p
 		}
 		if p := s.userRenderable(ctx, sub.ownerID); p != nil {
@@ -179,7 +179,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 				return nil, quizAnswerRequired()
 			}
 			if uid != q.UserID && !viewer.Can(spec.editPerm) && !viewer.Can(spec.deletePerm) {
-				answered, aerr := s.store.HasAnswered(id, uid)
+				answered, aerr := s.store.HasAnswered(ctx, id, uid)
 				if aerr != nil {
 					return nil, problem.Internal(aerr)
 				}
@@ -193,7 +193,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 	if err != nil {
 		return nil, storeProblem(err)
 	}
-	if p := s.onHiddenWork(spec, id); p != nil {
+	if p := s.onHiddenWork(ctx, spec, id); p != nil {
 		return nil, p
 	}
 	if p := s.userRenderable(ctx, sub.ownerID); p != nil {
@@ -202,8 +202,8 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 	return sub, nil
 }
 
-func (s *Service) onHiddenWork(spec subjectSpec, id int) *problem.Problem {
-	hidden, err := s.store.OnHiddenWorks(string(spec.typ), []int{id})
+func (s *Service) onHiddenWork(ctx context.Context, spec subjectSpec, id int) *problem.Problem {
+	hidden, err := s.store.OnHiddenWorks(ctx, string(spec.typ), []int{id})
 	if err != nil {
 		return problem.Internal(err)
 	}

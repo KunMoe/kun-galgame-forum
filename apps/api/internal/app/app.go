@@ -165,7 +165,7 @@ func New(cfg *config.Config) *App {
 
 	userStateRepo := repository.NewStateRepository(database.PoolOf(db))
 	userStatsRepo := repository.NewUserStatsRepository(database.PoolOf(db))
-	messageRepository := msgRepo.NewMessageRepository(db)
+	messageRepository := msgRepo.NewMessageRepository(database.PoolOf(db))
 
 	gc := client.New(
 		cfg.NextMoeAPI.BaseURL,
@@ -320,7 +320,7 @@ func New(cfg *config.Config) *App {
 	} else {
 		slog.Warn("community comment backend NOT configured; comments degrade (reads empty / writes 503) — set KUN_COMMUNITY_API_BASE + OAuth creds")
 	}
-	anchorResolver := anchor.New(db, gc)
+	anchorResolver := anchor.New(database.PoolOf(db), gc)
 
 	var storeCli *storeclient.Client
 	if cfg.Dlsite.StoreConfigured() {
@@ -340,7 +340,7 @@ func New(cfg *config.Config) *App {
 		"short_links", storeLinks.Configured(),
 		"template_fallback", settings.String(setting.DlsiteLinkTemplate) != "",
 		"static_coupon", settings.String(setting.DlsiteCouponURL) != "")
-	communityBooster := communitytrust.New(communityCli, rdb, db)
+	communityBooster := communitytrust.New(communityCli, rdb, database.PoolOf(db))
 
 	var bearerVerifier middleware.AccessTokenVerifier
 	if cfg.Bearer.Enabled() {
@@ -487,7 +487,7 @@ func New(cfg *config.Config) *App {
 			AuthorID: galgameCommentEnforcer.AuthorID,
 		},
 	}
-	trustEnforce := enforce.NewService(db, trustRegistry, nil)
+	trustEnforce := enforce.NewService(database.PoolOf(db), trustRegistry, nil)
 
 	stickersV1 := stickerapiv1.New(stickerCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase)
 	var stickerPackRefresh func()
@@ -575,10 +575,10 @@ func New(cfg *config.Config) *App {
 	app.Fiber = newFiber()
 
 	workHydrator := workrepr.NewHydrator(gc, db, cfg.NextMoeAPI.ImageCDNBase)
-	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(db), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
+	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(database.PoolOf(db)), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
 		WithRatedWorks(gc, workHydrator)
 	app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
-		Repo: searchRepo.NewSearchRepository(db), Topics: app.newTopicV1(), Users: uc, Galgame: gc,
+		Repo: searchRepo.NewSearchRepository(database.PoolOf(db)), Topics: app.newTopicV1(), Users: uc, Galgame: gc,
 		Works:     workHydrator,
 		Community: communityCli, Anchors: anchorResolver, CDN: cfg.NextMoeAPI.ImageCDNBase,
 	})

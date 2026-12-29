@@ -476,7 +476,7 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 			return err
 		}
 		open := deadline == nil || deadline.After(time.Now())
-		return p.notifyDroppedVotes(tx, user.ID, poll, title, open, stored, dropped)
+		return p.notifyDroppedVotes(ctx, tx, user.ID, poll, title, open, stored, dropped)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

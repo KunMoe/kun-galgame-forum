@@ -45,7 +45,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*commen
 	if post.AuthorID == int64(viewer.ID) {
 		return nil, selfLikeForbidden()
 	}
-	liked, err := s.store.LikedSet(viewer.ID, []int64{post.ID})
+	liked, err := s.store.LikedSet(ctx, viewer.ID, []int64{post.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -65,9 +65,9 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*commen
 			}
 		}
 		if want {
-			err = s.store.EnsureLike(post.ID, viewer.ID)
+			err = s.store.EnsureLike(ctx, post.ID, viewer.ID)
 		} else {
-			err = s.store.RemoveLike(post.ID, viewer.ID)
+			err = s.store.RemoveLike(ctx, post.ID, viewer.ID)
 		}
 		if err != nil {
 			return nil, problem.Internal(err)

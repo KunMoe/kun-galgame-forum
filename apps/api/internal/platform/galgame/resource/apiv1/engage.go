@@ -45,7 +45,7 @@ func (s *Service) putGalgameResourceLike(ctx context.Context, in *likeInput) (*e
 		if err := s.store.AdjustLikeCount(tx, row.ID, 1); err != nil {
 			return err
 		}
-		if err := s.store.CreateResourceMessage(tx, user.ID, row.UserID, "liked", previewOf(links), row.WorkID, row.ID); err != nil {
+		if err := s.store.CreateResourceMessage(ctx, tx, user.ID, row.UserID, "liked", previewOf(links), row.WorkID, row.ID); err != nil {
 			return err
 		}
 		jobs = append(jobs, pendingAward{
@@ -197,7 +197,7 @@ func (s *Service) createGalgameResourceExpiryReport(ctx context.Context, in *exp
 				return err
 			}
 		}
-		return s.store.CreateResourceMessage(tx, user.ID, row.UserID, "expired", previewOf(preview), row.WorkID, row.ID)
+		return s.store.CreateResourceMessage(ctx, tx, user.ID, row.UserID, "expired", previewOf(preview), row.WorkID, row.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

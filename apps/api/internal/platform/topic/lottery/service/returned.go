@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -64,10 +65,10 @@ func expiredCodeReturned(lottery *lotteryModel.TopicLottery, winnerID int) msgSe
 		"您的抽奖「%s」中有一个兑换码超过领取期限未被领取, 已退回给您, 可在抽奖中查看", lottery.Title))
 }
 
-func (s *LotteryService) NotifyPrizeGivenUp(lottery *lotteryModel.TopicLottery, prize *lotteryModel.TopicLotteryPrize, winnerID int) {
+func (s *LotteryService) NotifyPrizeGivenUp(ctx context.Context, lottery *lotteryModel.TopicLottery, prize *lotteryModel.TopicLotteryPrize, winnerID int) {
 	spec := returnedSpec(lottery, winnerID, fmt.Sprintf(
 		"一位中奖者放弃了您的抽奖「%s」中的奖品「%s」, 这份奖品无需再发放", lottery.Title, prize.Name))
-	if err := s.notifier.Emit(nil, spec); err != nil {
+	if err := s.notifier.Emit(ctx, nil, spec); err != nil {
 		slog.Warn("抽奖奖品放弃通知发送失败", "lottery_id", lottery.ID, "error", err)
 	}
 }

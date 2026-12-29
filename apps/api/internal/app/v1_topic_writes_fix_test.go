@@ -195,7 +195,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		t.Cleanup(cmSrv.Close)
 		communityCli = communityclient.New(communityclient.Config{BaseURL: cmSrv.URL, ClientID: "c", ClientSecret: "s"})
 	}
-	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
+	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db)))
 	f.catalog = &fakeActivityCatalog{items: map[int]client.CatalogWorkListItem{}, adult: map[int]bool{}}
 	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin,
 		Images: func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }, Users: uc.Users}
@@ -226,7 +226,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		},
 		LotteryService: lotteryService.NewLotteryService(
 			lotteryRepo.NewLotteryRepository(db), state, uc,
-			msgService.NewNotifier(msgRepo.NewMessageRepository(db)), testLotteryBox(t),
+			msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db))), testLotteryBox(t),
 		),
 	}
 	for _, opt := range opts {

@@ -35,7 +35,7 @@ func (s *Service) mapNotification(row repository.V1NotificationRow, users map[in
 		ExcerptMarkdown:  truncateRunes(row.Content, excerptRuneLimit),
 		Origin:           origin,
 		IsRead:           row.Status == "read",
-		CreatedAt:        repr.Timestamp(row.Created),
+		CreatedAt:        repr.Timestamp(row.CreatedAt),
 	}, true
 }
 
@@ -56,7 +56,7 @@ func (s *Service) mapDirectMessage(
 		Sender:     sender,
 		State:      state,
 		Content:    doc,
-		CreatedAt:  repr.Timestamp(row.Created),
+		CreatedAt:  repr.Timestamp(row.CreatedAt),
 		RecalledAt: repr.TimestampPtr(row.RecallTime),
 		Viewer:     DirectMessageViewer{IsMine: row.SenderID == callerID},
 	}
@@ -69,6 +69,6 @@ func lastMessageRow(row repository.V1ConversationRow) repository.V1ChatMessageRo
 		Content:    row.LastContent,
 		IsRecall:   row.LastIsRecall,
 		RecallTime: row.LastRecallTime,
-		Created:    row.LastCreated,
+		CreatedAt:  row.LastCreated,
 	}
 }

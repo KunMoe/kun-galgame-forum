@@ -47,7 +47,7 @@ func (s *Service) searchTopics(ctx context.Context, in *laneInput) (*topicsOutpu
 	if s.topics == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	rows, count, err := s.repo.SearchTopicRowsV1(q)
+	rows, count, err := s.repo.SearchTopicRowsV1(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -94,7 +94,7 @@ func (s *Service) searchReplies(ctx context.Context, in *laneInput) (*repliesOut
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.repo.SearchReplyRowsV1(q)
+	rows, count, err := s.repo.SearchReplyRowsV1(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -119,7 +119,7 @@ func (s *Service) searchComments(ctx context.Context, in *laneInput) (*commentsO
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.repo.SearchCommentRowsV1(q)
+	rows, count, err := s.repo.SearchCommentRowsV1(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

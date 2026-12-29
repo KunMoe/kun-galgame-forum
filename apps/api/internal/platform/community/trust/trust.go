@@ -6,11 +6,12 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/platform/community/trust/sqlcgen"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/role"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const veteranAge = 30 * 24 * time.Hour
@@ -18,13 +19,13 @@ const veteranAge = 30 * 24 * time.Hour
 const boostOnceTTL = 90 * 24 * time.Hour
 
 type Reporter struct {
-	cli *communityclient.Client
-	rdb *redis.Client
-	db  *gorm.DB
+	cli  *communityclient.Client
+	rdb  *redis.Client
+	pool *pgxpool.Pool
 }
 
-func New(cli *communityclient.Client, rdb *redis.Client, db *gorm.DB) *Reporter {
-	return &Reporter{cli: cli, rdb: rdb, db: db}
+func New(cli *communityclient.Client, rdb *redis.Client, pool *pgxpool.Pool) *Reporter {
+	return &Reporter{cli: cli, rdb: rdb, pool: pool}
 }
 
 func (r *Reporter) active() bool {
@@ -71,13 +72,10 @@ func isVeteranAge(created, now time.Time) bool {
 }
 
 func (r *Reporter) isVeteran(ctx context.Context, userID int) bool {
-	if r.db == nil {
+	if r.pool == nil {
 		return false
 	}
-	var created time.Time
-	err := r.db.WithContext(ctx).
-		Raw("SELECT created FROM kungal_user_state WHERE user_id = ?", userID).
-		Scan(&created).Error
+	created, err := sqlcgen.New(r.pool).GetFirstSeen(ctx, userID)
 	if err != nil {
 		return false
 	}

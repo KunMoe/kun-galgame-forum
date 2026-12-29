@@ -6,9 +6,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) putQuizFavorite(ctx context.Context, in *quizFavoriteInput) (*engagementOutput, error) {
@@ -24,13 +23,13 @@ func (s *Service) putQuizFavorite(ctx context.Context, in *quizFavoriteInput) (*
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := s.store.InTx(func(tx *gorm.DB) error {
+	err := s.store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, inserted, err := s.store.InsertFavorite(tx, row.ID, user.ID)
+		id, inserted, err := tx.InsertFavorite(ctx, row.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
-		if err := s.store.AdjustFavoriteCount(tx, row.ID, 1); err != nil {
+		if err := tx.AdjustFavoriteCount(ctx, row.ID, 1); err != nil {
 			return err
 		}
 		if user.ID == row.UserID {
@@ -48,7 +47,7 @@ func (s *Service) putQuizFavorite(ctx context.Context, in *quizFavoriteInput) (*
 	if err := s.afterCommit(err, jobs); err != nil {
 		return nil, problem.Internal(err)
 	}
-	return s.engagementOut(row.ID, user.ID)
+	return s.engagementOut(ctx, row.ID, user.ID)
 }
 
 func (s *Service) deleteQuizFavorite(ctx context.Context, in *quizFavoriteInput) (*engagementOutput, error) {
@@ -64,13 +63,13 @@ func (s *Service) deleteQuizFavorite(ctx context.Context, in *quizFavoriteInput)
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := s.store.InTx(func(tx *gorm.DB) error {
+	err := s.store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, deleted, err := s.store.DeleteFavorite(tx, row.ID, user.ID)
+		id, deleted, err := tx.DeleteFavorite(ctx, row.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
-		if err := s.store.AdjustFavoriteCount(tx, row.ID, -1); err != nil {
+		if err := tx.AdjustFavoriteCount(ctx, row.ID, -1); err != nil {
 			return err
 		}
 		if user.ID == row.UserID {
@@ -88,15 +87,15 @@ func (s *Service) deleteQuizFavorite(ctx context.Context, in *quizFavoriteInput)
 	if err := s.afterCommit(err, jobs); err != nil {
 		return nil, problem.Internal(err)
 	}
-	return s.engagementOut(row.ID, user.ID)
+	return s.engagementOut(ctx, row.ID, user.ID)
 }
 
-func (s *Service) engagementOut(quizID, userID int) (*engagementOutput, error) {
-	n, err := s.store.FavoriteCount(quizID)
+func (s *Service) engagementOut(ctx context.Context, quizID, userID int) (*engagementOutput, error) {
+	n, err := s.store.FavoriteCount(ctx, quizID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	fav, err := s.store.HasFavorited(quizID, userID)
+	fav, err := s.store.HasFavorited(ctx, quizID, userID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -118,7 +117,7 @@ func (s *Service) putQuizQualityRating(ctx context.Context, in *putQualityInput)
 	if p != nil {
 		return nil, p
 	}
-	ans, err := s.store.FindAnswer(row.ID, user.ID)
+	ans, err := s.store.FindAnswer(ctx, row.ID, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -126,8 +125,8 @@ func (s *Service) putQuizQualityRating(ctx context.Context, in *putQualityInput)
 		return nil, quizAnswerRequired()
 	}
 	var sum, count int
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		prev, err := s.store.LockAnswerQuality(tx, ans.ID)
+	err = s.store.InTx(ctx, func(tx *repository.Tx) error {
+		prev, err := tx.LockAnswerQuality(ctx, ans.ID)
 		if err != nil {
 			return err
 		}
@@ -135,15 +134,11 @@ func (s *Service) putQuizQualityRating(ctx context.Context, in *putQualityInput)
 		if prev != nil {
 			sumDelta, countDelta = in.Body.Rating-*prev, 0
 		}
-		if err := s.store.SetAnswerQuality(tx, ans.ID, in.Body.Rating); err != nil {
+		if err := tx.SetAnswerQuality(ctx, ans.ID, in.Body.Rating); err != nil {
 			return err
 		}
-		if err := s.store.AdjustQuality(tx, row.ID, sumDelta, countDelta); err != nil {
-			return err
-		}
-		var e error
-		sum, count, e = s.store.ReadQuality(tx, row.ID)
-		return e
+		sum, count, err = tx.AdjustQuality(ctx, row.ID, sumDelta, countDelta)
+		return err
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

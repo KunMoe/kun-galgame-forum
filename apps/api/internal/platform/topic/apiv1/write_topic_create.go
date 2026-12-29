@@ -73,7 +73,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	var awards []pendingAward
 	var topicID int
 	err = w.db().Transaction(func(tx *gorm.DB) error {
-		state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), user.ID)
+		balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), user.ID)
 		if err != nil {
 			return err
 		}
@@ -81,11 +81,11 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		if err != nil {
 			return err
 		}
-		limit := state.Moemoepoint/moemoepoint.DailyTopicPerMoemoepoint + 1
+		limit := balance/moemoepoint.DailyTopicPerMoemoepoint + 1
 		if todayCount >= int64(limit) {
 			return TxFail{P: dailyLimitReached(limit)}
 		}
-		if consume && state.Moemoepoint < moemoepoint.CostConsumeSection {
+		if consume && balance < moemoepoint.CostConsumeSection {
 			return TxFail{P: MoemoepointInsufficient(moemoepoint.CostConsumeSection)}
 		}
 		topic := &model.Topic{
@@ -118,7 +118,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		if err := repository.WatchOwnTopic(tx, user.ID, topic.ID); err != nil {
 			return err
 		}
-		if err := w.notifyTopicMentions(tx, user.ID, topic.ID, body); err != nil {
+		if err := w.notifyTopicMentions(ctx, tx, user.ID, topic.ID, body); err != nil {
 			return err
 		}
 		topicID = topic.ID

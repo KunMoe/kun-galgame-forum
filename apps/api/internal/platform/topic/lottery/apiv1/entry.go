@@ -185,7 +185,7 @@ func (l *Lotteries) updateLotteryWinner(ctx context.Context, in *updateLotteryWi
 		}
 		entry.Fulfillment = target
 		if isWinner && target == lotteryModel.LotteryFulfillForfeited {
-			l.svc.NotifyPrizeGivenUp(lottery, prize, entry.UserID)
+			l.svc.NotifyPrizeGivenUp(ctx, lottery, prize, entry.UserID)
 		}
 	}
 	return l.winnerOut(ctx, entry)

@@ -7,16 +7,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
-	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	quizModel "kun-galgame-api/internal/platform/quiz/model"
 	"kun-galgame-api/internal/platform/quiz/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQuizzesOutput, error) {
@@ -49,7 +48,7 @@ func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQ
 		}
 		filter.AuthorID = id
 	}
-	authors, err := s.store.DistinctAuthors(filter)
+	authors, err := s.store.DistinctAuthors(ctx, filter)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -58,12 +57,12 @@ func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQ
 		return nil, p
 	}
 	filter.AuthorIDs = keep
-	total, err := s.store.Count(filter)
+	total, err := s.store.Count(ctx, filter)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	n, rel := total, "eq"
-	rows, err := s.store.List(filter, sort, pg.Offset(), pg.Limit)
+	rows, err := s.store.List(ctx, filter, sort, pg.Offset(), pg.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -108,7 +107,7 @@ func (s *Service) getQuizSource(ctx context.Context, in *quizIDInput) (*sourceOu
 	if !canEditQuiz(row.UserID, user) {
 		return nil, httpapi.PermissionRequired()
 	}
-	workIDs, err := s.store.WorkIDs(row.ID)
+	workIDs, err := s.store.WorkIDs(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -174,20 +173,20 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 	if p != nil {
 		return nil, p
 	}
-	row := model.GalgameQuiz{
+	row := quizModel.GalgameQuiz{
 		UserID: user.ID, Category: body.QuizCategory, SpoilerLevel: spoiler,
 		Type: body.QuizType, Difficulty: body.Difficulty, Question: prompt,
 		Description: desc, Content: raw, Explanation: expl, HideGalgame: body.IsWorkHidden,
 		StatusUpdateTime: time.Now(),
 	}
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.Create(tx, &row); err != nil {
+	err = s.store.InTx(ctx, func(tx *repository.Tx) error {
+		if err := tx.Create(ctx, &row); err != nil {
 			return err
 		}
-		if err := s.store.SetWorks(tx, row.ID, workIDs); err != nil {
+		if err := tx.SetWorks(ctx, row.ID, workIDs); err != nil {
 			return err
 		}
-		return s.store.CreateAuthorRow(tx, row.ID, user.ID)
+		return tx.CreateAuthorRow(ctx, row.ID, user.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -196,7 +195,7 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 		moemoepoint.Ref("galgame_quiz", row.ID),
 		moemoepoint.Key("quiz_create", strconv.Itoa(row.ID)))
 	s.scan.ScanBg(gate.SubjectKindGalgameQuiz, strconv.Itoa(row.ID), moderation, int64(user.ID), verdict.Skipped)
-	created, err := s.store.Find(row.ID)
+	created, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -371,21 +370,20 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	}
 
 	keyChanged := !bytesEqual(row.Content, newRaw)
-	now := time.Now()
-	fields["updated"] = now
-	fields["status_update_time"] = now
+	fields["updated"] = database.Now
+	fields["status_update_time"] = database.Now
 
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.Patch(tx, row.ID, fields); err != nil {
+	err = s.store.InTx(ctx, func(tx *repository.Tx) error {
+		if err := tx.Patch(ctx, row.ID, fields); err != nil {
 			return err
 		}
 		if replaceWorks {
-			if err := s.store.SetWorks(tx, row.ID, workIDs); err != nil {
+			if err := tx.SetWorks(ctx, row.ID, workIDs); err != nil {
 				return err
 			}
 		}
 		if keyChanged {
-			answers, err := s.store.AnswerersForRegrade(tx, row.ID)
+			answers, err := tx.AnswerersForRegrade(ctx, row.ID)
 			if err != nil {
 				return err
 			}
@@ -394,11 +392,11 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 				if gerr != nil {
 					return gerr
 				}
-				if err := s.store.SetAnswerCorrect(tx, a.ID, ok); err != nil {
+				if err := tx.SetAnswerCorrect(ctx, a.ID, ok); err != nil {
 					return err
 				}
 			}
-			if err := s.store.RecountCorrect(tx, row.ID); err != nil {
+			if err := tx.RecountCorrect(ctx, row.ID); err != nil {
 				return err
 			}
 		}
@@ -416,7 +414,7 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	if len(modParts) > 0 {
 		s.scan.ScanBg(gate.SubjectKindGalgameQuiz, strconv.Itoa(row.ID), gate.ComposeText(modParts...), int64(row.UserID), verdict.Skipped)
 	}
-	fresh, err := s.store.Find(row.ID)
+	fresh, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -442,8 +440,8 @@ func (s *Service) deleteQuiz(ctx context.Context, in *quizIDInput) (*noContentOu
 	if !canDeleteQuiz(row.UserID, user) {
 		return nil, httpapi.PermissionRequired()
 	}
-	if err := s.store.InTx(func(tx *gorm.DB) error {
-		return s.store.Delete(tx, row.ID)
+	if err := s.store.InTx(ctx, func(tx *repository.Tx) error {
+		return tx.Delete(ctx, row.ID)
 	}); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()

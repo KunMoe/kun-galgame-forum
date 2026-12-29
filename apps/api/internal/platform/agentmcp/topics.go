@@ -141,7 +141,7 @@ func (s *server) searchTopics(ctx context.Context, req *mcp.CallToolRequest, in 
 	if len(keywords) == 0 {
 		return nil, Cards{}, errors.New("query 不能为空。")
 	}
-	rows, total, err := s.Search.SearchTopicRowsV1(searchRepo.V1Query{
+	rows, total, err := s.Search.SearchTopicRowsV1(ctx, searchRepo.V1Query{
 		Keywords: keywords, Limit: searchLimit, Authenticated: true, IncludeNSFW: v.includeNSFW,
 		Section: in.Section, Order: topicSorts[in.Sort],
 	})

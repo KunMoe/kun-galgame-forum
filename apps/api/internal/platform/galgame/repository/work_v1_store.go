@@ -160,19 +160,19 @@ func (s *WorkV1Store) DecrementFavoriteCounts(tx *gorm.DB, workIDs []int) error 
 		Update("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
 }
 
-func (s *WorkV1Store) CreateFavoriteMessage(tx *gorm.DB, senderID, receiverID int, content string, workID int) error {
-	return createWorkMessage(tx, senderID, receiverID, "favorite", content, workID)
+func (s *WorkV1Store) CreateFavoriteMessage(ctx context.Context, tx *gorm.DB, senderID, receiverID int, content string, workID int) error {
+	return createWorkMessage(ctx, tx, senderID, receiverID, "favorite", content, workID)
 }
 
-func (s *WorkV1Store) CreateLikedMessage(tx *gorm.DB, senderID, receiverID int, content string, workID int) error {
-	return createWorkMessage(tx, senderID, receiverID, "liked", content, workID)
+func (s *WorkV1Store) CreateLikedMessage(ctx context.Context, tx *gorm.DB, senderID, receiverID int, content string, workID int) error {
+	return createWorkMessage(ctx, tx, senderID, receiverID, "liked", content, workID)
 }
 
-func createWorkMessage(tx *gorm.DB, senderID, receiverID int, msgType, content string, workID int) error {
+func createWorkMessage(ctx context.Context, tx *gorm.DB, senderID, receiverID int, msgType, content string, workID int) error {
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: msgType, Content: content, Link: "/galgame/" + strconv.Itoa(workID), Status: "unread",
 		Ref: msgModel.WorkRef(workID),

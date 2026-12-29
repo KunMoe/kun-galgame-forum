@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -22,7 +23,7 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 			AuthorID: func(_ context.Context, _ int) (int, error) { return 0, nil },
 		},
 	}
-	svc := NewService(db, reg, nil)
+	svc := NewService(database.PoolOf(db), reg, nil)
 
 	cb := TrustCallback{DispositionID: dispID, SubjectKind: "forum_reply", SubjectID: "123", Action: ActionHide}
 

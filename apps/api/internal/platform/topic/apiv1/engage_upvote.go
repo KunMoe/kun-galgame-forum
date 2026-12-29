@@ -78,7 +78,7 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 				key:    moemoepoint.Key("upvote_received", "topic_upvote_"+strconv.Itoa(id)),
 			},
 		)
-		return notifyTopicLink(tx, user.ID, topic.UserID, "upvoted", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
+		return notifyTopicLink(ctx, tx, user.ID, topic.UserID, "upvoted", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
 		return nil, MapEngageErr(err)

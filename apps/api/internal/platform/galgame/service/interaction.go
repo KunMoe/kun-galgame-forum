@@ -1,8 +1,10 @@
 package service
 
 import (
+	"context"
 	"fmt"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 
@@ -11,7 +13,7 @@ import (
 
 type InteractionHelpers struct{}
 
-func (InteractionHelpers) CreateRatingLikedMessage(
+func (InteractionHelpers) CreateRatingLikedMessage(ctx context.Context,
 	tx *gorm.DB,
 	senderID, receiverID int,
 	content string,
@@ -20,7 +22,7 @@ func (InteractionHelpers) CreateRatingLikedMessage(
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: "liked", Content: content, Link: fmt.Sprintf("/galgame/%d", workID), Status: "unread",
 		Ref: msgModel.RatingRef(ratingID, workID),
@@ -28,7 +30,8 @@ func (InteractionHelpers) CreateRatingLikedMessage(
 }
 
 func (InteractionHelpers) CreateGalgameCommentMention(
-	tx *gorm.DB,
+	ctx context.Context,
+	tx database.Conn,
 	senderID, receiverID int,
 	content string,
 	workID int,
@@ -39,7 +42,7 @@ func (InteractionHelpers) CreateGalgameCommentMention(
 	}
 	// `thread` makes CommunityContainer treat `comment` as a legacy id and
 	// resolve it through /comments/locate, so a community post id never scrolls.
-	return msgRepo.InsertOnce(tx, &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, tx, &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: "mentioned", Content: content, Link: fmt.Sprintf("/galgame/%d?comment=%d", workID, postID), Status: "unread",
 		Ref: msgModel.CommunityPostRef(postID, msgModel.WorkRef(workID)),

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/content"
@@ -110,7 +111,7 @@ func newFixture(t *testing.T) *fixture {
 			"carol": {AdultConfirmed: false, NSFWDisplay: "show"},
 			"admin": {AdultConfirmed: true, NSFWDisplay: "show"},
 		},
-		Search: searchRepo.NewSearchRepository(db),
+		Search: searchRepo.NewSearchRepository(database.PoolOf(db)),
 		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(db), topicRepo.NewTopicTaxonomyRepository(db),
 			topicRepo.NewReplyRepository(db), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
 		Rows:     topicRepo.NewTopicRepository(db),

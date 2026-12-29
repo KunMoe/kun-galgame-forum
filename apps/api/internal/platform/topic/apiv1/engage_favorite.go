@@ -35,7 +35,7 @@ func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput
 			ref:    moemoepoint.Ref("topic", topic.ID),
 			key:    moemoepoint.Key("favorited", "topic_favorite_"+strconv.Itoa(id)),
 		})
-		return notifyTopicLink(tx, user.ID, topic.UserID, "favorite", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
+		return notifyTopicLink(ctx, tx, user.ID, topic.UserID, "favorite", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
 		return nil, MapEngageErr(err)
