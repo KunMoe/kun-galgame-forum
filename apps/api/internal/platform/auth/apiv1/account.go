@@ -5,9 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -66,7 +65,7 @@ type accountOutput struct {
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getMyAccount",
 			Method:      http.MethodGet,
 			Path:        "/me/account",
@@ -74,7 +73,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "Who the caller is: name and avatar from the account center's current record, roles and the adult-content stance as this credential carries them. " +
 				"A Bearer request and a web session of the same person can therefore differ: Bearer carries no staff role and no stance.",
 			Tags: []string{"me"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account center cannot be reached.",
 			}),
 		}), s.getMyAccount)
@@ -85,7 +84,7 @@ func (s *Service) getMyAccount(ctx context.Context, _ *struct{}) (*accountOutput
 	if s == nil || s.users == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	u := v1.User(ctx)
+	u := httpapi.User(ctx)
 	if u == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
@@ -119,17 +118,4 @@ func (s *Service) getMyAccount(ctx context.Context, _ *struct{}) (*accountOutput
 		Roles:         roles,
 		ContentStance: stance,
 	}}, nil
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }

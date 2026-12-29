@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/problem"
@@ -109,7 +110,7 @@ func (s *Service) getCollectionWork(ctx context.Context, in *collectionWorkInput
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	items, iErr := s.loadFolderItems(ctx, folder, token)
 	if iErr != nil {
@@ -123,7 +124,7 @@ func (s *Service) getCollectionWork(ctx context.Context, in *collectionWorkInput
 		}
 	}
 	if !found {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.hydrator == nil {
 		return nil, problem.Internal(errUnconfigured)
@@ -133,10 +134,10 @@ func (s *Service) getCollectionWork(ctx context.Context, in *collectionWorkInput
 		return nil, p
 	}
 	if len(sums) != 1 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if !in.IncludeNSFW && sums[0].IsNSFW {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &collectionWorkOutput{Body: sums[0]}, nil
 }
@@ -146,17 +147,17 @@ func (s *Service) putCollectionWork(ctx context.Context, in *collectionWorkInput
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	folderID, ok := parseCollectionID(in.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	work, p := s.catalogWork(ctx, workID)
 	if p != nil {
@@ -190,17 +191,17 @@ func (s *Service) deleteCollectionWork(ctx context.Context, in *collectionWorkIn
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	folderID, ok := parseCollectionID(in.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return nil, p

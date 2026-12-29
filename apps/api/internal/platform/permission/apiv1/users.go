@@ -3,6 +3,7 @@ package apiv1
 import (
 	"context"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 
 	"kun-galgame-api/pkg/perm"
@@ -41,7 +42,7 @@ func (s *Service) getUserPermissions(ctx context.Context, in *userPermissionsInp
 	}
 	uid, ok := repr.ParseID(repr.DecimalID(in.UserID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	layer, err := s.users.View(ctx, uid)
 	if err != nil {
@@ -60,7 +61,7 @@ func (s *Service) replaceUserPermissions(ctx context.Context, in *replaceUserPer
 	}
 	uid, ok := repr.ParseID(repr.DecimalID(in.UserID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	layer, err := s.users.Replace(ctx, operator(u), uid, fromOverrides(in.Body.Overrides))
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -43,32 +43,32 @@ func reportReason(v trustclient.ReasonView) ReportReason {
 }
 
 func onSite(raw string) bool {
-	return strings.HasPrefix(raw, v1.SiteOrigin+"/")
+	return strings.HasPrefix(raw, httpapi.SiteOrigin+"/")
 }
 
 func (s *Service) createReport(ctx context.Context, in *createReportInput) (*struct{}, error) {
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if prob := s.requireActive(ctx, viewer); prob != nil {
 		return nil, prob
 	}
 	body := in.Body
 	if !slices.Contains(gate.CanonicalSubjectKinds, string(body.SubjectKind)) {
-		return nil, validationFailed(problem.AtPointer("/subject_kind", problem.ReasonUnknownValue,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/subject_kind", problem.ReasonUnknownValue,
 			"subject_kind is not a kind this forum registers with the trust service", nil))
 	}
 	if body.SubjectURL != nil && !onSite(*body.SubjectURL) {
-		return nil, validationFailed(problem.AtPointer("/subject_url", problem.ReasonNotAllowedValue,
-			"subject_url must start with "+v1.SiteOrigin+"/", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/subject_url", problem.ReasonNotAllowedValue,
+			"subject_url must start with "+httpapi.SiteOrigin+"/", nil))
 	}
 	reasons, prob := s.currentReasons(ctx)
 	if prob != nil {
 		return nil, prob
 	}
 	if !slices.ContainsFunc(reasons, func(r trustclient.ReasonView) bool { return r.Key == string(body.ReasonKey) }) {
-		return nil, validationFailed(problem.AtPointer("/reason_key", problem.ReasonUnknownValue,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/reason_key", problem.ReasonUnknownValue,
 			"reason_key is not one of the reasons listReportReasons returns", nil))
 	}
 

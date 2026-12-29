@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -135,7 +135,7 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		401: "MISSING_CREDENTIAL when the request has no credentials; INVALID_CREDENTIAL when the session has no OAuth access token or catalog rejects it.",
 		403: "SCOPE_REQUIRED when the token lacks a scope catalog demands; ACCOUNT_BANNED.",
 	})
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyReleaseCalendarPending",
 		Method:      http.MethodGet,
 		Path:        "/me/release-calendar/pending",
@@ -149,7 +149,7 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		})),
 	}), svc.listMyReleaseCalendarPending)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyReleaseCalendarTBA",
 		Method:      http.MethodGet,
 		Path:        "/me/release-calendar/tba",
@@ -163,7 +163,7 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		})),
 	}), svc.listMyReleaseCalendarTBA)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyReleaseCalendarUpcoming",
 		Method:      http.MethodGet,
 		Path:        "/me/release-calendar/upcoming",
@@ -177,7 +177,7 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		})),
 	}), svc.listMyReleaseCalendarUpcoming)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyReleaseCalendarMonth",
 		Method:      http.MethodGet,
 		Path:        "/me/release-calendar",

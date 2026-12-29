@@ -2,26 +2,11 @@ package apiv1
 
 import (
 	"net/http"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
-}
 
 const (
 	tagQuizzes = "quizzes"
@@ -45,7 +30,7 @@ func Register(svc *Service) func(huma.API) {
 }
 
 func registerQuizzes(api huma.API, svc *Service) {
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listQuizzes",
 		Method:      http.MethodGet,
 		Path:        "/quizzes",
@@ -54,12 +39,12 @@ func registerQuizzes(api huma.API, svc *Service) {
 			"Quizzes whose author is not renderable, or that link a work catalog does not render, are omitted from both items and total. " +
 			"include_nsfw=false excludes quizzes linked to a local NSFW work.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE, UNKNOWN_SORT, LIMIT_TOO_LARGE, or INVALID_PARAMETER.",
 		}),
 	}), "author_id"), svc.listQuizzes)
 
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "getQuiz",
 		Method:      http.MethodGet,
 		Path:        "/quizzes/{quiz_id}",
@@ -67,25 +52,25 @@ func registerQuizzes(api huma.API, svc *Service) {
 		Description: "Returns the quiz and counts one view. A quiz whose author is not renderable, or that links a work catalog does not render, is NOT_FOUND. viewer is null for an anonymous caller. " +
 			"solution is null until the caller has answered, is the author, or can_edit.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			404: quizNotFound,
 		}),
 	}), svc.getQuiz)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getQuizSource",
 		Method:      http.MethodGet,
 		Path:        "/quizzes/{quiz_id}/source",
 		Summary:     "Get a quiz's edit source",
 		Description: "Returns the stored fields including the answer key. Needs viewer.can_edit. " + bearerNote + activeCheck,
 		Tags:        []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without can_edit; ACCOUNT_BANNED.",
 			404: quizNotFound,
 		}),
 	}), svc.getQuizSource)
 
-	huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 		OperationID:   "createQuiz",
 		Method:        http.MethodPost,
 		Path:          "/quizzes",
@@ -95,7 +80,7 @@ func registerQuizzes(api huma.API, svc *Service) {
 			"prompt_text is length-checked on the raw value; only whitespace is TOO_SHORT. " +
 			"Location is the new quiz's path.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "ACCOUNT_BANNED.",
 			409: "IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
@@ -103,7 +88,7 @@ func registerQuizzes(api huma.API, svc *Service) {
 		}),
 	})), svc.createQuiz)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateQuiz",
 		Method:      http.MethodPatch,
 		Path:        "/quizzes/{quiz_id}",
@@ -112,14 +97,14 @@ func registerQuizzes(api huma.API, svc *Service) {
 			"Only prompt_text, description_markdown, explanation_markdown and choices, when sent, go through the trust-and-safety check. " +
 			"quiz_type cannot change. A changed answer key regrades every answerer in the same transaction.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without can_edit; ACCOUNT_BANNED.",
 			404: quizNotFound,
 			422: "VALIDATION_FAILED or CONTENT_REJECTED.",
 		}),
 	}), svc.updateQuiz)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "deleteQuiz",
 		Method:        http.MethodDelete,
 		Path:          "/quizzes/{quiz_id}",
@@ -127,7 +112,7 @@ func registerQuizzes(api huma.API, svc *Service) {
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Deletes a quiz and its answers, favorites, links and quality votes. Needs can_delete. " + bearerNote + activeCheck,
 		Tags:          []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without can_delete; ACCOUNT_BANNED.",
 			404: quizNotFound,
 		}),
@@ -135,7 +120,7 @@ func registerQuizzes(api huma.API, svc *Service) {
 }
 
 func registerAnswers(api huma.API, svc *Service) {
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "listQuizAnswers",
 		Method:      http.MethodGet,
 		Path:        "/quizzes/{quiz_id}/answers",
@@ -144,13 +129,13 @@ func registerAnswers(api huma.API, svc *Service) {
 			"submission and is_correct are null unless the caller has answered, is the author, or can_edit. " +
 			"Unrenderable answerers are omitted.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 			404: quizNotFound,
 		}),
 	}), svc.listQuizAnswers)
 
-	huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 		OperationID:   "createQuizAnswer",
 		Method:        http.MethodPost,
 		Path:          "/quizzes/{quiz_id}/answers",
@@ -160,7 +145,7 @@ func registerAnswers(api huma.API, svc *Service) {
 			"The author cannot answer their own quiz. A second answer is ALREADY_EXISTS. " +
 			"Location is the quiz path.",
 		Tags: []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "SELF_ANSWER_FORBIDDEN or ACCOUNT_BANNED.",
 			404: quizNotFound,
@@ -171,40 +156,40 @@ func registerAnswers(api huma.API, svc *Service) {
 }
 
 func registerEngage(api huma.API, svc *Service) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putQuizFavorite",
 		Method:      http.MethodPut,
 		Path:        "/quizzes/{quiz_id}/favorite",
 		Summary:     "Favorite a quiz",
 		Description: "Sets the caller's favorite. Favoriting again changes nothing. " + activeCheck,
 		Tags:        []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: quizNotFound,
 		}),
 	}), svc.putQuizFavorite)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "deleteQuizFavorite",
 		Method:      http.MethodDelete,
 		Path:        "/quizzes/{quiz_id}/favorite",
 		Summary:     "Unfavorite a quiz",
 		Description: "Clears the caller's favorite. Unfavoriting when not favorited changes nothing. " + activeCheck,
 		Tags:        []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: quizNotFound,
 		}),
 	}), svc.deleteQuizFavorite)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putQuizQualityRating",
 		Method:      http.MethodPut,
 		Path:        "/quizzes/{quiz_id}/quality-rating",
 		Summary:     "Rate a quiz's quality",
 		Description: "Sets the caller's 1–10 rating. Needs an answerer row; the author has none. Rating again with the same value changes nothing. " + activeCheck,
 		Tags:        []string{tagQuizzes},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "QUIZ_ANSWER_REQUIRED when the caller has not answered; ACCOUNT_BANNED.",
 			404: quizNotFound,
 			422: "VALIDATION_FAILED.",
@@ -213,7 +198,7 @@ func registerEngage(api huma.API, svc *Service) {
 }
 
 func registerMe(api huma.API, svc *Service) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyAnsweredQuizzes",
 		Method:      http.MethodGet,
 		Path:        "/me/answered-quizzes",
@@ -221,13 +206,13 @@ func registerMe(api huma.API, svc *Service) {
 		Description: "Lists quizzes the caller has an answerer row on, newest answer first. " + activeCheck +
 			"Quizzes whose author is not renderable, or that link a work catalog does not render, are omitted from both items and total.",
 		Tags: []string{tagMe},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER.",
 			403: "ACCOUNT_BANNED.",
 		}),
 	}), svc.listMyAnsweredQuizzes)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyQuizStates",
 		Method:      http.MethodGet,
 		Path:        "/me/quiz-states",
@@ -236,14 +221,14 @@ func registerMe(api huma.API, svc *Service) {
 			"It is a batch read and is not paginated: quiz_ids is required, holds 1 to 100 ids. " +
 			"An id that does not exist, is deleted, whose author is not renderable, or that links a work catalog does not render is missing.",
 		Tags: []string{tagMe},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			422: "VALIDATION_FAILED when quiz_ids is absent, empty, holds more than 100 ids, or holds something that is not a positive decimal integer.",
 		}),
 	}), svc.listMyQuizStates)
 }
 
 func registerSuggestions(api huma.API, svc *Service) {
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWorkSuggestions",
 		Method:      http.MethodGet,
 		Path:        "/work-suggestions",
@@ -251,7 +236,7 @@ func registerSuggestions(api huma.API, svc *Service) {
 		Description: "Searches catalog works by free text and returns at most 12 WorkRef values. Not paginated. " +
 			"include_nsfw=false applies the SFW content_limit gate. Hidden claims are omitted.",
 		Tags: []string{tagWorks},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER.",
 			422: "VALIDATION_FAILED when q is too short or too long.",
 			503: "SERVICE_UNAVAILABLE when catalog cannot be reached.",

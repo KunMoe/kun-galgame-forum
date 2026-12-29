@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/errors"
 
@@ -44,8 +44,8 @@ func newTraitAPI(t *testing.T) (*fiber.App, *traitFakeCatalog) {
 		t.Fatal(err)
 	}
 	cat := &traitFakeCatalog{traits: testTraits(t), rows: rows}
-	app := fiber.New(fiber.Config{ErrorHandler: v1.WriteFiberError})
-	v1.Setup(app, v1.Deps{}, Register(New(cat, nil, "https://image.test.example")))
+	app := fiber.New(fiber.Config{ErrorHandler: httpapi.WriteFiberError})
+	httpapi.Setup(app, httpapi.Deps{}, Register(New(cat, nil, "https://image.test.example")))
 	return app, cat
 }
 

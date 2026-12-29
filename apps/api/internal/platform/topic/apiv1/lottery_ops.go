@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -62,14 +63,14 @@ func (l *Lotteries) db() *gorm.DB {
 }
 
 func (l *Lotteries) findLottery(idStr string) (*model.TopicLottery, *problem.Problem) {
-	id, ok := parsePositiveID(idStr)
+	id, ok := repr.ParsePathID(idStr)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	lottery, err := l.lots.FindByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
@@ -101,7 +102,7 @@ func (l *Lotteries) rejectContent(ctx context.Context, text string, authorID int
 	id := int64(authorID)
 	verdict := l.check.Verdict(ctx, text, &id)
 	if verdict.Decision == gate.DecisionDeny {
-		return verdict, contentRejected()
+		return verdict, httpapi.ContentRejected()
 	}
 	return verdict, nil
 }

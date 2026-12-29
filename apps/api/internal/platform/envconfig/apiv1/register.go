@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -15,7 +15,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 	for status, desc := range byStatus {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
-			Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}}},
+			Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}}},
 		}
 	}
 	return out
@@ -25,7 +25,7 @@ const denied = "PERMISSION_REQUIRED without setting.manage, which a Bearer reque
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getAdminEnvConfig",
 			Method:      http.MethodGet,
 			Path:        "/admin/settings/env",
@@ -35,7 +35,7 @@ func Register(s *Service) func(huma.API) {
 			Tags:      []string{"admin"},
 			Responses: problemResponses(map[int]string{403: denied}),
 		}), s.getEnvConfig)
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putAdminEnvVariable",
 			Method:      http.MethodPut,
 			Path:        "/admin/settings/env/variables/{variable}",
@@ -49,7 +49,7 @@ func Register(s *Service) func(huma.API) {
 				503: "SERVICE_UNAVAILABLE when the API started without the store key.",
 			}),
 		}), s.putEnvVariable)
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteAdminEnvVariable",
 			Method:        http.MethodDelete,
 			Path:          "/admin/settings/env/variables/{variable}",
@@ -63,7 +63,7 @@ func Register(s *Service) func(huma.API) {
 				503: "SERVICE_UNAVAILABLE when the API started without the store key.",
 			}),
 		}), s.deleteEnvVariable)
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listAdminEnvChanges",
 			Method:      http.MethodGet,
 			Path:        "/admin/settings/env/changes",

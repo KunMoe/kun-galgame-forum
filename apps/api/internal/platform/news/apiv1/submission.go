@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -15,42 +15,12 @@ import (
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
 const submissionSort = "newest_desc"
 
-type accessTokenCtxKey struct{}
-type idempotencyKeyCtxKey struct{}
-
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	ctx = huma.WithValue(ctx, accessTokenCtxKey{}, middleware.GetAccessToken(fc))
-	next(huma.WithValue(ctx, idempotencyKeyCtxKey{}, fc.Get("Idempotency-Key")))
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenCtxKey{}).(string)
-	return s
-}
-
-func idempotencyKey(ctx context.Context) string {
-	s, _ := ctx.Value(idempotencyKeyCtxKey{}).(string)
-	return s
-}
-
-func requireToken(ctx context.Context) (string, *problem.Problem) {
-	tok := accessToken(ctx)
-	if tok == "" {
-		return "", problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
-	}
-	return tok, nil
-}
-
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -79,7 +49,7 @@ func (s *Service) submissionCaller(ctx context.Context) (*middleware.UserInfo, s
 	if p != nil {
 		return nil, "", p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, "", p
 	}
@@ -180,7 +150,7 @@ func (s *Service) getMyNewsSubmission(ctx context.Context, in *getMyNewsSubmissi
 	}
 	id, ok := parseNewsItemID(in.NewsSubmissionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	sub, err := s.catalog.GetMyNews(ctx, token, id)
 	if err != nil {
@@ -223,7 +193,7 @@ func (s *Service) createNewsSubmission(ctx context.Context, in *createNewsSubmis
 		Body:       in.Body.ContentMarkdown,
 		SourceURL:  sourceURL,
 		BannerHash: banner,
-	}, idempotencyKey(ctx))
+	}, httpapi.IdempotencyKey(ctx))
 	if err != nil {
 		return nil, mapSubmissionUpstream(err)
 	}
@@ -241,7 +211,7 @@ func (s *Service) updateNewsSubmission(ctx context.Context, in *updateNewsSubmis
 	}
 	id, ok := parseNewsItemID(in.NewsSubmissionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	b := in.Body
 	editing := b.Title != nil || b.Preview != nil || b.ContentMarkdown != nil || b.SourceURL != nil || b.BannerImageHash != nil

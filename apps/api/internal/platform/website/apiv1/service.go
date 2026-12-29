@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/website/model"
@@ -43,7 +43,7 @@ func (s *Service) ready() *problem.Problem {
 // only learns of a ban when its token is refreshed, so without this a banned
 // user keeps writing until then.
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -68,19 +68,11 @@ func (s *Service) staff(ctx context.Context, p perm.Permission) (*middleware.Use
 	return user, nil
 }
 
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
 func storeProblem(err error) *problem.Problem {
 	if errors.Is(err, repository.ErrNotFound) {
-		return notFound()
+		return httpapi.NotFound()
 	}
 	return problem.Internal(err)
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 }
 
 func taken(pointer string) *problem.Problem {
@@ -92,25 +84,13 @@ func tooShort(pointer string, min int) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonTooShort, "too short once surrounding whitespace is removed", &problem.FieldParams{MinLength: &min})
 }
 
-func invalidCursor() *problem.Problem {
-	return problem.New(
-		problem.CodeInvalidCursor,
-		"The cursor cannot be parsed or is no longer valid.",
-		problem.AtParameter("cursor", problem.ReasonInvalidFormat, "pass the next_cursor from a previous page of this collection", nil),
-	)
-}
-
-func parseID(raw string) (int, bool) {
-	return repr.ParseID(repr.DecimalID(raw))
-}
-
 func optionalID(raw string) (*int, *problem.Problem) {
 	if raw == "" {
 		return nil, nil
 	}
-	id, ok := parseID(raw)
+	id, ok := repr.ParsePathID(raw)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &id, nil
 }

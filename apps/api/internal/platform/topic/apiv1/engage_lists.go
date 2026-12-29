@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -27,12 +28,12 @@ func decodeHistoryCursor(cursor, fingerprint string) (*repository.EngageHistoryP
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	created, e1 := time.Parse(time.RFC3339Nano, keys[0])
 	id, e2 := strconv.Atoi(keys[1])
 	if e1 != nil || e2 != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.EngageHistoryPos{Created: created, ID: id}, nil
 }

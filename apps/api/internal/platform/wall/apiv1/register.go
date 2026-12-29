@@ -2,26 +2,11 @@ package apiv1
 
 import (
 	"net/http"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
-}
 
 const wallNotFound = "NOT_FOUND when the comment does not exist, is on a page this forum does not host a wall for, " +
 	"was written by a banned user, is held for review and the caller is not its author, " +
@@ -38,7 +23,7 @@ func Register(svc *Service) func(huma.API) {
 	return func(api huma.API) {
 		tags := []string{"wall-comments"}
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listWallComments",
 			Method:      http.MethodGet,
 			Path:        "/wall-comments",
@@ -49,7 +34,7 @@ func Register(svc *Service) func(huma.API) {
 				"so a page can hold fewer than limit items; continue while next_cursor is present. " +
 				"A deleted comment stays as a tombstone so its replies keep their parent.",
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_PARAMETER when subject_type or subject_id is missing or subject_id is malformed; " +
 					"UNKNOWN_ENUM_VALUE for an undeclared subject_type; LIMIT_TOO_LARGE; INVALID_CURSOR, including a cursor from another wall.",
 				403: quizGate + "ACCOUNT_BANNED.",
@@ -57,7 +42,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.listWallComments)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createWallComment",
 			Method:        http.MethodPost,
 			Path:          "/wall-comments",
@@ -69,7 +54,7 @@ func Register(svc *Service) func(huma.API) {
 				"The owner of a resource, toolset or quiz is notified of a top-level comment unless they already follow the wall. " +
 				"On a galgame wall, users mentioned in the body are notified.",
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				404: subjectNotFound,
 				409: "INVALID_STATE_TRANSITION when the wall is closed; IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
@@ -79,7 +64,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		})), svc.createWallComment)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getWallComment",
 			Method:      http.MethodGet,
 			Path:        "/wall-comments/{wall_comment_id}",
@@ -87,24 +72,24 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Returns one wall comment, for a permalink; subject_type and subject_id say which page it is on. " +
 				"A deleted comment comes back as its tombstone. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: quizGate + "ACCOUNT_BANNED.",
 			}),
 		}), svc.getWallComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getWallCommentSource",
 			Method:      http.MethodGet,
 			Path:        "/wall-comments/{wall_comment_id}/source",
 			Summary:     "Get a wall comment's editable source",
 			Description: "Returns the stored Markdown of the comment, to fill an edit form. It needs can_edit. " + wallNotFound,
 			Tags:        tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), svc.getWallCommentSource)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateWallComment",
 			Method:      http.MethodPatch,
 			Path:        "/wall-comments/{wall_comment_id}",
@@ -113,7 +98,7 @@ func Register(svc *Service) func(huma.API) {
 				"A body equal to the stored one changes nothing. Staff editing someone else's comment sets is_edited_by_moderator. " +
 				"On a galgame wall, users newly mentioned by the edit are notified. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				409: "INVALID_STATE_TRANSITION when the comment is a tombstone.",
 				422: "VALIDATION_FAILED when the body is blank or over the wall's limit; CONTENT_REJECTED when the word list refuses the body.",
@@ -121,7 +106,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.updateWallComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteWallComment",
 			Method:        http.MethodDelete,
 			Path:          "/wall-comments/{wall_comment_id}",
@@ -130,12 +115,12 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Turns the comment into a tombstone; its replies stay. It needs can_delete. " +
 				"Deleting a tombstone again succeeds and changes nothing. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not delete the comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), svc.deleteWallComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "likeWallComment",
 			Method:      http.MethodPut,
 			Path:        "/wall-comments/{wall_comment_id}/like",
@@ -143,13 +128,13 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Sets the caller's like and returns the comment. Liking an already liked comment changes nothing. " +
 				"The author earns 1 moemoepoint. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "SELF_LIKE_FORBIDDEN on the caller's own comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				409: "INVALID_STATE_TRANSITION when the comment is a tombstone.",
 			}),
 		}), svc.likeWallComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "unlikeWallComment",
 			Method:      http.MethodDelete,
 			Path:        "/wall-comments/{wall_comment_id}/like",
@@ -157,13 +142,13 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Removes the caller's like and returns the comment. Removing a like that is not there changes nothing. " +
 				"The author loses the moemoepoint the like earned. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "SELF_LIKE_FORBIDDEN on the caller's own comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				409: "INVALID_STATE_TRANSITION when the comment is a tombstone.",
 			}),
 		}), svc.unlikeWallComment)
 
-		huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 			OperationID:   "flagWallComment",
 			Method:        http.MethodPost,
 			Path:          "/wall-comments/{wall_comment_id}/flags",
@@ -172,7 +157,7 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Reports the comment to the moderators. A flag has no id and cannot be read back; " +
 				"flagging the same comment again is accepted and counts once. " + wallNotFound,
 			Tags: tags,
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED on the caller's own comment; " + quizGate + "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				409: "INVALID_STATE_TRANSITION when the comment is a tombstone; IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
 			}),
@@ -187,7 +172,7 @@ func registerFollowing(api huma.API, svc *Service) {
 	wallMissing := "NOT_FOUND when the page does not exist, is on a work the catalog no longer shows, or its author is banned."
 	upstreamDown := "SERVICE_UNAVAILABLE when the community service is unreachable or unconfigured."
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listFollowedWalls",
 		Method:      http.MethodGet,
 		Path:        "/me/walls",
@@ -197,40 +182,40 @@ func registerFollowing(api huma.API, svc *Service) {
 			"and walls of a work the catalog no longer shows or of its ratings, resources and quizzes, are left out; they stay followed. " +
 			"The last page omits next_cursor.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			503: upstreamDown,
 		}),
 	}), svc.listFollowedWalls)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getWallState",
 		Method:      http.MethodGet,
 		Path:        "/me/walls/{subject_type}/{subject_id}",
 		Summary:     "Get the caller's standing on a wall",
 		Description: "Whether the caller follows the wall. Reading it marks nothing.",
 		Tags:        tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED; " + quizGate,
 			404: wallMissing,
 			503: upstreamDown,
 		}),
 	}), svc.getWallState)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "followWall",
 		Method:      http.MethodPut,
 		Path:        "/me/walls/{subject_type}/{subject_id}/follow",
 		Summary:     "Follow a wall",
 		Description: "The caller is notified of every new comment on the wall. Following a followed wall changes nothing.",
 		Tags:        tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED; " + quizGate,
 			404: wallMissing,
 			503: upstreamDown,
 		}),
 	}), svc.followWall)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "unfollowWall",
 		Method:      http.MethodDelete,
 		Path:        "/me/walls/{subject_type}/{subject_id}/follow",
@@ -238,14 +223,14 @@ func registerFollowing(api huma.API, svc *Service) {
 		Description: "Back to the default: replies and mentions addressed to the caller still notify, other comments do not. " +
 			"Unfollowing a wall the caller does not follow changes nothing.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED; " + quizGate,
 			404: wallMissing,
 			503: upstreamDown,
 		}),
 	}), svc.unfollowWall)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "markWallRead",
 		Method:      http.MethodPut,
 		Path:        "/me/walls/{subject_type}/{subject_id}/read-marker",
@@ -253,7 +238,7 @@ func registerFollowing(api huma.API, svc *Service) {
 		Description: "Marks every comment on the wall read for the caller, along with this forum's notifications about them. " +
 			"It only acts on a wall the caller has written on or follows; on any other wall it just returns the standing.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED; " + quizGate,
 			404: wallMissing,
 			503: upstreamDown,

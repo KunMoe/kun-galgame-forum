@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/stickerclient"
@@ -61,8 +61,8 @@ func newStickerAPI(t *testing.T, src *fakeSource) (*fiber.App, *Service, *time.T
 	}
 	s := New(src, images, "https://image.test.example")
 	s.now = func() time.Time { return now }
-	app := fiber.New(fiber.Config{ErrorHandler: v1.WriteFiberError})
-	v1.Setup(app, v1.Deps{}, Register(s))
+	app := fiber.New(fiber.Config{ErrorHandler: httpapi.WriteFiberError})
+	httpapi.Setup(app, httpapi.Deps{}, Register(s))
 	return app, s, &now
 }
 

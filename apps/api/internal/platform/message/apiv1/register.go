@@ -3,14 +3,14 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
 
 func Register(svc *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listNotifications",
 			Method:      http.MethodGet,
 			Path:        "/me/notifications",
@@ -25,12 +25,12 @@ func Register(svc *Service) func(huma.API) {
 				"A missing actor is emitted as a user with name null. Unknown stored types are dropped. " +
 				"unread_count lives on the summary, not here: the SQL count includes banned actors that this list drops.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_CURSOR, LIMIT_TOO_LARGE, or UNKNOWN_ENUM_VALUE.",
 			}),
 		}), svc.listNotifications)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getNotificationSummary",
 			Method:      http.MethodGet,
 			Path:        "/me/notifications/summary",
@@ -43,7 +43,7 @@ func Register(svc *Service) func(huma.API) {
 			Tags: []string{"messages"},
 		}), svc.getNotificationSummary)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "markNotificationsRead",
 			Method:      http.MethodPut,
 			Path:        "/me/notifications/read-marker",
@@ -57,7 +57,7 @@ func Register(svc *Service) func(huma.API) {
 			Tags: []string{"messages"},
 		}), svc.markNotificationsRead)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteNotification",
 			Method:        http.MethodDelete,
 			Path:          "/me/notifications/{notification_id}",
@@ -65,12 +65,12 @@ func Register(svc *Service) func(huma.API) {
 			DefaultStatus: http.StatusNoContent,
 			Description:   "Deletes one of the caller's notifications. A missing id or another user's notification is NOT_FOUND; the two are indistinguishable. Deleting an unread mirrored row forwards a read to community.",
 			Tags:          []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the notification does not exist or belongs to another user.",
 			}),
 		}), svc.deleteNotification)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getNotification",
 			Method:      http.MethodGet,
 			Path:        "/me/notifications/{notification_id}",
@@ -78,12 +78,12 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Returns one of the caller's notifications. " +
 				"A missing id, another user's notification, a stored type outside the vocabulary, or an actor that is not renderable is NOT_FOUND; they are indistinguishable.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the notification does not exist, belongs to another user, has a type outside the vocabulary, or its actor is not renderable.",
 			}),
 		}), svc.getNotification)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listConversations",
 			Method:      http.MethodGet,
 			Path:        "/me/conversations",
@@ -93,12 +93,12 @@ func Register(svc *Service) func(huma.API) {
 				"A conversation whose peer is banned is dropped with the same page-refill rule as listNotifications. " +
 				"The cursor is bound to the caller.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 			}),
 		}), svc.listConversations)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getConversation",
 			Method:      http.MethodGet,
 			Path:        "/me/conversations/{user_id}",
@@ -106,13 +106,13 @@ func Register(svc *Service) func(huma.API) {
 			Description: "Returns the conversation with user_id. A conversation with no messages, including when no room exists, is 200 with message_count 0, unread_count 0, last_message null and last_message_at null. It does not create a room. " +
 				"A missing or banned peer is NOT_FOUND; user_id equal to the caller is NOT_FOUND; a failure of /users/batch is SERVICE_UNAVAILABLE.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the peer does not exist, is not renderable, or is the caller.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), svc.getConversation)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listDirectMessages",
 			Method:      http.MethodGet,
 			Path:        "/me/conversations/{user_id}/messages",
@@ -123,14 +123,14 @@ func Register(svc *Service) func(huma.API) {
 				"A missing or banned peer is NOT_FOUND; user_id equal to the caller is NOT_FOUND; a failure of /users/batch is SERVICE_UNAVAILABLE. " +
 				"The cursor is bound to (caller, peer).",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 				404: "NOT_FOUND when the peer does not exist, is not renderable, or is the caller.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), svc.listDirectMessages)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "sendDirectMessage",
 			Method:        http.MethodPost,
 			Path:          "/me/conversations/{user_id}/messages",
@@ -142,7 +142,7 @@ func Register(svc *Service) func(huma.API) {
 				"A missing room is created by name <smaller id>-<larger id> with INSERT ON CONFLICT (name) DO NOTHING, then selected by name; both participants use ON CONFLICT (chat_room_id, user_id) DO NOTHING, so a concurrent first send is not 500. " +
 				"Location is the canonical path of the new message.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the peer does not exist, is not renderable, or is the caller.",
 				410: "DIRECT_MESSAGES_MOVED once direct messages have moved to NextMoe chat; nothing is written.",
 				422: "VALIDATION_FAILED when content_markdown is blank after trimming or exceeds 1000 characters.",
@@ -150,7 +150,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		})), svc.sendDirectMessage)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateDirectMessage",
 			Method:      http.MethodPatch,
 			Path:        "/me/conversations/{user_id}/messages/{message_id}",
@@ -162,14 +162,14 @@ func Register(svc *Service) func(huma.API) {
 				"A recalled message is still in both histories as a tombstone: state recalled, content an empty document, recalled_at set. " +
 				"If it was the latest message in the room, chat_room.last_message_content is set to the empty string; the server never writes a sentence there.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the message was sent by the peer.",
 				404: "NOT_FOUND when the message is not in this conversation, or user_id is the caller.",
 				410: "DIRECT_MESSAGES_MOVED once direct messages have moved to NextMoe chat; nothing is written.",
 			}),
 		}), svc.updateDirectMessage)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getDirectMessage",
 			Method:      http.MethodGet,
 			Path:        "/me/conversations/{user_id}/messages/{message_id}",
@@ -179,13 +179,13 @@ func Register(svc *Service) func(huma.API) {
 				"A missing or banned peer is NOT_FOUND; user_id equal to the caller is NOT_FOUND; a failure of /users/batch is SERVICE_UNAVAILABLE. " +
 				"A recalled message is a tombstone: state recalled, content an empty document, recalled_at set.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the message is not in this conversation, the room is missing, the peer does not exist, is not renderable, or is the caller.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), svc.getDirectMessage)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "markDirectMessagesRead",
 			Method:      http.MethodPut,
 			Path:        "/me/conversations/{user_id}/read-marker",
@@ -195,7 +195,7 @@ func Register(svc *Service) func(huma.API) {
 				"A missing or banned peer is NOT_FOUND; user_id equal to the caller is NOT_FOUND; a failure of /users/batch is SERVICE_UNAVAILABLE. " +
 				"Replaying the same request is 200.",
 			Tags: []string{"messages"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when the peer does not exist, is not renderable, or is the caller.",
 				410: "DIRECT_MESSAGES_MOVED once direct messages have moved to NextMoe chat; nothing is written.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",

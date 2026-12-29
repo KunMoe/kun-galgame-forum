@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -37,15 +37,15 @@ func (s *Users) listUserWallComments(ctx context.Context, in *listUserWallCommen
 	after := ""
 	if keys != nil {
 		if len(keys) != 1 || keys[0] == "" {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		if _, err := strconv.ParseInt(keys[0], 10, 64); err != nil {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		after = keys[0]
 	}
 
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	var rows []communityclient.AuthorPostView
 	var lastKey string
 	var more bool
@@ -124,7 +124,7 @@ func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit 
 	if after != "" {
 		n, err := strconv.ParseInt(after, 10, 64)
 		if err != nil || n < 1 {
-			return nil, "", false, invalidCursor()
+			return nil, "", false, httpapi.InvalidCursor()
 		}
 		afterID = n
 	}

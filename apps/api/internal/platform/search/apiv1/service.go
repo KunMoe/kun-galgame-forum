@@ -3,11 +3,10 @@ package apiv1
 import (
 	"context"
 	"errors"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/community/anchor"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -17,8 +16,6 @@ import (
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"github.com/danielgtaylor/huma/v2"
 )
 
 var errUnconfigured = errors.New("search v1 is not configured")
@@ -76,7 +73,7 @@ func keywordsOf(q string) ([]string, *problem.Problem) {
 }
 
 func authenticated(ctx context.Context) bool {
-	return v1.User(ctx) != nil
+	return httpapi.User(ctx) != nil
 }
 
 func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclient.User, *problem.Problem) {
@@ -120,17 +117,4 @@ func excerpt(source string, keywords []string) string {
 	start := at - excerptLead
 	end := min(start+excerptLen, len(runes))
 	return "…" + string(runes[start:end])
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }

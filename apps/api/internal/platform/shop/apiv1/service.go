@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -77,7 +77,7 @@ func (s *Service) storefront(ctx context.Context) (*userclient.ShopStorefront, e
 }
 
 func caller(ctx context.Context) (int, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return 0, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
@@ -140,7 +140,7 @@ func (s *Service) createShopOrder(ctx context.Context, in *createShopOrderInput)
 	}
 	offerID, ok := parseID(in.Body.OfferID)
 	if !ok {
-		return nil, validationFailed(problem.AtPointer("/offer_id", problem.ReasonUnknownReference, "no offer has this id", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/offer_id", problem.ReasonUnknownReference, "no offer has this id", nil))
 	}
 	key := upstreamKeyPrefix + idempotencyKey(ctx)
 	bought, err := s.shop.ShopPurchase(ctx, userID, offerID, key)
@@ -178,7 +178,7 @@ func (s *Service) purchaseProblem(ctx context.Context, err error, offerID int64)
 func (s *Service) setShopLoadoutSlot(ctx context.Context, in *setShopLoadoutSlotInput) (*shopLoadoutSlotOutput, error) {
 	itemID, ok := parseID(in.Body.ItemID)
 	if !ok {
-		return nil, validationFailed(problem.AtPointer("/item_id", problem.ReasonUnknownReference, "no item has this id", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/item_id", problem.ReasonUnknownReference, "no item has this id", nil))
 	}
 	return s.equip(ctx, in.Scope, in.Slot, &itemID)
 }

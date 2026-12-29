@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -80,15 +80,15 @@ func parseDraftPos(keys []string) (*repository.DraftKeysetPos, *problem.Problem)
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	updated, err := time.Parse(time.RFC3339Nano, keys[0])
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.DraftKeysetPos{Updated: updated, ID: id}, nil
 }
@@ -97,9 +97,9 @@ func (d *Drafts) listTopicDrafts(ctx context.Context, in *listTopicDraftsInput) 
 	if prob := d.ready(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	fp := draftFingerprint(user.ID)
 	keys, curErr := collect.DecodeCursor(in.Cursor, draftSort, fp)
@@ -161,15 +161,15 @@ func (d *Drafts) createTopicDraft(ctx context.Context, in *createTopicDraftInput
 	if prob := d.ready(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 
 	content := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	if strings.TrimSpace(in.Body.Title) == "" && strings.TrimSpace(content) == "" {
 		min := 1
-		return nil, validationFailed(problem.AtPointer("/content_markdown", problem.ReasonRequired,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/content_markdown", problem.ReasonRequired,
 			"a draft needs a title or a body; both were blank after trimming whitespace",
 			&problem.FieldParams{MinLength: &min}))
 	}
@@ -226,20 +226,20 @@ func (d *Drafts) deleteTopicDraft(ctx context.Context, in *topicDraftInput) (*de
 	if prob := d.ready(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
-	id, ok := parsePositiveID(in.DraftID)
+	id, ok := repr.ParsePathID(in.DraftID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	n, err := d.drafts.DeleteForUser(id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if n == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &deleteTopicDraftOutput{}, nil
 }
@@ -250,18 +250,18 @@ func (d *Drafts) ownDraft(ctx context.Context, idStr string) (*model.TopicDraft,
 	if prob := d.ready(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
-	id, ok := parsePositiveID(idStr)
+	id, ok := repr.ParsePathID(idStr)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	draft, err := d.drafts.GetByIDForUser(id, user.ID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}

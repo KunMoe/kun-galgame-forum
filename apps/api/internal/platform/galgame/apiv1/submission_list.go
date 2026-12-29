@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -147,7 +148,7 @@ func (s *Service) createdBy(workIDs []int, userID int) (map[int]bool, *problem.P
 func (s *Service) toWorkSubmission(ctx context.Context, user *middleware.UserInfo, it catalogclient.UserClaimItem, owner bool, sc submissionContext) (WorkSubmission, *problem.Problem) {
 	if !claimStates[it.ClaimState] {
 		slog.Warn("galgame submissions: claim with an unknown state answered as not found", "work_id", it.WorkID, "value", it.ClaimState)
-		return WorkSubmission{}, notFound()
+		return WorkSubmission{}, httpapi.NotFound()
 	}
 	refs, p := s.lookupUserRefs(ctx, []int{int(it.LastActorUID), sc.creator})
 	if p != nil {

@@ -3,7 +3,7 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -11,7 +11,7 @@ import (
 func RegisterWrites(w *Writes) func(huma.API) {
 	return func(api huma.API) {
 		registerSectionRequests(api, w)
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createTopic",
 			Method:        http.MethodPost,
 			Path:          "/topics",
@@ -23,14 +23,14 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"When automatic classification is on, the model decides the section (see classification_token) and sections is only the fallback for when it does not answer. " +
 				"Mentions in the body notify up to 10 users.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "MOEMOEPOINT_INSUFFICIENT when a paid section is chosen without the balance for it; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the title or body.",
 				429: "TOPIC_DAILY_LIMIT_REACHED; limit is the caller's allowance.",
 			}),
 		})), w.createTopic)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "classifyTopic",
 			Method:      http.MethodPost,
 			Path:        "/topics/classify",
@@ -38,13 +38,13 @@ func RegisterWrites(w *Writes) func(huma.API) {
 			Description: "Asks the model which section a topic with this title and body belongs in, so the author sees the section and its moemoepoint cost before publishing. " +
 				"Writes nothing. A caller may classify 10 times in ten minutes.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				429: "RATE_LIMITED after 10 classifications in ten minutes.",
 				503: "SERVICE_UNAVAILABLE when automatic classification is off or the model did not answer; the author picks a section by hand.",
 			}),
 		}), w.classifyTopic)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateTopic",
 			Method:      http.MethodPatch,
 			Path:        "/topics/{topic_id}",
@@ -56,13 +56,13 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"While automatic classification is on, only staff with topic.edit_any change the section; an author asks with createTopicSectionRequest. " +
 				"NOT_FOUND under the same conditions as getTopic.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks the capability a present field needs; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the title or body.",
 			}),
 		}), w.updateTopic)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getTopicSource",
 			Method:      http.MethodGet,
 			Path:        "/topics/{topic_id}/source",
@@ -70,12 +70,12 @@ func RegisterWrites(w *Writes) func(huma.API) {
 			Description: "Returns the stored Markdown and every editable field, to fill an edit form. It needs can_edit. " +
 				"NOT_FOUND under the same conditions as getTopic.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the topic; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), w.getTopicSource)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createReply",
 			Method:        http.MethodPost,
 			Path:          "/topics/{topic_id}/replies",
@@ -86,12 +86,12 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"The topic author earns 1 moemoepoint from another user's reply and is notified; mentions notify up to 10 users. " +
 				"NOT_FOUND under the same conditions as getTopic.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the body.",
 			}),
 		})), w.createReply)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateReply",
 			Method:      http.MethodPatch,
 			Path:        "/replies/{reply_id}",
@@ -100,13 +100,13 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"A changed body sets edited_at; the topic is not bumped. " +
 				"NOT_FOUND under the same conditions as getReply.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the reply; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the body.",
 			}),
 		}), w.updateReply)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteReply",
 			Method:        http.MethodDelete,
 			Path:          "/replies/{reply_id}",
@@ -117,12 +117,12 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"staff deleting it charges the reply's author 3. " +
 				"NOT_FOUND under the same conditions as getReply.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED, or MOEMOEPOINT_INSUFFICIENT when an author cannot pay for deleting their own reply; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), w.deleteReply)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createComment",
 			Method:        http.MethodPost,
 			Path:          "/replies/{reply_id}/comments",
@@ -134,13 +134,13 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"That user earns 1 moemoepoint and is notified, unless they are the caller. " +
 				"NOT_FOUND under the same conditions as getReply.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				422: "VALIDATION_FAILED when the body is blank or parent_comment_id is not a visible comment of this reply, " +
 					"or CONTENT_REJECTED when the trust-and-safety check refuses the body.",
 			}),
 		})), w.createComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateComment",
 			Method:      http.MethodPatch,
 			Path:        "/comments/{comment_id}",
@@ -150,13 +150,13 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"An unchanged body is not checked again. " +
 				"NOT_FOUND under the same conditions as getComment.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the comment; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the body.",
 			}),
 		}), w.updateComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteComment",
 			Method:        http.MethodDelete,
 			Path:          "/comments/{comment_id}",
@@ -167,12 +167,12 @@ func RegisterWrites(w *Writes) func(huma.API) {
 				"The charge never blocks the deletion: it is capped at the author's cached balance, so an author with nothing left pays nothing. " +
 				"NOT_FOUND under the same conditions as getComment.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not delete the comment; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), w.deleteComment)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getCommentSource",
 			Method:      http.MethodGet,
 			Path:        "/comments/{comment_id}/source",
@@ -180,12 +180,12 @@ func RegisterWrites(w *Writes) func(huma.API) {
 			Description: "Returns the stored plain text of the comment, to fill an edit form. It needs can_edit. " +
 				"NOT_FOUND under the same conditions as getComment.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the comment; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), w.getCommentSource)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getReplySource",
 			Method:      http.MethodGet,
 			Path:        "/replies/{reply_id}/source",
@@ -193,7 +193,7 @@ func RegisterWrites(w *Writes) func(huma.API) {
 			Description: "Returns the stored Markdown of the reply, to fill an edit form. It needs can_edit. " +
 				"NOT_FOUND under the same conditions as getReply.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the reply; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), w.getReplySource)

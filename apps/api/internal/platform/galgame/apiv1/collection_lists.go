@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -40,7 +41,7 @@ func (s *Service) listMyCollections(ctx context.Context, in *listMyCollectionsIn
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -89,7 +90,7 @@ func (s *Service) listMyCollections(ctx context.Context, in *listMyCollectionsIn
 func (s *Service) listUserCollections(ctx context.Context, in *listUserCollectionsInput) (*collectionSummaryPageOutput, error) {
 	ownerID, ok := parseWorkID(in.UserID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.users == nil || s.catalog == nil {
 		return nil, problem.Internal(errUnconfigured)
@@ -105,12 +106,12 @@ func (s *Service) listUserCollections(ctx context.Context, in *listUserCollectio
 	user := callerUser(ctx)
 	isOwner := user != nil && user.ID == ownerID
 	if !renderable && !isOwner {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	var folders []catalogclient.Folder
 	previewToken := ""
 	if isOwner {
-		token, tp := requireToken(ctx)
+		token, tp := httpapi.RequireToken(ctx)
 		if tp != nil {
 			return nil, tp
 		}
@@ -146,22 +147,22 @@ func (s *Service) listUserCollections(ctx context.Context, in *listUserCollectio
 func (s *Service) getCollectionAlias(ctx context.Context, in *collectionAliasInput) (*collectionAliasOutput, error) {
 	aliasID, ok := parseWorkID(in.AliasID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.aliases == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
 	alias, err := s.aliases.AliasByID(aliasID)
 	if err != nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, _, _, visErr := s.visibleFolder(ctx, string(repr.ID(int(alias.CatalogFolderID)))); visErr != nil {
 		if errors.Is(visErr, catalogclient.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		var p *problem.Problem
 		if errors.As(visErr, &p) && p.Code == problem.CodeNotFound {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, visErr
 	}

@@ -9,60 +9,22 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
-	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
-type accessTokenCtxKey struct{}
-type idempotencyKeyCtxKey struct{}
-
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	ctx = huma.WithValue(ctx, accessTokenCtxKey{}, middleware.GetAccessToken(fc))
-	next(huma.WithValue(ctx, idempotencyKeyCtxKey{}, fc.Get("Idempotency-Key")))
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenCtxKey{}).(string)
-	return s
-}
-
-func idempotencyKey(ctx context.Context) string {
-	s, _ := ctx.Value(idempotencyKeyCtxKey{}).(string)
-	return s
-}
-
-// Every collection write speaks to the catalog as the signed-in person, so a
-// session with no OAuth access token cannot make one. That is a re-login, not
-// a server fault: the token is minted at sign-in and this site never had one
-// to begin with for a session that predates the folder scopes.
-func requireToken(ctx context.Context) (string, *problem.Problem) {
-	tok := accessToken(ctx)
-	if tok == "" {
-		return "", problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
-	}
-	return tok, nil
-}
-
 func WithAccessToken(ctx huma.Context, next func(huma.Context)) {
-	withAccessToken(ctx, next)
+	httpapi.WithAccessToken(ctx, next)
 }
 
 func RequireToken(ctx context.Context) (string, *problem.Problem) {
-	return requireToken(ctx)
-}
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
+	return httpapi.RequireToken(ctx)
 }
 
 func mergedWork(currentID int64) *problem.Problem {
@@ -89,7 +51,7 @@ func absentWork(a client.Absence) *problem.Problem {
 	case a.Deleted != nil:
 		return deletedWork(a.Deleted)
 	}
-	return notFound()
+	return httpapi.NotFound()
 }
 
 func selfLikeForbidden() *problem.Problem {
@@ -102,19 +64,6 @@ func invalidParameter(fields ...problem.FieldError) *problem.Problem {
 
 func validationFailed(fields ...problem.FieldError) *problem.Problem {
 	return problem.New(problem.CodeValidationFailed, "The request body is invalid.", fields...)
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }
 
 func parseWorkID(raw string) (int, bool) {
@@ -132,11 +81,6 @@ func parseWorkIDs(parts []repr.DecimalID) ([]int, *problem.Problem) {
 		out = append(out, id)
 	}
 	return out, nil
-}
-
-func renderable(users map[int]userclient.User, id int) bool {
-	u, ok := users[id]
-	return ok && userclient.IsRenderable(u)
 }
 
 func catalogUnavailable(appErr *legacyErrors.AppError) *problem.Problem {

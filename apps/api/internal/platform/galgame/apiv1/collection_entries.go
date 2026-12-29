@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/entityapiv1"
@@ -121,7 +122,7 @@ func (s *Service) patchCollectionWork(ctx context.Context, in *patchCollectionWo
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -134,11 +135,11 @@ func (s *Service) patchCollectionWork(ctx context.Context, in *patchCollectionWo
 	}
 	folderID, ok := parseCollectionID(in.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, problem.Unavailable(errUnconfigured)

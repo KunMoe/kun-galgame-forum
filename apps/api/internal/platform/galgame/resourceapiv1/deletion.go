@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/repository"
@@ -59,7 +59,7 @@ type listDeletionsOutput struct {
 }
 
 func registerDeletions(api huma.API, svc *Service) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listGalgameResourceDeletions",
 		Method:      http.MethodGet,
 		Path:        "/admin/galgame-resource-deletions",
@@ -77,7 +77,7 @@ func (s *Service) listGalgameResourceDeletions(ctx context.Context, in *listDele
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	if u := v1.User(ctx); u == nil || !u.CanAdminister() {
+	if u := httpapi.User(ctx); u == nil || !u.CanAdminister() {
 		return nil, permissionRequired()
 	}
 	if p := in.CheckDepth(); p != nil {

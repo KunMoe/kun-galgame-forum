@@ -6,16 +6,13 @@ import (
 	"log/slog"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/newsclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
 
 func parseNewsItemID(s string) (int64, bool) {
 	n, err := strconv.ParseInt(s, 10, 64)
@@ -101,12 +98,12 @@ func (s *Service) getNewsItem(ctx context.Context, in *getNewsItemInput) (*getNe
 	}
 	id, ok := parseNewsItemID(in.NewsItemID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	it, err := s.news.Item(ctx, id)
 	if err != nil {
 		if errors.Is(err, newsclient.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Unavailable(err)
 	}

@@ -3,17 +3,14 @@ package apiv1
 import (
 	"context"
 	"errors"
-	"strconv"
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/cron"
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"github.com/danielgtaylor/huma/v2"
 
 	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 )
@@ -71,7 +68,7 @@ func (s *Service) require(ctx context.Context) *problem.Problem {
 	if s == nil || s.repo == nil {
 		return problem.Internal(errUnconfigured)
 	}
-	if !v1.User(ctx).Can(perm.AdminDashboard) {
+	if !httpapi.User(ctx).Can(perm.AdminDashboard) {
 		return problem.New(problem.CodePermissionRequired, "The caller lacks the admin.dashboard permission.")
 	}
 	return nil
@@ -124,17 +121,4 @@ func (s *Service) listOverviewDays(ctx context.Context, in *dailyInput) (*dailyO
 		})
 	}
 	return &dailyOutput{Body: repr.NewList(items, nil)}, nil
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }

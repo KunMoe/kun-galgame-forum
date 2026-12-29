@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/access"
@@ -156,7 +156,7 @@ func (x *Interactions) listTopicSubscriptions(ctx context.Context, in *listTopic
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	fp := collect.Fingerprint("topic_subscriptions", strconv.Itoa(user.ID),
 		strconv.FormatBool(in.HasUnread), strconv.FormatBool(in.IncludeNSFW))
 	keys, curErr := collect.DecodeCursor(in.Cursor, subscriptionSort, fp)
@@ -169,7 +169,7 @@ func (x *Interactions) listTopicSubscriptions(ctx context.Context, in *listTopic
 	if keys != nil {
 		pos, ok := parseSubscribedPos(keys)
 		if !ok {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		query.Pos = pos
 	}

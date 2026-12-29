@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/playstate"
 	"kun-galgame-api/internal/platform/galgame/repository"
@@ -62,7 +62,7 @@ func (s *Service) recordWork(ctx context.Context, raw string) (int, string, *pro
 	if !s.writable() {
 		return 0, "", problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return 0, "", p
 	}
@@ -112,7 +112,7 @@ func (s *Service) putWorkRecord(ctx context.Context, in *putWorkRecordInput) (*w
 	if p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	b := in.Body
 	put := catalogclient.WorkRecordInput{}
 	if b.PlayState != nil {

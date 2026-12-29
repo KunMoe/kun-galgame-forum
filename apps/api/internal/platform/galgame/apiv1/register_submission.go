@@ -3,13 +3,13 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
 
 func (s *Service) registerSubmissions(api huma.API) {
-	huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 		OperationID:   "createWorkSubmission",
 		Method:        http.MethodPost,
 		Path:          "/work-submissions",
@@ -21,8 +21,8 @@ func (s *Service) registerSubmissions(api huma.API) {
 			"A banner_hash becomes the work's cover after the mint; has_banner_attached=false means it did not, and the submission stands. " +
 			"Location is the new submission's path.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "SCOPE_REQUIRED without catalog:edit; ACCOUNT_BANNED.",
 			409: "DUPLICATE_SUSPECTS with suspects[]; ALREADY_EXISTS; IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
@@ -31,7 +31,7 @@ func (s *Service) registerSubmissions(api huma.API) {
 		}),
 	})), s.createWorkSubmission)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getWorkSubmission",
 		Method:      http.MethodGet,
 		Path:        "/work-submissions/{work_id}",
@@ -39,15 +39,15 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Description: "The caller's own claim on the work. A cookie session holding galgame.claim.review may read anyone's. Someone else's claim and no claim are the same NOT_FOUND. " +
 			"ETag is the claim's version, the If-Match for a write.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the caller may not see a claim on this work.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.getWorkSubmission)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateWorkSubmission",
 		Method:      http.MethodPatch,
 		Path:        "/work-submissions/{work_id}",
@@ -57,8 +57,8 @@ func (s *Service) registerSubmissions(api huma.API) {
 			"unban restores the state the claim was hidden from. The response is read back from catalog; its state is the outcome. " +
 			"If-Match is checked against the claim's current version before the move; absent means no version check.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED for a reviewer state without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the caller may not see a claim on this work.",
 			409: "INVALID_STATE_TRANSITION when the current state does not allow the target; detail names both.",
@@ -68,7 +68,7 @@ func (s *Service) registerSubmissions(api huma.API) {
 		}),
 	}), s.updateWorkSubmission)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "deleteWorkSubmission",
 		Method:        http.MethodDelete,
 		Path:          "/work-submissions/{work_id}",
@@ -77,8 +77,8 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Description: "Deletes the caller's draft from catalog, then the forum's page for it. A page that already carries a resource is kept. " +
 			"Only a draft can be deleted; withdraw a pending or live claim to draft first.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the claim is not the caller's.",
 			409: "INVALID_STATE_TRANSITION when the claim is not a draft.",
@@ -87,37 +87,37 @@ func (s *Service) registerSubmissions(api huma.API) {
 		}),
 	}), s.deleteWorkSubmission)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyWorkSubmissions",
 		Method:      http.MethodGet,
 		Path:        "/me/work-submissions",
 		Summary:     "List the caller's work submissions",
 		Description: "Claims the caller submitted, newest activity first. state filters; absent lists every state.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.listMyWorkSubmissions)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyWorkSubmissionReviews",
 		Method:      http.MethodGet,
 		Path:        "/me/work-submission-reviews",
 		Summary:     "List the submissions the caller reviewed",
 		Description: "Claims the caller decided on and did not submit. Needs a cookie session holding galgame.claim.review.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "PERMISSION_REQUIRED without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.listMyWorkSubmissionReviews)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listWorkSubmissions",
 		Method:      http.MethodGet,
 		Path:        "/work-submissions",
@@ -125,15 +125,15 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Description: "Submissions awaiting or past review on this forum. state absent is pending; hidden lists the claims an unban can restore. " +
 			"Queue rows carry no last_event. Needs a cookie session holding galgame.claim.review.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "PERMISSION_REQUIRED without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.listWorkSubmissions)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listWorkSubmissionCandidates",
 		Method:      http.MethodGet,
 		Path:        "/work-submission-candidates",
@@ -142,8 +142,8 @@ func (s *Service) registerSubmissions(api huma.API) {
 			"Works the forum displays as adult content are left out unless include_nsfw=true. " +
 			"Filtering happens after catalog's page, so a page can be shorter than limit and there is no total.",
 		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when q is blank; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",

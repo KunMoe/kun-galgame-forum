@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
@@ -77,7 +77,7 @@ func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTop
 			problem.AtParameter("sort", problem.ReasonUnknownValue, "use a sort token declared by this operation", nil),
 		)
 	}
-	authenticated := v1.User(ctx) != nil
+	authenticated := httpapi.User(ctx) != nil
 	section, _ := NormalizeSectionKey(string(in.Section))
 	hide := in.Hidden == "exclude"
 	fp := listFingerprint(spec.Token, in.Category, section, in.IncludeNSFW, authenticated)
@@ -201,24 +201,24 @@ func parseKeysetPos(keys []string, spec sortSpec) (*repository.KeysetPos, *probl
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	pos := &repository.KeysetPos{ID: id, TimeSort: spec.Kind == sortKindTime}
 	if spec.Kind == sortKindTime {
 		t, err := time.Parse(time.RFC3339Nano, keys[0])
 		if err != nil {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		pos.SortTime = t
 		return pos, nil
 	}
 	n, err := strconv.ParseInt(keys[0], 10, 64)
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	pos.SortInt = n
 	return pos, nil
@@ -230,12 +230,4 @@ func encodeKeys(row repository.TopicKeysetRow, spec sortSpec) []string {
 		return []string{row.SortTime.UTC().Format(time.RFC3339Nano), id}
 	}
 	return []string{strconv.FormatInt(row.SortInt, 10), id}
-}
-
-func invalidCursor() *problem.Problem {
-	return problem.New(
-		problem.CodeInvalidCursor,
-		"The cursor cannot be parsed or is no longer valid.",
-		problem.AtParameter("cursor", problem.ReasonInvalidFormat, "pass the next_cursor from a previous page of this collection", nil),
-	)
 }

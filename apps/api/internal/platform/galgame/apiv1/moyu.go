@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/repository"
@@ -244,14 +245,14 @@ func (s *Service) listGalgameMoyuPatches(ctx context.Context, in *listGalgameMoy
 	}
 	workID, ok := repr.ParseID(repr.DecimalID(in.WorkID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	found, appErr := s.works.CatalogWorkExists(ctx, workID)
 	if appErr != nil {
 		return nil, problem.Unavailable(appErr)
 	}
 	if !found {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	patches, err := s.patchesFor(ctx, int64(workID))
 	if err != nil {

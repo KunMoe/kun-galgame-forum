@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
@@ -30,7 +30,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*commen
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -100,7 +100,7 @@ func (s *Service) flagWallComment(ctx context.Context, in *flagInput) (*struct{}
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -112,11 +112,11 @@ func (s *Service) flagWallComment(ctx context.Context, in *flagInput) (*struct{}
 		return nil, tombstoned()
 	}
 	if loc.post.AuthorID == int64(viewer.ID) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	reason, ok := flagReasons[in.Body.FlagReason]
 	if !ok {
-		return nil, validationFailed(problem.AtPointer("/flag_reason", problem.ReasonUnknownValue, "use a declared flag reason", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/flag_reason", problem.ReasonUnknownValue, "use a declared flag reason", nil))
 	}
 	req := communityclient.FlagRequest{FlaggerID: int64(viewer.ID), Reason: reason}
 	if in.Body.Note != nil {

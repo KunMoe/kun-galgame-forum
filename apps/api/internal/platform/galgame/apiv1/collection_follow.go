@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -18,7 +19,7 @@ import (
 )
 
 func (s *Service) followedAmong(ctx context.Context, user *middleware.UserInfo, folders []catalogclient.Folder) map[int64]bool {
-	token := accessToken(ctx)
+	token := httpapi.AccessToken(ctx)
 	if user == nil || token == "" || s.catalog == nil {
 		return map[int64]bool{}
 	}
@@ -102,7 +103,7 @@ func (s *Service) listFollowedCollections(ctx context.Context, in *listFollowedC
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -163,13 +164,13 @@ func (s *Service) followPrelude(ctx context.Context, rawID string) (*middleware.
 	if p != nil {
 		return nil, "", 0, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, "", 0, p
 	}
 	folderID, ok := parseCollectionID(rawID)
 	if !ok {
-		return nil, "", 0, notFound()
+		return nil, "", 0, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, "", 0, problem.Unavailable(errUnconfigured)
@@ -188,7 +189,7 @@ func (s *Service) createCollectionReport(ctx context.Context, in *createCollecti
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -199,7 +200,7 @@ func (s *Service) createCollectionReport(ctx context.Context, in *createCollecti
 		FolderID: in.Body.CollectionID, Reason: in.Body.Reason,
 		Note: derefOr(in.Body.Note, ""), WorkID: derefOr(in.Body.WorkID, ""),
 	}
-	if err := s.catalog.ReportFolder(ctx, token, report, idempotencyKey(ctx)); err != nil {
+	if err := s.catalog.ReportFolder(ctx, token, report, httpapi.IdempotencyKey(ctx)); err != nil {
 		var api *catalogclient.UserAPIError
 		if errors.As(err, &api) && api.Status == http.StatusTooManyRequests {
 			return nil, problem.New(problem.CodeRateLimited, "This account has filed too many reports; try again later.")

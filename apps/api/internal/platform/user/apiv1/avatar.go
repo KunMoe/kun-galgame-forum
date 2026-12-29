@@ -9,7 +9,7 @@ import (
 	"net/textproto"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 
@@ -64,13 +64,13 @@ func (s *Users) putMyAvatar(ctx context.Context, in *putMyAvatarInput) (*putMyAv
 	if prob := s.readyOAuth(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	files := in.RawBody.File["file"]
 	if len(files) == 0 {
-		return nil, validationFailed(problem.AtPointer("/file", problem.ReasonRequired,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/file", problem.ReasonRequired,
 			"file is required", nil))
 	}
 	fh := files[0]
@@ -81,7 +81,7 @@ func (s *Users) putMyAvatar(ctx context.Context, in *putMyAvatarInput) (*putMyAv
 	}
 	if fh.Size > maxAvatarBytes {
 		maxLen := maxAvatarBytes
-		return nil, validationFailed(problem.AtPointer("/file", problem.ReasonTooLong,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/file", problem.ReasonTooLong,
 			"file must be at most 4 MiB",
 			&problem.FieldParams{MaxLength: &maxLen}))
 	}

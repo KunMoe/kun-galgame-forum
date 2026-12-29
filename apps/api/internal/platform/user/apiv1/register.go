@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"kun-galgame-api/internal/platform/auth/oauth"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
@@ -124,7 +124,7 @@ func (s *Users) readyCreators() *problem.Problem {
 
 func Register(u *Users) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getMe",
 			Method:      http.MethodGet,
 			Path:        "/me",
@@ -133,7 +133,7 @@ func Register(u *Users) func(huma.API) {
 			Tags:        []string{"users"},
 		}), u.getMe)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getNotificationPreferences",
 			Method:      http.MethodGet,
 			Path:        "/me/notification-preferences",
@@ -142,19 +142,19 @@ func Register(u *Users) func(huma.API) {
 			Tags:        []string{"users"},
 		}), u.getNotificationPreferences)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putNotificationPreferences",
 			Method:      http.MethodPut,
 			Path:        "/me/notification-preferences",
 			Summary:     "Replace the caller's muted notification types",
 			Description: "Replaces the notification types the caller has muted. Unknown tokens are refused. The stored values are the forum's database keys; the response uses the same v1 tokens as the request.",
 			Tags:        []string{"users"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				422: "VALIDATION_FAILED when muted_types holds an unknown token or a duplicate.",
 			}),
 		}), u.putNotificationPreferences)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "muteNotificationType",
 			Method:      http.MethodPut,
 			Path:        "/me/notification-preferences/muted-types/{muted_type}",
@@ -164,7 +164,7 @@ func Register(u *Users) func(huma.API) {
 			Tags: []string{"users"},
 		}), u.muteNotificationType)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "unmuteNotificationType",
 			Method:      http.MethodDelete,
 			Path:        "/me/notification-preferences/muted-types/{muted_type}",
@@ -173,7 +173,7 @@ func Register(u *Users) func(huma.API) {
 			Tags:        []string{"users"},
 		}), u.unmuteNotificationType)
 
-		huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 			OperationID: "createCheckIn",
 			Method:      http.MethodPost,
 			Path:        "/me/check-ins",
@@ -181,13 +181,13 @@ func Register(u *Users) func(huma.API) {
 			Description: "Records today's Asia/Shanghai check-in and credits a deterministic moemoepoint reward. " +
 				"Checking in again on the same Beijing day is ALREADY_EXISTS.",
 			Tags: []string{"users"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: "ALREADY_EXISTS when the caller has already checked in on the current Asia/Shanghai day.",
 				503: "SERVICE_UNAVAILABLE when the moemoepoint award cannot be written.",
 			}),
 		})), u.createCheckIn)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listMoemoepointEntries",
 			Method:      http.MethodGet,
 			Path:        "/me/moemoepoint-entries",
@@ -196,13 +196,13 @@ func Register(u *Users) func(huma.API) {
 				"limit is 1–50 because that is the upstream page cap. " +
 				"The cursor is bound to the caller and the reason filter.",
 			Tags: []string{"users"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "LIMIT_TOO_LARGE when limit is greater than 50. INVALID_CURSOR when the cursor was issued for a different reason. INVALID_PARAMETER when reason is not a lowercase token. An unknown but well-formed reason is an empty page, not an error: the ledger filters by it and never rejects it.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), u.listMoemoepointEntries)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getPreferences",
 			Method:      http.MethodGet,
 			Path:        "/me/preferences",
@@ -210,13 +210,13 @@ func Register(u *Users) func(huma.API) {
 			Description: "Returns this site's cloud preference document. The namespace is this site's OAuth client id and cannot be chosen by the caller.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "SCOPE_REQUIRED when the token lacks the preferences scope.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), u.getPreferences)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putPreferences",
 			Method:      http.MethodPut,
 			Path:        "/me/preferences",
@@ -224,7 +224,7 @@ func Register(u *Users) func(huma.API) {
 			Description: "Replaces this site's cloud preference document. If-Match is forwarded as a version check.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_PARAMETER when If-Match is not a document version.",
 				403: "SCOPE_REQUIRED when the token lacks the preferences scope.",
 				412: "PRECONDITION_FAILED when If-Match does not match the current version.",
@@ -233,7 +233,7 @@ func Register(u *Users) func(huma.API) {
 			}),
 		}), u.putPreferences)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putNsfwDisplay",
 			Method:      http.MethodPut,
 			Path:        "/me/nsfw-display",
@@ -241,13 +241,13 @@ func Register(u *Users) func(huma.API) {
 			Description: "Sets how adult content is shown for the caller and writes the new stance into the cookie session when one is present.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "SCOPE_REQUIRED when the account has not granted this site the preferences scope.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), u.putNsfwDisplay)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listUsers",
 			Method:      http.MethodGet,
 			Path:        "/users",
@@ -257,14 +257,14 @@ func Register(u *Users) func(huma.API) {
 				"limit is 1–20 and applies to q.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "LIMIT_TOO_LARGE when limit is greater than 20. INVALID_PARAMETER when ids holds more than 100 values, q is longer than 50 characters, or the account service refuses q.",
 				422: "VALIDATION_FAILED when neither q nor ids is given, both are given, q is only whitespace, or an id is not a positive integer.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), u.listUsers)
 
-		huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 			OperationID: "getUser",
 			Method:      http.MethodGet,
 			Path:        "/users/{user_id}",
@@ -274,12 +274,12 @@ func Register(u *Users) func(huma.API) {
 				"topic_count excludes hidden topics. topic_today_count uses the Asia/Shanghai calendar day. " +
 				"community_comment_count, follower_count and following_count are null when the community service is unavailable.",
 			Tags: []string{"users"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), "user_id"), u.getUser)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getAccountPrices",
 			Method:      http.MethodGet,
 			Path:        "/account-prices",
@@ -289,7 +289,7 @@ func Register(u *Users) func(huma.API) {
 			Tags: []string{"users"},
 		}), u.getAccountPrices)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "patchMyProfile",
 			Method:      http.MethodPatch,
 			Path:        "/me/profile",
@@ -298,7 +298,7 @@ func Register(u *Users) func(huma.API) {
 				"The rename price is at getAccountPrices.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "MOEMOEPOINT_INSUFFICIENT when a name change costs more than the live balance.",
 				409: "USERNAME_TAKEN when the name is already in use.",
 				422: "VALIDATION_FAILED when both fields are absent, or the name fails the upstream character whitelist.",
@@ -306,7 +306,7 @@ func Register(u *Users) func(huma.API) {
 			}),
 		}), u.patchMyProfile)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putMyAvatar",
 			Method:      http.MethodPut,
 			Path:        "/me/avatar",
@@ -315,7 +315,7 @@ func Register(u *Users) func(huma.API) {
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
 			RequestBody: avatarRequestBody(),
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				413: "PAYLOAD_TOO_LARGE when the account service refuses the image as too large.",
 				415: "UNSUPPORTED_MEDIA_TYPE when file is not an image, or is an image other than JPEG, PNG, or WebP.",
 				422: "VALIDATION_FAILED when file is missing, larger than 4 MiB, or cannot be decoded; IMAGE_REJECTED when moderation refuses the image.",
@@ -324,7 +324,7 @@ func Register(u *Users) func(huma.API) {
 			}),
 		}), u.putMyAvatar)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getCreatorStatus",
 			Method:      http.MethodGet,
 			Path:        "/me/creator-status",
@@ -332,12 +332,12 @@ func Register(u *Users) func(huma.API) {
 			Description: "Returns whether the caller is a creator, the live eligibility snapshot, and their latest application if any.",
 			Tags:        []string{"users"},
 			Middlewares: huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), u.getCreatorStatus)
 
-		huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 			OperationID:   "createCreatorApplication",
 			Method:        http.MethodPost,
 			Path:          "/me/creator-applications",
@@ -346,7 +346,7 @@ func Register(u *Users) func(huma.API) {
 			Description:   "Submits a creator-role application. Location points at the caller's creator-status resource.",
 			Tags:          []string{"users"},
 			Middlewares:   huma.Middlewares{withUpstream},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "CREATOR_INELIGIBLE when the caller does not meet any eligibility threshold.",
 				409: "ALREADY_EXISTS when a pending application already exists. INVALID_STATE_TRANSITION when the caller is already a creator. CREATOR_APPLICATION_COOLDOWN when a declined application is still cooling down.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",

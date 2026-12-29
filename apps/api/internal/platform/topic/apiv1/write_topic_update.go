@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -37,7 +38,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		}
 	}
 	if (needEdit && !caps.Edit) || (needHide && !caps.Hide) || (needUnhide && !caps.Unhide) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 
 	storedSections, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
@@ -66,7 +67,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		section, _ = NormalizeSectionKey(string((*patch.Sections)[0]))
 	}
 	if section == "" {
-		return nil, validationFailed(problem.AtPointer("/sections", problem.ReasonRequired, "the topic has no section yet", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/sections", problem.ReasonRequired, "the topic has no section yet", nil))
 	}
 	rules, err := w.reads.taxonomy.FindSectionRules(nil, []string{storedSection, section})
 	if err != nil {
@@ -102,7 +103,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 	}
 	fields = append(fields, accessErrors(access)...)
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 
 	grants := grantsFromAccess(access, topic.UserID)

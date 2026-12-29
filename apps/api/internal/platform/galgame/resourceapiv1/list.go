@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/pkg/problem"
@@ -46,7 +46,7 @@ func (s *Service) listGalgameResources(ctx context.Context, in *listGalgameResou
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := s.assemble(ctx, rows, v1.User(ctx))
+	items, p := s.assemble(ctx, rows, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -94,7 +94,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := s.assemble(ctx, rows, v1.User(ctx))
+	items, p := s.assemble(ctx, rows, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -119,7 +119,7 @@ func (s *Service) ListForUser(ctx context.Context, filter repository.ResourceLis
 	if err != nil {
 		return none, problem.Internal(err)
 	}
-	items, p := s.assemble(ctx, rows, v1.User(ctx))
+	items, p := s.assemble(ctx, rows, httpapi.User(ctx))
 	if p != nil {
 		return none, p
 	}

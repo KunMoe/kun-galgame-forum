@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -16,7 +16,7 @@ import (
 )
 
 func (s *Users) registerWorkLists(api huma.API) {
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserWorks",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/works",
@@ -26,13 +26,13 @@ func (s *Users) registerWorkLists(api huma.API) {
 			"A work catalog no longer renders is omitted from the page while total still counts it. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_PARAMETER when page × limit exceeds 10000.",
 			503: "SERVICE_UNAVAILABLE when the account service or catalog cannot be reached.",
 		}),
 	}), "user_id"), s.listUserWorks)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserGalgameResources",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/galgame-resources",
@@ -41,13 +41,13 @@ func (s *Users) registerWorkLists(api huma.API) {
 			"Items never include download links, extraction codes or archive passwords. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation or state is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_PARAMETER when page × limit exceeds 10000.",
 			503: "SERVICE_UNAVAILABLE when the account service or catalog cannot be reached.",
 		}),
 	}), "user_id"), s.listUserGalgameResources)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserWallComments",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/wall-comments",
@@ -58,7 +58,7 @@ func (s *Users) registerWorkLists(api huma.API) {
 			"A page may be shorter than limit while next_cursor is present. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation or subject_type is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_CURSOR when the cursor is malformed or was issued for different filters.",
 			503: "SERVICE_UNAVAILABLE when the account service or community service cannot be reached.",
 		}),
@@ -157,7 +157,7 @@ func (s *Users) prepareOwner(ctx context.Context, userID string, page collect.Pa
 	if prob := page.CheckDepth(); prob != nil {
 		return 0, collect.PageNumber{}, nil, prob
 	}
-	return ownerID, page, v1.User(ctx), nil
+	return ownerID, page, httpapi.User(ctx), nil
 }
 
 func pageOf[T any](all []T, page collect.PageNumber) []T {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/website/model"
@@ -23,15 +23,15 @@ func parseTimePos(keys []string) (*repository.TimePos, *problem.Problem) {
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	created, err := time.Parse(time.RFC3339Nano, keys[0])
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.TimePos{Created: created, ID: id}, nil
 }
@@ -160,7 +160,7 @@ func (s *Service) getWebsite(ctx context.Context, in *hostInput) (*websiteOutput
 	for _, t := range tags {
 		out.WebsiteTags = append(out.WebsiteTags, renderTag(t))
 	}
-	if viewer := v1.User(ctx); viewer != nil {
+	if viewer := httpapi.User(ctx); viewer != nil {
 		e, err := s.store.Engagement(row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
@@ -245,9 +245,9 @@ func (s *Service) getAdminWebsite(ctx context.Context, in *websiteIDInput) (*adm
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteID)
+	id, ok := repr.ParsePathID(in.WebsiteID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	out, p := s.adminWebsite(id)
 	if p != nil {
@@ -313,7 +313,7 @@ func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Pro
 		cols["domain"] = raw
 	}
 	if f.categoryID != nil {
-		id, ok := parseID(string(*f.categoryID))
+		id, ok := repr.ParsePathID(string(*f.categoryID))
 		exists := false
 		if ok {
 			var err error
@@ -336,7 +336,7 @@ func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Pro
 		tagIDs = ids
 	}
 	if len(errs) > 0 {
-		return nil, nil, validationFailed(errs...)
+		return nil, nil, httpapi.ValidationFailed(errs...)
 	}
 	return cols, tagIDs, nil
 }
@@ -346,7 +346,7 @@ func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldErro
 	ids := make([]int, 0, len(raw))
 	seen := map[int]bool{}
 	for i, r := range raw {
-		id, ok := parseID(string(r))
+		id, ok := repr.ParsePathID(string(r))
 		if ok && seen[id] {
 			errs = append(errs, problem.AtPointer("/website_tag_ids/"+strconv.Itoa(i), problem.ReasonDuplicateItem, "listed twice", nil))
 			continue
@@ -376,7 +376,7 @@ func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldErro
 	}
 	used := map[int]bool{}
 	for i, r := range raw {
-		id, _ := parseID(string(r))
+		id, _ := repr.ParsePathID(string(r))
 		t, ok := byID[id]
 		if !ok {
 			errs = append(errs, problem.AtPointer("/website_tag_ids/"+strconv.Itoa(i), problem.ReasonUnknownReference, "no such tag", nil))
@@ -457,7 +457,7 @@ func (s *Service) createAdminWebsite(ctx context.Context, in *createWebsiteInput
 	if p != nil {
 		return nil, p
 	}
-	return &createWebsiteOutput{Location: v1.Prefix + "/admin/websites/" + strconv.Itoa(row.ID), Body: *out}, nil
+	return &createWebsiteOutput{Location: httpapi.Prefix + "/admin/websites/" + strconv.Itoa(row.ID), Body: *out}, nil
 }
 
 func (s *Service) updateAdminWebsite(ctx context.Context, in *patchWebsiteInput) (*adminWebsiteOutput, error) {
@@ -467,9 +467,9 @@ func (s *Service) updateAdminWebsite(ctx context.Context, in *patchWebsiteInput)
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteID)
+	id, ok := repr.ParsePathID(in.WebsiteID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.FindWebsite(id); err != nil {
 		return nil, storeProblem(err)
@@ -506,9 +506,9 @@ func (s *Service) deleteAdminWebsite(ctx context.Context, in *websiteIDInput) (*
 	if _, p := s.staff(ctx, permDelete); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteID)
+	id, ok := repr.ParsePathID(in.WebsiteID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err := s.store.DeleteWebsite(id); err != nil {
 		return nil, storeProblem(err)

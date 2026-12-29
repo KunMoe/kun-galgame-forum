@@ -3,6 +3,7 @@ package apiv1
 import (
 	"context"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 )
@@ -39,13 +40,13 @@ func (s *Service) playtimeSourceWork(ctx context.Context, rawWorkID string) (pla
 	if p != nil {
 		return playtimeSourceCall{}, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return playtimeSourceCall{}, p
 	}
 	workID, ok := parseWorkID(rawWorkID)
 	if !ok {
-		return playtimeSourceCall{}, notFound()
+		return playtimeSourceCall{}, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return playtimeSourceCall{}, p

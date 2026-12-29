@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/problem"
@@ -95,7 +96,7 @@ func mapPreferencesError(err error) *problem.Problem {
 		return problem.New(problem.CodeScopeRequired, "The credential is valid but lacks the scope this operation needs.")
 	case oauth.CodePreferencesTooLarge:
 		maxLen := 65536
-		return validationFailed(problem.AtPointer("/doc", problem.ReasonTooLong,
+		return httpapi.ValidationFailed(problem.AtPointer("/doc", problem.ReasonTooLong,
 			"the preference document exceeds 64 KiB after compaction",
 			&problem.FieldParams{MaxLength: &maxLen}))
 	case oauthFieldConstraint:
@@ -112,7 +113,7 @@ func mapProfileError(err error) *problem.Problem {
 	case oauthMoeInsufficient:
 		return problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance is below what a name change costs.")
 	case oauthFieldConstraint:
-		return validationFailed(problem.AtPointer("/name", problem.ReasonInvalidFormat,
+		return httpapi.ValidationFailed(problem.AtPointer("/name", problem.ReasonInvalidFormat,
 			"the name does not match the allowed character set", nil))
 	case oauthTokenMissing, oauthTokenInvalid, oauthTokenExpired:
 		return problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
@@ -128,7 +129,7 @@ func mapAvatarError(err error) *problem.Problem {
 		return problem.New(problem.CodeUnsupportedMediaType,
 			"The avatar must be JPEG, PNG, or WebP.")
 	case oauthImageUndecodable:
-		return validationFailed(problem.AtPointer("/file", problem.ReasonInvalidFormat,
+		return httpapi.ValidationFailed(problem.AtPointer("/file", problem.ReasonInvalidFormat,
 			"the image could not be decoded", nil))
 	case oauthImageModerationRejected:
 		return problem.New(problem.CodeImageRejected,

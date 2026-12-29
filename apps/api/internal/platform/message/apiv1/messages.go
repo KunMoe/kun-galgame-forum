@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -58,11 +59,11 @@ func parseMessagePos(keys []string) (*repository.V1MessagePos, *problem.Problem)
 		return nil, nil
 	}
 	if len(keys) != 1 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[0])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.V1MessagePos{ID: id}, nil
 }
@@ -167,7 +168,7 @@ func (s *Service) sendDirectMessage(ctx context.Context, in *sendDirectMessageIn
 	normalized := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	if strings.TrimSpace(normalized) == "" {
 		min := 1
-		return nil, validationFailed(problem.AtPointer("/content_markdown", problem.ReasonRequired,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/content_markdown", problem.ReasonRequired,
 			"content_markdown was blank after trimming whitespace",
 			&problem.FieldParams{MinLength: &min}))
 	}
@@ -199,27 +200,27 @@ func (s *Service) updateDirectMessage(ctx context.Context, in *updateDirectMessa
 	if p != nil {
 		return nil, p
 	}
-	peerID, ok := parsePositiveID(in.UserID)
+	peerID, ok := repr.ParsePathID(in.UserID)
 	if !ok || peerID == user.ID {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
-	msgID, ok := parsePositiveID(in.MessageID)
+	msgID, ok := repr.ParsePathID(in.MessageID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if roomID == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.chats.FindDirectMessage(msgID, roomID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if row == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if row.SenderID != user.ID {
 		return nil, permissionRequired()
@@ -253,23 +254,23 @@ func (s *Service) getDirectMessage(ctx context.Context, in *getDirectMessageInpu
 	if p != nil {
 		return nil, p
 	}
-	msgID, ok := parsePositiveID(in.MessageID)
+	msgID, ok := repr.ParsePathID(in.MessageID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	roomID, err := s.chats.FindRoomByName(repository.PrivateRoomName(user.ID, peerID))
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if roomID == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.chats.FindDirectMessage(msgID, roomID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if row == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	users := s.hydrateUsers(ctx, []int{row.SenderID})
 	sender, _ := s.userRef(users, row.SenderID)

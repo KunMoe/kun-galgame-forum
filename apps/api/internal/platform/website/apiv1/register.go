@@ -3,26 +3,11 @@ package apiv1
 import (
 	"context"
 	"net/http"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
-}
 
 const (
 	tagWebsites = "websites"
@@ -43,7 +28,7 @@ func Register(svc *Service) func(huma.API) {
 }
 
 func registerWebsites(api huma.API, svc *Service) {
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWebsites",
 		Method:      http.MethodGet,
 		Path:        "/websites",
@@ -52,12 +37,12 @@ func registerWebsites(api huma.API, svc *Service) {
 			"NSFW sites are left out unless include_nsfw=true. website_category_id and website_tag_id narrow the list; an id that matches nothing gives an empty list. " +
 			"The cursor is bound to include_nsfw, website_category_id and website_tag_id. include_total=true adds total under the same predicate as items.",
 		Tags: []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 		}),
 	}), svc.listWebsites)
 
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "getWebsite",
 		Method:      http.MethodGet,
 		Path:        "/websites/{website_host}",
@@ -65,7 +50,7 @@ func registerWebsites(api huma.API, svc *Service) {
 		Description: "Returns the website whose main host is website_host and counts one view. The host can be renamed; refer to a website by id. " +
 			"An NSFW site is returned like any other; a client that hides NSFW content gates it. viewer is null for an anonymous caller.",
 		Tags: []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			404: "NOT_FOUND when no website has this host.",
 		}),
 	}), svc.getWebsite)
@@ -81,7 +66,7 @@ func registerWebsites(api huma.API, svc *Service) {
 }
 
 func registerSlot(api huma.API, id, method, path, summary, desc string, handler func(context.Context, *hostInput) (*engagementOutput, error)) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: id,
 		Method:      method,
 		Path:        path,
@@ -89,7 +74,7 @@ func registerSlot(api huma.API, id, method, path, summary, desc string, handler 
 		Description: desc + " The counters move only when the caller's row is really added or removed. NSFW sites can be liked and favorited like any other. " +
 			activeCheck + "Returns both counters and the caller's state after the request.",
 		Tags: []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: "NOT_FOUND when no website has this host.",
 		}),
@@ -97,7 +82,7 @@ func registerSlot(api huma.API, id, method, path, summary, desc string, handler 
 }
 
 func registerAdminWebsites(api huma.API, svc *Service) {
-	huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 		OperationID:   "createAdminWebsite",
 		Method:        http.MethodPost,
 		Path:          "/admin/websites",
@@ -109,27 +94,27 @@ func registerAdminWebsites(api huma.API, svc *Service) {
 			"urls must be http or https URLs of at most 100 characters (INVALID_FORMAT). language is stored lower case. " +
 			"A host or title another website already uses is ALREADY_EXISTS with the field as the pointer. Location is the edit source's path.",
 		Tags: []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.create; ACCOUNT_BANNED.",
 			409: "ALREADY_EXISTS when the host or title is taken; IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
 			422: "VALIDATION_FAILED for a field outside its format, an unknown category or tag, a duplicate tag, or two tags of a single-select group.",
 		}),
 	})), svc.createAdminWebsite)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getAdminWebsite",
 		Method:      http.MethodGet,
 		Path:        "/admin/websites/{website_id}",
 		Summary:     "Get a website's edit source",
 		Description: "Returns the fields updateAdminWebsite takes, as stored. Needs website.edit. " + bearerNote + activeCheck,
 		Tags:        []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.edit; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the website does not exist.",
 		}),
 	}), svc.getAdminWebsite)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateAdminWebsite",
 		Method:      http.MethodPatch,
 		Path:        "/admin/websites/{website_id}",
@@ -137,7 +122,7 @@ func registerAdminWebsites(api huma.API, svc *Service) {
 		Description: "Changes the fields that are sent and returns the edit source. Needs website.edit, checked before the website is looked up. " + bearerNote + activeCheck +
 			"Fields are checked as in createAdminWebsite. website_tag_ids and urls, when present, replace the whole set; absent keeps it. An empty object writes nothing.",
 		Tags: []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.edit; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the website does not exist.",
 			409: "ALREADY_EXISTS when the new host or title is taken.",
@@ -145,7 +130,7 @@ func registerAdminWebsites(api huma.API, svc *Service) {
 		}),
 	}), svc.updateAdminWebsite)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "deleteAdminWebsite",
 		Method:        http.MethodDelete,
 		Path:          "/admin/websites/{website_id}",
@@ -153,7 +138,7 @@ func registerAdminWebsites(api huma.API, svc *Service) {
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Deletes a website with its likes, favorites and tag links, and its home-feed card. Needs website.delete, checked before the website is looked up. " + bearerNote + activeCheck,
 		Tags:          []string{tagWebsites},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.delete; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the website does not exist.",
 		}),
@@ -161,26 +146,26 @@ func registerAdminWebsites(api huma.API, svc *Service) {
 }
 
 func registerCategories(api huma.API, svc *Service) {
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWebsiteCategories",
 		Method:      http.MethodGet,
 		Path:        "/website-categories",
 		Summary:     "List website categories",
 		Description: "Lists categories as a cursor page by ascending sort_order, ties broken by ascending id. website_count counts NSFW sites too.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 		}),
 	}), svc.listWebsiteCategories)
 
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "getWebsiteCategory",
 		Method:      http.MethodGet,
 		Path:        "/website-categories/{website_category_slug}",
 		Summary:     "Get a website category by its slug",
 		Description: "Returns the category whose slug is website_category_slug. Its websites are listWebsites with website_category_id.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			404: "NOT_FOUND when no category has this slug.",
 		}),
 	}), svc.getWebsiteCategory)
@@ -194,26 +179,26 @@ func registerCategories(api huma.API, svc *Service) {
 }
 
 func registerTags(api huma.API, svc *Service) {
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWebsiteTags",
 		Method:      http.MethodGet,
 		Path:        "/website-tags",
 		Summary:     "List website tags",
 		Description: "Lists tags as a cursor page by ascending id.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 		}),
 	}), svc.listWebsiteTags)
 
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "getWebsiteTag",
 		Method:      http.MethodGet,
 		Path:        "/website-tags/{website_tag_slug}",
 		Summary:     "Get a website tag by its slug",
 		Description: "Returns the tag whose slug is website_tag_slug. Its websites are listWebsites with website_tag_id.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			404: "NOT_FOUND when no tag has this slug.",
 		}),
 	}), svc.getWebsiteTag)
@@ -226,14 +211,14 @@ func registerTags(api huma.API, svc *Service) {
 }
 
 func registerTagGroups(api huma.API, svc *Service) {
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWebsiteTagGroups",
 		Method:      http.MethodGet,
 		Path:        "/website-tag-groups",
 		Summary:     "List website tag groups",
 		Description: "Lists tag groups as a cursor page by ascending sort_order, ties broken by ascending id.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR or LIMIT_TOO_LARGE.",
 		}),
 	}), svc.listWebsiteTagGroups)
@@ -260,7 +245,7 @@ func registerVocabularyAdmin[CI, CO, GI, GO, PI, DI any](
 ) {
 	item := v.path + "/{" + v.param + "}"
 	missing := "NOT_FOUND when the " + v.noun + " does not exist."
-	huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 		OperationID:   "createAdmin" + v.suffix,
 		Method:        http.MethodPost,
 		Path:          v.path,
@@ -268,34 +253,34 @@ func registerVocabularyAdmin[CI, CO, GI, GO, PI, DI any](
 		DefaultStatus: http.StatusCreated,
 		Description:   "Creates a website " + v.noun + " and returns it. Needs website.create. " + bearerNote + activeCheck + v.createDesc,
 		Tags:          []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.create; ACCOUNT_BANNED.",
 			409: "ALREADY_EXISTS when the slug is taken; IDEMPOTENCY_KEY_REUSED or IDEMPOTENCY_REQUEST_IN_PROGRESS.",
 			422: "VALIDATION_FAILED for a blank label, a field outside its format, or an unknown reference.",
 		}),
 	})), create)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getAdmin" + v.suffix,
 		Method:      http.MethodGet,
 		Path:        item,
 		Summary:     "Get a website " + v.noun + " for editing",
 		Description: "Returns the " + v.noun + " with its timestamps. Needs website.edit. " + bearerNote + activeCheck,
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.edit; ACCOUNT_BANNED.",
 			404: missing,
 		}),
 	}), get)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateAdmin" + v.suffix,
 		Method:      http.MethodPatch,
 		Path:        item,
 		Summary:     "Edit a website " + v.noun,
 		Description: "Changes the fields that are sent and returns the " + v.noun + ". Needs website.edit, checked before the " + v.noun + " is looked up. " + bearerNote + activeCheck + v.createDesc + " An empty object writes nothing.",
 		Tags:        []string{tagTaxonomy},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without website.edit; ACCOUNT_BANNED.",
 			404: missing,
 			409: "ALREADY_EXISTS when the new slug is taken.",
@@ -310,7 +295,7 @@ func registerVocabularyAdmin[CI, CO, GI, GO, PI, DI any](
 	for status, desc := range v.deleteErrs {
 		delErrs[status] = desc
 	}
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "deleteAdmin" + v.suffix,
 		Method:        http.MethodDelete,
 		Path:          item,
@@ -318,6 +303,6 @@ func registerVocabularyAdmin[CI, CO, GI, GO, PI, DI any](
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Deletes the " + v.noun + ". Needs website.delete, checked before the " + v.noun + " is looked up. " + bearerNote + activeCheck + v.deleteDesc,
 		Tags:          []string{tagTaxonomy},
-		Responses:     problemResponses(delErrs),
+		Responses:     httpapi.ProblemResponses(delErrs),
 	}), del)
 }

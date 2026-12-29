@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -30,7 +30,7 @@ type putProfileSettingsInput struct {
 }
 
 func (s *Users) registerProfileSettings(api huma.API) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getProfileSettings",
 		Method:      http.MethodGet,
 		Path:        profileSettingsPath,
@@ -39,7 +39,7 @@ func (s *Users) registerProfileSettings(api huma.API) {
 		Tags:        []string{"users"},
 	}), s.getProfileSettings)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putProfileSettings",
 		Method:      http.MethodPut,
 		Path:        profileSettingsPath,
@@ -48,7 +48,7 @@ func (s *Users) registerProfileSettings(api huma.API) {
 			"answer an anonymous caller PROFILE_SIGN_IN_REQUIRED. Every signed-in caller still reads them. " +
 			"The caller's content stays where it was published: topics, replies, comments and resources still show the caller as their author.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			422: "VALIDATION_FAILED when is_sign_in_required is missing or not a boolean.",
 		}),
 	}), s.putProfileSettings)
@@ -58,7 +58,7 @@ func (s *Users) getProfileSettings(ctx context.Context, _ *struct{}) (*profileSe
 	if prob := s.readyUsers(); prob != nil {
 		return nil, prob
 	}
-	required, err := s.users.ProfileSignInRequired(ctx, v1.User(ctx).ID)
+	required, err := s.users.ProfileSignInRequired(ctx, httpapi.User(ctx).ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -70,7 +70,7 @@ func (s *Users) putProfileSettings(ctx context.Context, in *putProfileSettingsIn
 		return nil, prob
 	}
 	required := in.Body.IsSignInRequired
-	if err := s.users.SetProfileSignInRequired(v1.User(ctx).ID, required); err != nil {
+	if err := s.users.SetProfileSignInRequired(httpapi.User(ctx).ID, required); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return profileSettings(required), nil

@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -88,8 +88,8 @@ func (a *AdminTopics) require(ctx context.Context, p perm.Permission) *problem.P
 	if prob := a.ready(); prob != nil {
 		return prob
 	}
-	if !v1.User(ctx).Can(p) {
-		return permissionRequired()
+	if !httpapi.User(ctx).Can(p) {
+		return httpapi.PermissionRequired()
 	}
 	return nil
 }
@@ -140,13 +140,13 @@ func (a *AdminTopics) listHiddenTopics(ctx context.Context, in *listHiddenTopics
 }
 
 func (a *AdminTopics) findTopic(tx *gorm.DB, idStr string, lock bool) (*repository.HiddenTopicRow, *problem.Problem) {
-	id, ok := parsePositiveID(idStr)
+	id, ok := repr.ParsePathID(idStr)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := a.reads.topics.FindHiddenTopicRow(tx, id, lock)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -213,7 +213,7 @@ func (a *AdminTopics) purgeTopic(ctx context.Context, in *adminTopicInput) (*pur
 	if prob := a.require(ctx, perm.TopicDeleteAny); prob != nil {
 		return nil, prob
 	}
-	operator := v1.User(ctx)
+	operator := httpapi.User(ctx)
 	var (
 		row     *repository.HiddenTopicRow
 		counts  repository.TopicPurgeCounts

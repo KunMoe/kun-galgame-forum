@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -582,7 +582,7 @@ func workNSFW(it *client.CatalogWorkListItem) bool {
 }
 
 func callerUser(ctx context.Context) *middleware.UserInfo {
-	return v1.User(ctx)
+	return httpapi.User(ctx)
 }
 
 func truncateFolderText(folder catalogclient.Folder, field, v string, max int) string {

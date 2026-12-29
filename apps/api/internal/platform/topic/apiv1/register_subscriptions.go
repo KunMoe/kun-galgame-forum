@@ -3,13 +3,13 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
 
 func registerSubscriptions(api huma.API, x *Interactions) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getTopicSubscription",
 		Method:      http.MethodGet,
 		Path:        "/topics/{topic_id}/subscription",
@@ -19,7 +19,7 @@ func registerSubscriptions(api huma.API, x *Interactions) {
 		Tags: []string{"topics"},
 	}), x.getTopicSubscription)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "setTopicSubscription",
 		Method:      http.MethodPut,
 		Path:        "/topics/{topic_id}/subscription",
@@ -30,7 +30,7 @@ func registerSubscriptions(api huma.API, x *Interactions) {
 		Tags: []string{"topics"},
 	}), x.setTopicSubscription)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "markTopicRead",
 		Method:      http.MethodPut,
 		Path:        "/topics/{topic_id}/subscription/read-marker",
@@ -41,7 +41,7 @@ func registerSubscriptions(api huma.API, x *Interactions) {
 		Tags: []string{"topics"},
 	}), x.markTopicRead)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listTopicSubscriptions",
 		Method:      http.MethodGet,
 		Path:        "/me/topic-subscriptions",
@@ -50,7 +50,7 @@ func registerSubscriptions(api huma.API, x *Interactions) {
 			"Each topic is judged again as getTopic would judge it for the caller; topics the caller can no longer read, topics by banned authors " +
 			"and, unless include_nsfw, NSFW topics are left out and the server reads on to fill the page, so continue while next_cursor is present.",
 		Tags: []string{"me"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER, LIMIT_TOO_LARGE, or INVALID_CURSOR.",
 			503: "SERVICE_UNAVAILABLE when the account service cannot render the topics' authors.",
 		}),

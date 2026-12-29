@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
@@ -76,7 +76,7 @@ func (s *Service) ready() *problem.Problem {
 }
 
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -102,11 +102,6 @@ func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclien
 		users = map[int]userclient.User{}
 	}
 	return users, nil
-}
-
-func renderable(users map[int]userclient.User, id int) bool {
-	u, ok := users[id]
-	return ok && userclient.IsRenderable(u)
 }
 
 func (s *Service) convertBody(ctx context.Context, source string) (content.ContentDocument, *problem.Problem) {
@@ -205,14 +200,14 @@ func (s *Service) summary(
 }
 
 func (s *Service) visibleToolset(ctx context.Context, rawID string) (*model.GalgameToolset, map[int]userclient.User, *problem.Problem) {
-	id, ok := parseID(rawID)
+	id, ok := repr.ParsePathID(rawID)
 	if !ok {
-		return nil, nil, notFound()
+		return nil, nil, httpapi.NotFound()
 	}
 	row, err := s.store.Find(id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, notFound()
+			return nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, problem.Internal(err)
 	}
@@ -220,8 +215,8 @@ func (s *Service) visibleToolset(ctx context.Context, rawID string) (*model.Galg
 	if p != nil {
 		return nil, nil, p
 	}
-	if !renderable(users, row.UserID) {
-		return nil, nil, notFound()
+	if !userclient.Renderable(users, row.UserID) {
+		return nil, nil, httpapi.NotFound()
 	}
 	return row, users, nil
 }
@@ -256,7 +251,7 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameToolset, users m
 	}
 	contributors := make([]repr.UserRef, 0, len(contribIDs))
 	for _, id := range contribIDs {
-		if !renderable(users, id) {
+		if !userclient.Renderable(users, id) {
 			continue
 		}
 		contributors = append(contributors, repr.NewUserRef(s.cdn, users[id]))
@@ -314,7 +309,7 @@ func (s *Service) resourceSummaries(
 	}
 	out := make([]ToolsetResourceSummary, 0, len(rows))
 	for _, r := range rows {
-		if !renderable(users, r.UserID) {
+		if !userclient.Renderable(users, r.UserID) {
 			continue
 		}
 		out = append(out, s.resourceSummary(r, users, uploads, viewer))
@@ -364,7 +359,7 @@ func (s *Service) rejectContent(ctx context.Context, text string, authorID int) 
 	aid := int64(authorID)
 	verdict := s.check.Verdict(ctx, text, &aid)
 	if verdict.Decision == gate.DecisionDeny {
-		return verdict, contentRejected()
+		return verdict, httpapi.ContentRejected()
 	}
 	return verdict, nil
 }

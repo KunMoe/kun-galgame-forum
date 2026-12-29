@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 
 	"kun-galgame-api/pkg/perm"
@@ -13,20 +13,12 @@ import (
 	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
-func permissionRequired() *problem.Problem {
-	return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
-}
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
 // A role gate on purpose, not a permission key: overrides must never be able
 // to lock admins out of the surface that repairs overrides.
 func requireAdmin(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	u := v1.User(ctx)
+	u := httpapi.User(ctx)
 	if u == nil || !u.CanAdminister() {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	return u, nil
 }
@@ -49,7 +41,7 @@ func mapErr(err error) *problem.Problem {
 		}
 		return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 	case errors.Is(err, permissionService.ErrUserNotFound):
-		return notFound()
+		return httpapi.NotFound()
 	case errors.Is(err, permissionService.ErrUserLookup):
 		return problem.Unavailable(err)
 	}
@@ -85,7 +77,7 @@ type permissionSetOutput struct {
 }
 
 func (s *Service) getMyPermissions(ctx context.Context, _ *struct{}) (*permissionSetOutput, error) {
-	u := v1.User(ctx)
+	u := httpapi.User(ctx)
 	held := make([]Permission, 0)
 	for _, p := range perm.Catalog() {
 		if u.Can(p) {

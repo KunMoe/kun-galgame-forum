@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
@@ -20,7 +20,7 @@ func (s *Service) getGalgameResource(ctx context.Context, in *resourceIDInput) (
 	if p != nil {
 		return nil, p
 	}
-	out, p := s.one(ctx, row, v1.User(ctx))
+	out, p := s.one(ctx, row, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}

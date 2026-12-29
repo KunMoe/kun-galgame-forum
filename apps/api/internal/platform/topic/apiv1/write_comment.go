@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
@@ -73,11 +74,11 @@ func (w *Writes) scanComment(verdict gate.Verdict, commentID, authorID int, text
 
 func storeCommentText(text string) (string, *problem.Problem) {
 	if strings.TrimSpace(text) == "" {
-		return "", validationFailed(tooShort("/text"))
+		return "", httpapi.ValidationFailed(tooShort("/text"))
 	}
 	body := markdown.NormalizeStoredContent(text)
 	if utf8.RuneCountInString(body) > commentStoredLimit {
-		return "", validationFailed(commentTooLong())
+		return "", httpapi.ValidationFailed(commentTooLong())
 	}
 	return body, nil
 }
@@ -158,17 +159,17 @@ func (s *Service) parentComment(reply *model.TopicReply, raw *repr.DecimalID) (*
 	}
 	id, ok := repr.ParseID(*raw)
 	if !ok {
-		return nil, validationFailed(unknownParentComment())
+		return nil, httpapi.ValidationFailed(unknownParentComment())
 	}
 	row, err := s.comments.FindCommentByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, validationFailed(unknownParentComment())
+			return nil, httpapi.ValidationFailed(unknownParentComment())
 		}
 		return nil, problem.Internal(err)
 	}
 	if row.Status != 0 || row.TopicReplyID != reply.ID {
-		return nil, validationFailed(unknownParentComment())
+		return nil, httpapi.ValidationFailed(unknownParentComment())
 	}
 	return row, nil
 }
@@ -182,7 +183,7 @@ func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*co
 		return nil, p
 	}
 	if !capsForComment(topic, comment.UserID, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if in.Body.Text == nil {
 		return w.reads.commentOut(ctx, topic, comment.ID, user)
@@ -217,7 +218,7 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 	}
 	canModerate := user.Can(perm.CommentTopicDelete)
 	if !capsForComment(topic, comment.UserID, user).Delete {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	likes, err := w.reads.comments.CountCommentLikes(comment.ID)
 	if err != nil {
@@ -266,7 +267,7 @@ func (w *Writes) getCommentSource(ctx context.Context, in *commentInput) (*getCo
 		return nil, p
 	}
 	if !capsForComment(topic, comment.UserID, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	return &getCommentSourceOutput{Body: CommentSource{
 		Object:    "comment_source",

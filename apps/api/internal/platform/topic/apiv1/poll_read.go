@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -262,7 +263,7 @@ func (p *Polls) pollOut(ctx context.Context, topic *model.Topic, poll *model.Top
 		return nil, prob
 	}
 	if len(built) == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &pollOutput{Body: built[0]}, nil
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/activity/repository"
@@ -61,7 +61,7 @@ func (s *Service) listActivities(ctx context.Context, in *listInput) (*listOutpu
 		return nil, problem.New(problem.CodeInvalidParameter, "sort bumped_desc lists topics only.",
 			problem.AtParameter("sort", problem.ReasonInconsistentWith, "activity_types", nil))
 	}
-	authenticated := v1.User(ctx) != nil
+	authenticated := httpapi.User(ctx) != nil
 	fp := collect.Fingerprint(strings.Join(types, ","), in.TopicSections,
 		strconv.FormatBool(in.IncludeNSFW), strconv.FormatBool(in.IncludeUnresourced))
 	items, next, prob := s.collectPage(ctx, feedPage{

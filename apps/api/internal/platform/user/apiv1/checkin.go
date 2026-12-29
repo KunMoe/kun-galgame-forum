@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/user/service"
 	"kun-galgame-api/pkg/problem"
@@ -18,7 +18,7 @@ func (s *Users) createCheckIn(ctx context.Context, _ *struct{}) (*createCheckInO
 	if prob := s.readyUsers(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}

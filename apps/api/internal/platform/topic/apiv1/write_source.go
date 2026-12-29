@@ -3,6 +3,7 @@ package apiv1
 import (
 	"context"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/imageclient"
@@ -19,7 +20,7 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 		return nil, p
 	}
 	if !capsForTopic(topic, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	sections, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
 	if err != nil {
@@ -92,7 +93,7 @@ func (w *Writes) getReplySource(ctx context.Context, in *getReplySourceInput) (*
 		return nil, p
 	}
 	if !capsForReply(topic, row, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	return &getReplySourceOutput{Body: ReplySource{
 		Object:          "reply_source",

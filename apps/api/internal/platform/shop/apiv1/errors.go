@@ -3,6 +3,7 @@ package apiv1
 import (
 	"errors"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -58,9 +59,9 @@ func equipProblem(err error) *problem.Problem {
 	case upstreamNotOwned:
 		return problem.New(problem.CodeShopItemNotOwned, "The caller does not currently own the item.")
 	case upstreamItemNotFound:
-		return validationFailed(problem.AtPointer("/item_id", problem.ReasonUnknownReference, "no item has this id", nil))
+		return httpapi.ValidationFailed(problem.AtPointer("/item_id", problem.ReasonUnknownReference, "no item has this id", nil))
 	case upstreamInvalidItem:
-		return validationFailed(problem.AtPointer("/item_id", problem.ReasonInconsistentWith, "the item is not worn in /slot", nil))
+		return httpapi.ValidationFailed(problem.AtPointer("/item_id", problem.ReasonInconsistentWith, "the item is not worn in /slot", nil))
 	}
 	return upstreamProblem(err)
 }
@@ -74,8 +75,4 @@ func restockProblem(err error) *problem.Problem {
 		return problem.New(problem.CodeShopOfferUnlimited, "The offer is not limited, so it never runs out.")
 	}
 	return upstreamProblem(err)
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 }

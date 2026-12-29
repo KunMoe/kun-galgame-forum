@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/model"
@@ -35,12 +35,12 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 	var after *repository.AnswerCursor
 	if keys != nil {
 		if len(keys) != 2 {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		t, err := time.Parse(time.RFC3339Nano, keys[0])
-		id, ok := parseID(keys[1])
+		id, ok := repr.ParsePathID(keys[1])
 		if err != nil || !ok {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		after = &repository.AnswerCursor{Created: t, ID: id}
 	}
@@ -72,7 +72,7 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 	if p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	var own *model.GalgameQuizAnswer
 	if viewer != nil {
 		own, err = s.store.FindAnswer(row.ID, viewer.ID)
@@ -104,14 +104,6 @@ func (s *Service) listQuizAnswers(ctx context.Context, in *listAnswersInput) (*l
 		total = &n
 	}
 	return &listAnswersOutput{Body: repr.NewCountedList(items, next, total)}, nil
-}
-
-func invalidCursor() *problem.Problem {
-	return problem.New(
-		problem.CodeInvalidCursor,
-		"The cursor cannot be parsed or is no longer valid.",
-		problem.AtParameter("cursor", problem.ReasonInvalidFormat, "pass the next_cursor from a previous page of this collection", nil),
-	)
 }
 
 func (s *Service) answerItem(qtype string, r model.GalgameQuizAnswer, users map[int]userclient.User, show bool) (QuizAnswer, *problem.Problem) {
@@ -161,7 +153,7 @@ func (s *Service) createQuizAnswer(ctx context.Context, in *createAnswerInput) (
 		return nil, problem.Internal(err)
 	}
 	if errs := validateSubmission(row.Type, len(choices), in.Body); len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	submitted, err := encodeSubmission(row.Type, in.Body)
 	if err != nil {

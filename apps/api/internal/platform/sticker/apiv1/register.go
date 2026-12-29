@@ -3,7 +3,7 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -11,7 +11,7 @@ import (
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listStickerPacks",
 			Method:      http.MethodGet,
 			Path:        "/sticker-packs",
@@ -24,7 +24,7 @@ func Register(s *Service) func(huma.API) {
 				"503": {
 					Description: "SERVICE_UNAVAILABLE when the sticker site is not configured or cannot be reached and no list has been fetched yet.",
 					Content: map[string]*huma.MediaType{
-						problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+						problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 					},
 				},
 			},

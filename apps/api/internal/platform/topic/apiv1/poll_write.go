@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -29,7 +30,7 @@ func pollUnknownOption(pointer string) problem.FieldError {
 
 func pollTooManyPolls() *problem.Problem {
 	max := model.MaxPollsPerTopic
-	return validationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
+	return httpapi.ValidationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
 		"this topic already holds as many polls as it may", &problem.FieldParams{MaxItems: &max}))
 }
 
@@ -37,11 +38,11 @@ func pollOptionCount(pointer string, n int) *problem.Problem {
 	switch {
 	case n < pollMinOptions:
 		min := pollMinOptions
-		return validationFailed(problem.AtPointer(pointer, problem.ReasonTooFewItems,
+		return httpapi.ValidationFailed(problem.AtPointer(pointer, problem.ReasonTooFewItems,
 			"a poll keeps at least two options", &problem.FieldParams{MinItems: &min}))
 	case n > pollMaxOptions:
 		max := pollMaxOptions
-		return validationFailed(problem.AtPointer(pointer, problem.ReasonTooManyItems,
+		return httpapi.ValidationFailed(problem.AtPointer(pointer, problem.ReasonTooManyItems,
 			"a poll holds at most twenty options", &problem.FieldParams{MaxItems: &max}))
 	default:
 		return nil
@@ -56,7 +57,7 @@ func trimPollTexts(options []PollOptionCreate, pointerPrefix string) ([]string, 
 	for i, opt := range options {
 		text := strings.TrimSpace(opt.Text)
 		if text == "" {
-			return nil, validationFailed(tooShort(fmt.Sprintf("%s/%d/text", pointerPrefix, i)))
+			return nil, httpapi.ValidationFailed(tooShort(fmt.Sprintf("%s/%d/text", pointerPrefix, i)))
 		}
 		out[i] = text
 	}
@@ -69,7 +70,7 @@ func parsePollDeadline(d PollDeadline) (*time.Time, *problem.Problem) {
 	}
 	t, err := time.Parse(time.RFC3339, string(*d.Value))
 	if err != nil {
-		return nil, validationFailed(pollDeadlineInvalid())
+		return nil, httpapi.ValidationFailed(pollDeadlineInvalid())
 	}
 	utc := t.UTC()
 	return &utc, nil
@@ -93,11 +94,11 @@ func resolvePollChoice(choiceType string, min, max *int, optionCount int) (pollC
 	}
 	if bounds.max > optionCount {
 		limit := float64(optionCount)
-		return bounds, validationFailed(problem.AtPointer("/max_choice", problem.ReasonOutOfRange,
+		return bounds, httpapi.ValidationFailed(problem.AtPointer("/max_choice", problem.ReasonOutOfRange,
 			"must not ask for more options than the poll holds", &problem.FieldParams{Maximum: &limit}))
 	}
 	if bounds.min > bounds.max {
-		return bounds, validationFailed(problem.AtPointer("/min_choice", problem.ReasonInconsistentWith,
+		return bounds, httpapi.ValidationFailed(problem.AtPointer("/min_choice", problem.ReasonInconsistentWith,
 			"/max_choice", nil))
 	}
 	return bounds, nil
@@ -119,7 +120,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 		return nil, prob
 	}
 	if user.ID != topic.UserID && !user.Can(perm.PollCreateAny) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	count, err := p.polls.CountByTopicID(topic.ID)
 	if err != nil {
@@ -131,7 +132,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 
 	title := strings.TrimSpace(in.Body.Title)
 	if title == "" {
-		return nil, validationFailed(tooShort("/title"))
+		return nil, httpapi.ValidationFailed(tooShort("/title"))
 	}
 	description := ""
 	if in.Body.Description != nil {
@@ -228,7 +229,7 @@ func indexOptions(stored []model.TopicPollOption) map[int]*model.TopicPollOption
 
 func refuseRelabel(opt *model.TopicPollOption, text, pointer string, relabelVoted bool) *problem.Problem {
 	if opt.VoteCount > 0 && opt.Text != text && !relabelVoted {
-		return validationFailed(problem.AtPointer(pointer, problem.ReasonImmutable,
+		return httpapi.ValidationFailed(problem.AtPointer(pointer, problem.ReasonImmutable,
 			"an option that already holds votes keeps its label", nil))
 	}
 	return nil
@@ -237,7 +238,7 @@ func refuseRelabel(opt *model.TopicPollOption, text, pointer string, relabelVote
 func planPollOptions(stored []model.TopicPollOption, body PollPatch, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
 	switch {
 	case body.Options != nil && body.OptionChanges != nil:
-		return pollOptionPlan{}, validationFailed(problem.AtPointer("/options", problem.ReasonInconsistentWith,
+		return pollOptionPlan{}, httpapi.ValidationFailed(problem.AtPointer("/options", problem.ReasonInconsistentWith,
 			"/option_changes", nil))
 	case body.Options != nil:
 		return planOptionList(stored, body.Options, relabelVoted)
@@ -256,7 +257,7 @@ func planOptionList(stored []model.TopicPollOption, list []PollOptionEdit, relab
 		pointer := fmt.Sprintf("/options/%d", i)
 		text := strings.TrimSpace(entry.Text)
 		if text == "" {
-			return plan, validationFailed(tooShort(pointer + "/text"))
+			return plan, httpapi.ValidationFailed(tooShort(pointer + "/text"))
 		}
 		if entry.OptionID == nil {
 			plan.final = append(plan.final, plannedOption{text: text})
@@ -265,10 +266,10 @@ func planOptionList(stored []model.TopicPollOption, list []PollOptionEdit, relab
 		id, ok := repr.ParseID(*entry.OptionID)
 		opt, known := byID[id]
 		if !ok || !known {
-			return plan, validationFailed(pollUnknownOption(pointer + "/option_id"))
+			return plan, httpapi.ValidationFailed(pollUnknownOption(pointer + "/option_id"))
 		}
 		if kept[id] {
-			return plan, validationFailed(problem.AtPointer(pointer+"/option_id", problem.ReasonDuplicateItem,
+			return plan, httpapi.ValidationFailed(problem.AtPointer(pointer+"/option_id", problem.ReasonDuplicateItem,
 				"duplicate of an earlier item", nil))
 		}
 		kept[id] = true
@@ -298,11 +299,11 @@ func planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChange
 		id, ok := repr.ParseID(u.OptionID)
 		opt, known := byID[id]
 		if !ok || !known {
-			return plan, validationFailed(pollUnknownOption(pointer + "/option_id"))
+			return plan, httpapi.ValidationFailed(pollUnknownOption(pointer + "/option_id"))
 		}
 		text := strings.TrimSpace(u.Text)
 		if text == "" {
-			return plan, validationFailed(tooShort(pointer + "/text"))
+			return plan, httpapi.ValidationFailed(tooShort(pointer + "/text"))
 		}
 		if prob := refuseRelabel(opt, text, pointer+"/text", relabelVoted); prob != nil {
 			return plan, prob
@@ -313,7 +314,7 @@ func planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChange
 	for i, raw := range changes.Remove {
 		id, ok := repr.ParseID(raw)
 		if _, known := byID[id]; !ok || !known {
-			return plan, validationFailed(pollUnknownOption(fmt.Sprintf("/option_changes/remove/%d", i)))
+			return plan, httpapi.ValidationFailed(pollUnknownOption(fmt.Sprintf("/option_changes/remove/%d", i)))
 		}
 		removed[id] = true
 		plan.remove = append(plan.remove, id)
@@ -361,7 +362,7 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 		return nil, prob
 	}
 	if !capsForPoll(topic, poll, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	stored, err := p.polls.FindOptionsByPollID(poll.ID)
 	if err != nil {
@@ -379,7 +380,7 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 	if body.Title != nil {
 		title = strings.TrimSpace(*body.Title)
 		if title == "" {
-			return nil, validationFailed(tooShort("/title"))
+			return nil, httpapi.ValidationFailed(tooShort("/title"))
 		}
 		fields["title"] = title
 	}
@@ -394,7 +395,7 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 		// Votes already cast in a multiple-choice poll stay in the table, so a
 		// poll flipped to single would keep voters holding three options.
 		if hasVotes && choiceType != poll.Type {
-			return nil, validationFailed(problem.AtPointer("/choice_type", problem.ReasonImmutable,
+			return nil, httpapi.ValidationFailed(problem.AtPointer("/choice_type", problem.ReasonImmutable,
 				"a poll that already holds votes keeps its choice type", nil))
 		}
 		fields["type"] = choiceType
@@ -403,7 +404,7 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 		// Those votes were cast under a promise of anonymity, and the vote log
 		// would name every one of them.
 		if hasVotes && poll.IsAnonymous && !*body.IsAnonymous {
-			return nil, validationFailed(problem.AtPointer("/is_anonymous", problem.ReasonImmutable,
+			return nil, httpapi.ValidationFailed(problem.AtPointer("/is_anonymous", problem.ReasonImmutable,
 				"an anonymous poll that already holds votes cannot be made public", nil))
 		}
 		fields["is_anonymous"] = *body.IsAnonymous
@@ -491,7 +492,7 @@ func (p *Polls) deletePoll(ctx context.Context, in *pollInput) (*struct{}, error
 		return nil, prob
 	}
 	if !capsForPoll(topic, poll, user).Delete {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	err := p.db().Transaction(func(tx *gorm.DB) error {
 		return p.polls.DeletePollCascade(tx, poll.ID)

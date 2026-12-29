@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/communityclient"
@@ -132,7 +133,7 @@ func (s *Service) renderOne(ctx context.Context, sub *subject, p communityclient
 		return nil, prob
 	}
 	if items[0] == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return items[0], nil
 }

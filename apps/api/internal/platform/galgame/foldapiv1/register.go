@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/repository"
@@ -56,7 +56,7 @@ type listWorkMergeFoldsOutput struct {
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listWorkMergeFolds",
 			Method:      http.MethodGet,
 			Path:        "/admin/work-merge-folds",
@@ -67,7 +67,7 @@ func Register(s *Service) func(huma.API) {
 			Responses: map[string]*huma.Response{
 				"403": {
 					Description: "PERMISSION_REQUIRED when the caller is not an admin.",
-					Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}}},
+					Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}}},
 				},
 			},
 		}), s.listWorkMergeFolds)
@@ -75,7 +75,7 @@ func Register(s *Service) func(huma.API) {
 }
 
 func (s *Service) listWorkMergeFolds(ctx context.Context, in *listWorkMergeFoldsInput) (*listWorkMergeFoldsOutput, error) {
-	if u := v1.User(ctx); u == nil || !u.CanAdminister() {
+	if u := httpapi.User(ctx); u == nil || !u.CanAdminister() {
 		return nil, problem.New(problem.CodePermissionRequired, "The caller cannot perform this operation.")
 	}
 	if s == nil || s.repo == nil {

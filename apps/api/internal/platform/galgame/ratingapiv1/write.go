@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
@@ -194,7 +194,7 @@ func (s *Service) createRating(ctx context.Context, in *createRatingInput) (*cre
 	if !s.writable() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -313,7 +313,7 @@ func (s *Service) updateRating(ctx context.Context, in *updateRatingInput) (*rat
 	if !s.writable() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -402,7 +402,7 @@ func (s *Service) deleteRating(ctx context.Context, in *ratingPathInput) (*delet
 	if !s.writable() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -70,7 +70,7 @@ func (s *Service) requireReviewer(ctx context.Context) *problem.Problem {
 	if prob := s.ready(); prob != nil {
 		return prob
 	}
-	if !v1.User(ctx).Can(perm.TrustReview) {
+	if !httpapi.User(ctx).Can(perm.TrustReview) {
 		return permissionRequired()
 	}
 	return nil
@@ -124,7 +124,7 @@ func (s *Service) getReviewItem(ctx context.Context, in *reviewItemInput) (*revi
 	}
 	id, ok := parseItemID(in.ReviewItemID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	item, prob := s.readItem(ctx, id)
 	if prob != nil {
@@ -139,7 +139,7 @@ func (s *Service) updateReviewItem(ctx context.Context, in *updateReviewItemInpu
 	}
 	id, ok := parseItemID(in.ReviewItemID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	patch := in.Body
 	if prob := checkPatch(patch); prob != nil {
@@ -197,7 +197,7 @@ func checkPatch(p ReviewItemPatch) *problem.Problem {
 		}
 	}
 	if len(fields) > 0 {
-		return validationFailed(fields...)
+		return httpapi.ValidationFailed(fields...)
 	}
 	return nil
 }
@@ -218,7 +218,7 @@ func (s *Service) readItem(ctx context.Context, id int64) (*ReviewItem, *problem
 		return nil, adminProblem(err)
 	}
 	if detail.Item.Site != s.site {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	read := s.resolve(ctx, detail.Item.SubjectKind, detail.Item.SubjectID)
 	authorID := subjectAuthor(read, detail.Item)

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -129,7 +129,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}

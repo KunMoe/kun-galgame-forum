@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -369,7 +370,7 @@ func (l *Lotteries) lotteryOut(ctx context.Context, lotteryID int, user *middlew
 		return nil, prob
 	}
 	if len(items) == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &lotteryOutput{Body: items[0]}, nil
 }
@@ -385,15 +386,15 @@ func parseEntryPos(keys []string) (*repository.LotteryEntryKey, *problem.Problem
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	created, err := time.Parse(time.RFC3339Nano, keys[0])
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.LotteryEntryKey{Created: created, ID: id}, nil
 }
@@ -404,7 +405,7 @@ func (l *Lotteries) listLotteryEntries(ctx context.Context, in *listLotteryEntri
 		return nil, prob
 	}
 	if !capsForLottery(lottery, user).ViewEntries {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	fp := entryFingerprint(lottery.ID)
 	keys, curErr := collect.DecodeCursor(in.Cursor, entrySort, fp)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -51,7 +52,7 @@ func (s *Service) tagBlocks(ctx context.Context) (tagBlockStore, string, *proble
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, "", p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, "", p
 	}
@@ -85,14 +86,14 @@ func (s *Service) getMyTagBlock(ctx context.Context, in *tagBlockPathInput) (*ta
 	}
 	tagID, ok := repr.ParseID(in.TagID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	b, err := store.MyTagBlock(ctx, token, int64(tagID))
 	if err != nil {
 		return nil, mapUserPlane(err, true)
 	}
 	if b == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &tagBlockOutput{Body: tagBlockOf(*b)}, nil
 }
@@ -104,7 +105,7 @@ func (s *Service) putMyTagBlock(ctx context.Context, in *putTagBlockInput) (*tag
 	}
 	tagID, ok := repr.ParseID(in.TagID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	mode := catalogclient.TagBlockTree
 	if in.Body != nil && in.Body.Mode != nil {
@@ -124,7 +125,7 @@ func (s *Service) deleteMyTagBlock(ctx context.Context, in *tagBlockPathInput) (
 	}
 	tagID, ok := repr.ParseID(in.TagID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err := store.DeleteTagBlock(ctx, token, int64(tagID)); err != nil {
 		return nil, mapUserPlane(err, true)

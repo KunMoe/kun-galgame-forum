@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -34,7 +35,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	access := accessFields{scope: in.Body.AccessScope, roles: in.Body.AccessRoles, users: in.Body.AccessUserIDs}
 	fields = append(fields, accessErrors(access)...)
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 
 	var covers model.ImageTokens
@@ -63,7 +64,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		return nil, problem.Internal(fmt.Errorf("topic section %q is missing", decision.section))
 	}
 	if rule.IsArchived {
-		return nil, validationFailed(sectionArchived("/sections/0"))
+		return nil, httpapi.ValidationFailed(sectionArchived("/sections/0"))
 	}
 	consume := rule.CostsMoemoepoint
 	nsfw := in.Body.IsNSFW || decision.isNSFW || w.hasExplicitImages(body, covers)

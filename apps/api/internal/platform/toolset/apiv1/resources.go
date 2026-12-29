@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -25,19 +25,19 @@ func (s *Service) visibleResource(ctx context.Context, toolsetRaw, resourceRaw s
 	if p != nil {
 		return nil, nil, nil, p
 	}
-	rid, ok := parseID(resourceRaw)
+	rid, ok := repr.ParsePathID(resourceRaw)
 	if !ok {
-		return nil, nil, nil, notFound()
+		return nil, nil, nil, httpapi.NotFound()
 	}
 	res, err := s.store.FindResource(rid)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, nil, notFound()
+			return nil, nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, nil, problem.Internal(err)
 	}
 	if res.ToolsetID != row.ID {
-		return nil, nil, nil, notFound()
+		return nil, nil, nil, httpapi.NotFound()
 	}
 	more, p := s.lookupUsers(ctx, []int{res.UserID})
 	if p != nil {
@@ -46,8 +46,8 @@ func (s *Service) visibleResource(ctx context.Context, toolsetRaw, resourceRaw s
 	for id, u := range more {
 		users[id] = u
 	}
-	if !renderable(users, res.UserID) {
-		return nil, nil, nil, notFound()
+	if !userclient.Renderable(users, res.UserID) {
+		return nil, nil, nil, httpapi.NotFound()
 	}
 	return row, res, users, nil
 }
@@ -60,12 +60,12 @@ func (s *Service) getToolsetResource(ctx context.Context, in *resourceIDInput) (
 	if p != nil {
 		return nil, p
 	}
-	items, p := s.resourceSummaries([]model.GalgameToolsetResource{*res}, users, v1.User(ctx))
+	items, p := s.resourceSummaries([]model.GalgameToolsetResource{*res}, users, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
 	if len(items) == 0 {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &resourceOutput{Body: items[0]}, nil
 }
@@ -83,7 +83,7 @@ func (s *Service) getToolsetResourceSource(ctx context.Context, in *resourceIDIn
 		return nil, p
 	}
 	if !canEditResource(res.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	out := ToolsetResourceSource{
 		Object: "toolset_resource_source", ResourceID: repr.ID(res.ID),
@@ -118,7 +118,7 @@ func (s *Service) createToolsetResource(ctx context.Context, in *createResourceI
 	}
 	body := in.Body
 	if fields := resourceCreateErrors(body); len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 
 	row := model.GalgameToolsetResource{
@@ -193,7 +193,7 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 		return nil, p
 	}
 	if !canEditResource(res.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	patch := in.Body
 	if patch.URL == nil && patch.SizeLabel == nil && patch.ExtractionCode == nil && patch.ArchivePassword == nil && patch.Note == nil {
@@ -223,7 +223,7 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 		if url == "" {
 			errs = append(errs, tooShort("/link_url", 1))
 		} else if utf8.RuneCountInString(url) > maxURL {
-			errs = append(errs, tooLong("/link_url", maxURL))
+			errs = append(errs, httpapi.TooLong("/link_url", maxURL))
 		} else if !utils.IsDownloadLink(url) {
 			errs = append(errs, invalidFormat("/link_url", "must be a download link"))
 		} else {
@@ -233,28 +233,28 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 	}
 	if !file && patch.ExtractionCode != nil {
 		if utf8.RuneCountInString(*patch.ExtractionCode) > maxNote {
-			errs = append(errs, tooLong("/extraction_code", maxNote))
+			errs = append(errs, httpapi.TooLong("/extraction_code", maxNote))
 		} else {
 			fields["code"] = *patch.ExtractionCode
 		}
 	}
 	if !file && patch.SizeLabel != nil {
 		if utf8.RuneCountInString(*patch.SizeLabel) > maxSizeLabel {
-			errs = append(errs, tooLong("/size_label", maxSizeLabel))
+			errs = append(errs, httpapi.TooLong("/size_label", maxSizeLabel))
 		} else {
 			fields["size"] = *patch.SizeLabel
 		}
 	}
 	if patch.ArchivePassword != nil {
 		if utf8.RuneCountInString(*patch.ArchivePassword) > maxNote {
-			errs = append(errs, tooLong("/archive_password", maxNote))
+			errs = append(errs, httpapi.TooLong("/archive_password", maxNote))
 		} else {
 			fields["password"] = *patch.ArchivePassword
 		}
 	}
 	if patch.Note != nil {
 		if utf8.RuneCountInString(*patch.Note) > maxNote {
-			errs = append(errs, tooLong("/note", maxNote))
+			errs = append(errs, httpapi.TooLong("/note", maxNote))
 		} else {
 			note := markdown.NormalizeStoredContent(*patch.Note)
 			fields["note"] = note
@@ -262,7 +262,7 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 		}
 	}
 	if len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	moderation := gate.ComposeText(modParts...)
 	var verdict gate.Verdict
@@ -309,7 +309,7 @@ func (s *Service) deleteToolsetResource(ctx context.Context, in *resourceIDInput
 		return nil, p
 	}
 	if !canDeleteResource(res.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if p := s.deleteFileObjects(ctx, []model.GalgameToolsetResource{*res}); p != nil {
 		return nil, p
@@ -362,17 +362,17 @@ func (s *Service) createToolsetDownload(ctx context.Context, in *resourceIDInput
 
 func (s *Service) ownedCompletedUpload(toolsetID, userID int, uuid string) (*model.ToolsetUpload, *problem.Problem) {
 	if uuid == "" {
-		return nil, validationFailed(requiredField("/artifact_id"))
+		return nil, httpapi.ValidationFailed(requiredField("/artifact_id"))
 	}
 	up, err := s.store.FindUpload(toolsetID, uuid)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, validationFailed(unknownRef("/artifact_id"))
+			return nil, httpapi.ValidationFailed(unknownRef("/artifact_id"))
 		}
 		return nil, problem.Internal(err)
 	}
 	if up.UserID != userID || up.CompletedAt == nil {
-		return nil, validationFailed(unknownRef("/artifact_id"))
+		return nil, httpapi.ValidationFailed(unknownRef("/artifact_id"))
 	}
 	return up, nil
 }
@@ -397,24 +397,24 @@ func resourceCreateErrors(body ToolsetResourceCreate) []problem.FieldError {
 		if body.URL == nil || strings.TrimSpace(*body.URL) == "" {
 			errs = append(errs, requiredField("/link_url"))
 		} else if utf8.RuneCountInString(*body.URL) > maxURL {
-			errs = append(errs, tooLong("/link_url", maxURL))
+			errs = append(errs, httpapi.TooLong("/link_url", maxURL))
 		} else if !utils.IsDownloadLink(strings.TrimSpace(*body.URL)) {
 			errs = append(errs, invalidFormat("/link_url", "must be a download link"))
 		}
 		if body.SizeLabel == nil {
 			errs = append(errs, requiredField("/size_label"))
 		} else if utf8.RuneCountInString(*body.SizeLabel) > maxSizeLabel {
-			errs = append(errs, tooLong("/size_label", maxSizeLabel))
+			errs = append(errs, httpapi.TooLong("/size_label", maxSizeLabel))
 		}
 	}
 	if body.ExtractionCode != nil && utf8.RuneCountInString(*body.ExtractionCode) > maxNote {
-		errs = append(errs, tooLong("/extraction_code", maxNote))
+		errs = append(errs, httpapi.TooLong("/extraction_code", maxNote))
 	}
 	if body.ArchivePassword != nil && utf8.RuneCountInString(*body.ArchivePassword) > maxNote {
-		errs = append(errs, tooLong("/archive_password", maxNote))
+		errs = append(errs, httpapi.TooLong("/archive_password", maxNote))
 	}
 	if body.Note != nil && utf8.RuneCountInString(*body.Note) > maxNote {
-		errs = append(errs, tooLong("/note", maxNote))
+		errs = append(errs, httpapi.TooLong("/note", maxNote))
 	}
 	return errs
 }

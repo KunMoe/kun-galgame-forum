@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -202,7 +202,7 @@ func (s *Service) summary(ctx context.Context, r repository.RatingRecord, work *
 }
 
 func (s *Service) viewerOf(ctx context.Context, r repository.RatingRecord, liked bool) *RatingViewer {
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if viewer == nil {
 		return nil
 	}

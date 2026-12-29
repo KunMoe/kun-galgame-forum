@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/letmoeclient"
 	"kun-galgame-api/pkg/problem"
@@ -112,14 +113,14 @@ func (s *Service) listWorkLetmoeResources(ctx context.Context, in *listWorkLetmo
 	}
 	workID, ok := repr.ParseID(repr.DecimalID(in.WorkID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	found, appErr := s.works.CatalogWorkExists(ctx, workID)
 	if appErr != nil {
 		return nil, problem.Unavailable(appErr)
 	}
 	if !found {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	resources, err := s.letmoeResourcesFor(ctx, int64(workID))
 	if err != nil {
@@ -146,7 +147,7 @@ func (s *Service) getLetmoeResource(ctx context.Context, in *letmoeResourceIDInp
 	}
 	r, err := s.letmoe.Resource(ctx, in.ResourceID)
 	if errors.Is(err, letmoeclient.ErrNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Unavailable(err)
@@ -164,7 +165,7 @@ func (s *Service) createLetmoeResourceDownload(ctx context.Context, in *letmoeRe
 	}
 	files, err := s.letmoe.Files(ctx, in.ResourceID)
 	if errors.Is(err, letmoeclient.ErrNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Unavailable(err)

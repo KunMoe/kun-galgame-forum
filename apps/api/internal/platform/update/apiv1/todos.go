@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -60,7 +60,7 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 		}
 		total = &n
 	}
-	items, p := s.renderTodos(ctx, rows, v1.User(ctx))
+	items, p := s.renderTodos(ctx, rows, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -70,7 +70,7 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 func (s *Service) findTodo(raw string) (*updateModel.Todo, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(raw))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.store.FindTodo(id)
 	if err != nil {
@@ -99,7 +99,7 @@ func (s *Service) getTodo(ctx context.Context, in *todoIDInput) (*todoOutput, er
 	if p != nil {
 		return nil, p
 	}
-	item, p := s.renderTodo(ctx, row, v1.User(ctx))
+	item, p := s.renderTodo(ctx, row, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -112,7 +112,7 @@ func (s *Service) screenText(ctx context.Context, text string, authorID int) (ga
 	id := int64(authorID)
 	verdict := s.check.Verdict(ctx, text, &id)
 	if verdict.Decision == gate.DecisionDeny {
-		return verdict, contentRejected()
+		return verdict, httpapi.ContentRejected()
 	}
 	return verdict, nil
 }
@@ -156,7 +156,7 @@ func (s *Service) createTodo(ctx context.Context, in *createTodoInput) (*createT
 		return nil, p
 	}
 	return &createTodoOutput{
-		Location: v1.Prefix + "/todos/" + strconv.Itoa(row.ID),
+		Location: httpapi.Prefix + "/todos/" + strconv.Itoa(row.ID),
 		Body:     *item,
 	}, nil
 }
@@ -179,7 +179,7 @@ func (s *Service) updateTodo(ctx context.Context, in *patchTodoInput) (*todoOutp
 			if in.Body.Project == nil {
 				other = "text"
 			}
-			return nil, validationFailed(problem.AtPointer("/state", problem.ReasonInconsistentWith,
+			return nil, httpapi.ValidationFailed(problem.AtPointer("/state", problem.ReasonInconsistentWith,
 				"state cannot be sent together with "+other, nil))
 		}
 		return s.moveTodo(ctx, row, user, *in.Body.State)
@@ -280,7 +280,7 @@ func (s *Service) deleteTodo(ctx context.Context, in *todoIDInput) (*noContentOu
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.TodoID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err := s.store.DeleteTodo(id); err != nil {
 		return nil, storeProblem(err)

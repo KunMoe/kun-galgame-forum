@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/userclient"
@@ -37,7 +37,7 @@ type userActivitiesOutput struct {
 }
 
 func registerUserActivities(api huma.API, s *Service) {
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserActivities",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/activities",
@@ -49,7 +49,7 @@ func registerUserActivities(api huma.API, s *Service) {
 			"The cursor is bound to include_nsfw, verbs and sites. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"activities"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR, LIMIT_TOO_LARGE, UNKNOWN_ENUM_VALUE or INVALID_PARAMETER.",
 			404: "NOT_FOUND when the account does not exist or is not renderable.",
 			503: followingDown,
@@ -75,7 +75,7 @@ func (s *Service) listUserActivities(ctx context.Context, in *userActivitiesInpu
 		return nil, prob
 	}
 	var viewer int64
-	if u := v1.User(ctx); u != nil {
+	if u := httpapi.User(ctx); u != nil {
 		viewer = int64(u.ID)
 	}
 	page, err := s.community.ListUserActivities(ctx, int64(ownerID), viewer, upstream, in.Limit, in.contentLimit(), in.siteList(), in.upstreamVerbs())

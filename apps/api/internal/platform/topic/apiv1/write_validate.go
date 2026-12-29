@@ -24,18 +24,6 @@ func tooShort(pointer string) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonTooShort, "must contain at least 1 character after trimming whitespace", &problem.FieldParams{MinLength: &min})
 }
 
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
-}
-
-func permissionRequired() *problem.Problem {
-	return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
-}
-
-func contentRejected() *problem.Problem {
-	return problem.New(problem.CodeContentRejected, "The trust-and-safety check refused the submitted text. Nothing was written.")
-}
-
 func dailyLimitReached(limit int) *problem.Problem {
 	p := problem.New(problem.CodeTopicDailyLimitReached, "The caller has created as many topics in the last 24 hours as their moemoepoint balance allows.")
 	p.SetExtension("limit", limit)

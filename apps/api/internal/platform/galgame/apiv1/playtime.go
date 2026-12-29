@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sort"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/playstate"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -52,13 +53,13 @@ func (s *Service) putWorkPlaytime(ctx context.Context, in *putWorkPlaytimeInput)
 		return nil, p
 	}
 	defer s.dropMyPlaytimeSweep(ctx, user.ID)
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return nil, p
@@ -112,13 +113,13 @@ func (s *Service) deleteWorkPlaytime(ctx context.Context, in *workPlaytimeInput)
 		return nil, p
 	}
 	defer s.dropMyPlaytimeSweep(ctx, user.ID)
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return nil, p
@@ -147,7 +148,7 @@ func (s *Service) listMyPlaytimes(ctx context.Context, in *listMyPlaytimesInput)
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}

@@ -5,9 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/pkg/userclient"
 )
 
 func (s *Service) listMyAnsweredQuizzes(ctx context.Context, in *listMyAnsweredInput) (*listQuizzesOutput, error) {
@@ -50,9 +51,9 @@ func (s *Service) listMyQuizStates(ctx context.Context, in *listMyQuizStatesInpu
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	requested, p := parseQuizIDs(in.QuizIDs)
 	if p != nil {
@@ -102,7 +103,7 @@ func parseQuizIDs(parts []repr.DecimalID) ([]int, *problem.Problem) {
 	for i, part := range parts {
 		id, ok := repr.ParseID(repr.DecimalID(strings.TrimSpace(string(part))))
 		if !ok {
-			return nil, validationFailed(problem.AtParameter("quiz_ids", problem.ReasonInvalidFormat,
+			return nil, httpapi.ValidationFailed(problem.AtParameter("quiz_ids", problem.ReasonInvalidFormat,
 				"every id must be a positive decimal integer; item "+strconv.Itoa(i)+" is not", nil))
 		}
 		out = append(out, id)
@@ -128,7 +129,7 @@ func (s *Service) readableQuizzes(ctx context.Context, ids []int) (map[int]bool,
 		return nil, p
 	}
 	for i := range rows {
-		if renderable(users, rows[i].UserID) {
+		if userclient.Renderable(users, rows[i].UserID) {
 			out[rows[i].ID] = true
 		}
 	}

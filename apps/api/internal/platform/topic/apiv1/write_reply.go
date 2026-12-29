@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
@@ -28,7 +29,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		return nil, p
 	}
 	if strings.TrimSpace(in.Body.ContentMarkdown) == "" {
-		return nil, validationFailed(tooShort("/content_markdown"))
+		return nil, httpapi.ValidationFailed(tooShort("/content_markdown"))
 	}
 	body := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	verdict, p := w.rejectContent(ctx, body, user.ID)
@@ -110,7 +111,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		return nil, p
 	}
 	if mapped == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &createReplyOutput{
 		Location: "/api/v1/replies/" + strconv.Itoa(replyID),
@@ -127,7 +128,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 		return nil, p
 	}
 	if !capsForReply(topic, row, user).Edit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if in.Body.ContentMarkdown == nil {
 		mapped, p := w.reads.buildOneReply(ctx, topic, *row, user)
@@ -135,12 +136,12 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 			return nil, p
 		}
 		if mapped == nil {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return &updateReplyOutput{Body: *mapped}, nil
 	}
 	if strings.TrimSpace(*in.Body.ContentMarkdown) == "" {
-		return nil, validationFailed(tooShort("/content_markdown"))
+		return nil, httpapi.ValidationFailed(tooShort("/content_markdown"))
 	}
 	body := markdown.NormalizeStoredContent(*in.Body.ContentMarkdown)
 	if body == row.Content {
@@ -149,7 +150,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 			return nil, p
 		}
 		if mapped == nil {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return &updateReplyOutput{Body: *mapped}, nil
 	}
@@ -181,7 +182,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 		return nil, p
 	}
 	if mapped == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &updateReplyOutput{Body: *mapped}, nil
 }
@@ -195,7 +196,7 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 		return nil, p
 	}
 	if !capsForReply(topic, row, user).Delete {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	authorDelete := user.ID == row.UserID
 	var awards []pendingAward

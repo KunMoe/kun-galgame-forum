@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
@@ -55,18 +55,10 @@ func (s *Service) require(ctx context.Context, p perm.Permission) *problem.Probl
 	if prob := s.ready(); prob != nil {
 		return prob
 	}
-	if !v1.User(ctx).Can(p) {
+	if !httpapi.User(ctx).Can(p) {
 		return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
 	}
 	return nil
-}
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 }
 
 func tooShort(pointer string) problem.FieldError {
@@ -287,7 +279,7 @@ func (s *Service) getDoc(ctx context.Context, in *getDocInput) (*getDocOutput, e
 	}
 	row, err := s.repo.FindBySlug(in.DocSlug)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)

@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -73,13 +73,13 @@ func (s *Service) wallFor(ctx context.Context, in *wallInput) (*middleware.UserI
 	}
 	spec, ok := subjects[in.SubjectType]
 	if !ok {
-		return nil, nil, notFound()
+		return nil, nil, httpapi.NotFound()
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.SubjectID))
 	if !ok {
-		return nil, nil, notFound()
+		return nil, nil, httpapi.NotFound()
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	sub, p := s.resolveSubject(ctx, spec, id, viewer)
 	if p != nil {
 		return nil, nil, p
@@ -226,7 +226,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 	if !s.followReady() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	fp := collect.Fingerprint(strconv.Itoa(viewer.ID))
 	keys, curErr := collect.DecodeCursor(in.Cursor, followedSort, fp)
 	if curErr != nil {
@@ -235,7 +235,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 	upstreamCursor := ""
 	if keys != nil {
 		if len(keys) != 1 || keys[0] == "" {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		upstreamCursor = keys[0]
 	}

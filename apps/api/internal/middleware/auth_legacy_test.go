@@ -97,7 +97,7 @@ func TestLegacyAuthParity(t *testing.T) {
 			setup: func(t *testing.T) (*identHarness, *http.Request) {
 				h := newIdentHarness(t)
 				h.build()
-				h.mr.Close()
+				h.mr.SetError("ERR redis is down")
 				return h, cookieReq(sessToken, "")
 			},
 			auth: authFail(expired),

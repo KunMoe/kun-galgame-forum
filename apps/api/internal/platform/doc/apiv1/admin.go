@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/doc/repository"
@@ -20,7 +20,7 @@ import (
 func (s *Service) loadAdminDoc(id int) (*AdminDoc, *problem.Problem) {
 	row, err := s.repo.FindByID(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -35,7 +35,7 @@ func (s *Service) loadAdminDoc(id int) (*AdminDoc, *problem.Problem) {
 func parseDocID(raw string) (int, *problem.Problem) {
 	id, err := strconv.Atoi(raw)
 	if err != nil || id <= 0 {
-		return 0, notFound()
+		return 0, httpapi.NotFound()
 	}
 	return id, nil
 }
@@ -77,7 +77,7 @@ func (s *Service) createDoc(ctx context.Context, in *createDocInput) (*createDoc
 		fields = append(fields, tooShort("/content_markdown"))
 	}
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 	description := ""
 	if body.Description != nil {
@@ -91,7 +91,7 @@ func (s *Service) createDoc(ctx context.Context, in *createDocInput) (*createDoc
 		BannerImageHash: bannerValue(body.BannerImageHash),
 		IsPin:           body.IsPinned != nil && *body.IsPinned,
 		ContentMarkdown: source,
-		AuthorID:        v1.User(ctx).ID,
+		AuthorID:        httpapi.User(ctx).ID,
 	})
 	if errors.Is(err, repository.ErrSlugTaken) {
 		return nil, slugTaken()
@@ -120,7 +120,7 @@ func (s *Service) updateDoc(ctx context.Context, in *updateDocInput) (*adminDocO
 	p := in.Body
 	if p.Slug == nil && p.Title == nil && p.Description == nil && p.DocCategory == nil &&
 		p.BannerImageHash == nil && p.IsPinned == nil && p.ContentMarkdown == nil {
-		return nil, validationFailed(problem.AtPointer("", problem.ReasonRequired, "send at least one field to change", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("", problem.ReasonRequired, "send at least one field to change", nil))
 	}
 	ch := repository.DocChanges{Slug: p.Slug, Category: p.DocCategory, IsPin: p.IsPinned}
 	var fields []problem.FieldError
@@ -139,7 +139,7 @@ func (s *Service) updateDoc(ctx context.Context, in *updateDocInput) (*adminDocO
 		ch.ContentMarkdown = &src
 	}
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 	if p.Description != nil {
 		d := trimText(*p.Description)
@@ -176,7 +176,7 @@ func (s *Service) deleteDoc(ctx context.Context, in *adminDocInput) (*struct{}, 
 		return nil, problem.Internal(err)
 	}
 	if !deleted {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &struct{}{}, nil
 }
@@ -189,7 +189,7 @@ func (s *Service) putDocOrder(ctx context.Context, in *putDocOrderInput) (*struc
 	for i, raw := range in.Body.DocIDs {
 		id, ok := repr.ParseID(raw)
 		if !ok {
-			return nil, validationFailed(problem.AtPointer(fmt.Sprintf("/doc_ids/%d", i), problem.ReasonUnknownReference, "no doc has this id", nil))
+			return nil, httpapi.ValidationFailed(problem.AtPointer(fmt.Sprintf("/doc_ids/%d", i), problem.ReasonUnknownReference, "no doc has this id", nil))
 		}
 		ids[i] = id
 	}
@@ -198,11 +198,11 @@ func (s *Service) putDocOrder(ctx context.Context, in *putDocOrderInput) (*struc
 		return nil, problem.Internal(err)
 	}
 	if res.UnknownAt >= 0 {
-		return nil, validationFailed(problem.AtPointer(fmt.Sprintf("/doc_ids/%d", res.UnknownAt), problem.ReasonUnknownReference, "no doc has this id", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer(fmt.Sprintf("/doc_ids/%d", res.UnknownAt), problem.ReasonUnknownReference, "no doc has this id", nil))
 	}
 	if !applied {
 		n := res.TotalCount
-		return nil, validationFailed(problem.AtPointer("/doc_ids", problem.ReasonTooFewItems, "list every doc exactly once", &problem.FieldParams{MinItems: &n}))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/doc_ids", problem.ReasonTooFewItems, "list every doc exactly once", &problem.FieldParams{MinItems: &n}))
 	}
 	return &struct{}{}, nil
 }

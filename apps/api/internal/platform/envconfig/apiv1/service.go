@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sort"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/envconfig"
@@ -31,7 +31,7 @@ func (s *Service) admin(ctx context.Context) (*int, *problem.Problem) {
 	if s == nil || s.store == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}

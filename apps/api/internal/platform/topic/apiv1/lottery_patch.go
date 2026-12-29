@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -62,7 +63,7 @@ func (l *Lotteries) updateLottery(ctx context.Context, in *updateLotteryInput) (
 		return nil, prob
 	}
 	if !capsForLottery(lottery, user).Manage {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if in.Body.State != nil {
 		return l.moveLotteryState(ctx, lottery, user, in.Body)
@@ -75,7 +76,7 @@ func (l *Lotteries) updateLottery(ctx context.Context, in *updateLotteryInput) (
 
 func (l *Lotteries) moveLotteryState(ctx context.Context, lottery *model.TopicLottery, user *middleware.UserInfo, body LotteryPatch) (*lotteryOutput, error) {
 	if other := body.firstFieldBesidesState(lottery.Deadline); other != "" {
-		return nil, validationFailed(problem.AtPointer("/state", problem.ReasonInconsistentWith, other, nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/state", problem.ReasonInconsistentWith, other, nil))
 	}
 	target := *body.State
 	switch target {
@@ -194,7 +195,7 @@ func (l *Lotteries) planEdit(lottery *model.TopicLottery, body LotteryPatch) (*l
 		edit.textChanged = true
 	}
 	if len(bad) > 0 {
-		return nil, validationFailed(bad...)
+		return nil, httpapi.ValidationFailed(bad...)
 	}
 	if edit.rewrite {
 		edit.textChanged = true
@@ -255,7 +256,7 @@ func (l *Lotteries) editLottery(ctx context.Context, lottery *model.TopicLottery
 			return engageError{p: lotteryClosed()}
 		}
 		if locked.EntryCount > 0 && (edit.rewrite || locked.EntryMode != edit.shape.entryMode) {
-			return engageError{p: validationFailed(problem.AtPointer("/prizes", problem.ReasonImmutable,
+			return engageError{p: httpapi.ValidationFailed(problem.AtPointer("/prizes", problem.ReasonImmutable,
 				"someone entered while this edit was being made", nil))}
 		}
 		if edit.rewrite {
@@ -306,7 +307,7 @@ func (l *Lotteries) deleteLottery(ctx context.Context, in *lotteryInput) (*delet
 	}
 	caps := capsForLottery(lottery, user)
 	if !caps.Manage {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if !caps.canDelete(lottery.Status) {
 		return nil, lotteryDrawn()

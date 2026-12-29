@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -24,7 +24,7 @@ type workEngagementOutput struct {
 }
 
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -51,7 +51,7 @@ func (s *Service) catalogWork(ctx context.Context, workID int) (*client.CatalogW
 	}
 	row, ok := rows[workID]
 	if !ok || !client.CatalogItemRenderable(&row) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	cp := row
 	return &cp, nil
@@ -81,7 +81,7 @@ func (s *Service) putWorkLike(ctx context.Context, in *workLikeInput) (*workEnga
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, p := s.catalogWork(ctx, workID)
 	if p != nil {
@@ -138,7 +138,7 @@ func (s *Service) deleteWorkLike(ctx context.Context, in *workLikeInput) (*workE
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return nil, p

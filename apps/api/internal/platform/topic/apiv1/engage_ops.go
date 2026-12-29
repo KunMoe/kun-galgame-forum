@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -126,7 +127,7 @@ func (x *Interactions) visiblePublishedTopic(ctx context.Context, idStr string) 
 		return nil, nil, p
 	}
 	if topic.Status != 0 {
-		return nil, nil, notFound()
+		return nil, nil, httpapi.NotFound()
 	}
 	return topic, user, nil
 }
@@ -140,7 +141,7 @@ func (x *Interactions) visiblePublishedReply(ctx context.Context, idStr string) 
 		return nil, nil, nil, p
 	}
 	if topic.Status != 0 {
-		return nil, nil, nil, notFound()
+		return nil, nil, nil, httpapi.NotFound()
 	}
 	return topic, reply, user, nil
 }

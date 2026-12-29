@@ -4,16 +4,13 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
-
-	"github.com/danielgtaylor/huma/v2"
 )
 
 var errUnconfigured = errors.New("trust v1 is not configured")
@@ -88,27 +85,6 @@ func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclien
 	return users, nil
 }
 
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
-}
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
 func permissionRequired() *problem.Problem {
 	return problem.New(problem.CodePermissionRequired, "The caller lacks the trust.review permission.")
 }
@@ -122,7 +98,7 @@ func adminProblem(err error) *problem.Problem {
 		case http.StatusForbidden:
 			return permissionRequired()
 		case http.StatusNotFound:
-			return notFound()
+			return httpapi.NotFound()
 		case http.StatusConflict:
 			return problem.New(problem.CodeInvalidStateTransition, "The current state does not allow this transition.")
 		}

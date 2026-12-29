@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -144,7 +145,7 @@ func (s *Service) getReply(ctx context.Context, in *getReplyInput) (*getReplyOut
 		return nil, p
 	}
 	if mapped == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &getReplyOutput{Body: *mapped}, nil
 }
@@ -160,7 +161,7 @@ func (s *Service) buildOneReply(ctx context.Context, topic *model.Topic, row mod
 		return nil, p
 	}
 	if u, ok := users[row.UserID]; ok && !userclient.IsRenderable(u) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	moe, err := s.topics.LookupMoemoepoints([]int{row.UserID})
 	if err != nil {
@@ -193,12 +194,12 @@ func parseReplyPos(keys []string) (*repository.ReplyKeysetPos, *problem.Problem)
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	floor, err1 := strconv.Atoi(keys[0])
 	id, err2 := strconv.Atoi(keys[1])
 	if err1 != nil || err2 != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.ReplyKeysetPos{Floor: floor, ID: id}, nil
 }

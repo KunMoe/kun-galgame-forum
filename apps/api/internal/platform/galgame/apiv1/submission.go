@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -50,7 +51,7 @@ func (s *Service) submissionCall(ctx context.Context) (*submissionCall, *problem
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -77,7 +78,7 @@ func (s *Service) createWorkSubmission(ctx context.Context, in *createWorkSubmis
 	}
 	res, err := c.cat.SubmitWorkUser(ctx, c.token, catalogclient.UserWorkSubmitRequest{
 		Fields: mint.fields, Released: mint.released,
-		ConfirmDuplicates: in.Body.IsDuplicateConfirmed, IdempotencyKey: idempotencyKey(ctx),
+		ConfirmDuplicates: in.Body.IsDuplicateConfirmed, IdempotencyKey: httpapi.IdempotencyKey(ctx),
 	})
 	if err != nil {
 		return nil, mapUserPlaneAt(err, true, submissionPointer)
@@ -152,7 +153,7 @@ func (s *Service) getWorkSubmission(ctx context.Context, in *workSubmissionIDInp
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	item, _, owner, err := s.readSubmission(ctx, c, int64(workID))
 	if err != nil {
@@ -244,7 +245,7 @@ func (s *Service) updateWorkSubmission(ctx context.Context, in *updateWorkSubmis
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	id := int64(workID)
 	target := in.Body.State
@@ -366,7 +367,7 @@ func (s *Service) deleteWorkSubmission(ctx context.Context, in *workSubmissionWr
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	cur, curETag, err := c.cat.GetMyClaim(ctx, c.token, int64(workID))
 	if err != nil {

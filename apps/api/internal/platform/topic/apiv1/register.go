@@ -3,7 +3,7 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -11,7 +11,7 @@ import (
 
 func Register(svc *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listTopics",
 			Method:      http.MethodGet,
 			Path:        "/topics",
@@ -26,13 +26,13 @@ func Register(svc *Service) func(huma.API) {
 				"400": {
 					Description: "INVALID_PARAMETER, LIMIT_TOO_LARGE, UNKNOWN_SORT, UNKNOWN_ENUM_VALUE, or INVALID_CURSOR.",
 					Content: map[string]*huma.MediaType{
-						problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+						problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 					},
 				},
 			},
 		}), svc.listTopics)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listTopicStates",
 			Method:      http.MethodGet,
 			Path:        "/me/topic-states",
@@ -43,12 +43,12 @@ func Register(svc *Service) func(huma.API) {
 				"Every requested id that does not come back sits in missing, whether it does not exist or the caller may not read it; " +
 				"the two are not told apart, so the face cannot be used to probe for ids.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				422: "VALIDATION_FAILED when topic_ids is absent, empty, holds more than 100 ids, or holds something that is not a positive decimal integer.",
 			}),
 		}), svc.listTopicStates)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getTopic",
 			Method:      http.MethodGet,
 			Path:        "/topics/{topic_id}",
@@ -60,7 +60,7 @@ func Register(svc *Service) func(huma.API) {
 			Tags: []string{"topics"},
 		}), svc.getTopic)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listTopicReplies",
 			Method:      http.MethodGet,
 			Path:        "/topics/{topic_id}/replies",
@@ -76,13 +76,13 @@ func Register(svc *Service) func(huma.API) {
 				"400": {
 					Description: "INVALID_PARAMETER, LIMIT_TOO_LARGE, UNKNOWN_SORT, or INVALID_CURSOR.",
 					Content: map[string]*huma.MediaType{
-						problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+						problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 					},
 				},
 			},
 		}), svc.listTopicReplies)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getReply",
 			Method:      http.MethodGet,
 			Path:        "/replies/{reply_id}",
@@ -93,7 +93,7 @@ func Register(svc *Service) func(huma.API) {
 			Tags: []string{"topics"},
 		}), svc.getReply)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getComment",
 			Method:      http.MethodGet,
 			Path:        "/comments/{comment_id}",
@@ -104,7 +104,7 @@ func Register(svc *Service) func(huma.API) {
 			Tags: []string{"topics"},
 		}), svc.getComment)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "recordTopicView",
 			Method:      http.MethodPost,
 			Path:        "/topics/{topic_id}/views",

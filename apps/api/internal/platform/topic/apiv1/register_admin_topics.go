@@ -3,14 +3,14 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
 
 func RegisterAdminTopics(a *AdminTopics) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "listHiddenTopics",
 			Method:      http.MethodGet,
 			Path:        "/admin/hidden-topics",
@@ -19,12 +19,12 @@ func RegisterAdminTopics(a *AdminTopics) func(huma.API) {
 				"A page-number collection: page × limit may not exceed 10000, and total counts under the same filters as items. " +
 				"It needs the topic.view_hidden permission, which a Bearer request never carries.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks topic.view_hidden.",
 			}),
 		}), a.listHiddenTopics)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getAdminTopic",
 			Method:      http.MethodGet,
 			Path:        "/admin/topics/{topic_id}",
@@ -32,13 +32,13 @@ func RegisterAdminTopics(a *AdminTopics) func(huma.API) {
 			Description: "The topic as staff see it before purging it: what purgeTopic would delete with it, and how much lottery escrow it would hand back. " +
 				"It needs the topic.delete_any permission.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks topic.delete_any.",
 				404: "NOT_FOUND when the topic does not exist.",
 			}),
 		}), a.getAdminTopic)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "purgeTopic",
 			Method:        http.MethodDelete,
 			Path:          "/admin/topics/{topic_id}",
@@ -48,7 +48,7 @@ func RegisterAdminTopics(a *AdminTopics) func(huma.API) {
 				"An open lottery's escrowed moemoepoint goes back to its author first. Hiding is the reversible alternative. " +
 				"It needs the topic.delete_any permission.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks topic.delete_any.",
 				404: "NOT_FOUND when the topic does not exist.",
 				409: "LOTTERY_DRAWN when one of the topic's lotteries is being drawn right now; retry once the draw ends.",

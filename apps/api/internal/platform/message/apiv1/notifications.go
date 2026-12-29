@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/message/notifytype"
@@ -56,15 +57,15 @@ func parseNotificationPos(keys []string) (*repository.V1NotificationPos, *proble
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	created, err := time.Parse(time.RFC3339Nano, keys[0])
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.V1NotificationPos{Created: created, ID: id}, nil
 }
@@ -254,16 +255,16 @@ func (s *Service) deleteNotification(ctx context.Context, in *deleteNotification
 	if p != nil {
 		return nil, p
 	}
-	id, ok := parsePositiveID(in.NotificationID)
+	id, ok := repr.ParsePathID(in.NotificationID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	status, commID, found, err := s.messages.DeleteNotification(id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if !found {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if status == "unread" && commID != nil && *commID > 0 {
 		s.forwardRead(user.ID, []int64{*commID})
@@ -279,21 +280,21 @@ func (s *Service) getNotification(ctx context.Context, in *getNotificationInput)
 	if p != nil {
 		return nil, p
 	}
-	id, ok := parsePositiveID(in.NotificationID)
+	id, ok := repr.ParsePathID(in.NotificationID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.messages.FindNotification(id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if row == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	users := s.hydrateUsers(ctx, []int{row.SenderID})
 	n, ok := s.mapNotification(*row, users)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &getNotificationOutput{Body: n}, nil
 }

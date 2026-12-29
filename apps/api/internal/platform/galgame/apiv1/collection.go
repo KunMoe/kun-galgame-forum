@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -61,7 +62,7 @@ func (s *Service) createCollection(ctx context.Context, in *createCollectionInpu
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -81,7 +82,7 @@ func (s *Service) createCollection(ctx context.Context, in *createCollectionInpu
 		return nil, p
 	}
 	write := catalogclient.FolderWrite{Name: &title, Description: &desc, Visibility: &in.Body.Visibility, IsDefault: in.Body.IsDefault, Tags: tagStrings(in.Body.Tags)}
-	folder, err := s.catalog.CreateFolderKeyed(ctx, token, write, idempotencyKey(ctx))
+	folder, err := s.catalog.CreateFolderKeyed(ctx, token, write, httpapi.IdempotencyKey(ctx))
 	if err != nil {
 		return nil, mapUserPlaneAt(err, true, collectionPointer)
 	}
@@ -94,7 +95,7 @@ func (s *Service) createCollection(ctx context.Context, in *createCollectionInpu
 		return nil, p
 	}
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &createCollectionOutput{
 		Location: "/api/v1/collections/" + string(col.ID),
@@ -113,7 +114,7 @@ func (s *Service) getCollection(ctx context.Context, in *collectionIDInput) (*co
 		return nil, p
 	}
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	col.CopiedFrom = s.collectionSource(ctx, *folder)
 	return &collectionOutput{Body: *col}, nil
@@ -124,7 +125,7 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -144,7 +145,7 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 	}
 	folderID, ok := parseCollectionID(in.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, problem.Unavailable(errUnconfigured)
@@ -176,7 +177,7 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 			return nil, p
 		}
 		if !ok {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return &collectionOutput{Body: *col}, nil
 	}
@@ -187,10 +188,10 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 		return nil, mapUserPlane(err, false)
 	}
 	if !user.Can(perm.CollectionEditAny) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if in.Body.IsDefault != nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if in.Body.Title == nil && in.Body.Description == nil && in.Body.Visibility == nil {
 		return nil, validationFailed(problem.AtPointer("", problem.ReasonNotAllowedValue,
@@ -213,7 +214,7 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 		return nil, p
 	}
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &collectionOutput{Body: *col}, nil
 }
@@ -223,13 +224,13 @@ func (s *Service) deleteCollection(ctx context.Context, in *collectionIDInput) (
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	folderID, ok := parseCollectionID(in.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, problem.Unavailable(errUnconfigured)
@@ -254,7 +255,7 @@ func (s *Service) deleteCollection(ctx context.Context, in *collectionIDInput) (
 		return nil, mapUserPlane(err, false)
 	}
 	if !user.Can(perm.CollectionDeleteAny) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if dErr := s.catalog.ModerateDeleteFolder(ctx, token, folderID); dErr != nil {
 		return nil, mapUserPlane(dErr, false)
@@ -271,13 +272,13 @@ func (s *Service) deleteCollection(ctx context.Context, in *collectionIDInput) (
 func (s *Service) visibleFolder(ctx context.Context, rawID string) (*catalogclient.Folder, string, *middleware.UserInfo, error) {
 	folderID, ok := parseCollectionID(rawID)
 	if !ok {
-		return nil, "", nil, notFound()
+		return nil, "", nil, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, "", nil, problem.Unavailable(errUnconfigured)
 	}
 	user := callerUser(ctx)
-	token := accessToken(ctx)
+	token := httpapi.AccessToken(ctx)
 	folder, err := s.catalog.PublicFolder(ctx, folderID)
 	if err == nil {
 		return folder, "", user, nil
@@ -286,7 +287,7 @@ func (s *Service) visibleFolder(ctx context.Context, rawID string) (*catalogclie
 		return nil, "", nil, mapUserPlane(err, false)
 	}
 	if user == nil {
-		return nil, "", nil, notFound()
+		return nil, "", nil, httpapi.NotFound()
 	}
 	if token == "" {
 		return nil, "", nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")

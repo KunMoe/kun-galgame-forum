@@ -3,7 +3,7 @@ package apiv1
 import (
 	"context"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/annualrecap"
@@ -99,7 +99,7 @@ func (s *Service) requireAdmin(ctx context.Context) *problem.Problem {
 	if prob := s.ready(); prob != nil {
 		return prob
 	}
-	if !v1.User(ctx).Can(perm.AdminDashboard) {
+	if !httpapi.User(ctx).Can(perm.AdminDashboard) {
 		return problem.New(problem.CodePermissionRequired, "The caller lacks the admin.dashboard permission.")
 	}
 	return nil

@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"mime"
 	"mime/multipart"
 	"net/http"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/image/repository"
@@ -64,10 +63,6 @@ func validationFailed(field problem.FieldError) *problem.Problem {
 	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", field)
 }
 
-func unsupportedMedia() *problem.Problem {
-	return problem.New(problem.CodeUnsupportedMediaType, "The request body media type is not supported.")
-}
-
 func fileTooLong() *problem.Problem {
 	maxLen := maxImageBytes
 	return validationFailed(problem.AtPointer("/file", problem.ReasonTooLong,
@@ -98,23 +93,12 @@ func imagePart(form *multipart.Form) (*multipart.FileHeader, *problem.Problem) {
 	}
 	fh := files[0]
 	if !strings.HasPrefix(fh.Header.Get("Content-Type"), "image/") {
-		return nil, unsupportedMedia()
+		return nil, httpapi.UnsupportedMedia()
 	}
 	if fh.Size > maxImageBytes {
 		return nil, fileTooLong()
 	}
 	return fh, nil
-}
-
-func requireMultipart(ctx huma.Context, next func(huma.Context)) {
-	if mt, _, err := mime.ParseMediaType(ctx.Header("Content-Type")); err != nil || mt != "multipart/form-data" {
-		fc := humafiber.Unwrap(ctx)
-		if err := problem.Write(fc, unsupportedMedia()); err != nil {
-			slog.Error("apiv1 write problem", "request_id", problem.RequestID(fc), "err", err)
-		}
-		return
-	}
-	next(ctx)
 }
 
 type accessTokenKey struct{}
@@ -135,7 +119,7 @@ func (s *Service) createImage(ctx context.Context, in *uploadInput) (*uploadOutp
 	if s == nil || s.images == nil {
 		return nil, problem.Unavailable(errUnconfigured)
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if err := s.states.Ensure(user.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -187,7 +171,7 @@ func imageServiceProblem(err error) *problem.Problem {
 		case imageFileTooLarge:
 			return fileTooLong()
 		case imageMIMEDenied:
-			return unsupportedMedia()
+			return httpapi.UnsupportedMedia()
 		}
 	}
 	return problem.Unavailable(err)
@@ -242,7 +226,7 @@ func catalogProblem(err error) *problem.Problem {
 	case http.StatusRequestEntityTooLarge:
 		return fileTooLong()
 	case http.StatusUnsupportedMediaType:
-		return unsupportedMedia()
+		return httpapi.UnsupportedMedia()
 	case http.StatusUnprocessableEntity:
 		return validationFailed(problem.AtPointer("/file", problem.ReasonInvalidFormat, apiErr.Message, nil))
 	case http.StatusTooManyRequests:

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
@@ -34,7 +34,7 @@ func (s *Users) listMoemoepointEntries(ctx context.Context, in *listMoemoepointE
 	if prob := s.readyAccounts(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
@@ -46,11 +46,11 @@ func (s *Users) listMoemoepointEntries(ctx context.Context, in *listMoemoepointE
 	beforeID := 0
 	if keys != nil {
 		if len(keys) != 1 {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		n, err := strconv.Atoi(keys[0])
 		if err != nil || n <= 0 {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		beforeID = n
 	}

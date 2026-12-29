@@ -51,22 +51,6 @@ var sortSpecs = map[string]repository.SortSpec{
 	"title_desc":            {Column: "name", Desc: true},
 }
 
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
-}
-
-func permissionRequired() *problem.Problem {
-	return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
-}
-
-func contentRejected() *problem.Problem {
-	return problem.New(problem.CodeContentRejected, "The trust-and-safety check refused the submitted text. Nothing was written.")
-}
-
 func alreadyExists(pointer string) *problem.Problem {
 	return problem.New(problem.CodeAlreadyExists, "Another record already uses this value.",
 		problem.AtPointer(pointer, problem.ReasonNotAllowedValue, "already used by another record", nil))
@@ -78,10 +62,6 @@ func invalidTransition(detail string) *problem.Problem {
 
 func tooShort(pointer string, min int) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonTooShort, "too short once surrounding whitespace is removed", &problem.FieldParams{MinLength: &min})
-}
-
-func tooLong(pointer string, max int) problem.FieldError {
-	return problem.AtPointer(pointer, problem.ReasonTooLong, "longer than the field allows", &problem.FieldParams{MaxLength: &max})
 }
 
 func tooMany(pointer string, max int) problem.FieldError {
@@ -114,10 +94,6 @@ func requiredField(pointer string) problem.FieldError {
 
 func outOfRange(pointer string, min, max float64) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonOutOfRange, "outside the allowed range", &problem.FieldParams{Minimum: &min, Maximum: &max})
-}
-
-func parseID(raw string) (int, bool) {
-	return repr.ParseID(repr.DecimalID(raw))
 }
 
 func pageOf(page, limit int) collect.PageNumber {

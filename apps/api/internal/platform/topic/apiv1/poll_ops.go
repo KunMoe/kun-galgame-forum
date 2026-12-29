@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -54,7 +55,7 @@ func (p *Polls) rejectContent(ctx context.Context, text string, authorID int) (g
 	id := int64(authorID)
 	verdict := p.check.Verdict(ctx, text, &id)
 	if verdict.Decision == gate.DecisionDeny {
-		return verdict, contentRejected()
+		return verdict, httpapi.ContentRejected()
 	}
 	return verdict, nil
 }
@@ -70,14 +71,14 @@ func (p *Polls) visiblePoll(ctx context.Context, idStr string) (*model.TopicPoll
 	if prob := p.ready(); prob != nil {
 		return nil, nil, nil, prob
 	}
-	id, ok := parsePositiveID(idStr)
+	id, ok := repr.ParsePathID(idStr)
 	if !ok {
-		return nil, nil, nil, notFound()
+		return nil, nil, nil, httpapi.NotFound()
 	}
 	poll, err := p.polls.FindByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil, nil, notFound()
+			return nil, nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, nil, problem.Internal(err)
 	}

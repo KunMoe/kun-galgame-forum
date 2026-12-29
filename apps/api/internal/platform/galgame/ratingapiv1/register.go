@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -22,7 +22,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}
@@ -33,7 +33,7 @@ func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
 		tags := []string{"galgame-ratings"}
 
-		huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 			OperationID: "listRatings",
 			Method:      http.MethodGet,
 			Path:        "/ratings",
@@ -49,7 +49,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), "author_id"), s.listRatings)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getRating",
 			Method:      http.MethodGet,
 			Path:        "/ratings/{rating_id}",
@@ -63,7 +63,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.getRating)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getWorkRecord",
 			Method:      http.MethodGet,
 			Path:        "/works/{work_id}/record",
@@ -79,7 +79,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.getWorkRecord)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "putWorkRecord",
 			Method:      http.MethodPut,
 			Path:        "/works/{work_id}/record",
@@ -98,7 +98,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.putWorkRecord)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createRating",
 			Method:        http.MethodPost,
 			Path:          "/ratings",
@@ -118,7 +118,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		})), s.createRating)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateRating",
 			Method:      http.MethodPatch,
 			Path:        "/ratings/{rating_id}",
@@ -136,7 +136,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.updateRating)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteRating",
 			Method:        http.MethodDelete,
 			Path:          "/ratings/{rating_id}",
@@ -154,7 +154,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.deleteRating)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "likeRating",
 			Method:      http.MethodPut,
 			Path:        "/ratings/{rating_id}/like",
@@ -168,7 +168,7 @@ func Register(s *Service) func(huma.API) {
 			}),
 		}), s.likeRating)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "unlikeRating",
 			Method:      http.MethodDelete,
 			Path:        "/ratings/{rating_id}/like",

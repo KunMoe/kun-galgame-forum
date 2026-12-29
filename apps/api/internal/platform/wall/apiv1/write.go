@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
@@ -20,19 +20,19 @@ const maxMentions = 20
 func checkBody(spec subjectSpec, raw string) (string, *problem.Problem) {
 	if strings.TrimSpace(raw) == "" {
 		min := 1
-		return "", validationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooShort,
+		return "", httpapi.ValidationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooShort,
 			"must contain at least 1 character after trimming whitespace", &problem.FieldParams{MinLength: &min}))
 	}
 	if utf8.RuneCountInString(raw) > spec.maxLength {
 		max := spec.maxLength
-		return "", validationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooLong,
+		return "", httpapi.ValidationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooLong,
 			fmt.Sprintf("must hold at most %d characters on a %s wall", max, spec.typ), &problem.FieldParams{MaxLength: &max}))
 	}
 	return markdown.NormalizeStoredContent(raw), nil
 }
 
 func unknownParent() *problem.Problem {
-	return validationFailed(problem.AtPointer("/parent_comment_id", problem.ReasonUnknownReference,
+	return httpapi.ValidationFailed(problem.AtPointer("/parent_comment_id", problem.ReasonUnknownReference,
 		"the comment is not a visible comment on this wall", nil))
 }
 
@@ -79,7 +79,7 @@ func (s *Service) mentionIDs(ctx context.Context, spec subjectSpec, authorID int
 	ids = dedupeMentions(ids, authorID, known)
 	if len(ids) > maxMentions {
 		max := maxMentions
-		return nil, validationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooManyItems,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/content_markdown", problem.ReasonTooManyItems,
 			fmt.Sprintf("may mention at most %d users", max), &problem.FieldParams{MaxItems: &max}))
 	}
 	out := make([]int64, len(ids))
@@ -111,17 +111,17 @@ func (s *Service) createWallComment(ctx context.Context, in *createInput) (*crea
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
 	spec, ok := subjects[in.Body.SubjectType]
 	if !ok {
-		return nil, validationFailed(problem.AtPointer("/subject_type", problem.ReasonUnknownValue, "use a declared subject type", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/subject_type", problem.ReasonUnknownValue, "use a declared subject type", nil))
 	}
 	sid, ok := repr.ParseID(in.Body.SubjectID)
 	if !ok {
-		return nil, validationFailed(problem.AtPointer("/subject_id", problem.ReasonInvalidFormat, "must be a positive decimal integer", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/subject_id", problem.ReasonInvalidFormat, "must be a positive decimal integer", nil))
 	}
 	sub, p := s.resolveSubject(ctx, spec, sid, viewer)
 	if p != nil {
@@ -170,7 +170,7 @@ func (s *Service) updateWallComment(ctx context.Context, in *updateInput) (*comm
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -182,7 +182,7 @@ func (s *Service) updateWallComment(ctx context.Context, in *updateInput) (*comm
 		return nil, tombstoned()
 	}
 	if !caps(loc.sub, loc.post, viewer).CanEdit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	body, p := checkBody(loc.sub.spec, in.Body.ContentMarkdown)
 	if p != nil {
@@ -213,7 +213,7 @@ func (s *Service) deleteWallComment(ctx context.Context, in *commentInput) (*str
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}
@@ -225,7 +225,7 @@ func (s *Service) deleteWallComment(ctx context.Context, in *commentInput) (*str
 		return nil, nil
 	}
 	if !caps(loc.sub, loc.post, viewer).CanDelete {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	isAuthor := int64(viewer.ID) == loc.post.AuthorID
 	if err := s.community.DeletePost(ctx, loc.post.ID, int64(viewer.ID), !isAuthor); err != nil {

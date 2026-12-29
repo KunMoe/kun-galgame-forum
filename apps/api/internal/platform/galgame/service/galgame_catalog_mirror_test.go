@@ -180,7 +180,9 @@ func cursorAt(i int) string {
 func TestMirrorHoldsTheCursorWhenRedisIsDown(t *testing.T) {
 	stub := &mirrorStub{pages: map[string]string{"": changePage("cur_1", "101")}}
 	s, mr := newMirror(t, stub)
-	mr.Close()
+	// Closed, its port went to another package's miniredis on 2026-12-29, which
+	// answered "no cursor".
+	mr.SetError("ERR redis is down")
 	s.RunMirror()
 
 	if len(stub.cursorsSeen) != 0 {

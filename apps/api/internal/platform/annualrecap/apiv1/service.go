@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"math"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -79,7 +79,7 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	rows, err := s.store.List(ctx, v1.User(ctx).ID)
+	rows, err := s.store.List(ctx, httpapi.User(ctx).ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -101,14 +101,14 @@ func (s *Service) patch(ctx context.Context, in *patchInput) (*recapOutput, erro
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	if err := s.store.SetPublic(ctx, v1.User(ctx).ID, in.Year, in.Body.IsPublic); err != nil {
+	if err := s.store.SetPublic(ctx, httpapi.User(ctx).ID, in.Year, in.Body.IsPublic); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return s.mine(ctx, in.Year)
 }
 
 func (s *Service) mine(ctx context.Context, year int) (*recapOutput, error) {
-	id := v1.User(ctx).ID
+	id := httpapi.User(ctx).ID
 	row, err := s.store.Get(ctx, id, year)
 	if err != nil {
 		return nil, problem.Internal(err)

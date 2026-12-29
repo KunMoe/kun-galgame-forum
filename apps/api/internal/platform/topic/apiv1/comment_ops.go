@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -35,7 +36,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	row, err := s.comments.FindVisibleCommentRow(commentID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
@@ -65,7 +66,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	}
 	mapped, ok := pack.mapComment(s.cdn, topic, *row, floor, viewer)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &mapped, nil
 }

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/website/model"
@@ -33,12 +33,12 @@ func parseOrderPos(keys []string) (*repository.OrderPos, *problem.Problem) {
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	order, err1 := strconv.Atoi(keys[0])
 	id, err2 := strconv.Atoi(keys[1])
 	if err1 != nil || err2 != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.OrderPos{SortOrder: order, ID: id}, nil
 }
@@ -119,9 +119,9 @@ func adminCategory(c model.GalgameWebsiteCategory) AdminWebsiteCategory {
 }
 
 func (s *Service) adminCategoryByID(raw string) (*AdminWebsiteCategory, *problem.Problem) {
-	id, ok := parseID(raw)
+	id, ok := repr.ParsePathID(raw)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.store.FindCategory(id)
 	if err != nil {
@@ -154,7 +154,7 @@ func (s *Service) createAdminWebsiteCategory(ctx context.Context, in *createCate
 	}
 	b := in.Body
 	if errs := blankLabel(&b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if p := s.slugFree(tableCategory, &b.Slug, 0); p != nil {
 		return nil, p
@@ -164,7 +164,7 @@ func (s *Service) createAdminWebsiteCategory(ctx context.Context, in *createCate
 		return nil, problem.Internal(err)
 	}
 	return &createCategoryOutput{
-		Location: v1.Prefix + "/admin/website-categories/" + strconv.Itoa(row.ID),
+		Location: httpapi.Prefix + "/admin/website-categories/" + strconv.Itoa(row.ID),
 		Body:     adminCategory(row),
 	}, nil
 }
@@ -176,16 +176,16 @@ func (s *Service) updateAdminWebsiteCategory(ctx context.Context, in *patchCateg
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteCategoryID)
+	id, ok := repr.ParsePathID(in.WebsiteCategoryID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.FindCategory(id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
 	if errs := blankLabel(b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if p := s.slugFree(tableCategory, b.Slug, id); p != nil {
 		return nil, p
@@ -214,9 +214,9 @@ func (s *Service) deleteAdminWebsiteCategory(ctx context.Context, in *categoryID
 	if _, p := s.staff(ctx, permDelete); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteCategoryID)
+	id, ok := repr.ParsePathID(in.WebsiteCategoryID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.FindCategory(id); err != nil {
 		return nil, storeProblem(err)
@@ -253,7 +253,7 @@ func (s *Service) listWebsiteTags(_ context.Context, in *listVocabularyInput) (*
 	if keys != nil {
 		n, err := strconv.Atoi(keys[0])
 		if len(keys) != 1 || err != nil || n <= 0 {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		after = n
 	}
@@ -310,9 +310,9 @@ func (s *Service) getAdminWebsiteTag(ctx context.Context, in *tagIDInput) (*admi
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteTagID)
+	id, ok := repr.ParsePathID(in.WebsiteTagID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	out, p := s.adminTagByID(id)
 	if p != nil {
@@ -327,7 +327,7 @@ func (s *Service) groupRef(raw *repr.DecimalID) (*int, bool, *problem.Problem) {
 	if raw == nil {
 		return nil, true, nil
 	}
-	id, ok := parseID(string(*raw))
+	id, ok := repr.ParsePathID(string(*raw))
 	if !ok {
 		return nil, false, nil
 	}
@@ -342,7 +342,7 @@ func (s *Service) groupRef(raw *repr.DecimalID) (*int, bool, *problem.Problem) {
 }
 
 func unknownGroup() *problem.Problem {
-	return validationFailed(problem.AtPointer("/website_tag_group_id", problem.ReasonUnknownReference, "no such group", nil))
+	return httpapi.ValidationFailed(problem.AtPointer("/website_tag_group_id", problem.ReasonUnknownReference, "no such group", nil))
 }
 
 func (s *Service) createAdminWebsiteTag(ctx context.Context, in *createTagInput) (*createTagOutput, error) {
@@ -354,7 +354,7 @@ func (s *Service) createAdminWebsiteTag(ctx context.Context, in *createTagInput)
 	}
 	b := in.Body
 	if errs := blankLabel(&b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	group, ok, p := s.groupRef(b.WebsiteTagGroupID.Value)
 	if p != nil {
@@ -370,7 +370,7 @@ func (s *Service) createAdminWebsiteTag(ctx context.Context, in *createTagInput)
 	if err := s.store.Create(&row); err != nil {
 		return nil, problem.Internal(err)
 	}
-	return &createTagOutput{Location: v1.Prefix + "/admin/website-tags/" + strconv.Itoa(row.ID), Body: adminTag(row)}, nil
+	return &createTagOutput{Location: httpapi.Prefix + "/admin/website-tags/" + strconv.Itoa(row.ID), Body: adminTag(row)}, nil
 }
 
 func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) (*adminTagOutput, error) {
@@ -380,16 +380,16 @@ func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) 
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteTagID)
+	id, ok := repr.ParsePathID(in.WebsiteTagID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.FindTag(id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
 	if errs := blankLabel(b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	fields := map[string]any{}
 	if b.WebsiteTagGroupID.Present {
@@ -432,9 +432,9 @@ func (s *Service) deleteVocabulary(ctx context.Context, table, raw string) (*noC
 	if _, p := s.staff(ctx, permDelete); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(raw)
+	id, ok := repr.ParsePathID(raw)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err := s.store.Delete(table, id); err != nil {
 		return nil, storeProblem(err)
@@ -496,9 +496,9 @@ func (s *Service) getAdminWebsiteTagGroup(ctx context.Context, in *tagGroupIDInp
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteTagGroupID)
+	id, ok := repr.ParsePathID(in.WebsiteTagGroupID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	out, p := s.adminTagGroupByID(id)
 	if p != nil {
@@ -516,7 +516,7 @@ func (s *Service) createAdminWebsiteTagGroup(ctx context.Context, in *createTagG
 	}
 	b := in.Body
 	if errs := blankLabel(&b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if p := s.slugFree(tableTagGroup, &b.Slug, 0); p != nil {
 		return nil, p
@@ -526,7 +526,7 @@ func (s *Service) createAdminWebsiteTagGroup(ctx context.Context, in *createTagG
 		return nil, problem.Internal(err)
 	}
 	return &createTagGroupOutput{
-		Location: v1.Prefix + "/admin/website-tag-groups/" + strconv.Itoa(row.ID),
+		Location: httpapi.Prefix + "/admin/website-tag-groups/" + strconv.Itoa(row.ID),
 		Body:     adminTagGroup(row),
 	}, nil
 }
@@ -538,16 +538,16 @@ func (s *Service) updateAdminWebsiteTagGroup(ctx context.Context, in *patchTagGr
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	id, ok := parseID(in.WebsiteTagGroupID)
+	id, ok := repr.ParsePathID(in.WebsiteTagGroupID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.FindTagGroup(id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
 	if errs := blankLabel(b.Label); errs != nil {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if p := s.slugFree(tableTagGroup, b.Slug, id); p != nil {
 		return nil, p

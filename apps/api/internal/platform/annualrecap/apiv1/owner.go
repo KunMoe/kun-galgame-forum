@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/pkg/problem"
@@ -28,7 +28,7 @@ func (s *Service) markViewed(ctx context.Context, in *yearInput) (*recapOutput, 
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	if err := s.store.MarkViewed(ctx, v1.User(ctx).ID, in.Year); err != nil {
+	if err := s.store.MarkViewed(ctx, httpapi.User(ctx).ID, in.Year); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return s.mine(ctx, in.Year)
@@ -42,7 +42,7 @@ func (s *Service) putFeedback(ctx context.Context, in *feedbackInput) (*recapOut
 	if in.Body.RecapFeedback != nil {
 		text = strings.TrimSpace(*in.Body.RecapFeedback)
 	}
-	if err := s.store.SetFeedback(ctx, v1.User(ctx).ID, in.Year, text); err != nil {
+	if err := s.store.SetFeedback(ctx, httpapi.User(ctx).ID, in.Year, text); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return s.mine(ctx, in.Year)
@@ -52,7 +52,7 @@ func (s *Service) draw(ctx context.Context, in *yearInput) (*drawOutput, error) 
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	row, err := s.store.Draw(ctx, v1.User(ctx).ID, in.Year, s.award)
+	row, err := s.store.Draw(ctx, httpapi.User(ctx).ID, in.Year, s.award)
 	switch {
 	case errors.Is(err, annualrecap.ErrAlreadyDrawn):
 		return nil, problem.New(problem.CodeAlreadyExists, "The caller has already drawn this year.")

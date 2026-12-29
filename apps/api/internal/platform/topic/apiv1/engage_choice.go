@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -21,7 +22,7 @@ func sameID(p *int, id int) bool {
 }
 
 func (x *Interactions) choiceReply(ctx context.Context, topicID int, raw repr.DecimalID) (*model.TopicReply, error) {
-	id, ok := parsePositiveID(string(raw))
+	id, ok := repr.ParsePathID(string(raw))
 	if !ok {
 		return nil, unknownReply()
 	}
@@ -52,7 +53,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 		return nil, p
 	}
 	if !capsForTopic(topic, user).SetBestAnswer {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	reply, err := x.choiceReply(ctx, topic.ID, in.Body.ReplyID)
 	if err != nil {
@@ -113,7 +114,7 @@ func (x *Interactions) clearBestAnswer(ctx context.Context, in *clearTopicReplyI
 		return nil, p
 	}
 	if !capsForTopic(topic, user).SetBestAnswer {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if topic.BestAnswerID == nil {
 		return x.topicOut(ctx, topic.ID, user)
@@ -151,7 +152,7 @@ func (x *Interactions) pinReply(ctx context.Context, in *setTopicReplyInput) (*t
 		return nil, p
 	}
 	if !capsForTopic(topic, user).PinReply {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	reply, err := x.choiceReply(ctx, topic.ID, in.Body.ReplyID)
 	if err != nil {
@@ -182,7 +183,7 @@ func (x *Interactions) unpinReply(ctx context.Context, in *clearTopicReplyInput)
 		return nil, p
 	}
 	if !capsForTopic(topic, user).PinReply {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if topic.PinnedReplyID == nil {
 		return x.topicOut(ctx, topic.ID, user)

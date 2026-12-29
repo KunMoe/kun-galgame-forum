@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
@@ -145,11 +145,11 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 		return nil, p
 	}
 	if user == nil || user.ID != topic.UserID {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	reason := strings.TrimSpace(in.Body.Reason)
 	if reason == "" {
-		return nil, validationFailed(tooShort("/reason"))
+		return nil, httpapi.ValidationFailed(tooShort("/reason"))
 	}
 	stored, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
 	if err != nil {
@@ -161,14 +161,14 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	}
 	to := string(in.Body.Section)
 	if to == from {
-		return nil, validationFailed(problem.AtPointer("/section", problem.ReasonNotAllowedValue, "the topic is already in this section", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/section", problem.ReasonNotAllowedValue, "the topic is already in this section", nil))
 	}
 	rules, err := w.reads.taxonomy.FindSectionRules(nil, []string{to})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if rules[to].IsArchived {
-		return nil, validationFailed(sectionArchived("/section"))
+		return nil, httpapi.ValidationFailed(sectionArchived("/section"))
 	}
 	uid := user.ID
 	req := repository.TopicSectionRequest{TopicID: topic.ID, RequestedBy: &uid, FromSection: from, ToSection: to, Reason: reason}
@@ -204,7 +204,7 @@ func (w *Writes) listTopicSectionRequests(ctx context.Context, in *topicSectionR
 		return nil, p
 	}
 	if user == nil || (user.ID != topic.UserID && !user.Can(perm.TopicEditAny)) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	rows, err := w.ai.repo.TopicRequests(topic.ID, topicRequestLimit)
 	if err != nil {
@@ -248,7 +248,7 @@ func (w *Writes) staff(ctx context.Context) (int, *problem.Problem) {
 		return 0, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
 	if !user.Can(perm.TopicEditAny) {
-		return 0, permissionRequired()
+		return 0, httpapi.PermissionRequired()
 	}
 	return user.ID, nil
 }
@@ -390,7 +390,7 @@ func (w *Writes) notifyRequestDecision(tx *gorm.DB, staffID, authorID int, req *
 }
 
 func registerSectionRequests(api huma.API, w *Writes) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "createTopicSectionRequest",
 		Method:        http.MethodPost,
 		Path:          "/topics/{topic_id}/section-requests",
@@ -398,54 +398,54 @@ func registerSectionRequests(api huma.API, w *Writes) {
 		DefaultStatus: http.StatusCreated,
 		Description:   "The author asks staff to move their topic. Staff decide with updateAdminSectionRequest; the author is notified either way. A topic has at most one pending request.",
 		Tags:          []string{"topics"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED when the caller is not the author.",
 			404: "NOT_FOUND under the same conditions as getTopic.",
 			409: "ALREADY_EXISTS when a request for this topic is still pending.",
 			422: "VALIDATION_FAILED for a blank reason, the topic's own section, or an archived section.",
 		}),
 	}), w.createSectionRequest)
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listTopicSectionRequests",
 		Method:      http.MethodGet,
 		Path:        "/topics/{topic_id}/section-requests",
 		Summary:     "List a topic's section requests",
 		Description: "The topic's 10 newest section requests, newest first. For its author and for staff with topic.edit_any. Not paged.",
 		Tags:        []string{"topics"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED for anyone else.",
 			404: "NOT_FOUND under the same conditions as getTopic.",
 		}),
 	}), w.listTopicSectionRequests)
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listAdminSectionRequests",
 		Method:      http.MethodGet,
 		Path:        "/admin/section-requests",
 		Summary:     "List section requests for staff",
 		Description: "The 100 newest section requests in the given state, newest first. Needs topic.edit_any, which a Bearer request never carries. Not paged.",
 		Tags:        []string{"topics"},
-		Responses:   problemResponses(map[int]string{403: "PERMISSION_REQUIRED without topic.edit_any."}),
+		Responses:   httpapi.ProblemResponses(map[int]string{403: "PERMISSION_REQUIRED without topic.edit_any."}),
 	}), w.listAdminSectionRequests)
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getAdminSectionRequest",
 		Method:      http.MethodGet,
 		Path:        "/admin/section-requests/{section_request_id}",
 		Summary:     "Get a section request",
 		Description: "One section request. Needs topic.edit_any.",
 		Tags:        []string{"topics"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without topic.edit_any.",
 			404: "NOT_FOUND when the request does not exist.",
 		}),
 	}), w.getAdminSectionRequest)
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateAdminSectionRequest",
 		Method:      http.MethodPatch,
 		Path:        "/admin/section-requests/{section_request_id}",
 		Summary:     "Decide a section request",
 		Description: "approved moves the topic to to_section and charges or refunds the author the difference between paid and free sections; rejected leaves it. Either way the author is notified. Needs topic.edit_any.",
 		Tags:        []string{"topics"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED without topic.edit_any.",
 			404: "NOT_FOUND when the request does not exist.",
 			409: "INVALID_STATE_TRANSITION when it was already decided.",

@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 
@@ -26,7 +26,7 @@ type userPlaytimeTotalOutput struct {
 }
 
 func registerUserPlaytimeTotal(api huma.API, s *Service) {
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "getUserPlaytimeTotal",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/playtime-total",
@@ -34,8 +34,8 @@ func registerUserPlaytimeTotal(api huma.API, s *Service) {
 		Description: "The total playtime a user has recorded across NextMoe, under the same privacy switch as listUserWorkRecords: " +
 			"public unless the user turns play records off, and always readable by the user.",
 		Tags:        []string{"users"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			403: "ACCOUNT_BANNED when the caller's account is banned. PLAY_RECORDS_PRIVATE when the user keeps their play records private and the caller is not that user.",
 			404: "NOT_FOUND when the account does not exist or is not renderable.",
@@ -47,7 +47,7 @@ func registerUserPlaytimeTotal(api huma.API, s *Service) {
 func (s *Service) getUserPlaytimeTotal(ctx context.Context, in *getUserPlaytimeTotalInput) (*userPlaytimeTotalOutput, error) {
 	ownerID, ok := parseWorkID(in.UserID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.users == nil || s.catalog == nil {
 		return nil, problem.Internal(errUnconfigured)
@@ -59,11 +59,11 @@ func (s *Service) getUserPlaytimeTotal(ctx context.Context, in *getUserPlaytimeT
 	user := callerUser(ctx)
 	isOwner := user != nil && user.ID == ownerID
 	if !renderable && !isOwner {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	token := ""
 	if isOwner {
-		if token, p = requireToken(ctx); p != nil {
+		if token, p = httpapi.RequireToken(ctx); p != nil {
 			return nil, p
 		}
 	}

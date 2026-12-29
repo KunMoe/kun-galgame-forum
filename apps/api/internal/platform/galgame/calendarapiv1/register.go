@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -16,7 +16,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}
@@ -26,7 +26,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 func Register(svc *Service) func(huma.API) {
 	return func(api huma.API) {
 		tag := []string{"release-calendar"}
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getReleaseCalendarToday",
 			Method:      http.MethodGet,
 			Path:        "/release-calendar/today",
@@ -39,7 +39,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.getReleaseCalendarToday)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listReleaseCalendarPending",
 			Method:      http.MethodGet,
 			Path:        "/release-calendar/pending",
@@ -52,7 +52,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.listReleaseCalendarPending)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listReleaseCalendarTBA",
 			Method:      http.MethodGet,
 			Path:        "/release-calendar/tba",
@@ -65,7 +65,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.listReleaseCalendarTBA)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listReleaseCalendarUpcoming",
 			Method:      http.MethodGet,
 			Path:        "/release-calendar/upcoming",
@@ -78,7 +78,7 @@ func Register(svc *Service) func(huma.API) {
 			}),
 		}), svc.listReleaseCalendarUpcoming)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listReleaseCalendarMonth",
 			Method:      http.MethodGet,
 			Path:        "/release-calendar",

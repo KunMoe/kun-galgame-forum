@@ -3,10 +3,8 @@ package apiv1
 import (
 	"context"
 	"net/http"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
@@ -30,7 +28,7 @@ func idempotencyKey(ctx context.Context) string {
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listShopOffers",
 			Method:      http.MethodGet,
 			Path:        "/shop/offers",
@@ -40,12 +38,12 @@ func Register(s *Service) func(huma.API) {
 				"Refreshed from the account service at most once a minute; while it cannot be reached the last list is served. " +
 				"An offer holding an item of a type this forum does not render is left out.",
 			Tags: []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached and no list has been fetched yet.",
 			}),
 		}), s.listShopOffers)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getMyShopInventory",
 			Method:      http.MethodGet,
 			Path:        "/me/shop",
@@ -53,12 +51,12 @@ func Register(s *Service) func(huma.API) {
 			Description: "Live from the account service. It holds the caller's redeem codes: never show it to anyone else. " +
 				"An offer cannot be bought again while any of its non-redeem_code rewards is in items with is_active true and no expires_at.",
 			Tags: []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), s.getMyShopInventory)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createShopOrder",
 			Method:        http.MethodPost,
 			Path:          "/me/shop/orders",
@@ -69,7 +67,7 @@ func Register(s *Service) func(huma.API) {
 				"Retrying with the same Idempotency-Key never charges twice. A redeem code is in order.redeem_codes; show it at once.",
 			Tags:        []string{"shop"},
 			Middlewares: huma.Middlewares{withIdempotencyKey},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "MOEMOEPOINT_INSUFFICIENT, with required when the offer is known, when the live balance is below the price.",
 				409: "SHOP_OFFER_UNAVAILABLE, SHOP_OFFER_SOLD_OUT, SHOP_PURCHASE_LIMIT_REACHED, or ALREADY_EXISTS when the caller already holds one of its items permanently.",
 				422: "VALIDATION_FAILED when offer_id is not an offer id.",
@@ -77,46 +75,46 @@ func Register(s *Service) func(huma.API) {
 			}),
 		})), s.createShopOrder)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "setShopLoadoutSlot",
 			Method:      http.MethodPut,
 			Path:        "/me/shop/loadout/{scope}/{slot}",
 			Summary:     "Wear an item",
 			Description: "Puts an item the caller holds into the slot, for every NextMoe site or for this forum only. Wearing what is already worn is a no-op that answers the same.",
 			Tags:        []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: "SHOP_ITEM_NOT_OWNED when the caller does not hold the item or it has expired.",
 				422: "VALIDATION_FAILED at /item_id when it names no item, or an item of another slot's type.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), s.setShopLoadoutSlot)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "clearShopLoadoutSlot",
 			Method:      http.MethodDelete,
 			Path:        "/me/shop/loadout/{scope}/{slot}",
 			Summary:     "Take an item off",
 			Description: "Empties the slot in that scope. Emptying an empty slot is a no-op that answers the same. Taking off the this_site choice shows the everywhere one here again.",
 			Tags:        []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), s.clearShopLoadoutSlot)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getShopOffer",
 			Method:      http.MethodGet,
 			Path:        "/shop/offers/{offer_id}",
 			Summary:     "Get one offer this forum's shop sells",
 			Description: "The offer as listShopOffers lists it, from the same list refreshed at most once a minute.",
 			Tags:        []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when this forum's shop does not list an offer with this id.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached and no list has been fetched yet.",
 			}),
 		}), s.getShopOffer)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "subscribeShopRestock",
 			Method:      http.MethodPut,
 			Path:        "/shop/offers/{offer_id}/restock-alert",
@@ -126,36 +124,23 @@ func Register(s *Service) func(huma.API) {
 				"It lasts until unsubscribeShopRestock; getMyShopInventory lists the caller's subscriptions in restock_alert_offer_ids. " +
 				"Subscribing again is a no-op that answers the same; subscribing to the same offer on another NextMoe site moves the notice there.",
 			Tags: []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: "SHOP_OFFER_UNAVAILABLE when no offer on sale in this forum's shop has this id; SHOP_OFFER_UNLIMITED when the offer is not limited.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), s.subscribeShopRestock)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "unsubscribeShopRestock",
 			Method:      http.MethodDelete,
 			Path:        "/shop/offers/{offer_id}/restock-alert",
 			Summary:     "Stop being told when an offer is back on sale",
 			Description: "Works for any offer id, including one no longer sold. Unsubscribing when not subscribed is a no-op that answers the same.",
 			Tags:        []string{"shop"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: "SHOP_OFFER_UNAVAILABLE only when offer_id is too large to be any offer's id.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 			}),
 		}), s.unsubscribeShopRestock)
 	}
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }

@@ -25,6 +25,10 @@ func ParseID(s DecimalID) (int, bool) {
 	return n, err == nil && n > 0
 }
 
+func ParsePathID(raw string) (int, bool) {
+	return ParseID(DecimalID(raw))
+}
+
 func Timestamp(t time.Time) DateTime {
 	return DateTime(t.UTC().Format(timestampLayout))
 }

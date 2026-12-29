@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/catalogclient"
@@ -32,13 +33,13 @@ func (s *Service) listMyCollectionsForWork(ctx context.Context, in *listMyCollec
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, p := s.catalogWork(ctx, workID); p != nil {
 		return nil, p

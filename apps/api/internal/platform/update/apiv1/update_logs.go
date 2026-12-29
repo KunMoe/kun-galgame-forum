@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -26,15 +26,15 @@ func parsePos(keys []string) (*repository.Pos, *problem.Problem) {
 		return nil, nil
 	}
 	if len(keys) != 2 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	created, err := time.Parse(time.RFC3339Nano, keys[0])
 	if err != nil {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	id, err := strconv.Atoi(keys[1])
 	if err != nil || id <= 0 {
-		return nil, invalidCursor()
+		return nil, httpapi.InvalidCursor()
 	}
 	return &repository.Pos{Created: created, ID: id}, nil
 }
@@ -75,7 +75,7 @@ func (s *Service) listUpdateLogs(ctx context.Context, in *listUpdateLogsInput) (
 		last := rows[limit-1]
 		next = nextCursor(fp, last.CreatedAt, last.ID)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	items := make([]UpdateLog, 0, len(rows))
 	for i := range rows {
 		items = append(items, renderUpdateLog(&rows[i], viewer))
@@ -89,13 +89,13 @@ func (s *Service) getUpdateLog(ctx context.Context, in *updateLogIDInput) (*upda
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.UpdateLogID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	row, err := s.store.FindUpdateLog(id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
-	return &updateLogOutput{Body: renderUpdateLog(row, v1.User(ctx))}, nil
+	return &updateLogOutput{Body: renderUpdateLog(row, httpapi.User(ctx))}, nil
 }
 
 func (s *Service) staff(ctx context.Context, p perm.Permission, detail string) (*middleware.UserInfo, *problem.Problem) {
@@ -135,7 +135,7 @@ func (s *Service) createUpdateLog(ctx context.Context, in *createUpdateLogInput)
 		return nil, problem.Internal(err)
 	}
 	return &createUpdateLogOutput{
-		Location: v1.Prefix + "/update-logs/" + strconv.Itoa(row.ID),
+		Location: httpapi.Prefix + "/update-logs/" + strconv.Itoa(row.ID),
 		Body:     renderUpdateLog(&row, user),
 	}, nil
 }
@@ -150,7 +150,7 @@ func (s *Service) updateUpdateLog(ctx context.Context, in *patchUpdateLogInput) 
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.UpdateLogID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	fields := map[string]any{}
 	if in.Body.ChangeType != nil {
@@ -191,7 +191,7 @@ func (s *Service) deleteUpdateLog(ctx context.Context, in *updateLogIDInput) (*n
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.UpdateLogID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err := s.store.DeleteUpdateLog(id); err != nil {
 		return nil, storeProblem(err)

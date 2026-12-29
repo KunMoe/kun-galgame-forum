@@ -3,14 +3,15 @@ package apiv1
 import (
 	"context"
 	"errors"
-	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -162,7 +163,7 @@ func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclien
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listActivities",
 			Method:      "GET",
 			Path:        "/activities",
@@ -175,7 +176,7 @@ func Register(s *Service) func(huma.API) {
 				"directly or through its resource, rating or quiz, is left out, so a page can be short; " +
 				"only an absent next_cursor means the end. The cursor is bound to the sort and to every filter.",
 			Tags: []string{"activities"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_PARAMETER when sort bumped_desc comes with any activity_types but exactly topic_creation, or a parameter is malformed; " +
 					"INVALID_CURSOR, LIMIT_TOO_LARGE, UNKNOWN_SORT or UNKNOWN_ENUM_VALUE.",
 				503: "SERVICE_UNAVAILABLE when the account service or catalog is unreachable.",
@@ -185,17 +186,4 @@ func Register(s *Service) func(huma.API) {
 		registerUserActivities(api, s)
 		registerActivitySettings(api, s)
 	}
-}
-
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
 }

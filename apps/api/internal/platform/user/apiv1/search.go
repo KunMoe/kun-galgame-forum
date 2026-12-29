@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -25,21 +25,21 @@ func (s *Users) listUsers(ctx context.Context, in *listUsersInput) (*listUsersOu
 	if prob := s.readyAccounts(); prob != nil {
 		return nil, prob
 	}
-	if v1.User(ctx) == nil {
+	if httpapi.User(ctx) == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	q := strings.TrimSpace(in.Q)
 	hasQ := q != ""
 	hasIDs := len(in.IDs) > 0
 	if hasQ && hasIDs {
-		return nil, validationFailed(problem.AtParameter("ids", problem.ReasonInconsistentWith,
+		return nil, httpapi.ValidationFailed(problem.AtParameter("ids", problem.ReasonInconsistentWith,
 			"q", nil))
 	}
 	if hasIDs {
 		return s.listUsersByIDs(ctx, in.IDs)
 	}
 	if q == "" {
-		return nil, validationFailed(problem.AtParameter("q", problem.ReasonRequired,
+		return nil, httpapi.ValidationFailed(problem.AtParameter("q", problem.ReasonRequired,
 			"q must contain at least 1 character after trimming whitespace", nil))
 	}
 	limit := in.Limit
@@ -105,7 +105,7 @@ func parseUserIDs(parts []repr.DecimalID) ([]int, *problem.Problem) {
 	for i, part := range parts {
 		id, ok := repr.ParseID(repr.DecimalID(strings.TrimSpace(string(part))))
 		if !ok {
-			return nil, validationFailed(problem.AtParameter("ids", problem.ReasonInvalidFormat,
+			return nil, httpapi.ValidationFailed(problem.AtParameter("ids", problem.ReasonInvalidFormat,
 				"every id must be a positive decimal integer; item "+strconv.Itoa(i)+" is not", nil))
 		}
 		out = append(out, id)

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/problem"
 
@@ -19,7 +19,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}
@@ -55,7 +55,7 @@ func Register(svc *Service) func(huma.API) {
 }
 
 func registerBrowse(api huma.API, svc *Service) {
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "listGalgameResources",
 		Method:      http.MethodGet,
 		Path:        "/galgame-resources",
@@ -69,7 +69,7 @@ func registerBrowse(api huma.API, svc *Service) {
 		}),
 	}), svc.listGalgameResources)
 
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "getGalgameResource",
 		Method:      http.MethodGet,
 		Path:        "/galgame-resources/{resource_id}",
@@ -81,7 +81,7 @@ func registerBrowse(api huma.API, svc *Service) {
 		}),
 	}), svc.getGalgameResource)
 
-	huma.Register(api, v1.Public(huma.Operation{
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "getGalgameResourceRelocation",
 		Method:      http.MethodGet,
 		Path:        "/galgame-resource-relocations/{resource_id}",
@@ -94,7 +94,7 @@ func registerBrowse(api huma.API, svc *Service) {
 		}),
 	}), svc.getGalgameResourceRelocation)
 
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "createGalgameResourceDownload",
 		Method:      http.MethodPost,
 		Path:        "/galgame-resources/{resource_id}/downloads",
@@ -106,7 +106,7 @@ func registerBrowse(api huma.API, svc *Service) {
 		}),
 	}), svc.createGalgameResourceDownload)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getGalgameResourceSource",
 		Method:      http.MethodGet,
 		Path:        "/galgame-resources/{resource_id}/source",
@@ -122,7 +122,7 @@ func registerBrowse(api huma.API, svc *Service) {
 }
 
 func registerWork(api huma.API, svc *Service) {
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "listWorkResources",
 		Method:      http.MethodGet,
 		Path:        "/works/{work_id}/resources",
@@ -136,7 +136,7 @@ func registerWork(api huma.API, svc *Service) {
 		}),
 	}), svc.listWorkResources)
 
-	huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 		OperationID:   "createWorkResource",
 		Method:        http.MethodPost,
 		Path:          "/works/{work_id}/resources",
@@ -157,7 +157,7 @@ func registerWork(api huma.API, svc *Service) {
 }
 
 func registerWrite(api huma.API, svc *Service) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "updateGalgameResource",
 		Method:      http.MethodPatch,
 		Path:        "/galgame-resources/{resource_id}",
@@ -173,7 +173,7 @@ func registerWrite(api huma.API, svc *Service) {
 		}),
 	}), svc.updateGalgameResource)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "deleteGalgameResource",
 		Method:        http.MethodDelete,
 		Path:          "/galgame-resources/{resource_id}",
@@ -190,7 +190,7 @@ func registerWrite(api huma.API, svc *Service) {
 }
 
 func registerEngage(api huma.API, svc *Service) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putGalgameResourceLike",
 		Method:      http.MethodPut,
 		Path:        "/galgame-resources/{resource_id}/like",
@@ -203,7 +203,7 @@ func registerEngage(api huma.API, svc *Service) {
 		}),
 	}), svc.putGalgameResourceLike)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "deleteGalgameResourceLike",
 		Method:      http.MethodDelete,
 		Path:        "/galgame-resources/{resource_id}/like",
@@ -216,7 +216,7 @@ func registerEngage(api huma.API, svc *Service) {
 		}),
 	}), svc.deleteGalgameResourceLike)
 
-	huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+	huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 		OperationID: "createGalgameResourceExpiryReport",
 		Method:      http.MethodPost,
 		Path:        "/galgame-resources/{resource_id}/expiry-reports",
@@ -229,7 +229,7 @@ func registerEngage(api huma.API, svc *Service) {
 		}),
 	})), svc.createGalgameResourceExpiryReport)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putWorkResourcePublishBan",
 		Method:      http.MethodPut,
 		Path:        "/works/{work_id}/resource-publish-ban",
@@ -243,7 +243,7 @@ func registerEngage(api huma.API, svc *Service) {
 		}),
 	}), svc.putWorkResourcePublishBan)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "deleteWorkResourcePublishBan",
 		Method:      http.MethodDelete,
 		Path:        "/works/{work_id}/resource-publish-ban",

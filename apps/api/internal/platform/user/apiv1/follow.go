@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/communityclient"
@@ -84,7 +84,7 @@ func (s *Users) registerFollows(api huma.API) {
 	userMissing := "NOT_FOUND when the account does not exist or is not renderable."
 	upstreamDown := "SERVICE_UNAVAILABLE when the community service is unreachable or unconfigured."
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "followUser",
 		Method:      http.MethodPut,
 		Path:        "/me/following/{user_id}",
@@ -92,7 +92,7 @@ func (s *Users) registerFollows(api huma.API) {
 		Description: "The caller follows the named user. Following a user the caller already follows changes nothing. " +
 			userMissing,
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			404: userMissing,
 			422: "VALIDATION_FAILED when the caller follows themselves, or when the following limit is reached.",
@@ -100,7 +100,7 @@ func (s *Users) registerFollows(api huma.API) {
 		}),
 	}), s.followUser)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "unfollowUser",
 		Method:      http.MethodDelete,
 		Path:        "/me/following/{user_id}",
@@ -108,14 +108,14 @@ func (s *Users) registerFollows(api huma.API) {
 		Description: "The caller stops following the named user. Unfollowing a user the caller does not follow changes nothing. " +
 			userMissing,
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			404: userMissing,
 			503: upstreamDown,
 		}),
 	}), s.unfollowUser)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "setUserFollowNotify",
 		Method:      http.MethodPatch,
 		Path:        "/me/following/{user_id}",
@@ -124,7 +124,7 @@ func (s *Users) registerFollows(api huma.API) {
 			"The level only decides notifications; the feed shows the user either way. Changing the level never creates a follow. " +
 			userMissing + " Also NOT_FOUND when the caller does not follow the named user.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			404: userMissing + " Also when the caller does not follow this user.",
 			422: "VALIDATION_FAILED when notify is missing or not all or feed.",
@@ -132,7 +132,7 @@ func (s *Users) registerFollows(api huma.API) {
 		}),
 	}), s.setUserFollowNotify)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getUserFollowState",
 		Method:      http.MethodGet,
 		Path:        "/me/following/{user_id}",
@@ -140,14 +140,14 @@ func (s *Users) registerFollows(api huma.API) {
 		Description: "Whether the caller follows the named user, and whether that user follows the caller. " +
 			userMissing,
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			404: userMissing,
 			503: upstreamDown,
 		}),
 	}), s.getUserFollowState)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserFollowers",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/followers",
@@ -156,12 +156,12 @@ func (s *Users) registerFollows(api huma.API) {
 			"An account the forum cannot resolve is still listed, with a null name. " +
 			"The last page omits next_cursor. " + userMissing,
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			503: upstreamDown,
 		}),
 	}), "user_id"), s.listUserFollowers)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserFollowing",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/following",
@@ -170,7 +170,7 @@ func (s *Users) registerFollows(api huma.API) {
 			"An account the forum cannot resolve is still listed, with a null name. " +
 			"The last page omits next_cursor. " + userMissing,
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			503: upstreamDown,
 		}),
 	}), "user_id"), s.listUserFollowing)
@@ -198,7 +198,7 @@ func (s *Users) setUserFollowNotify(ctx context.Context, in *setUserFollowNotify
 	if p := s.readyFollows(); p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	target, p := s.requireRenderableOwner(ctx, in.UserID)
 	if p != nil {
 		return nil, p
@@ -219,7 +219,7 @@ func (s *Users) getUserFollowState(ctx context.Context, in *followUserInput) (*f
 	if p := s.readyFollows(); p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	target, p := s.requireRenderableOwner(ctx, in.UserID)
 	if p != nil {
 		return nil, p
@@ -231,13 +231,13 @@ func (s *Users) setFollowing(ctx context.Context, in *followUserInput, following
 	if p := s.readyFollows(); p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	target, p := s.requireRenderableOwner(ctx, in.UserID)
 	if p != nil {
 		return nil, p
 	}
 	if following && viewer.ID == target {
-		return nil, validationFailed(problem.AtParameter("user_id", problem.ReasonNotPermitted,
+		return nil, httpapi.ValidationFailed(problem.AtParameter("user_id", problem.ReasonNotPermitted,
 			"the caller cannot follow themselves", nil))
 	}
 	var (
@@ -327,7 +327,7 @@ func (s *Users) listFollowEdges(ctx context.Context, in *listUserFollowsInput, r
 	upstream := ""
 	if keys != nil {
 		if len(keys) != 1 || keys[0] == "" {
-			return nil, nil, invalidCursor()
+			return nil, nil, httpapi.InvalidCursor()
 		}
 		upstream = keys[0]
 	}
@@ -429,7 +429,7 @@ func followUpstreamProblem(err error) *problem.Problem {
 	}
 	switch {
 	case apiErr.Status == 404:
-		return notFound()
+		return httpapi.NotFound()
 	case apiErr.Status == 422:
 		maxFollows := float64(5000)
 		return problem.New(problem.CodeValidationFailed, "The following limit is reached.",

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/pkg/problem"
@@ -34,7 +34,7 @@ func (s *Users) getCreatorStatus(ctx context.Context, _ *struct{}) (*getCreatorS
 	if prob := s.readyCreators(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
@@ -61,7 +61,7 @@ func (s *Users) createCreatorApplication(ctx context.Context, in *createCreatorA
 	if prob := s.readyCreators(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}

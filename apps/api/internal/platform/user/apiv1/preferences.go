@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 )
@@ -40,7 +40,7 @@ func (s *Users) getPreferences(ctx context.Context, _ *struct{}) (*getPreference
 	if prob := s.readyOAuth(); prob != nil {
 		return nil, prob
 	}
-	if v1.User(ctx) == nil {
+	if httpapi.User(ctx) == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	data, err := s.oauth.GetPreferences(accessToken(ctx))
@@ -58,7 +58,7 @@ func (s *Users) putPreferences(ctx context.Context, in *putPreferencesInput) (*p
 	if prob := s.readyOAuth(); prob != nil {
 		return nil, prob
 	}
-	if v1.User(ctx) == nil {
+	if httpapi.User(ctx) == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	doc := in.Body.Doc

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
@@ -82,24 +83,12 @@ type subject struct {
 	isNSFW      bool
 }
 
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
 func quizAnswerRequired() *problem.Problem {
 	return problem.New(problem.CodeQuizAnswerRequired, "The quiz hides its game or carries spoilers; answer it to read and write its comment wall.")
 }
 
-func permissionRequired() *problem.Problem {
-	return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
-}
-
 func tombstoned() *problem.Problem {
 	return problem.New(problem.CodeInvalidStateTransition, "The comment is deleted; a tombstone cannot be edited, liked or flagged.")
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 }
 
 func viewerID(u *middleware.UserInfo) int {
@@ -119,7 +108,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 			return nil, problem.Unavailable(gerr)
 		}
 		if !found {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return sub, nil
 	case "website":
@@ -139,14 +128,14 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 			return nil, problem.Unavailable(werr)
 		}
 		if !found {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		hidden, herr := s.store.WorkHidden(workID)
 		if herr != nil {
 			return nil, problem.Internal(herr)
 		}
 		if hidden {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		sub.workID, sub.isNSFW = workID, isNSFW
 		return sub, nil
@@ -159,7 +148,7 @@ func (s *Service) resolveSubject(ctx context.Context, spec subjectSpec, id int, 
 			return nil, problem.Unavailable(cerr)
 		}
 		if !found {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		sub.ownerID, sub.isNSFW = ownerID, isNSFW
 		if p := s.userRenderable(ctx, sub.ownerID); p != nil {
@@ -219,7 +208,7 @@ func (s *Service) onHiddenWork(spec subjectSpec, id int) *problem.Problem {
 		return problem.Internal(err)
 	}
 	if hidden[id] {
-		return notFound()
+		return httpapi.NotFound()
 	}
 	return nil
 }
@@ -230,7 +219,7 @@ func (s *Service) userRenderable(ctx context.Context, userID int) *problem.Probl
 		return problem.Unavailable(err)
 	}
 	if u, ok := users[userID]; ok && !userclient.IsRenderable(u) {
-		return notFound()
+		return httpapi.NotFound()
 	}
 	return nil
 }
@@ -251,7 +240,7 @@ func (s *Service) requireActive(ctx context.Context, viewer *middleware.UserInfo
 
 func storeProblem(err error) *problem.Problem {
 	if errors.Is(err, repository.ErrNotFound) {
-		return notFound()
+		return httpapi.NotFound()
 	}
 	return problem.Internal(err)
 }
@@ -268,7 +257,7 @@ type located struct {
 func (s *Service) locate(ctx context.Context, rawID string, viewer *middleware.UserInfo) (*located, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(rawID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	res, err := s.community.ResolvePosts(ctx, []int64{int64(id)})
 	if err != nil {
@@ -280,21 +269,21 @@ func (s *Service) locate(ctx context.Context, rawID string, viewer *middleware.U
 		}
 		spec, sid, known := subjectFromAnchor(ap.Thread.AnchorKind, ap.Thread.AnchorID)
 		if !known {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		sub, p := s.resolveSubject(ctx, spec, sid, viewer)
 		if p != nil {
 			return nil, p
 		}
 		if ap.Post.Status == communityclient.PostHeld && int64(viewerID(viewer)) != ap.Post.AuthorID {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		if p := s.userRenderable(ctx, int(ap.Post.AuthorID)); p != nil {
 			return nil, p
 		}
 		return &located{sub: sub, post: ap.Post}, nil
 	}
-	return nil, notFound()
+	return nil, httpapi.NotFound()
 }
 
 // upstreamProblem maps a community service failure. Its 4xx bodies carry an
@@ -313,7 +302,7 @@ func upstreamProblem(err error) *problem.Problem {
 	}
 	switch {
 	case apiErr.Status == 404:
-		return notFound()
+		return httpapi.NotFound()
 	case apiErr.Status == 422 && strings.Contains(apiErr.Msg, "word list"):
 		return problem.New(problem.CodeContentRejected, "The community service's word list refused the submitted text. Nothing was written.")
 	case apiErr.Status == 409 && (strings.Contains(apiErr.Msg, "not open") || strings.Contains(apiErr.Msg, "not editable")):

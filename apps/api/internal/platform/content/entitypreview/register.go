@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/pkg/problem"
@@ -39,7 +39,7 @@ type listOutput struct {
 
 func Register(convert *content.Converter) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listEntityPreviews",
 			Method:      http.MethodGet,
 			Path:        "/entity-previews",
@@ -112,7 +112,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}

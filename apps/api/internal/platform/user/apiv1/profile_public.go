@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/user/service"
 	"kun-galgame-api/pkg/problem"
@@ -24,12 +25,12 @@ func (s *Users) getUser(ctx context.Context, in *getUserInput) (*getUserOutput, 
 	}
 	id, ok := repr.ParseID(repr.DecimalID(in.UserID))
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	p, err := s.users.Profile(ctx, id)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		if errors.Is(err, service.ErrUpstream) {
 			return nil, unavailable(err)

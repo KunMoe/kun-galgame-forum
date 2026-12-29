@@ -3,7 +3,7 @@ package apiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -12,7 +12,7 @@ const pollVoteConflict = "POLL_CLOSED when the poll is past closes_at, or VOTE_A
 
 func RegisterPolls(p *Polls) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listTopicPolls",
 			Method:      http.MethodGet,
 			Path:        "/topics/{topic_id}/polls",
@@ -23,7 +23,7 @@ func RegisterPolls(p *Polls) func(huma.API) {
 			Tags: []string{"topics"},
 		}), p.listTopicPolls)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "getPoll",
 			Method:      http.MethodGet,
 			Path:        "/polls/{poll_id}",
@@ -35,7 +35,7 @@ func RegisterPolls(p *Polls) func(huma.API) {
 			Tags: []string{"topics"},
 		}), p.getPoll)
 
-		huma.Register(api, v1.IdempotencyRequired(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyRequired(httpapi.Required(huma.Operation{
 			OperationID:   "createPoll",
 			Method:        http.MethodPost,
 			Path:          "/topics/{topic_id}/polls",
@@ -48,14 +48,14 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"closes_at is stored exactly as sent. Creating a poll bumps the topic. " +
 				"NOT_FOUND under the same conditions as getTopic.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller is neither the topic's author nor staff; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED when a label is blank, closes_at is not a real instant, the choice bounds contradict each other, " +
 					"or the topic already holds 30 polls; CONTENT_REJECTED when the trust-and-safety check refuses the text.",
 			}),
 		})), p.createPoll)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updatePoll",
 			Method:      http.MethodPatch,
 			Path:        "/polls/{poll_id}",
@@ -69,13 +69,13 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"Only text this request submits is checked by trust and safety again. " +
 				"NOT_FOUND under the same conditions as getPoll.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not edit the poll; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 				422: "VALIDATION_FAILED, or CONTENT_REJECTED when the trust-and-safety check refuses the text.",
 			}),
 		}), p.updatePoll)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deletePoll",
 			Method:        http.MethodDelete,
 			Path:          "/polls/{poll_id}",
@@ -85,12 +85,12 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"the options go with the poll. " +
 				"NOT_FOUND under the same conditions as getPoll.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller may read but not delete the poll; SCOPE_REQUIRED or ACCOUNT_BANNED.",
 			}),
 		}), p.deletePoll)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "setPollVote",
 			Method:      http.MethodPut,
 			Path:        "/polls/{poll_id}/vote",
@@ -101,13 +101,13 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"min_choice and max_choice. It takes no Idempotency-Key: the operation is idempotent by shape. " +
 				"NOT_FOUND under the same conditions as getPoll.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: pollVoteConflict,
 				422: "VALIDATION_FAILED when an id is not an option of this poll, an id repeats, or the number of ids is outside the poll's bounds.",
 			}),
 		}), p.setPollVote)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "clearPollVote",
 			Method:      http.MethodDelete,
 			Path:        "/polls/{poll_id}/vote",
@@ -116,12 +116,12 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"that changes nothing. It needs the poll to allow changing a vote. " +
 				"NOT_FOUND under the same conditions as getPoll.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				409: pollVoteConflict,
 			}),
 		}), p.clearPollVote)
 
-		huma.Register(api, v1.Optional(huma.Operation{
+		huma.Register(api, httpapi.Optional(huma.Operation{
 			OperationID: "listPollVotes",
 			Method:      http.MethodGet,
 			Path:        "/polls/{poll_id}/votes",
@@ -131,7 +131,7 @@ func RegisterPolls(p *Polls) func(huma.API) {
 				"There is no total. " +
 				"NOT_FOUND under the same conditions as getPoll.",
 			Tags: []string{"topics"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				400: "INVALID_PARAMETER, LIMIT_TOO_LARGE, or INVALID_CURSOR.",
 				403: "PERMISSION_REQUIRED when the poll is anonymous or the caller may not see its results yet.",
 			}),

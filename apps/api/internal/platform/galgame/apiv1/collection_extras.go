@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 )
@@ -52,13 +53,13 @@ func (s *Service) copyCollection(ctx context.Context, in *copyCollectionInput) (
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
 	sourceID, ok := parseCollectionID(in.Body.CollectionID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return nil, problem.Unavailable(errUnconfigured)
@@ -69,7 +70,7 @@ func (s *Service) copyCollection(ctx context.Context, in *copyCollectionInput) (
 			return nil, p
 		}
 	}
-	folder, err := s.catalog.CopyFolder(ctx, token, sourceID, title, idempotencyKey(ctx))
+	folder, err := s.catalog.CopyFolder(ctx, token, sourceID, title, httpapi.IdempotencyKey(ctx))
 	if err != nil {
 		return nil, mapUserPlaneAt(err, true, copyPointer)
 	}
@@ -78,7 +79,7 @@ func (s *Service) copyCollection(ctx context.Context, in *copyCollectionInput) (
 		return nil, p
 	}
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &createCollectionOutput{Location: "/api/v1/collections/" + string(col.ID), Body: *col}, nil
 }
@@ -106,7 +107,7 @@ func (s *Service) getFollowedCollectionUpdates(ctx context.Context, _ *struct{})
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -155,7 +156,7 @@ func (s *Service) listCollectionProgress(ctx context.Context, in *listCollection
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}

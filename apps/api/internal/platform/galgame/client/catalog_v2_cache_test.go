@@ -257,7 +257,7 @@ func TestV2CacheNilRedisDisabled(t *testing.T) {
 
 func TestV2CacheRedisDownFallthrough(t *testing.T) {
 	c, mr, o := newV2CacheFixture(t, true)
-	mr.Close()
+	mr.SetError("ERR redis is down")
 	ctx := context.Background()
 	if _, _, appErr := c.doV2(ctx, http.MethodGet, "/catalog/works", nil, nil); appErr != nil {
 		t.Fatalf("first with redis down: %v", appErr)

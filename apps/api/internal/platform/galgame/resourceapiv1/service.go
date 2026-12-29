@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
@@ -122,7 +122,7 @@ func (s *Service) shareCheck() ShareChecker {
 }
 
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}

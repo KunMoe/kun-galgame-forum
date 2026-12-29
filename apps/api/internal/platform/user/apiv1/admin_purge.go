@@ -6,7 +6,7 @@ import (
 	"math"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 
 	"kun-galgame-api/pkg/perm"
@@ -54,7 +54,7 @@ type userContentOutput struct {
 type purgeUserContentOutput struct{}
 
 func (s *Users) registerAdminPurge(api huma.API) {
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getUserContent",
 		Method:      http.MethodGet,
 		Path:        "/admin/user-contents/{user_id}",
@@ -63,14 +63,14 @@ func (s *Users) registerAdminPurge(api huma.API) {
 			"Any user id that fits the path answers, with zero counts when the user has nothing here. " +
 			"It needs the user.purge_content permission, which a Bearer request never carries.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED when the caller lacks user.purge_content.",
 			404: "NOT_FOUND when the id is larger than any user id can be.",
 			503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 		}),
 	}), s.getUserContent)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "purgeUserContent",
 		Method:        http.MethodDelete,
 		Path:          "/admin/user-contents/{user_id}",
@@ -83,7 +83,7 @@ func (s *Users) registerAdminPurge(api huma.API) {
 			"It needs the user.purge_content permission, which a Bearer request never carries.",
 		Tags:        []string{"users"},
 		Middlewares: huma.Middlewares{withUpstream},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED when the caller lacks user.purge_content. USER_PROTECTED when the user holds the moderation capability. " +
 				"CATALOG_MODERATION_REQUIRED when the caller lacks NextMoe catalog moderation standing, which deleting ratings needs; nothing was deleted.",
 			404: "NOT_FOUND when the id is larger than any user id can be.",
@@ -97,12 +97,12 @@ func (s *Users) purgeTarget(ctx context.Context, raw string) (int, *problem.Prob
 	if s == nil || s.purge == nil {
 		return 0, problem.Internal(errUnconfigured)
 	}
-	if !v1.User(ctx).Can(perm.UserPurgeContent) {
-		return 0, permissionRequired()
+	if !httpapi.User(ctx).Can(perm.UserPurgeContent) {
+		return 0, httpapi.PermissionRequired()
 	}
 	id, ok := repr.ParseID(repr.DecimalID(raw))
 	if !ok || id > math.MaxInt32 {
-		return 0, notFound()
+		return 0, httpapi.NotFound()
 	}
 	return id, nil
 }
@@ -153,7 +153,7 @@ func (s *Users) purgeUserContent(ctx context.Context, in *userContentInput) (*pu
 	if prob != nil {
 		return nil, prob
 	}
-	if err := s.purge.Purge(ctx, v1.User(ctx).ID, id, accessToken(ctx)); err != nil {
+	if err := s.purge.Purge(ctx, httpapi.User(ctx).ID, id, accessToken(ctx)); err != nil {
 		return nil, mapPurgeError(err)
 	}
 	return &purgeUserContentOutput{}, nil

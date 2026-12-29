@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
@@ -40,12 +40,12 @@ func (s *Service) listWallComments(ctx context.Context, in *listInput) (*listOut
 	if keys != nil {
 		n, err := strconv.Atoi(keys[0])
 		if len(keys) != 1 || err != nil || n < 1 {
-			return nil, invalidCursor()
+			return nil, httpapi.InvalidCursor()
 		}
 		after = keys[0]
 	}
 
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	sub, p := s.resolveSubject(ctx, spec, sid, viewer)
 	if p != nil {
 		return nil, p
@@ -81,19 +81,11 @@ func (s *Service) listWallComments(ctx context.Context, in *listInput) (*listOut
 	return &listOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func invalidCursor() *problem.Problem {
-	return problem.New(
-		problem.CodeInvalidCursor,
-		"The cursor cannot be parsed or is no longer valid.",
-		problem.AtParameter("cursor", problem.ReasonInvalidFormat, "pass the next_cursor from a previous page of this collection", nil),
-	)
-}
-
 func (s *Service) getWallComment(ctx context.Context, in *commentInput) (*commentOutput, error) {
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	loc, p := s.locate(ctx, in.WallCommentID, viewer)
 	if p != nil {
 		return nil, p
@@ -109,13 +101,13 @@ func (s *Service) getWallCommentSource(ctx context.Context, in *commentInput) (*
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	loc, p := s.locate(ctx, in.WallCommentID, viewer)
 	if p != nil {
 		return nil, p
 	}
 	if !caps(loc.sub, loc.post, viewer).CanEdit {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	return &sourceOutput{Body: WallCommentSource{
 		Object:          "wall_comment_source",

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -19,11 +20,11 @@ func (s *Service) listWorkSuggestions(ctx context.Context, in *listWorkSuggestio
 		return nil, p
 	}
 	if utf8.RuneCountInString(in.Q) > 100 {
-		return nil, validationFailed(problem.AtParameter("q", problem.ReasonTooLong, "longer than the field allows", &problem.FieldParams{MaxLength: intPtr(100)}))
+		return nil, httpapi.ValidationFailed(problem.AtParameter("q", problem.ReasonTooLong, "longer than the field allows", &problem.FieldParams{MaxLength: intPtr(100)}))
 	}
 	qtext := trimSpace(in.Q)
 	if qtext == "" {
-		return nil, validationFailed(problem.AtParameter("q", problem.ReasonTooShort, "too short once surrounding whitespace is removed", &problem.FieldParams{MinLength: intPtr(1)}))
+		return nil, httpapi.ValidationFailed(problem.AtParameter("q", problem.ReasonTooShort, "too short once surrounding whitespace is removed", &problem.FieldParams{MinLength: intPtr(1)}))
 	}
 	cat := s.catalog()
 	if cat == nil {

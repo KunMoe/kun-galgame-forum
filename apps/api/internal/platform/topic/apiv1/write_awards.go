@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -35,7 +35,7 @@ func (w *Writes) db() *gorm.DB {
 }
 
 func (w *Writes) caller(ctx context.Context) *middleware.UserInfo {
-	return v1.User(ctx)
+	return httpapi.User(ctx)
 }
 
 func (w *Writes) flushAwards(awards []pendingAward) {
@@ -131,7 +131,7 @@ func (w *Writes) rejectContent(ctx context.Context, text string, authorID int) (
 	id := int64(authorID)
 	verdict := w.check.Verdict(ctx, text, &id)
 	if verdict.Decision == gate.DecisionDeny {
-		return verdict, contentRejected()
+		return verdict, httpapi.ContentRejected()
 	}
 	return verdict, nil
 }

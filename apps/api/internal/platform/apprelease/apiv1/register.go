@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/pkg/problem"
 
@@ -84,7 +84,7 @@ func (s *Service) getAppVersion(_ context.Context, _ *struct{}) (*appVersionOutp
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getAppVersion",
 			Method:      http.MethodGet,
 			Path:        "/app/version",

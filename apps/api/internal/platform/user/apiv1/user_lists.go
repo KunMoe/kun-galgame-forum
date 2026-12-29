@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -21,7 +21,7 @@ import (
 const excerptRunes = 200
 
 func (s *Users) registerLists(api huma.API) {
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserTopics",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/topics",
@@ -31,14 +31,14 @@ func (s *Users) registerLists(api huma.API) {
 			"Restricted topics never appear, including for a caller who can view them elsewhere. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_PARAMETER when page × limit exceeds 10000.",
 			403: "PERMISSION_REQUIRED when relation is hidden and the caller is neither the owner nor holding topic.view_hidden.",
 			503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 		}),
 	}), "user_id"), s.listUserTopics)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserReplies",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/replies",
@@ -48,13 +48,13 @@ func (s *Users) registerLists(api huma.API) {
 			"Replies by banned authors, or under topics by banned authors, are dropped after counting, so a page may hold fewer items than limit and total may count them. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_PARAMETER when page × limit exceeds 10000.",
 			503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 		}),
 	}), "user_id"), s.listUserReplies)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserComments",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/comments",
@@ -64,7 +64,7 @@ func (s *Users) registerLists(api huma.API) {
 			"Comments by banned authors, or under topics by banned authors, are dropped after counting, so a page may hold fewer items than limit and total may count them. " +
 			"NOT_FOUND when the account does not exist or is not renderable.",
 		Tags: []string{"users"},
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE when relation is not in this collection's vocabulary. LIMIT_TOO_LARGE when limit is greater than 100. INVALID_PARAMETER when page × limit exceeds 10000.",
 			503: "SERVICE_UNAVAILABLE when the account service cannot be reached.",
 		}),
@@ -83,14 +83,14 @@ func (s *Users) readyLists() *problem.Problem {
 func (s *Users) requireRenderableOwner(ctx context.Context, idStr string) (int, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(idStr))
 	if !ok {
-		return 0, notFound()
+		return 0, httpapi.NotFound()
 	}
 	u, found, err := s.accounts.User(ctx, id)
 	if err != nil {
 		return 0, unavailable(err)
 	}
 	if !found || !userclient.IsRenderable(u) {
-		return 0, notFound()
+		return 0, httpapi.NotFound()
 	}
 	return id, nil
 }
@@ -102,7 +102,7 @@ func (s *Users) listUserTopics(ctx context.Context, in *listUserTopicsInput) (*l
 	}
 	if in.Relation == "hidden" {
 		if viewer == nil || (viewer.ID != ownerID && !viewer.Can(perm.TopicViewHidden)) {
-			return nil, permissionRequired()
+			return nil, httpapi.PermissionRequired()
 		}
 	}
 	rows, count, err := s.content.ListUserTopics(repository.UserListQuery{
@@ -216,7 +216,7 @@ func (s *Users) prepareUserList(ctx context.Context, in UserListPage) (int, coll
 	if prob := page.CheckDepth(); prob != nil {
 		return 0, collect.PageNumber{}, nil, prob
 	}
-	return ownerID, page, v1.User(ctx), nil
+	return ownerID, page, httpapi.User(ctx), nil
 }
 
 func bannedAmong(users map[int]userclient.User, ids ...int) bool {

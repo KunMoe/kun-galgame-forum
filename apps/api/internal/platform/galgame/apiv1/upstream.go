@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 
@@ -41,7 +42,7 @@ func mapUserPlaneAt(err error, own bool, pointer pointerOf) error {
 	case errors.Is(err, catalogclient.ErrUnauthorized):
 		return problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	case errors.Is(err, catalogclient.ErrNotFound):
-		return notFound()
+		return httpapi.NotFound()
 	case errors.Is(err, catalogclient.ErrNotConfigured), errors.Is(err, catalogclient.ErrUpstream):
 		return problem.Unavailable(err)
 	}
@@ -58,14 +59,14 @@ func mapUserPlaneAt(err error, own bool, pointer pointerOf) error {
 			return problem.Internal(err)
 		}
 		if api.ProblemCode == "CLAIM_NOT_OWNED" || api.ProblemCode == "TENANT_MISMATCH" {
-			return notFound()
+			return httpapi.NotFound()
 		}
 		if own {
 			return problem.New(problem.CodePermissionRequired, "The caller cannot perform this operation.")
 		}
-		return notFound()
+		return httpapi.NotFound()
 	case http.StatusNotFound:
-		return notFound()
+		return httpapi.NotFound()
 	case http.StatusConflict:
 		return mapCatalog409(api)
 	case http.StatusPreconditionFailed:

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -16,7 +16,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 		out[strconv.Itoa(status)] = &huma.Response{
 			Description: desc,
 			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+				problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 			},
 		}
 	}
@@ -26,7 +26,7 @@ func problemResponses(byStatus map[int]string) map[string]*huma.Response {
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
 		tags := []string{"galgame-walkthroughs"}
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listWalkthroughs",
 			Method:      http.MethodGet,
 			Path:        "/walkthroughs",
@@ -38,7 +38,7 @@ func Register(s *Service) func(huma.API) {
 				503: "SERVICE_UNAVAILABLE when catalog cannot be reached.",
 			}),
 		}), s.listWalkthroughs)
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getWalkthrough",
 			Method:      http.MethodGet,
 			Path:        "/walkthroughs/{walkthrough_id}",

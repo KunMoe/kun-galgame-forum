@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 
@@ -25,7 +26,7 @@ func mapSubmissionUpstream(err error) error {
 	case errors.Is(err, catalogclient.ErrUnauthorized):
 		return problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	case errors.Is(err, catalogclient.ErrNotFound):
-		return notFound()
+		return httpapi.NotFound()
 	case errors.Is(err, catalogclient.ErrNotConfigured), errors.Is(err, catalogclient.ErrUpstream):
 		return problem.Unavailable(err)
 	}
@@ -36,7 +37,7 @@ func mapSubmissionUpstream(err error) error {
 	}
 	switch api.Status {
 	case http.StatusNotFound:
-		return notFound()
+		return httpapi.NotFound()
 	case http.StatusConflict:
 		return mapSubmission409(api)
 	case http.StatusUnprocessableEntity:

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/platformsettings"
@@ -124,7 +124,7 @@ func (s *Service) admin(ctx context.Context) (int, *problem.Problem) {
 	if s == nil || s.store == nil {
 		return 0, problem.Internal(errUnconfigured)
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return 0, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -236,11 +236,11 @@ func Register(s *Service) func(huma.API) {
 			return map[string]*huma.Response{
 				"403": {
 					Description: "PERMISSION_REQUIRED without setting.manage, which a Bearer request never carries.",
-					Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}}},
+					Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}}},
 				},
 			}
 		}
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getSiteFeatures",
 			Method:      http.MethodGet,
 			Path:        "/site/features",
@@ -248,7 +248,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "Switches the platform owns for this site, as NextMoe's config center last published them. The API polls them every minute, so a change shows within about a minute.",
 			Tags:        []string{"meta"},
 		}), s.getSiteFeatures)
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getAdminSettings",
 			Method:      http.MethodGet,
 			Path:        "/admin/settings",
@@ -257,7 +257,7 @@ func Register(s *Service) func(huma.API) {
 			Tags:        []string{"admin"},
 			Responses:   denied(),
 		}), s.getSettings)
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateAdminSettings",
 			Method:      http.MethodPatch,
 			Path:        "/admin/settings",

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/access"
@@ -33,9 +33,9 @@ func (s *Service) listTopicStates(ctx context.Context, in *listTopicStatesInput)
 	if s == nil || s.topics == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	requested, prob := parseTopicIDs(in.TopicIDs)
 	if prob != nil {
@@ -106,7 +106,7 @@ func parseTopicIDs(parts []repr.DecimalID) ([]int, *problem.Problem) {
 	for i, part := range parts {
 		id, ok := repr.ParseID(repr.DecimalID(strings.TrimSpace(string(part))))
 		if !ok {
-			return nil, validationFailed(problem.AtParameter("topic_ids", problem.ReasonInvalidFormat,
+			return nil, httpapi.ValidationFailed(problem.AtParameter("topic_ids", problem.ReasonInvalidFormat,
 				"every id must be a positive decimal integer; item "+strconv.Itoa(i)+" is not", nil))
 		}
 		out = append(out, id)

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -30,7 +30,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 	if !s.ready() {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if p := s.requireActive(ctx, viewer); p != nil {
 		return nil, p
 	}

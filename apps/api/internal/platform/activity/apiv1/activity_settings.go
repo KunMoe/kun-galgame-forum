@@ -4,7 +4,7 @@ import (
 	"context"
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -30,19 +30,19 @@ type putActivitySettingsInput struct {
 
 func registerActivitySettings(api huma.API, s *Service) {
 	tags := []string{"activities"}
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getActivitySettings",
 		Method:      http.MethodGet,
 		Path:        activitySettingsPath,
 		Summary:     "Get whether the caller hides their activity",
 		Description: "The switch is stored by NextMoe community and shared by every NextMoe site.",
 		Tags:        tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			503: followingDown,
 		}),
 	}), s.getActivitySettings)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putActivitySettings",
 		Method:      http.MethodPut,
 		Path:        activitySettingsPath,
@@ -53,7 +53,7 @@ func registerActivitySettings(api huma.API, s *Service) {
 			"Turning it off shows the activity again at once; withdrawn notifications do not come back, and nothing published while hidden ever notifies. " +
 			"The caller's profile and their own view of their groups are unaffected.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			422: "VALIDATION_FAILED when is_hidden is missing or not a boolean.",
 			503: followingDown,
 		}),
@@ -64,7 +64,7 @@ func (s *Service) getActivitySettings(ctx context.Context, _ *struct{}) (*activi
 	if prob := s.readyFollowing(); prob != nil {
 		return nil, prob
 	}
-	got, err := s.community.GetActivitySettings(ctx, int64(v1.User(ctx).ID))
+	got, err := s.community.GetActivitySettings(ctx, int64(httpapi.User(ctx).ID))
 	if err != nil {
 		return nil, communityReadProblem(err, false)
 	}
@@ -75,7 +75,7 @@ func (s *Service) putActivitySettings(ctx context.Context, in *putActivitySettin
 	if prob := s.readyFollowing(); prob != nil {
 		return nil, prob
 	}
-	got, err := s.community.PutActivitySettings(ctx, int64(v1.User(ctx).ID), in.Body.IsHidden)
+	got, err := s.community.PutActivitySettings(ctx, int64(httpapi.User(ctx).ID), in.Body.IsHidden)
 	if err != nil {
 		return nil, communityReadProblem(err, false)
 	}

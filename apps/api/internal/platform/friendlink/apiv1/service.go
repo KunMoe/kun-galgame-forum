@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/friendlink/repository"
@@ -43,18 +43,10 @@ func (s *Service) require(ctx context.Context, p perm.Permission) *problem.Probl
 	if prob := s.ready(); prob != nil {
 		return prob
 	}
-	if !v1.User(ctx).Can(p) {
+	if !httpapi.User(ctx).Can(p) {
 		return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
 	}
 	return nil
-}
-
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 }
 
 func trimText(s string) string {
@@ -175,7 +167,7 @@ func decodePos(keys []string) (*repository.LinkPos, bool) {
 func parseID(raw string) (int, *problem.Problem) {
 	id, err := strconv.Atoi(raw)
 	if err != nil || id <= 0 {
-		return 0, notFound()
+		return 0, httpapi.NotFound()
 	}
 	return id, nil
 }
@@ -183,7 +175,7 @@ func parseID(raw string) (int, *problem.Problem) {
 func (s *Service) load(id int) (*FriendLink, *problem.Problem) {
 	row, err := s.repo.FindRow(id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -222,7 +214,7 @@ func (s *Service) createFriendLink(ctx context.Context, in *createFriendLinkInpu
 	b := in.Body
 	name := trimText(b.Title)
 	if name == "" {
-		return nil, validationFailed(tooShort("/title"))
+		return nil, httpapi.ValidationFailed(tooShort("/title"))
 	}
 	w := repository.LinkWrite{
 		Category: b.FriendLinkCategory,
@@ -261,13 +253,13 @@ func (s *Service) updateFriendLink(ctx context.Context, in *updateFriendLinkInpu
 	p := in.Body
 	if p.FriendLinkCategory == nil && p.Title == nil && p.URL == nil && p.Description == nil &&
 		p.BannerImageHash == nil && p.State == nil {
-		return nil, validationFailed(problem.AtPointer("", problem.ReasonRequired, "send at least one field to change", nil))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("", problem.ReasonRequired, "send at least one field to change", nil))
 	}
 	ch := repository.LinkChanges{Category: p.FriendLinkCategory, Link: p.URL, Status: p.State}
 	if p.Title != nil {
 		name := trimText(*p.Title)
 		if name == "" {
-			return nil, validationFailed(tooShort("/title"))
+			return nil, httpapi.ValidationFailed(tooShort("/title"))
 		}
 		ch.Name = &name
 	}
@@ -302,7 +294,7 @@ func (s *Service) deleteFriendLink(ctx context.Context, in *friendLinkInput) (*s
 		return nil, problem.Internal(err)
 	}
 	if !deleted {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return &struct{}{}, nil
 }
@@ -312,7 +304,7 @@ func (s *Service) putFriendLinkOrder(ctx context.Context, in *putFriendLinkOrder
 		return nil, prob
 	}
 	unknown := func(i int) *problem.Problem {
-		return validationFailed(problem.AtPointer(fmt.Sprintf("/friend_link_ids/%d", i), problem.ReasonUnknownReference, "no link on this shelf has this id", nil))
+		return httpapi.ValidationFailed(problem.AtPointer(fmt.Sprintf("/friend_link_ids/%d", i), problem.ReasonUnknownReference, "no link on this shelf has this id", nil))
 	}
 	ids := make([]int, len(in.Body.FriendLinkIDs))
 	for i, raw := range in.Body.FriendLinkIDs {
@@ -331,7 +323,7 @@ func (s *Service) putFriendLinkOrder(ctx context.Context, in *putFriendLinkOrder
 	}
 	if !applied {
 		n := res.Count
-		return nil, validationFailed(problem.AtPointer("/friend_link_ids", problem.ReasonTooFewItems, "list every link on the shelf exactly once", &problem.FieldParams{MinItems: &n}))
+		return nil, httpapi.ValidationFailed(problem.AtPointer("/friend_link_ids", problem.ReasonTooFewItems, "list every link on the shelf exactly once", &problem.FieldParams{MinItems: &n}))
 	}
 	return &struct{}{}, nil
 }

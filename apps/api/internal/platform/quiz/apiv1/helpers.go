@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -57,22 +58,6 @@ var sortSpecs = map[string]repository.SortSpec{
 
 var promptSpoilerRe = regexp.MustCompile(`(?s)\|\|(.*?)\|\|`)
 
-func notFound() *problem.Problem {
-	return problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
-}
-
-func validationFailed(fields ...problem.FieldError) *problem.Problem {
-	return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
-}
-
-func permissionRequired() *problem.Problem {
-	return problem.New(problem.CodePermissionRequired, "The token lacks the permission this decision needs.")
-}
-
-func contentRejected() *problem.Problem {
-	return problem.New(problem.CodeContentRejected, "The trust-and-safety check refused the submitted text. Nothing was written.")
-}
-
 func selfAnswerForbidden() *problem.Problem {
 	return problem.New(problem.CodeSelfAnswerForbidden, "Users cannot answer a quiz they authored.")
 }
@@ -87,10 +72,6 @@ func quizAnswerRequired() *problem.Problem {
 
 func tooShort(pointer string, min int) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonTooShort, "too short once surrounding whitespace is removed", &problem.FieldParams{MinLength: &min})
-}
-
-func tooLong(pointer string, max int) problem.FieldError {
-	return problem.AtPointer(pointer, problem.ReasonTooLong, "longer than the field allows", &problem.FieldParams{MaxLength: &max})
 }
 
 func tooMany(pointer string, max int) problem.FieldError {
@@ -119,10 +100,6 @@ func unknownRef(pointer string) problem.FieldError {
 
 func outOfRange(pointer string, min, max float64) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonOutOfRange, "outside the allowed range", &problem.FieldParams{Minimum: &min, Maximum: &max})
-}
-
-func parseID(raw string) (int, bool) {
-	return repr.ParseID(repr.DecimalID(raw))
 }
 
 func pageOf(page, limit int) collect.PageNumber {
@@ -470,7 +447,7 @@ func validateChoices(qtype string, raw []QuizChoice, required bool) ([]string, [
 	for i, c := range raw {
 		ptr := "/choices/" + strconv.Itoa(i)
 		if utf8.RuneCountInString(string(c)) > maxChoiceLen {
-			errs = append(errs, tooLong(ptr, maxChoiceLen))
+			errs = append(errs, httpapi.TooLong(ptr, maxChoiceLen))
 			continue
 		}
 		name := trimSpace(string(c))

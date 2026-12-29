@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -33,7 +33,7 @@ func (s *Service) getWork(ctx context.Context, in *getWorkInput) (*getWorkOutput
 	}
 	workID, ok := parseWorkID(in.WorkID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	detail := s.detailCatalog()
 	if detail == nil {
@@ -51,7 +51,7 @@ func (s *Service) getWork(ctx context.Context, in *getWorkInput) (*getWorkOutput
 			return nil, problem.Internal(err)
 		}
 	}
-	body, p := s.assembleWork(ctx, workID, d, in.IncludeNSFW, v1.User(ctx))
+	body, p := s.assembleWork(ctx, workID, d, in.IncludeNSFW, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -176,12 +176,12 @@ func (s *Service) assembleWork(
 			return Work{}, p
 		}
 	}
-	if creatorID > 0 && renderable(users, creatorID) {
+	if creatorID > 0 && userclient.Renderable(users, creatorID) {
 		ref := repr.NewUserRef(s.cdn, users[creatorID])
 		out.Creator = &ref
 	}
 	for _, id := range contribIDs {
-		if !renderable(users, id) {
+		if !userclient.Renderable(users, id) {
 			continue
 		}
 		out.Contributors = append(out.Contributors, repr.NewUserRef(s.cdn, users[id]))

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/problem"
 )
@@ -34,12 +34,12 @@ func (s *Users) patchMyProfile(ctx context.Context, in *patchMyProfileInput) (*p
 	if prob := s.readyOAuth(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	if in.Body.Name == nil && in.Body.Bio == nil {
-		return nil, validationFailed(problem.AtPointer("", problem.ReasonRequired,
+		return nil, httpapi.ValidationFailed(problem.AtPointer("", problem.ReasonRequired,
 			"at least one of name or bio is required", nil))
 	}
 	body := map[string]any{}

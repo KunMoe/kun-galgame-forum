@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/entityapiv1"
@@ -76,30 +76,30 @@ type listMyFollowedCompaniesOutput struct {
 
 func (s *Service) registerCompanyFollows(api huma.API) {
 	tag := []string{"me"}
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getMyCompanyFollow",
 		Method:      http.MethodGet,
 		Path:        "/me/followed-companies/{company_id}",
 		Summary:     "Whether the caller follows a company",
 		Description: "Reads the caller's follow of this company. A company the caller does not follow is 200 with is_following false, not 404.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "MISSING_CREDENTIAL when the request has no credentials; INVALID_CREDENTIAL when the session has no OAuth access token or catalog rejects it.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.getMyCompanyFollow)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "putMyCompanyFollow",
 		Method:      http.MethodPut,
 		Path:        "/me/followed-companies/{company_id}",
 		Summary:     "Follow a company",
 		Description: "Follows the company. Repeating the follow changes nothing. The response is is_following true.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "MISSING_CREDENTIAL when the request has no credentials; INVALID_CREDENTIAL when the session has no OAuth access token or catalog rejects it.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when catalog does not know the company, including an id that was merged away.",
@@ -108,30 +108,30 @@ func (s *Service) registerCompanyFollows(api huma.API) {
 		}),
 	}), s.putMyCompanyFollow)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "deleteMyCompanyFollow",
 		Method:      http.MethodDelete,
 		Path:        "/me/followed-companies/{company_id}",
 		Summary:     "Unfollow a company",
 		Description: "Withdraws the caller's follow of this company. Repeating the unfollow is 200 with is_following false.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "MISSING_CREDENTIAL when the request has no credentials; INVALID_CREDENTIAL when the session has no OAuth access token or catalog rejects it.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
 		}),
 	}), s.deleteMyCompanyFollow)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listMyFollowedCompanies",
 		Method:      http.MethodGet,
 		Path:        "/me/followed-companies",
 		Summary:     "List the caller's followed companies",
 		Description: "A page-number collection of the companies the caller follows, newest follow first. A company catalog no longer renders is dropped from this page's items and from total.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER when page × limit is too deep.",
 			401: "MISSING_CREDENTIAL when the request has no credentials; INVALID_CREDENTIAL when the session has no OAuth access token or catalog rejects it.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -139,7 +139,7 @@ func (s *Service) registerCompanyFollows(api huma.API) {
 		}),
 	}), s.listMyFollowedCompanies)
 
-	huma.Register(api, v1.ProfileGated(v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.ProfileGated(httpapi.Optional(huma.Operation{
 		OperationID: "listUserFollowedCompanies",
 		Method:      http.MethodGet,
 		Path:        "/users/{user_id}/followed-companies",
@@ -147,8 +147,8 @@ func (s *Service) registerCompanyFollows(api huma.API) {
 		Description: "A page-number collection of the companies a user follows, newest follow first, in the shape of listMyFollowedCompanies. " +
 			"Followed companies are private on every NextMoe site until the user makes them public; the user always reads their own.",
 		Tags:        []string{"users"},
-		Middlewares: huma.Middlewares{withAccessToken},
-		Responses: problemResponses(map[int]string{
+		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER when page × limit is too deep.",
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			403: "ACCOUNT_BANNED when the caller's account is banned. FOLLOWED_COMPANIES_PRIVATE when the user has not made them public and the caller is not that user.",
@@ -196,13 +196,13 @@ func (s *Service) companyFollowCall(ctx context.Context, raw string) (string, in
 	if _, p := s.requireActive(ctx); p != nil {
 		return "", 0, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return "", 0, p
 	}
 	id, ok := parseCompanyID(raw)
 	if !ok {
-		return "", 0, notFound()
+		return "", 0, httpapi.NotFound()
 	}
 	if s.catalog == nil {
 		return "", 0, problem.Unavailable(errUnconfigured)
@@ -214,7 +214,7 @@ func (s *Service) listMyFollowedCompanies(ctx context.Context, in *listMyFollowe
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -229,7 +229,7 @@ func (s *Service) listMyFollowedCompanies(ctx context.Context, in *listMyFollowe
 func (s *Service) listUserFollowedCompanies(ctx context.Context, in *listUserFollowedCompaniesInput) (*listMyFollowedCompaniesOutput, error) {
 	ownerID, ok := parseWorkID(in.UserID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.users == nil || s.catalog == nil {
 		return nil, problem.Internal(errUnconfigured)
@@ -241,7 +241,7 @@ func (s *Service) listUserFollowedCompanies(ctx context.Context, in *listUserFol
 	user := callerUser(ctx)
 	isOwner := user != nil && user.ID == ownerID
 	if !renderable && !isOwner {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	page := &listMyFollowedCompaniesInput{Page: in.Page, Limit: in.Limit}
 	if isOwner {

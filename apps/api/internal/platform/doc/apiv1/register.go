@@ -3,12 +3,10 @@ package apiv1
 import (
 	"net/http"
 	"reflect"
-	"strconv"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -100,22 +98,9 @@ type putDocOrderInput struct {
 	Body DocOrder
 }
 
-func problemResponses(byStatus map[int]string) map[string]*huma.Response {
-	out := make(map[string]*huma.Response, len(byStatus))
-	for status, desc := range byStatus {
-		out[strconv.Itoa(status)] = &huma.Response{
-			Description: desc,
-			Content: map[string]*huma.MediaType{
-				problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
-			},
-		}
-	}
-	return out
-}
-
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listDocs",
 			Method:      http.MethodGet,
 			Path:        "/docs",
@@ -125,33 +110,33 @@ func Register(s *Service) func(huma.API) {
 			Tags: []string{"docs"},
 		}), s.listDocs)
 
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "getDoc",
 			Method:      http.MethodGet,
 			Path:        "/docs/{doc_slug}",
 			Summary:     "Get a doc",
 			Description: "A doc with its body, addressed by the slug of its /doc/{slug} page. Each successful read counts one view.",
 			Tags:        []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				404: "NOT_FOUND when no doc has this slug.",
 				503: "SERVICE_UNAVAILABLE when the account service cannot resolve the author or a mention.",
 			}),
 		}), s.getDoc)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "getAdminDoc",
 			Method:      http.MethodGet,
 			Path:        "/admin/docs/{doc_id}",
 			Summary:     "Get a doc's staff view",
 			Description: "The doc as its editor needs it, Markdown source included. It needs the doc.edit permission, which a Bearer request never carries.",
 			Tags:        []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks doc.edit.",
 				404: "NOT_FOUND when the doc does not exist.",
 			}),
 		}), s.getAdminDoc)
 
-		huma.Register(api, v1.IdempotencyOptional(v1.Required(huma.Operation{
+		huma.Register(api, httpapi.IdempotencyOptional(httpapi.Required(huma.Operation{
 			OperationID:   "createDoc",
 			Method:        http.MethodPost,
 			Path:          "/admin/docs",
@@ -160,13 +145,13 @@ func Register(s *Service) func(huma.API) {
 			Description: "Publishes a doc at once, last in display order. Location points at its staff view. " +
 				"It needs the doc.create permission.",
 			Tags: []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks doc.create.",
 				409: "ALREADY_EXISTS when another doc uses the slug.",
 			}),
 		})), s.createDoc)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID: "updateDoc",
 			Method:      http.MethodPatch,
 			Path:        "/admin/docs/{doc_id}",
@@ -174,14 +159,14 @@ func Register(s *Service) func(huma.API) {
 			Description: "Changes the fields sent and leaves the rest. edited_at moves only when a field other than is_pinned takes a new value. " +
 				"It needs the doc.edit permission.",
 			Tags: []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks doc.edit.",
 				404: "NOT_FOUND when the doc does not exist.",
 				409: "ALREADY_EXISTS when another doc uses the new slug.",
 			}),
 		}), s.updateDoc)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "deleteDoc",
 			Method:        http.MethodDelete,
 			Path:          "/admin/docs/{doc_id}",
@@ -189,13 +174,13 @@ func Register(s *Service) func(huma.API) {
 			DefaultStatus: http.StatusNoContent,
 			Description:   "Deletes the doc for good; its /doc/{slug} page stops resolving. It needs the doc.delete permission.",
 			Tags:          []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks doc.delete.",
 				404: "NOT_FOUND when the doc does not exist.",
 			}),
 		}), s.deleteDoc)
 
-		huma.Register(api, v1.Required(huma.Operation{
+		huma.Register(api, httpapi.Required(huma.Operation{
 			OperationID:   "putDocOrder",
 			Method:        http.MethodPut,
 			Path:          "/admin/doc-order",
@@ -204,7 +189,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "Replaces the display order that listDocs sorts position_asc by. The list must name every doc exactly once, " +
 				"so a list made before someone else created or deleted a doc is refused rather than half applied. It needs the doc.edit permission.",
 			Tags: []string{"docs"},
-			Responses: problemResponses(map[int]string{
+			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks doc.edit.",
 			}),
 		}), s.putDocOrder)

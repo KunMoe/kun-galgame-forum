@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -110,7 +110,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.RatingRecord,
 	if p != nil {
 		return nil, p
 	}
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	liked := map[int]bool{}
 	if viewer != nil {
 		if liked, err = s.Store.LikedSet(viewer.ID, ratingIDs); err != nil {
@@ -202,7 +202,7 @@ func (s *Service) detail(ctx context.Context, id int) (*Rating, *problem.Problem
 		}
 	}
 	sum := s.summary(ctx, r, &work, author, false)
-	viewer := v1.User(ctx)
+	viewer := httpapi.User(ctx)
 	if viewer != nil {
 		liked, err := s.Store.LikedSet(viewer.ID, []int{id})
 		if err != nil {

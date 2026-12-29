@@ -214,7 +214,7 @@ func TestResolveIdentity(t *testing.T) {
 	t.Run("session store error", func(t *testing.T) {
 		h := newIdentHarness(t)
 		h.build()
-		h.mr.Close()
+		h.mr.SetError("ERR redis is down")
 		got := h.resolve(t, cookieReq(sessToken, ""))
 		if got.id.Outcome != IdentitySessionStoreError {
 			t.Fatalf("outcome = %s, want %s (not %s)", got.id.Outcome, IdentitySessionStoreError, IdentitySessionMissing)

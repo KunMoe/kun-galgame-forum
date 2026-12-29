@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/section/repository"
@@ -206,7 +206,7 @@ func (s *Service) allSections(ctx context.Context) ([]Section, *problem.Problem)
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "listSections",
 			Method:      http.MethodGet,
 			Path:        "/sections",
@@ -218,7 +218,7 @@ func Register(s *Service) func(huma.API) {
 				"503": {
 					Description: "SERVICE_UNAVAILABLE when the account service cannot tell which newest topics have a shown author.",
 					Content: map[string]*huma.MediaType{
-						problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}},
+						problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}},
 					},
 				},
 			},

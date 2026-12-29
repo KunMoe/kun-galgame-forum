@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/section/repository"
@@ -84,7 +84,7 @@ func (s *Service) admin(ctx context.Context) (*middleware.UserInfo, *problem.Pro
 	if s == nil || s.repo == nil || s.users == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -201,12 +201,12 @@ func registerAdmin(api huma.API, s *Service) {
 		for status, desc := range m {
 			out[fmt.Sprint(status)] = &huma.Response{
 				Description: desc,
-				Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: v1.ProblemRef}}},
+				Content:     map[string]*huma.MediaType{problem.ContentType: {Schema: &huma.Schema{Ref: httpapi.ProblemRef}}},
 			}
 		}
 		return out
 	}
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "updateAdminSection",
 		Method:        http.MethodPatch,
 		Path:          "/admin/sections/{section}",
@@ -216,7 +216,7 @@ func registerAdmin(api huma.API, s *Service) {
 		Tags:          []string{"topics"},
 		Responses:     errs(map[int]string{403: denied, 404: "NOT_FOUND when the section does not exist.", 422: "VALIDATION_FAILED for a blank label or a field outside its format."}),
 	}), s.updateSection)
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID:   "putAdminSectionOrder",
 		Method:        http.MethodPut,
 		Path:          "/admin/section-order",

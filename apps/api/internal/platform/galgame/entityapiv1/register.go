@@ -3,7 +3,7 @@ package entityapiv1
 import (
 	"net/http"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -15,7 +15,7 @@ const (
 )
 
 func op(id, path, summary, desc string, tags []string, errs map[int]string) huma.Operation {
-	return v1.Public(huma.Operation{
+	return httpapi.Public(huma.Operation{
 		OperationID: id,
 		Method:      http.MethodGet,
 		Path:        path,

@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -16,6 +16,7 @@ import (
 	"kun-galgame-api/internal/platform/toolset/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
+	"kun-galgame-api/pkg/userclient"
 )
 
 func (s *Service) listToolsets(ctx context.Context, in *listToolsetsInput) (*listToolsetsOutput, error) {
@@ -62,7 +63,7 @@ func (s *Service) renderableAuthors(ctx context.Context, filter repository.ListF
 	}
 	keep := make([]int, 0, len(authors))
 	for _, id := range authors {
-		if renderable(users, id) {
+		if userclient.Renderable(users, id) {
 			keep = append(keep, id)
 		}
 	}
@@ -77,7 +78,7 @@ func (s *Service) listUserToolsets(ctx context.Context, in *listUserToolsetsInpu
 	if p := pg.CheckDepth(); p != nil {
 		return nil, p
 	}
-	userID, ok := parseID(in.UserID)
+	userID, ok := repr.ParsePathID(in.UserID)
 	if !ok {
 		return nil, problem.New(problem.CodeInvalidParameter, "user_id must be a positive integer.",
 			problem.AtParameter("user_id", problem.ReasonInvalidFormat, "user_id must be a positive integer", nil))
@@ -86,8 +87,8 @@ func (s *Service) listUserToolsets(ctx context.Context, in *listUserToolsetsInpu
 	if p != nil {
 		return nil, p
 	}
-	if !renderable(users, userID) {
-		return nil, notFound()
+	if !userclient.Renderable(users, userID) {
+		return nil, httpapi.NotFound()
 	}
 	filter := repository.ListFilter{UserID: userID}
 	if in.Relation == "favorited" {
@@ -129,7 +130,7 @@ func (s *Service) getToolset(ctx context.Context, in *toolsetIDInput) (*toolsetO
 		return nil, problem.Internal(err)
 	}
 	row.View++
-	out, p := s.detail(ctx, row, users, v1.User(ctx))
+	out, p := s.detail(ctx, row, users, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -149,7 +150,7 @@ func (s *Service) getToolsetSource(ctx context.Context, in *toolsetIDInput) (*so
 		return nil, p
 	}
 	if !canEditToolset(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	return &sourceOutput{Body: ToolsetSource{
 		Object: "toolset_source", ToolsetID: repr.ID(row.ID), ContentMarkdown: row.Description,
@@ -169,7 +170,7 @@ func (s *Service) createToolset(ctx context.Context, in *createToolsetInput) (*c
 		return nil, p
 	}
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 	moderation := gate.ComposeText(append([]string{name, markdownSrc}, aliases...)...)
 	verdict, p := s.rejectContent(ctx, moderation, user.ID)
@@ -220,7 +221,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 		return nil, p
 	}
 	if !canEditToolset(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	patch := in.Body
 	if patch.Name == nil && patch.ContentMarkdown == nil && patch.Type == nil && patch.Language == nil &&
@@ -239,7 +240,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 
 	if patch.Name != nil {
 		if utf8.RuneCountInString(*patch.Name) > maxName {
-			errs = append(errs, tooLong("/title", maxName))
+			errs = append(errs, httpapi.TooLong("/title", maxName))
 		} else {
 			name := trimName(*patch.Name)
 			if name == "" {
@@ -253,7 +254,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 	if patch.ContentMarkdown != nil {
 		src := markdown.NormalizeStoredContent(*patch.ContentMarkdown)
 		if utf8.RuneCountInString(*patch.ContentMarkdown) > maxMarkdown {
-			errs = append(errs, tooLong("/content_markdown", maxMarkdown))
+			errs = append(errs, httpapi.TooLong("/content_markdown", maxMarkdown))
 		} else {
 			fields["description"] = src
 			modParts = append(modParts, src)
@@ -289,7 +290,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 		}
 	}
 	if len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 
 	moderation := gate.ComposeText(modParts...)
@@ -310,7 +311,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 			return nil, alreadyExists("/aliases")
 		}
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
@@ -341,7 +342,7 @@ func (s *Service) deleteToolset(ctx context.Context, in *toolsetIDInput) (*noCon
 		return nil, p
 	}
 	if !canDeleteToolset(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	files, err := s.store.FileResources(row.ID)
 	if err != nil {
@@ -352,7 +353,7 @@ func (s *Service) deleteToolset(ctx context.Context, in *toolsetIDInput) (*noCon
 	}
 	if err := s.store.DeleteToolset(row.ID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
@@ -379,7 +380,7 @@ func validateToolsetWrite(name, body string, aliases, homes []string, creating b
 	var errs []problem.FieldError
 	if creating {
 		if utf8.RuneCountInString(name) > maxName {
-			errs = append(errs, tooLong("/title", maxName))
+			errs = append(errs, httpapi.TooLong("/title", maxName))
 		}
 		trimmed := trimName(name)
 		if trimmed == "" {
@@ -411,7 +412,7 @@ func validateAliases(in []string) ([]string, []problem.FieldError) {
 	for i, raw := range in {
 		ptr := "/aliases/" + strconv.Itoa(i)
 		if utf8.RuneCountInString(raw) > maxName {
-			errs = append(errs, tooLong(ptr, maxName))
+			errs = append(errs, httpapi.TooLong(ptr, maxName))
 			continue
 		}
 		name := trimName(raw)
@@ -442,7 +443,7 @@ func validateHomepages(in []string) ([]string, []problem.FieldError) {
 	for i, raw := range in {
 		ptr := "/homepage_urls/" + strconv.Itoa(i)
 		if utf8.RuneCountInString(raw) > maxHomepage {
-			errs = append(errs, tooLong(ptr, maxHomepage))
+			errs = append(errs, httpapi.TooLong(ptr, maxHomepage))
 			continue
 		}
 		if !validHomepage(raw) {

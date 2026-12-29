@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/toolset/model"
 	"kun-galgame-api/internal/platform/toolset/repository"
@@ -35,7 +36,7 @@ func (s *Service) createToolsetUpload(ctx context.Context, in *createUploadInput
 		errs = append(errs, outOfRange("/file_size", minFileSize, maxFileSize))
 	}
 	if len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if !user.Can(perm.ToolsetUploadBypass) {
 		used, moe, err := s.store.DailyUploadState(user.ID)
@@ -180,25 +181,25 @@ func (s *Service) deleteToolsetUpload(ctx context.Context, in *uploadIDInput) (*
 }
 
 func (s *Service) ownedUpload(userID int, toolsetRaw, uploadID string) (*model.ToolsetUpload, *problem.Problem) {
-	tid, ok := parseID(toolsetRaw)
+	tid, ok := repr.ParsePathID(toolsetRaw)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if _, err := s.store.Find(tid); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
 	row, err := s.store.FindUpload(tid, uploadID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
 	if row.UserID != userID {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return row, nil
 }
@@ -208,11 +209,11 @@ func mapArtifactProblem(err error) error {
 	case errors.Is(err, artifactclient.ErrQuotaExceeded):
 		return quotaExceeded()
 	case errors.Is(err, artifactclient.ErrTooBig), errors.Is(err, artifactclient.ErrSizeMismatch):
-		return validationFailed(outOfRange("/file_size", minFileSize, maxFileSize))
+		return httpapi.ValidationFailed(outOfRange("/file_size", minFileSize, maxFileSize))
 	case errors.Is(err, artifactclient.ErrMIMEDenied):
-		return validationFailed(invalidFormat("/filename", "filename must end in .7z, .zip, or .rar"))
+		return httpapi.ValidationFailed(invalidFormat("/filename", "filename must end in .7z, .zip, or .rar"))
 	case errors.Is(err, artifactclient.ErrNotFound):
-		return notFound()
+		return httpapi.NotFound()
 	default:
 		return problem.Unavailable(err)
 	}

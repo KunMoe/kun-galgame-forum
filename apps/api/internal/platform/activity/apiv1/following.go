@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
@@ -198,7 +198,7 @@ type groupItemsOutput struct {
 
 func registerFollowing(api huma.API, s *Service) {
 	tags := []string{"activities"}
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "listFollowingActivities",
 		Method:      http.MethodGet,
 		Path:        followingListPath,
@@ -209,13 +209,13 @@ func registerFollowing(api huma.API, s *Service) {
 			"next_cursor still comes from community, and only an absent next_cursor means the end. " +
 			"The cursor is bound to include_nsfw, verbs and sites.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR, LIMIT_TOO_LARGE, UNKNOWN_ENUM_VALUE or INVALID_PARAMETER.",
 			503: followingDown,
 		}),
 	}), s.listFollowingActivities)
 
-	huma.Register(api, v1.Optional(huma.Operation{
+	huma.Register(api, httpapi.Optional(huma.Operation{
 		OperationID: "listActivityGroupItems",
 		Method:      http.MethodGet,
 		Path:        activityGroupItems,
@@ -224,13 +224,13 @@ func registerFollowing(api huma.API, s *Service) {
 			"Unknown groups, groups whose actor is not renderable, and groups whose actor hides their activity (to anyone but that actor) are NOT_FOUND. " +
 			"A page can be shorter than limit. The cursor is bound to include_nsfw.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_CURSOR, LIMIT_TOO_LARGE or INVALID_PARAMETER.",
 			503: followingDown,
 		}),
 	}), s.listActivityGroupItems)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "getFollowingActivitySummary",
 		Method:      http.MethodGet,
 		Path:        followingSummary,
@@ -239,13 +239,13 @@ func registerFollowing(api huma.API, s *Service) {
 			"100 means 100 or more. Following someone never lights up their history. " +
 			"last_seen_at is null until the caller first sets the mark. The same include_nsfw, verbs and sites filters as listFollowingActivities apply.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE or INVALID_PARAMETER.",
 			503: followingDown,
 		}),
 	}), s.getFollowingActivitySummary)
 
-	huma.Register(api, v1.Required(huma.Operation{
+	huma.Register(api, httpapi.Required(huma.Operation{
 		OperationID: "markFollowingActivitiesSeen",
 		Method:      http.MethodPut,
 		Path:        followingReadMark,
@@ -254,7 +254,7 @@ func registerFollowing(api huma.API, s *Service) {
 			"Omit seen_at (send {}) to mark everything up to now, which is what opening the list should do; " +
 			"never send the time of the first group the client rendered, or a hidden group above it would stay unseen.",
 		Tags: tags,
-		Responses: problemResponses(map[int]string{
+		Responses: httpapi.ProblemResponses(map[int]string{
 			422: "VALIDATION_FAILED when seen_at is present but not a real instant.",
 			503: followingDown,
 		}),
@@ -280,7 +280,7 @@ func (s *Service) listFollowingActivities(ctx context.Context, in *followingList
 	if prob != nil {
 		return nil, prob
 	}
-	page, err := s.community.ListFollowingActivities(ctx, int64(v1.User(ctx).ID), upstream, in.Limit, in.contentLimit(), in.siteList(), in.upstreamVerbs())
+	page, err := s.community.ListFollowingActivities(ctx, int64(httpapi.User(ctx).ID), upstream, in.Limit, in.contentLimit(), in.siteList(), in.upstreamVerbs())
 	if err != nil {
 		return nil, communityReadProblem(err, true)
 	}
@@ -343,7 +343,7 @@ func (s *Service) listActivityGroupItems(ctx context.Context, in *groupItemsInpu
 		return nil, prob
 	}
 	var viewer int64
-	if u := v1.User(ctx); u != nil {
+	if u := httpapi.User(ctx); u != nil {
 		viewer = int64(u.ID)
 	}
 	page, err := s.community.ListActivityGroupItems(ctx, gid, viewer, upstream, in.Limit, contentLimit)
@@ -379,7 +379,7 @@ func (s *Service) getFollowingActivitySummary(ctx context.Context, in *following
 	if prob := s.readyFollowing(); prob != nil {
 		return nil, prob
 	}
-	page, err := s.community.GetFollowingActivitiesUnseen(ctx, int64(v1.User(ctx).ID), in.contentLimit(), in.siteList(), in.upstreamVerbs())
+	page, err := s.community.GetFollowingActivitiesUnseen(ctx, int64(httpapi.User(ctx).ID), in.contentLimit(), in.siteList(), in.upstreamVerbs())
 	if err != nil {
 		return nil, communityReadProblem(err, false)
 	}
@@ -397,7 +397,7 @@ func (s *Service) markFollowingActivitiesSeen(ctx context.Context, in *following
 		s := string(*in.Body.SeenAt)
 		at = &s
 	}
-	page, err := s.community.MarkFollowingActivitiesSeen(ctx, int64(v1.User(ctx).ID), at)
+	page, err := s.community.MarkFollowingActivitiesSeen(ctx, int64(httpapi.User(ctx).ID), at)
 	if err != nil {
 		return nil, communityReadProblem(err, false)
 	}

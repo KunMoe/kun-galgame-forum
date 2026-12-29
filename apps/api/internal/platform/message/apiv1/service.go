@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -100,9 +100,9 @@ func (s *Service) userRef(users map[int]userclient.User, id int) (repr.UserRef, 
 }
 
 func (s *Service) requirePeer(ctx context.Context, callerID int, raw string) (int, userclient.User, *problem.Problem) {
-	id, ok := parsePositiveID(raw)
+	id, ok := repr.ParsePathID(raw)
 	if !ok || id == callerID {
-		return 0, userclient.User{}, notFound()
+		return 0, userclient.User{}, httpapi.NotFound()
 	}
 	users, p := s.lookupUsers(ctx, []int{id})
 	if p != nil {
@@ -110,7 +110,7 @@ func (s *Service) requirePeer(ctx context.Context, callerID int, raw string) (in
 	}
 	u, ok := users[id]
 	if !ok || !userclient.IsRenderable(u) {
-		return 0, userclient.User{}, notFound()
+		return 0, userclient.User{}, httpapi.NotFound()
 	}
 	return id, u, nil
 }
@@ -143,9 +143,9 @@ func (s *Service) forwardRead(userID int, ids []int64) {
 }
 
 func mustUser(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	return user, nil
 }

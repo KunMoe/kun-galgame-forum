@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -57,15 +58,15 @@ func (p *Polls) chosenOptionIDs(poll *model.TopicPoll, raw []repr.DecimalID) ([]
 	for i, value := range raw {
 		id, ok := repr.ParseID(value)
 		if !ok {
-			return nil, validationFailed(pollUnknownOption(fmt.Sprintf("/option_ids/%d", i)))
+			return nil, httpapi.ValidationFailed(pollUnknownOption(fmt.Sprintf("/option_ids/%d", i)))
 		}
 		if _, member := belongs[id]; !member {
-			return nil, validationFailed(pollUnknownOption(fmt.Sprintf("/option_ids/%d", i)))
+			return nil, httpapi.ValidationFailed(pollUnknownOption(fmt.Sprintf("/option_ids/%d", i)))
 		}
 		out = append(out, id)
 	}
 	if fields := pollChoiceCountField(poll, len(out)); fields != nil {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 	return out, nil
 }
@@ -178,7 +179,7 @@ func (p *Polls) listPollVotes(ctx context.Context, in *listPollVotesInput) (*lis
 	// The legacy face answered 200 with an empty array here, so a caller could
 	// not tell an empty poll from one they may not read.
 	if poll.IsAnonymous {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	hasVoted := false
 	if user != nil {
@@ -189,7 +190,7 @@ func (p *Polls) listPollVotes(ctx context.Context, in *listPollVotesInput) (*lis
 		hasVoted = len(choices) > 0
 	}
 	if !canViewPollResults(poll, user, hasVoted) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 
 	fp := historyFingerprint("poll_votes", poll.ID)

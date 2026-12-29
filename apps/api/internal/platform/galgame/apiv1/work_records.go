@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/playstate"
@@ -112,7 +113,7 @@ type updatePrivacySettingsInput struct {
 func (s *Service) listUserWorkRecords(ctx context.Context, in *listUserWorkRecordsInput) (*userWorkRecordListOutput, error) {
 	ownerID, ok := parseWorkID(in.UserID)
 	if !ok {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 	if s.users == nil || s.catalog == nil || s.hydrator == nil {
 		return nil, problem.Internal(errUnconfigured)
@@ -124,7 +125,7 @@ func (s *Service) listUserWorkRecords(ctx context.Context, in *listUserWorkRecor
 	user := callerUser(ctx)
 	isOwner := user != nil && user.ID == ownerID
 	if !renderable && !isOwner {
-		return nil, notFound()
+		return nil, httpapi.NotFound()
 	}
 
 	states := make([]string, 0, len(in.State))
@@ -147,7 +148,7 @@ func (s *Service) listUserWorkRecords(ctx context.Context, in *listUserWorkRecor
 
 	token := ""
 	if isOwner {
-		if token, p = requireToken(ctx); p != nil {
+		if token, p = httpapi.RequireToken(ctx); p != nil {
 			return nil, p
 		}
 	}
@@ -248,7 +249,7 @@ func (s *Service) getMyPrivacySettings(ctx context.Context, _ *struct{}) (*priva
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -266,7 +267,7 @@ func (s *Service) updateMyPrivacySettings(ctx context.Context, in *updatePrivacy
 	if _, p := s.requireActive(ctx); p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}

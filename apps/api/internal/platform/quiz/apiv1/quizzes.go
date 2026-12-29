@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/galgame/model"
@@ -34,7 +34,7 @@ func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQ
 	}
 	filter.Difficulty = in.Difficulty
 	if in.WorkID != "" {
-		id, ok := parseID(in.WorkID)
+		id, ok := repr.ParsePathID(in.WorkID)
 		if !ok {
 			return nil, problem.New(problem.CodeInvalidParameter, "work_id must be a positive integer.",
 				problem.AtParameter("work_id", problem.ReasonInvalidFormat, "work_id must be a positive integer", nil))
@@ -42,7 +42,7 @@ func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQ
 		filter.WorkID = id
 	}
 	if in.AuthorID != "" {
-		id, ok := parseID(in.AuthorID)
+		id, ok := repr.ParsePathID(in.AuthorID)
 		if !ok {
 			return nil, problem.New(problem.CodeInvalidParameter, "author_id must be a positive integer.",
 				problem.AtParameter("author_id", problem.ReasonInvalidFormat, "author_id must be a positive integer", nil))
@@ -67,7 +67,7 @@ func (s *Service) listQuizzes(ctx context.Context, in *listQuizzesInput) (*listQ
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := s.summaries(ctx, rows, v1.User(ctx))
+	items, p := s.summaries(ctx, rows, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -86,7 +86,7 @@ func (s *Service) getQuiz(ctx context.Context, in *quizIDInput) (*quizOutput, er
 		return nil, p
 	}
 	row.View++
-	out, p := s.detail(ctx, row, users, v1.User(ctx))
+	out, p := s.detail(ctx, row, users, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -106,7 +106,7 @@ func (s *Service) getQuizSource(ctx context.Context, in *quizIDInput) (*sourceOu
 		return nil, p
 	}
 	if !canEditQuiz(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	workIDs, err := s.store.WorkIDs(row.ID)
 	if err != nil {
@@ -130,7 +130,7 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 	body := in.Body
 	var errs []problem.FieldError
 	if utf8.RuneCountInString(body.PromptText) > maxPrompt {
-		errs = append(errs, tooLong("/prompt_text", maxPrompt))
+		errs = append(errs, httpapi.TooLong("/prompt_text", maxPrompt))
 	}
 	prompt := trimSpace(body.PromptText)
 	if prompt == "" {
@@ -138,11 +138,11 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 	}
 	desc := markdown.NormalizeStoredContent(body.DescriptionMarkdown)
 	if utf8.RuneCountInString(body.DescriptionMarkdown) > maxDescription {
-		errs = append(errs, tooLong("/description_markdown", maxDescription))
+		errs = append(errs, httpapi.TooLong("/description_markdown", maxDescription))
 	}
 	expl := markdown.NormalizeStoredContent(body.ExplanationMarkdown)
 	if utf8.RuneCountInString(body.ExplanationMarkdown) > maxExplanation {
-		errs = append(errs, tooLong("/explanation_markdown", maxExplanation))
+		errs = append(errs, httpapi.TooLong("/explanation_markdown", maxExplanation))
 	}
 	spoiler := body.SpoilerLevel
 	if spoiler == "" {
@@ -158,12 +158,12 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 		workIDs = []int{}
 	}
 	if len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if werrs, p := s.checkWorksExistOrUnavail(ctx, workIDs); p != nil {
 		return nil, p
 	} else if len(werrs) > 0 {
-		return nil, validationFailed(werrs...)
+		return nil, httpapi.ValidationFailed(werrs...)
 	}
 	raw, err := encodeContent(body.QuizType, choices, toInts(body.CorrectChoiceIndexes), body.JudgeAnswer)
 	if err != nil {
@@ -224,7 +224,7 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 		return nil, p
 	}
 	if !canEditQuiz(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	patch := in.Body
 	if patch.PromptText == nil && patch.DescriptionMarkdown == nil && patch.ExplanationMarkdown == nil &&
@@ -244,14 +244,14 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	qtype := row.Type
 	if patch.QuizType != nil {
 		if *patch.QuizType != row.Type {
-			return nil, validationFailed(immutable("/quiz_type"))
+			return nil, httpapi.ValidationFailed(immutable("/quiz_type"))
 		}
 	}
 
 	prompt := row.Question
 	if patch.PromptText != nil {
 		if utf8.RuneCountInString(*patch.PromptText) > maxPrompt {
-			errs = append(errs, tooLong("/prompt_text", maxPrompt))
+			errs = append(errs, httpapi.TooLong("/prompt_text", maxPrompt))
 		} else {
 			prompt = trimSpace(*patch.PromptText)
 			if prompt == "" {
@@ -265,7 +265,7 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	desc := row.Description
 	if patch.DescriptionMarkdown != nil {
 		if utf8.RuneCountInString(*patch.DescriptionMarkdown) > maxDescription {
-			errs = append(errs, tooLong("/description_markdown", maxDescription))
+			errs = append(errs, httpapi.TooLong("/description_markdown", maxDescription))
 		} else {
 			desc = markdown.NormalizeStoredContent(*patch.DescriptionMarkdown)
 			fields["description"] = desc
@@ -275,7 +275,7 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	expl := row.Explanation
 	if patch.ExplanationMarkdown != nil {
 		if utf8.RuneCountInString(*patch.ExplanationMarkdown) > maxExplanation {
-			errs = append(errs, tooLong("/explanation_markdown", maxExplanation))
+			errs = append(errs, httpapi.TooLong("/explanation_markdown", maxExplanation))
 		} else {
 			expl = markdown.NormalizeStoredContent(*patch.ExplanationMarkdown)
 			fields["explanation"] = expl
@@ -341,13 +341,13 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 		}
 	}
 	if len(errs) > 0 {
-		return nil, validationFailed(errs...)
+		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if replaceWorks {
 		if werrs, p := s.checkWorksExistOrUnavail(ctx, workIDs); p != nil {
 			return nil, p
 		} else if len(werrs) > 0 {
-			return nil, validationFailed(werrs...)
+			return nil, httpapi.ValidationFailed(werrs...)
 		}
 	}
 
@@ -406,7 +406,7 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		if p := txProblem(err); p != nil {
 			return nil, p
@@ -440,13 +440,13 @@ func (s *Service) deleteQuiz(ctx context.Context, in *quizIDInput) (*noContentOu
 		return nil, p
 	}
 	if !canDeleteQuiz(row.UserID, user) {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if err := s.store.InTx(func(tx *gorm.DB) error {
 		return s.store.Delete(tx, row.ID)
 	}); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, notFound()
+			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}

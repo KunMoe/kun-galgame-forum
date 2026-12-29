@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/gates"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
@@ -71,7 +71,7 @@ func TestWorkRefOf(t *testing.T) {
 
 func TestWorkRefPassesTheContractGates(t *testing.T) {
 	probe := func(api huma.API) {
-		huma.Register(api, v1.Public(huma.Operation{
+		huma.Register(api, httpapi.Public(huma.Operation{
 			OperationID: "probeWorkRef",
 			Method:      http.MethodGet,
 			Path:        "/probe-works",
@@ -79,7 +79,7 @@ func TestWorkRefPassesTheContractGates(t *testing.T) {
 			Description: "Returns a work reference.",
 		}), func(context.Context, *struct{}) (*struct{ Body repr.WorkRef }, error) { return nil, nil })
 	}
-	doc := v1.Setup(fiber.New(), v1.Deps{}, probe).OpenAPI()
+	doc := httpapi.Setup(fiber.New(), httpapi.Deps{}, probe).OpenAPI()
 	if errs := gates.CheckAll(doc); len(errs) > 0 {
 		t.Fatalf("gates: %v", errs)
 	}

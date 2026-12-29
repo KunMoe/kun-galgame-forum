@@ -4,42 +4,25 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
-	"mime"
 	"net/http"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
 var errMalformedUpload = errors.New("apiv1 news: the news image upload returned no usable hash")
 
 var newsImageTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}
 
-func unsupportedMedia() *problem.Problem {
-	return problem.New(problem.CodeUnsupportedMediaType, "The request body media type is not supported.")
-}
-
 func newsImageTooLong() *problem.Problem {
 	maxLen := maxNewsImageBytes
 	return validationFailed(problem.AtPointer("/file", problem.ReasonTooLong,
 		"file must be at most 4,000,000 bytes", &problem.FieldParams{MaxLength: &maxLen}))
-}
-
-func requireMultipart(ctx huma.Context, next func(huma.Context)) {
-	if mt, _, err := mime.ParseMediaType(ctx.Header("Content-Type")); err != nil || mt != "multipart/form-data" {
-		fc := humafiber.Unwrap(ctx)
-		if err := problem.Write(fc, unsupportedMedia()); err != nil {
-			slog.Error("apiv1 write problem", "request_id", problem.RequestID(fc), "err", err)
-		}
-		return
-	}
-	next(ctx)
 }
 
 // huma.MultipartFormFiles publishes huma.FormFile's Go fields as a component
@@ -91,7 +74,7 @@ func (s *Service) createNewsSubmissionImage(ctx context.Context, in *newsImageIn
 		return nil, problem.Internal(err)
 	}
 	if !newsImageTypes[http.DetectContentType(head[:n])] {
-		return nil, unsupportedMedia()
+		return nil, httpapi.UnsupportedMedia()
 	}
 	if fh.Size > maxNewsImageBytes {
 		return nil, newsImageTooLong()

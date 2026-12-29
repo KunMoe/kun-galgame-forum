@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/problem"
@@ -26,7 +26,7 @@ func (s *Users) putNsfwDisplay(ctx context.Context, in *putNsfwDisplayInput) (*p
 	if prob := s.readyOAuth(); prob != nil {
 		return nil, prob
 	}
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}

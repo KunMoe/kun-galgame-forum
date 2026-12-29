@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/problem"
@@ -34,7 +35,7 @@ func (s *Service) getWorkCover(ctx context.Context, in *workCoverInput) (*workCo
 			return &workCoverOutput{Body: c}, nil
 		}
 	}
-	return nil, notFound()
+	return nil, httpapi.NotFound()
 }
 
 func (s *Service) putWorkCoverVote(ctx context.Context, in *workCoverInput) (*workCoverEngagementOutput, error) {
@@ -50,7 +51,7 @@ func (s *Service) castCoverVote(ctx context.Context, in *workCoverInput, vote bo
 	if p != nil {
 		return nil, p
 	}
-	token, p := requireToken(ctx)
+	token, p := httpapi.RequireToken(ctx)
 	if p != nil {
 		return nil, p
 	}
@@ -98,11 +99,11 @@ func (s *Service) castCoverVote(ctx context.Context, in *workCoverInput, vote bo
 func (s *Service) coverOnWork(ctx context.Context, rawWork, rawCover string) (int, int, *client.CatalogWorkDetail, *problem.Problem) {
 	workID, ok := parseWorkID(rawWork)
 	if !ok {
-		return 0, 0, nil, notFound()
+		return 0, 0, nil, httpapi.NotFound()
 	}
 	coverID, ok := parseWorkID(rawCover)
 	if !ok {
-		return 0, 0, nil, notFound()
+		return 0, 0, nil, httpapi.NotFound()
 	}
 	detail := s.detailCatalog()
 	if detail == nil {
@@ -120,5 +121,5 @@ func (s *Service) coverOnWork(ctx context.Context, rawWork, rawCover string) (in
 			return workID, coverID, d, nil
 		}
 	}
-	return 0, 0, nil, notFound()
+	return 0, 0, nil, httpapi.NotFound()
 }

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/service"
@@ -336,7 +337,7 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 	}
 	staff := user.Can(perm.LotteryCreateAny)
 	if user.ID != topic.UserID && !staff {
-		return nil, permissionRequired()
+		return nil, httpapi.PermissionRequired()
 	}
 	if !staff && !l.svc.CreatorEligible(ctx, user.ID) {
 		return nil, lotteryCreatorIneligible()
@@ -347,7 +348,7 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 	}
 	if count >= int64(model.MaxLotteriesPerTopic) {
 		max := model.MaxLotteriesPerTopic
-		return nil, validationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
+		return nil, httpapi.ValidationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
 			"this topic already holds as many lotteries as it may", &problem.FieldParams{MaxItems: &max}))
 	}
 
@@ -380,7 +381,7 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 		fields = append(fields, validateShape(shape)...)
 	}
 	if len(fields) > 0 {
-		return nil, validationFailed(fields...)
+		return nil, httpapi.ValidationFailed(fields...)
 	}
 
 	moderation := lotteryModerationText(title, description, prizes)

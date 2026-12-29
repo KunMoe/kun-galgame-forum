@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	v1 "kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 
@@ -43,7 +43,7 @@ func (s *Service) ready() *problem.Problem {
 // only learns of a ban when its token is refreshed, so without this a banned
 // user keeps writing until then.
 func (s *Service) requireActive(ctx context.Context) (*middleware.UserInfo, *problem.Problem) {
-	user := v1.User(ctx)
+	user := httpapi.User(ctx)
 	if user == nil {
 		return nil, problem.New(problem.CodeMissingCredential, "The request has no credentials.")
 	}
@@ -148,12 +148,12 @@ func blank(s string) bool {
 
 func tooShort(pointer string) *problem.Problem {
 	one := 1
-	return validationFailed(problem.AtPointer(pointer, problem.ReasonTooShort, "must contain a non-whitespace character", &problem.FieldParams{MinLength: &one}))
+	return httpapi.ValidationFailed(problem.AtPointer(pointer, problem.ReasonTooShort, "must contain a non-whitespace character", &problem.FieldParams{MinLength: &one}))
 }
 
 func storeProblem(err error) *problem.Problem {
 	if errors.Is(err, repository.ErrNotFound) {
-		return notFound()
+		return httpapi.NotFound()
 	}
 	return problem.Internal(err)
 }
