@@ -96,7 +96,6 @@ func newResourceFix(t *testing.T, checker gate.Checker) *resourceFix {
 	f.Galgame = galgame.New(galgame.Deps{
 		Works: cat, Users: f.UserClient, Award: f.recordAward, Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	rf := &resourceFix{writeFix: f, cat: cat, claim: claim, shares: shares}

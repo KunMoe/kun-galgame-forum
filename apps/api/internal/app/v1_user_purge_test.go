@@ -97,7 +97,6 @@ func newPurgeFix(t *testing.T) *purgeFix {
 	f.AdminPurge = purge.NewPurgeService(purgeRepo.NewPurgeRepository(f.db), f.UserClient,
 		communityclient.New(communityclient.Config{BaseURL: community.URL, ClientID: "c", ClientSecret: "s"}),
 		catalogclient.New(catalogclient.Config{BaseURL: catalog.URL, AppKey: "k"}))
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 

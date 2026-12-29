@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/platform/galgame/client"
 	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
 	rankingRepo "kun-galgame-api/internal/platform/ranking/repository"
@@ -22,7 +23,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -139,7 +139,6 @@ func newRankingFix(t *testing.T) *rkFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = "https://image.test.example"
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
 		Pool:       db,
 		Redis:      rdb,
@@ -251,10 +250,7 @@ func (f *rkFix) seed(t *testing.T) {
 func (f *rkFix) get(t *testing.T, path string, q url.Values) (*http.Response, map[string]any) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1"+path+"?"+q.Encode(), nil)
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

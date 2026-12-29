@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
@@ -367,7 +368,7 @@ func (s *Service) author(ctx context.Context, authorID int, item trustclient.Rev
 // pastDecided counts the author's other items the trust service closed with
 // status; the upstream count includes the item under review once it is decided.
 func (s *Service) pastDecided(ctx context.Context, authorID int, item trustclient.ReviewItem, status int16) *int {
-	page, err := s.trust.ListReviewItems(ctx, accessToken(ctx), trustclient.ReviewQuery{
+	page, err := s.trust.ListReviewItems(ctx, httpapi.AccessToken(ctx), trustclient.ReviewQuery{
 		Site: s.site, Status: &status, SubjectAuthorID: int64(authorID), Page: 1, Limit: 1,
 	})
 	if err != nil {

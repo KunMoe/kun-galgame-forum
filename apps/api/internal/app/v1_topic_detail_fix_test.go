@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/imageclient"
@@ -135,7 +136,6 @@ func newDetailFixOn(t *testing.T, db *pgxpool.Pool) *detailFix {
 	cfg.NextMoeAPI.ImageCDNBase = "https://image.test.example"
 	sexual := int16(0)
 	f.App = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
 		Pool:       db,
 		Redis:      rdb,
@@ -346,10 +346,7 @@ func (f *detailFix) do(t *testing.T, method, rawURL, session, specPath string, h
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := f.Fiber.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

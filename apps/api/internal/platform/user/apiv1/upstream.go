@@ -1,25 +1,14 @@
 package apiv1
 
 import (
-	"context"
 	"errors"
-	"log/slog"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-)
-
-type ctxKey int
-
-const (
-	accessTokenCtxKey ctxKey = iota
-	sessionCookieCtxKey
 )
 
 const (
@@ -40,32 +29,14 @@ const (
 	oauthImageUndecodable        = 80010
 )
 
-// Operation middleware runs after identity middleware, which is what puts the token into Fiber locals.
+// withUpstream refuses a caller without a token of their own: the operation acts
+// at the account service in their name.
 func withUpstream(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	token := middleware.GetAccessToken(fc)
-	if token == "" {
-		if err := problem.Write(fc, problem.New(
-			problem.CodeInvalidCredential,
-			"The credential is invalid, expired, or revoked.",
-		)); err != nil {
-			slog.Error("apiv1 write problem", "request_id", problem.RequestID(fc), "err", err)
-		}
+	if httpapi.AccessToken(ctx.Context()) == "" {
+		httpapi.WriteProblem(ctx, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked."))
 		return
 	}
-	ctx = huma.WithValue(ctx, accessTokenCtxKey, token)
-	ctx = huma.WithValue(ctx, sessionCookieCtxKey, fc.Cookies(middleware.SessionCookieName))
 	next(ctx)
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenCtxKey).(string)
-	return s
-}
-
-func sessionCookie(ctx context.Context) string {
-	s, _ := ctx.Value(sessionCookieCtxKey).(string)
-	return s
 }
 
 func unavailable(err error) *problem.Problem {

@@ -142,7 +142,7 @@ func (s *Service) createShopOrder(ctx context.Context, in *createShopOrderInput)
 	if !ok {
 		return nil, httpapi.ValidationFailed(problem.AtPointer("/offer_id", problem.ReasonUnknownReference, "no offer has this id", nil))
 	}
-	key := upstreamKeyPrefix + idempotencyKey(ctx)
+	key := upstreamKeyPrefix + httpapi.IdempotencyKey(ctx)
 	bought, err := s.shop.ShopPurchase(ctx, userID, offerID, key)
 	if err != nil {
 		return nil, s.purchaseProblem(ctx, err, offerID)

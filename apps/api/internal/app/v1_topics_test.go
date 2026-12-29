@@ -21,6 +21,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -200,7 +201,6 @@ func newTopicsFix(t *testing.T) *topicsFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = "https://image.test.example"
 	f.App = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
 		Pool:       db,
 		Redis:      rdb,
@@ -317,10 +317,7 @@ func (f *topicsFix) get(t *testing.T, rawURL, session string, hdr http.Header) (
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := f.Fiber.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

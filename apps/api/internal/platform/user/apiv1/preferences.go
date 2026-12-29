@@ -43,7 +43,7 @@ func (s *Users) getPreferences(ctx context.Context, _ *struct{}) (*getPreference
 	if httpapi.User(ctx) == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
-	data, err := s.oauth.GetPreferences(accessToken(ctx))
+	data, err := s.oauth.GetPreferences(httpapi.AccessToken(ctx))
 	if err != nil {
 		return nil, mapPreferencesError(err)
 	}
@@ -69,7 +69,7 @@ func (s *Users) putPreferences(ctx context.Context, in *putPreferencesInput) (*p
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	data, err := s.oauth.PutPreferences(accessToken(ctx), raw, in.IfMatch)
+	data, err := s.oauth.PutPreferences(httpapi.AccessToken(ctx), raw, in.IfMatch)
 	if err != nil {
 		return nil, mapPreferencesError(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -107,7 +108,6 @@ func newMoyuFix(t *testing.T, works fakeWorks, apiKey string) *moyuFix {
 
 	moyu := moyuclient.New(moyuclient.Config{BaseURL: srv.URL, APIKey: apiKey})
 	f.app = &App{
-		Fiber:   newFiber(),
 		Config:  testConfig(),
 		Redis:   rdb,
 		Galgame: galgame.New(galgame.Deps{Works: works, Users: fakeUsers{}, Moyu: moyu, Redis: rdb, CDN: "https://image.test.example"}),
@@ -120,10 +120,7 @@ func newMoyuFix(t *testing.T, works fakeWorks, apiKey string) *moyuFix {
 func (f *moyuFix) get(t *testing.T, workID string) (*http.Response, []byte) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/works/"+workID+"/moyu-patches", nil)
-	resp, err := f.app.Fiber.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

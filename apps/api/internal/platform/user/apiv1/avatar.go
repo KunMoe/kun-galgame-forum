@@ -98,7 +98,7 @@ func (s *Users) putMyAvatar(ctx context.Context, in *putMyAvatarInput) (*putMyAv
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	resp, err := s.oauth.UploadAvatar(accessToken(ctx), payload, formType)
+	resp, err := s.oauth.UploadAvatar(httpapi.AccessToken(ctx), payload, formType)
 	if err != nil {
 		return nil, mapAvatarError(err)
 	}

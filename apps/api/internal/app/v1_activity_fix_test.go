@@ -16,6 +16,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	activityRepo "kun-galgame-api/internal/platform/activity/repository"
@@ -26,7 +27,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -152,7 +152,6 @@ func newActivityFix(t *testing.T) *activityFix {
 	images := func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }
 	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin, Images: images, Users: uc.Users}
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     testConfig(),
 		Pool:       db,
 		Redis:      rdb,
@@ -260,10 +259,7 @@ func (f *activityFix) call(t *testing.T, q url.Values) (*http.Response, map[stri
 	if f.session != "" {
 		req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: f.session})
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

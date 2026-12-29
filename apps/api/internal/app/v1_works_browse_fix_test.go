@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/platform/galgame"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -61,7 +61,6 @@ func newG5Fix(t *testing.T) *g5Fix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = geCDN
 	f.app = &App{
-		Fiber:           newFiber(),
 		Config:          cfg,
 		Pool:            db,
 		Galgame:         galgame.New(galgame.Deps{Works: cat, Pool: db, CDN: geCDN}),
@@ -199,10 +198,7 @@ func (f *g5Fix) seedLocal(t *testing.T) {
 func (f *g5Fix) get(t *testing.T, rawURL, specPath string) (*http.Response, map[string]any) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, rawURL, nil)
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 15 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

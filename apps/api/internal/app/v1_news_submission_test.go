@@ -342,7 +342,6 @@ func newNewsSubmissionFix(t *testing.T, checker gate.Checker) (*writeFix, *fakeM
 	f.NewsV1 = newsapiv1.New(newsclient.New(newsclient.Config{}), f.UserClient, nil, "https://image.test.example").
 		WithContent(&content.Converter{SiteBase: "https://www.kungal.com"}).
 		WithSubmissions(cat, f.TrustCheck)
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	return f, up
 }

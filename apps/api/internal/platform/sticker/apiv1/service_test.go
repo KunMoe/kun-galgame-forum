@@ -12,11 +12,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/stickerclient"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 type fakeSource struct {
@@ -47,7 +46,7 @@ const (
 	sid = "01a07fd4-0000-7000-8000-00000000000"
 )
 
-func newStickerAPI(t *testing.T, src *fakeSource) (*fiber.App, *Service, *time.Time) {
+func newStickerAPI(t *testing.T, src *fakeSource) (http.Handler, *Service, *time.Time) {
 	t.Helper()
 	now := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
 	images := func(hashes []string) map[string]imageclient.ImageMeta {
@@ -61,21 +60,17 @@ func newStickerAPI(t *testing.T, src *fakeSource) (*fiber.App, *Service, *time.T
 	}
 	s := New(src, images, "https://image.test.example")
 	s.now = func() time.Time { return now }
-	app := fiber.New(fiber.Config{ErrorHandler: httpapi.WriteFiberError})
-	httpapi.Setup(app, httpapi.Deps{}, Register(s))
+	app, _ := apitest.New(httpapi.Deps{}, Register(s))
 	return app, s, &now
 }
 
-func call(t *testing.T, app *fiber.App, ifNoneMatch string) (*http.Response, []byte) {
+func call(t *testing.T, app http.Handler, ifNoneMatch string) (*http.Response, []byte) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/sticker-packs", nil)
 	if ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", ifNoneMatch)
 	}
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(app, req)
 	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(resp.Body)
 	return resp, body

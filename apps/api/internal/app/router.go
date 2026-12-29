@@ -1,6 +1,8 @@
 package app
 
 import (
+	"net/http"
+
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
@@ -45,21 +47,18 @@ import (
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
 	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
-
-	"github.com/gofiber/fiber/v3"
-	fiberCors "github.com/gofiber/fiber/v3/middleware/cors"
+	"kun-galgame-api/pkg/errors"
+	"kun-galgame-api/pkg/response"
 )
 
-// Fiber matches routes in REGISTRATION ORDER, and an empty-prefix Group
-// registers its middleware as Use() on the parent path, applying it to every
-// route below. Both facts are load-bearing throughout this file; see
-// router_gate_test.go for the outage that proved it.
+// The image service caps one file at 10 MiB for this client. Without room for
+// the multipart framing, a 10 MiB image was refused as a 10 MiB body.
+const bodyLimit = 10*1024*1024 + 64*1024
+
 func (a *App) setupRoutes() {
 	middleware.SecureCookies = a.Config.Server.Mode == "prod"
 
-	a.Fiber.Use(fiberCors.New(middleware.CORS(a.Config.CORS.AllowOrigins)))
-
-	deps := httpapi.Deps{Redis: a.Redis}
+	deps := httpapi.Deps{Redis: a.Redis, BodyLimit: bodyLimit}
 	if a.Authn != nil {
 		deps.Resolver = a.Authn
 	}
@@ -67,13 +66,14 @@ func (a *App) setupRoutes() {
 		deps.ProfileGate = userRepo.NewStateRepository(a.Pool).ProfileSignInRequired
 	}
 	chatRelay := chat.NewRelay(a.Config.Chat.BaseURL, deps.Resolver)
-	agentRelay := agent.NewRelay(a.Config.Agent.APIBase, deps.Resolver)
-	deps.Mount = func(v1 fiber.Router) {
-		chatRelay.Mount(v1)
-		agentRelay.Mount(v1)
+	a.assistant = agent.NewRelay(a.Config.Agent.APIBase, deps.Resolver)
+	deps.Mount = func(mux httpapi.Mux) {
+		chatRelay.Mount(mux)
+		a.assistant.Mount(mux)
 	}
+	mux := &listingMux{ServeMux: http.NewServeMux()}
 	topicReads := a.newTopicV1()
-	a.APIv1 = httpapi.Setup(a.Fiber, deps,
+	a.APIv1 = httpapi.Setup(mux, deps,
 		topicapiv1.Register(topicReads),
 		entitypreview.Register(a.previewConverter()),
 		topicapiv1.RegisterWrites(a.newTopicV1Writes(topicReads)),
@@ -118,24 +118,51 @@ func (a *App) setupRoutes() {
 
 	// Deliberately touches neither DB nor Redis: the container HEALTHCHECK reads
 	// this, and a transient backing-store blip must not flap the container.
-	a.Fiber.Get("/healthz", func(c fiber.Ctx) error {
-		return c.JSON(fiber.Map{"status": "ok"})
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+	mux.HandleFunc("POST /api/trust/callback", a.TrustHandler.Callback)
+	mux.HandleFunc("POST /api/auth/oauth/callback", a.OAuthHandler.Callback)
+	mux.HandleFunc("POST /api/auth/logout", a.OAuthHandler.Logout)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { refuse(w, r, http.StatusNotFound) })
 
-	api := a.Fiber.Group("/api")
+	a.routes = mux.patterns
 
-	api.Use(middleware.NamePreference)
+	handler := http.Handler(httpapi.Serve(mux))
+	handler = middleware.LimitBody(bodyLimit, refuse)(handler)
+	handler = middleware.CORS(a.Config.CORS.AllowOrigins)(handler)
+	handler = middleware.Recover(refuse)(handler)
+	a.Handler = middleware.Request(a.traffic.Wrap(handler))
+}
 
-	api.Post("/trust/callback", a.TrustHandler.Callback)
+// listingMux keeps the patterns, which http.ServeMux does not tell: the tests
+// read them to know every route is guarded.
+type listingMux struct {
+	*http.ServeMux
+	patterns []string
+}
 
-	auth := api.Group("/auth")
-	auth.Post("/oauth/callback", a.OAuthHandler.Callback)
-	auth.Post("/logout", a.OAuthHandler.Logout)
+func (m *listingMux) Handle(pattern string, handler http.Handler) {
+	m.patterns = append(m.patterns, pattern)
+	m.ServeMux.Handle(pattern, handler)
+}
 
-	// THE AUTH BOUNDARY. This empty-prefix group registers Auth as Use() on
-	// "/api", so it applies to EVERY route below this line. Nothing public or
-	// optAuth may be registered after this point.
-	api.Group("", a.Authn.Auth())
+func (m *listingMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	m.Handle(pattern, http.HandlerFunc(handler))
+}
+
+// refuse answers in the error language of the path.
+func refuse(w http.ResponseWriter, r *http.Request, status int) {
+	switch {
+	case httpapi.IsV1Path(r.URL.Path):
+		httpapi.Refuse(w, r, status)
+	case status >= http.StatusInternalServerError:
+		response.Error(w, errors.ErrInternal("服务器内部错误"))
+	default:
+		// A browser tab still running an old bundle asks for the retired routes.
+		response.Error(w, errors.New(errors.CodeBiz, "页面版本已过期，请刷新页面后重试", status))
+	}
 }
 
 func (a *App) newTopicV1() *topicapiv1.Service {

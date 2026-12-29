@@ -26,7 +26,7 @@ func strictBooleans(ctx huma.Context, next func(huma.Context)) {
 			if raw == "true" || raw == "false" {
 				continue
 			}
-			writeProblem(ctx, problem.New(
+			WriteProblem(ctx, problem.New(
 				problem.CodeInvalidParameter,
 				"Boolean query parameters accept only true or false.",
 				problem.AtParameter(p.Name, problem.ReasonInvalidFormat, "expected true or false", nil),

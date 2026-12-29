@@ -38,7 +38,7 @@ func (s *Users) getCreatorStatus(ctx context.Context, _ *struct{}) (*getCreatorS
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
-	elig, app, isCreator, err := s.creators.Status(ctx, user.ID, accessToken(ctx))
+	elig, app, isCreator, err := s.creators.Status(ctx, user.ID, httpapi.AccessToken(ctx))
 	if err != nil {
 		if errors.Is(err, galgameService.ErrAccountUnavailable) {
 			return nil, unavailable(err)
@@ -65,7 +65,7 @@ func (s *Users) createCreatorApplication(ctx context.Context, in *createCreatorA
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
-	app, err := s.creators.Apply(ctx, user.ID, accessToken(ctx), in.Body.Statement)
+	app, err := s.creators.Apply(ctx, user.ID, httpapi.AccessToken(ctx), in.Body.Statement)
 	if err != nil {
 		if errors.Is(err, galgameService.ErrCreatorIneligible) {
 			return nil, problem.New(problem.CodeCreatorIneligible,

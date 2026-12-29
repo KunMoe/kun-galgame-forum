@@ -15,7 +15,6 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
 type whoamiBody struct {
@@ -184,13 +183,13 @@ func TestIdentityOutcomeMatrix(t *testing.T) {
 	}
 }
 
-func TestResolvedUserIsAttachedToTheFiberContext(t *testing.T) {
+func TestResolvedUserIsOnTheRequestContext(t *testing.T) {
 	res := &fakeResolver{id: identityFor(middleware.IdentitySessionOK)}
 	var seen *middleware.UserInfo
 	var ran atomic.Int32
 	app, _ := newTestAPI(t, Deps{Resolver: res}, func(api huma.API) {
 		api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
-			seen = middleware.GetUser(humafiber.Unwrap(ctx))
+			seen = middleware.GetUser(ctx.Context())
 			next(ctx)
 		})
 		registerWhoami(api, TierOptional, &ran)
@@ -201,7 +200,7 @@ func TestResolvedUserIsAttachedToTheFiberContext(t *testing.T) {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 	if seen == nil || seen.ID != 7 {
-		t.Fatalf("fiber locals user %+v, want id 7", seen)
+		t.Fatalf("context user %+v, want id 7", seen)
 	}
 }
 

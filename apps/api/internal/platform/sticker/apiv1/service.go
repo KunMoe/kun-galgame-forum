@@ -64,7 +64,7 @@ func (s *Service) listStickerPacks(ctx context.Context, in *listStickerPacksInpu
 	if err != nil {
 		return nil, problem.Unavailable(err)
 	}
-	out := &listStickerPacksOutput{ETag: snap.etag, CacheControl: cacheControl}
+	out := &listStickerPacksOutput{Status: http.StatusOK, ETag: snap.etag, CacheControl: cacheControl}
 	if matchesAny(in.IfNoneMatch, snap.etag) {
 		out.Status = http.StatusNotModified
 		return out, nil

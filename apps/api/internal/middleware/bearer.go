@@ -4,6 +4,7 @@ import (
 	"context"
 	stderrors "errors"
 	"log/slog"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -11,7 +12,6 @@ import (
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/role"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -39,27 +39,19 @@ func NewBearer(verifier AccessTokenVerifier, rdb *redis.Client, firstSeen FirstS
 	return &Bearer{verifier: verifier, rdb: rdb, firstSeen: firstSeen}
 }
 
-func bearerToken(c fiber.Ctx) (string, bool) {
-	scheme, token, _ := strings.Cut(strings.TrimSpace(c.Get(fiber.HeaderAuthorization)), " ")
+func bearerToken(r *http.Request) (string, bool) {
+	scheme, token, _ := strings.Cut(strings.TrimSpace(r.Header.Get("Authorization")), " ")
 	if !strings.EqualFold(scheme, "Bearer") {
 		return "", false
 	}
 	return strings.TrimSpace(token), true
 }
 
-func (b *Bearer) resolve(c fiber.Ctx, token string) Identity {
-	if u := GetUser(c); u != nil && u.viaBearer {
-		return Identity{
-			Outcome:     IdentityBearerOK,
-			User:        u,
-			AccessToken: GetAccessToken(c),
-		}
-	}
+func (b *Bearer) resolve(ctx context.Context, token string) Identity {
 	if b == nil || b.verifier == nil {
 		return Identity{Outcome: IdentityBearerInvalid}
 	}
 
-	ctx := c.Context()
 	claims, err := b.verifier.Verify(ctx, token)
 	if err != nil {
 		if stderrors.Is(err, oauth.ErrKeysUnavailable) {

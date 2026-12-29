@@ -44,7 +44,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "Stores an image under the caller's own catalog identity, for a cover or screenshot row of a work edit proposal, which refers to it by hash. " +
 				"preset is cover or screenshot. Not counted against the daily image limit; the catalog applies its own. sexual is always null." + uploadNote,
 			Tags:        []string{"images"},
-			Middlewares: huma.Middlewares{httpapi.RequireMultipart, withAccessToken},
+			Middlewares: huma.Middlewares{httpapi.RequireMultipart},
 			RequestBody: uploadRequestBody("preset", []any{"cover", "screenshot"}, "Which edit slot the image is for: cover or screenshot."),
 			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "SCOPE_REQUIRED when the caller's sign-in lacks the catalog edit scope. PERMISSION_REQUIRED when the catalog refuses the caller.",

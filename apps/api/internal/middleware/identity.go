@@ -1,13 +1,12 @@
 package middleware
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"time"
 
-	"kun-galgame-api/pkg/errors"
-
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -63,49 +62,57 @@ type Identity struct {
 	Outcome     IdentityOutcome
 	User        *UserInfo
 	AccessToken string
-	Err         error
+	// Session is the token of the web session, empty for a Bearer request.
+	Session string
+	Err     error
 }
 
 func (id Identity) OK() bool {
 	return id.Outcome == IdentitySessionOK || id.Outcome == IdentityBearerOK
 }
 
-func AttachIdentity(c fiber.Ctx, id Identity) {
-	c.Locals(string(UserInfoKey), id.User)
-	c.Locals(string(OAuthAccessTokenKey), id.AccessToken)
+type identityKey struct{}
+
+// WithIdentity carries who is asking, and the token they asked with.
+func WithIdentity(ctx context.Context, id Identity) context.Context {
+	return context.WithValue(ctx, identityKey{}, id)
 }
 
-func (id Identity) legacyError() *errors.AppError {
-	switch id.Outcome {
-	case IdentityBanned:
-		return errors.ErrAccountBanned()
-	case IdentitySessionInternalError:
-		return errors.ErrInternal("服务器内部错误")
-	case IdentityBearerKeysUnavailable:
-		return errors.ErrInternal("认证服务暂不可用, 请稍后重试")
-	case IdentityBearerProvisioningFailed:
-		return errors.ErrInternal("初始化用户状态失败")
-	default:
-		return errors.ErrAuthExpired()
+func GetUser(ctx context.Context) *UserInfo {
+	id, _ := ctx.Value(identityKey{}).(Identity)
+	return id.User
+}
+
+func GetAccessToken(ctx context.Context) string {
+	id, _ := ctx.Value(identityKey{}).(Identity)
+	return id.AccessToken
+}
+
+// GetSession is the key of the caller's web session.
+func GetSession(ctx context.Context) string {
+	id, _ := ctx.Value(identityKey{}).(Identity)
+	return id.Session
+}
+
+// ResolveIdentity reads the credential of r. It writes a renewed session cookie
+// to w, and nothing else.
+func (a *Authenticator) ResolveIdentity(w http.ResponseWriter, r *http.Request) Identity {
+	if token, ok := bearerToken(r); ok {
+		return a.bearer.resolve(r.Context(), token)
 	}
+	return a.resolveSession(w, r)
 }
 
-func (a *Authenticator) ResolveIdentity(c fiber.Ctx) Identity {
-	if token, ok := bearerToken(c); ok {
-		return a.bearer.resolve(c, token)
-	}
-	return a.resolveSession(c)
-}
-
-func (a *Authenticator) resolveSession(c fiber.Ctx) Identity {
+func (a *Authenticator) resolveSession(w http.ResponseWriter, r *http.Request) Identity {
 	rdb, oauthClient := a.rdb, a.oauthClient
 
-	token := c.Cookies(SessionCookieName)
-	if token == "" {
+	cookie, err := r.Cookie(SessionCookieName)
+	if err != nil || cookie.Value == "" {
 		return Identity{Outcome: IdentityAnonymous}
 	}
+	token := cookie.Value
 
-	ctx := c.Context()
+	ctx := r.Context()
 	val, err := rdb.Get(ctx, SessionKey(token)).Result()
 	if err != nil {
 		if err == redis.Nil {
@@ -136,10 +143,11 @@ func (a *Authenticator) resolveSession(c fiber.Ctx) Identity {
 		}
 	}
 
-	renewSlidingSession(c, rdb, token)
+	renewSlidingSession(ctx, w, rdb, token)
 	return Identity{
 		Outcome:     IdentitySessionOK,
 		User:        &session.UserInfo,
 		AccessToken: session.OAuthAccessToken,
+		Session:     token,
 	}
 }

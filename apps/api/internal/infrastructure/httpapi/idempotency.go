@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -14,8 +16,7 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-	"github.com/gofiber/fiber/v3"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -93,16 +94,17 @@ func newIdempotencyMiddleware(rdb *redis.Client) func(ctx huma.Context, next fun
 	return func(ctx huma.Context, next func(huma.Context)) {
 		op := ctx.Operation()
 		class := idempotencyClassOf(op)
+		raw := ctx.Header(idempotencyHeader)
+		if raw != "" {
+			ctx = huma.WithValue(ctx, idempotencyKeyKey{}, raw)
+		}
 		if class == idemNone {
 			next(ctx)
 			return
 		}
-
-		fc := humafiber.Unwrap(ctx)
-		raw := fc.Get(idempotencyHeader)
 		if raw == "" {
 			if class == idemRequired {
-				writeProblem(ctx, problem.New(
+				WriteProblem(ctx, problem.New(
 					problem.CodeInvalidParameter,
 					"Idempotency-Key is required.",
 					problem.AtHeader(idempotencyHeader, problem.ReasonRequired, "Idempotency-Key is required.", nil),
@@ -113,7 +115,7 @@ func newIdempotencyMiddleware(rdb *redis.Client) func(ctx huma.Context, next fun
 			return
 		}
 		if !validIdempotencyKey(raw) {
-			writeProblem(ctx, problem.New(
+			WriteProblem(ctx, problem.New(
 				problem.CodeInvalidParameter,
 				"Idempotency-Key must be a UUID or ULID.",
 				problem.AtHeader(idempotencyHeader, problem.ReasonInvalidFormat, "Idempotency-Key must be a canonical UUID or a 26-character Crockford ULID.", nil),
@@ -123,11 +125,11 @@ func newIdempotencyMiddleware(rdb *redis.Client) func(ctx huma.Context, next fun
 
 		user := User(ctx.Context())
 		if user == nil {
-			writeProblem(ctx, problem.Internal(errNoUser))
+			WriteProblem(ctx, problem.Internal(errNoUser))
 			return
 		}
 		if rdb == nil {
-			writeProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
+			WriteProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
 			return
 		}
 
@@ -136,60 +138,99 @@ func newIdempotencyMiddleware(rdb *redis.Client) func(ctx huma.Context, next fun
 			opID = op.OperationID
 		}
 		key := fmt.Sprintf("%s%d:%s:%s", idempotencyPrefix, user.ID, opID, raw)
-		sum := sha256.Sum256(append([]byte(fc.Method()+" "+fc.Path()+"\n"), fc.Body()...))
+		r, w := humago.Unwrap(ctx)
+		r = r.WithContext(ctx.Context())
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			WriteProblem(ctx, problem.New(problem.CodeMalformedBody, "The request body could not be read."))
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		sum := sha256.Sum256(append([]byte(r.Method+" "+r.URL.Path+"\n"), body...))
 		fingerprint := hex.EncodeToString(sum[:])
-		rctx := fc.Context()
+		rctx := r.Context()
 
 		pending, err := json.Marshal(idempotencyRecord{Fingerprint: fingerprint})
 		if err != nil {
-			writeProblem(ctx, problem.Internal(err))
+			WriteProblem(ctx, problem.Internal(err))
 			return
 		}
 		claimed, err := rdb.SetNX(rctx, key, pending, idempotencyPendingTTL).Result()
 		if err != nil {
-			slog.Error("apiv1 idempotency claim", "request_id", problem.RequestID(fc), "err", err)
-			writeProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
+			slog.Error("apiv1 idempotency claim", "request_id", problem.RequestID(ctx.Context()), "err", err)
+			WriteProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
 			return
 		}
 		if !claimed {
-			replayIdempotent(ctx, fc, rdb, key, fingerprint)
+			replayIdempotent(ctx, rdb, key, fingerprint)
 			return
 		}
 
+		// The answer is kept, or the key released, before it is sent: a caller that
+		// repeats the request the moment it has the answer must not find it still
+		// in progress.
+		held := &heldResponse{ResponseWriter: w}
+		defer held.send()
 		stored := false
 		defer func() {
 			if !stored {
 				if err := rdb.Del(rctx, key).Err(); err != nil {
-					slog.Error("apiv1 idempotency release", "request_id", problem.RequestID(fc), "err", err)
+					slog.Error("apiv1 idempotency release", "request_id", problem.RequestID(ctx.Context()), "err", err)
 				}
 			}
 		}()
 
-		next(ctx)
-
-		resp := fc.Response()
-		status := resp.StatusCode()
-		if !storeIdempotentStatus(status) {
+		next(humago.NewContext(op, r, held))
+		if !storeIdempotentStatus(held.status) {
 			return
 		}
 		done, err := json.Marshal(idempotencyRecord{
 			Fingerprint: fingerprint,
 			Done:        true,
-			Status:      status,
-			ContentType: string(resp.Header.ContentType()),
-			Location:    string(resp.Header.Peek(fiber.HeaderLocation)),
-			Body:        append([]byte(nil), resp.Body()...),
+			Status:      held.status,
+			ContentType: w.Header().Get("Content-Type"),
+			Location:    w.Header().Get("Location"),
+			Body:        held.body.Bytes(),
 		})
 		if err != nil {
-			slog.Error("apiv1 idempotency encode", "request_id", problem.RequestID(fc), "err", err)
+			slog.Error("apiv1 idempotency encode", "request_id", problem.RequestID(rctx), "err", err)
 			return
 		}
 		if err := rdb.Set(rctx, key, done, idempotencyReplayWindow).Err(); err != nil {
-			slog.Error("apiv1 idempotency store", "request_id", problem.RequestID(fc), "err", err)
+			slog.Error("apiv1 idempotency store", "request_id", problem.RequestID(rctx), "err", err)
 			return
 		}
 		stored = true
 	}
+}
+
+// heldResponse keeps the status and body back until send. A panic leaves it
+// empty, and the answer to that is written by whoever recovers.
+type heldResponse struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (h *heldResponse) WriteHeader(status int) {
+	if h.status == 0 {
+		h.status = status
+	}
+}
+
+func (h *heldResponse) Write(b []byte) (int, error) {
+	h.WriteHeader(http.StatusOK)
+	return h.body.Write(b)
+}
+
+func (h *heldResponse) Unwrap() http.ResponseWriter { return h.ResponseWriter }
+
+func (h *heldResponse) send() {
+	if h.status == 0 {
+		return
+	}
+	h.ResponseWriter.WriteHeader(h.status)
+	_, _ = h.ResponseWriter.Write(h.body.Bytes())
 }
 
 func storeIdempotentStatus(status int) bool {
@@ -202,38 +243,38 @@ func storeIdempotentStatus(status int) bool {
 	return true
 }
 
-func replayIdempotent(ctx huma.Context, fc fiber.Ctx, rdb *redis.Client, key, fingerprint string) {
-	raw, err := rdb.Get(fc.Context(), key).Bytes()
+func replayIdempotent(ctx huma.Context, rdb *redis.Client, key, fingerprint string) {
+	raw, err := rdb.Get(ctx.Context(), key).Bytes()
 	if errors.Is(err, redis.Nil) {
-		writeProblem(ctx, problem.New(problem.CodeIdempotencyRequestInProgress, "A request with the same Idempotency-Key is still being processed."))
+		WriteProblem(ctx, problem.New(problem.CodeIdempotencyRequestInProgress, "A request with the same Idempotency-Key is still being processed."))
 		return
 	}
 	if err != nil {
-		slog.Error("apiv1 idempotency read", "request_id", problem.RequestID(fc), "err", err)
-		writeProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
+		slog.Error("apiv1 idempotency read", "request_id", problem.RequestID(ctx.Context()), "err", err)
+		WriteProblem(ctx, problem.New(problem.CodeServiceUnavailable, "A dependency is unavailable. Retry the request."))
 		return
 	}
 	var rec idempotencyRecord
 	if err := json.Unmarshal(raw, &rec); err != nil {
-		writeProblem(ctx, problem.Internal(err))
+		WriteProblem(ctx, problem.Internal(err))
 		return
 	}
 	switch {
 	case rec.Fingerprint != fingerprint:
-		writeProblem(ctx, problem.New(problem.CodeIdempotencyKeyReused, "The same Idempotency-Key was sent with a different request."))
+		WriteProblem(ctx, problem.New(problem.CodeIdempotencyKeyReused, "The same Idempotency-Key was sent with a different request."))
 	case !rec.Done:
-		writeProblem(ctx, problem.New(problem.CodeIdempotencyRequestInProgress, "A request with the same Idempotency-Key is still being processed."))
+		WriteProblem(ctx, problem.New(problem.CodeIdempotencyRequestInProgress, "A request with the same Idempotency-Key is still being processed."))
 	default:
-		fc.Set(idempotencyReplayed, "true")
+		_, w := humago.Unwrap(ctx)
+		w.Header().Set(idempotencyReplayed, "true")
 		if rec.ContentType != "" {
-			fc.Set(fiber.HeaderContentType, rec.ContentType)
+			w.Header().Set("Content-Type", rec.ContentType)
 		}
 		if rec.Location != "" {
-			fc.Set(fiber.HeaderLocation, rec.Location)
+			w.Header().Set("Location", rec.Location)
 		}
-		if err := fc.Status(rec.Status).Send(rec.Body); err != nil {
-			slog.Error("apiv1 idempotency replay", "request_id", problem.RequestID(fc), "err", err)
-		}
+		w.WriteHeader(rec.Status)
+		_, _ = w.Write(rec.Body)
 	}
 }
 

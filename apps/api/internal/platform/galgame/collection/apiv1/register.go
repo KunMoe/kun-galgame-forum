@@ -16,8 +16,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the collection directory",
 		Description: "A cursor collection of public collections that read as curated lists: not an owner's default, a non-blank title, and at least 3 works. " +
 			"Without include_nsfw, collections whose content_rating is r18 are left out. contains_work_id narrows the list to collections holding that work.",
-		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"collections"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE; INVALID_CURSOR, including a cursor from another sort, filter or limit; INVALID_PARAMETER.",
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
@@ -32,7 +31,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the collections the caller follows",
 		Description: "A cursor collection, newest follow first. A followed collection its owner has made private drops out of the list and returns if it is made public again.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE; INVALID_CURSOR.",
 			403: "ACCOUNT_BANNED.",
@@ -47,7 +45,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Follow a collection",
 		Description: "Follows a public collection. Following again changes nothing. An account follows at most 1000 collections.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not public.",
@@ -63,7 +60,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Unfollow a collection",
 		Description: "Stops following the collection. Unfollowing when not following changes nothing, also for a collection that has since gone private.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
@@ -77,8 +73,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List a collection's works with the owner's notes",
 		Description: "A page-number collection of the works in the collection, each with the owner's note. Default sort is the owner's own order. " +
 			"Adult works are excluded from items and total unless include_nsfw=true.",
-		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"collections"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the collection is not visible.",
@@ -93,7 +88,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List collections related to a collection",
 		Description: "Up to 8 public collections from the directory, first those holding the same leading works, then the most followed. Not paginated. A private collection has none.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the collection is not visible.",
@@ -108,8 +102,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Change a work's note or place in a collection",
 		Description: "Sets the owner's note on the work, moves it in the owner's order, or both. after_work_id and before_work_id are exclusive. " +
 			"Staff holding collection.edit_any may rewrite or clear the note on someone else's collection through a cookie session; they cannot move works.",
-		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"collections"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not the caller's or does not hold the work.",
@@ -126,7 +119,6 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Files a report on a public collection's title and description, or with work_id on the owner's note on that work, with the platform's moderators.",
 		Tags:          []string{"collections"},
-		Middlewares:   huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not public.",
@@ -144,7 +136,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the directory's collection tags",
 		Description: "Tags carried by directory collections, most used first, each with how many collections carry it. Not paginated.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
@@ -159,8 +150,7 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 		Description: "Copies a public, unlisted or own collection into a new private collection of the caller's, with its works, order, notes, tags and cover. " +
 			"The copy's description starts with the source's title. Location is the new collection's path.",
-		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"collections"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the source is someone else's private collection or does not exist.",
@@ -177,7 +167,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Count followed collections with new works",
 		Description: "How many followed collections gained a work since the caller last opened them. Shared across NextMoe sites.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached.",
@@ -192,7 +181,6 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Clears the collection's new-work count for the caller. Sent when the caller opens a followed collection.",
 		Tags:          []string{"me"},
-		Middlewares:   huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the caller does not follow the collection.",
@@ -207,7 +195,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Batch-read the caller's progress through collections",
 		Description: "For each named collection, how many of its works the caller has played, is playing, wants, and keeps elsewhere. A collection the caller cannot see is in missing.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when collection_ids is empty, holds more than 50 ids or something that is not an id.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -223,7 +210,6 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 		Description:   "Creates a collection and returns it. Idempotency-Key is required. visibility must be sent. Location is the new collection's path.",
 		Tags:          []string{"collections"},
-		Middlewares:   huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -240,7 +226,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Get a collection",
 		Description: "Returns collection metadata without its works. A private collection that is not the caller's, an unknown id, or an unrenderable owner who is not the caller is NOT_FOUND.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the collection is not visible.",
@@ -255,7 +240,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Update a collection",
 		Description: "Partial update. An empty body is VALIDATION_FAILED. Staff edits of someone else's collection require a cookie session holding collection.edit_any and go through catalog moderation. Bearer requests never hold staff powers.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not the caller's and the caller holds no staff power.",
@@ -272,7 +256,6 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Description:   "Deletes the collection. The owner cannot delete the default collection. Staff deletion of someone else's collection requires a cookie session holding collection.delete_any.",
 		Tags:          []string{"collections"},
-		Middlewares:   huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not the caller's and the caller holds no staff power.",
@@ -288,7 +271,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List a collection's works",
 		Description: "A page-number collection of works in the collection, newest added first. NSFW works are excluded from items and total unless include_nsfw=true. An id catalog does not render is dropped with a warning; total still counts the filtered population.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER.",
 			404: "NOT_FOUND when the collection is not visible.",
@@ -303,7 +285,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Get a work in a collection",
 		Description: "Returns the work when it is a member of the collection. Otherwise NOT_FOUND. An adult work with include_nsfw=false is NOT_FOUND.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			404: "NOT_FOUND when the collection is not visible or the work is not a member.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot hydrate the work.",
@@ -317,7 +298,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Add a work to a collection",
 		Description: "Adds the work to the caller's collection. Adding again changes nothing. The collection must belong to the caller.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not the caller's or the work does not exist.",
@@ -333,7 +313,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Remove a work from a collection",
 		Description: "Removes the work from the caller's collection. Removing when not a member changes nothing.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the collection is not the caller's or the work does not exist.",
@@ -348,7 +327,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the caller's collections",
 		Description: "A page-number collection of every collection the caller owns, including private ones. GET never creates a default collection and never mints an alias. work_id paints viewer.has_work.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -363,7 +341,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the caller's collections against one work",
 		Description: "A page-number collection of every collection the caller owns, including private ones, each with viewer.has_work for this work. The shape the collection picker needs: no preview covers and no owner; the newest work for a thumbnail, and the caller's note on this work where the collection holds it. GET never creates a default collection.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "LIMIT_TOO_LARGE or INVALID_PARAMETER.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -379,7 +356,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List a user's collections",
 		Description: "A page-number collection of a user's collections. Callers who are not the owner see only public collections. An unrenderable owner is NOT_FOUND.",
 		Tags:        []string{"users"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the account does not exist or is not renderable.",
@@ -394,7 +370,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Resolve a frozen collection alias",
 		Description: "Maps a legacy forum collection id to the catalog folder id. Never creates a row. Visibility is the same as GET /collections/{collection_id}: a folder the caller cannot see is NOT_FOUND.",
 		Tags:        []string{"collections"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the alias is unknown or the folder is not visible.",

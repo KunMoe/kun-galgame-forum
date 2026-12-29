@@ -143,7 +143,6 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		Summary:     "List the caller's pending releases in a year",
 		Description: "Works of companies the caller follows whose release date is known only to year precision. The walk follows catalog's cursor, at most 2,000 works. Every original language is included, and works credited only to doujin circles are included.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{workapiv1.WithAccessToken},
 		Responses: mergeResponses(auth, problemResponses(map[int]string{
 			400: "INVALID_PARAMETER when year is malformed.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached, including a failure mid-walk.",
@@ -157,7 +156,6 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		Summary:     "List the caller's works with an unknown release date",
 		Description: "Works of companies the caller follows that catalog files as status unknown. The walk follows catalog's cursor, at most 2,000 works. Every original language is included, and works credited only to doujin circles are included.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{workapiv1.WithAccessToken},
 		Responses: mergeResponses(auth, problemResponses(map[int]string{
 			400: "INVALID_PARAMETER when include_nsfw is not a boolean.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached, including a failure mid-walk.",
@@ -171,7 +169,6 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		Summary:     "List the caller's upcoming releases by month",
 		Description: "Walks from the current Asia/Tokyo month to catalog's max_month, at most 24 months, limited to works of companies the caller follows. A failed month is SERVICE_UNAVAILABLE for the whole response. Empty months are omitted. Every original language is included, and works credited only to doujin circles are included.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{workapiv1.WithAccessToken},
 		Responses: mergeResponses(auth, problemResponses(map[int]string{
 			400: "INVALID_PARAMETER when include_nsfw is not a boolean.",
 			503: "SERVICE_UNAVAILABLE when any month's catalog walk fails.",
@@ -185,7 +182,6 @@ func registerMyCalendar(api huma.API, svc *Service) {
 		Summary:     "List the caller's releases in a month",
 		Description: "Releases in a month from companies the caller follows. The walk follows catalog's cursor, at most 2,000 works. is_truncated is true when the cap is hit. An id catalog does not render is dropped with a warning. Every original language is included, and works credited only to doujin circles are included.",
 		Tags:        tag,
-		Middlewares: huma.Middlewares{workapiv1.WithAccessToken},
 		Responses: mergeResponses(auth, problemResponses(map[int]string{
 			400: "INVALID_PARAMETER when month is malformed.",
 			503: "SERVICE_UNAVAILABLE when the catalog cannot be reached, including a failure mid-walk.",

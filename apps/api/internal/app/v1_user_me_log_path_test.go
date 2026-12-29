@@ -160,7 +160,6 @@ func TestV1MoemoepointEntryPathLookupsAreBatched(t *testing.T) {
 
 	pool, recorder := testdb.Record(t)
 	f.Pool = pool
-	f.Fiber = newFiber()
 	f.setupRoutes()
 
 	resp, body := f.call(t, http.MethodGet, mePath+"/moemoepoint-entries?limit=50", "/me/moemoepoint-entries", "sess-alice", "", nil, nil)

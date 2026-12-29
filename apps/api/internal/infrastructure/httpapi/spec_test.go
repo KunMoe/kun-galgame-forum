@@ -3,16 +3,14 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestSpecDeterministicAndShape(t *testing.T) {
-	app := fiber.New()
-	api := Setup(app, Deps{})
+	api := Setup(http.NewServeMux(), Deps{})
 	a, err := MarshalOpenAPI(api)
 	if err != nil {
 		t.Fatal(err)
@@ -83,8 +81,7 @@ func TestSpecDeterministicAndShape(t *testing.T) {
 
 func TestWriteSpecFilesRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	app := fiber.New()
-	api := Setup(app, Deps{})
+	api := Setup(http.NewServeMux(), Deps{})
 	if err := WriteSpecFiles(dir, api); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/pkg/letmoeclient"
 
@@ -70,7 +71,6 @@ func newLetmoeFix(t *testing.T) *letmoeFix {
 
 	letmoe := letmoeclient.New(letmoeclient.Config{BaseURL: srv.URL, APIKey: "nmk_live_test"})
 	f.app = &App{
-		Fiber:   newFiber(),
 		Config:  testConfig(),
 		Redis:   rdb,
 		Galgame: galgame.New(galgame.Deps{Works: fakeWorks{}, Users: fakeUsers{}, Letmoe: letmoe, Redis: rdb, CDN: "https://image.test.example"}),
@@ -82,10 +82,7 @@ func newLetmoeFix(t *testing.T) *letmoeFix {
 
 func (f *letmoeFix) do(t *testing.T, method, url, specPath string) (*http.Response, []byte) {
 	t.Helper()
-	resp, err := f.app.Fiber.Test(httptest.NewRequest(method, url, nil))
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, httptest.NewRequest(method, url, nil))
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

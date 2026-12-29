@@ -14,7 +14,6 @@ import (
 	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 )
 
 const (
@@ -79,7 +78,7 @@ func TestWorkRefPassesTheContractGates(t *testing.T) {
 			Description: "Returns a work reference.",
 		}), func(context.Context, *struct{}) (*struct{ Body repr.WorkRef }, error) { return nil, nil })
 	}
-	doc := httpapi.Setup(fiber.New(), httpapi.Deps{}, probe).OpenAPI()
+	doc := httpapi.Setup(http.NewServeMux(), httpapi.Deps{}, probe).OpenAPI()
 	if errs := gates.CheckAll(doc); len(errs) > 0 {
 		t.Fatalf("gates: %v", errs)
 	}

@@ -70,8 +70,7 @@ func Register(s *Service) func(huma.API) {
 			Summary:     "Get the caller's record on a work",
 			Description: "The caller's play state, playtime and rating on the work, which one form edits together. " +
 				"All three are NextMoe's and the same on every NextMoe site.",
-			Tags:        tags,
-			Middlewares: huma.Middlewares{withAccessToken},
+			Tags: tags,
 			Responses: problemResponses(map[int]string{
 				403: writeGate,
 				404: "NOT_FOUND when catalog does not show the work.",
@@ -88,8 +87,7 @@ func Register(s *Service) func(huma.API) {
 				"The record is replaced whole, so a part the body leaves out is deleted; send every part the form shows. " +
 				"A new rating earns the author moemoepoints by the short summary's length, a changed summary moves them by the difference, " +
 				"and a deleted rating takes them back, for ratings first written on this forum.",
-			Tags:        tags,
-			Middlewares: huma.Middlewares{withAccessToken},
+			Tags: tags,
 			Responses: problemResponses(map[int]string{
 				403: writeGate,
 				404: "NOT_FOUND when catalog does not show the work.",
@@ -104,7 +102,6 @@ func Register(s *Service) func(huma.API) {
 			Path:          "/ratings",
 			Summary:       "Rate a galgame",
 			DefaultStatus: http.StatusCreated,
-			Middlewares:   huma.Middlewares{withAccessToken},
 			Description: "Writes the caller's rating of a work to NextMoe and returns it as getRating would. A user rates a work once, " +
 				"on any NextMoe site; change that rating with updateRating. work_id must name a work catalog shows (UNKNOWN_REFERENCE). " +
 				"The author earns moemoepoints by the short summary's length, and play_status is written as the caller's play state.",
@@ -123,7 +120,6 @@ func Register(s *Service) func(huma.API) {
 			Method:      http.MethodPatch,
 			Path:        "/ratings/{rating_id}",
 			Summary:     "Update a galgame rating",
-			Middlewares: huma.Middlewares{withAccessToken},
 			Description: "Changes the fields sent and returns the rating as getRating would. Only the author may. " +
 				"A changed short summary is checked again and, on a rating first written on this forum, moves the author's moemoepoints by the difference in reward; " +
 				"play_status is written as the caller's play state.",
@@ -142,7 +138,6 @@ func Register(s *Service) func(huma.API) {
 			Path:          "/ratings/{rating_id}",
 			Summary:       "Delete a galgame rating",
 			DefaultStatus: http.StatusNoContent,
-			Middlewares:   huma.Middlewares{withAccessToken},
 			Description: "Deletes the rating from every NextMoe site, with its likes on this forum; " +
 				"the author loses the moemoepoints it earned here. The author and staff holding rating.delete_any may delete it; " +
 				"staff need NextMoe catalog moderation standing as well. A Bearer request never holds staff powers.",

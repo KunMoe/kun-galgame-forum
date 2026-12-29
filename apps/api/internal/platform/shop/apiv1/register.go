@@ -1,30 +1,12 @@
 package apiv1
 
 import (
-	"context"
 	"net/http"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
-
-type ctxKey int
-
-const idempotencyKeyCtx ctxKey = iota
-
-// Runs after the API-level idempotency middleware, which has already required
-// and validated the header.
-func withIdempotencyKey(ctx huma.Context, next func(huma.Context)) {
-	key := humafiber.Unwrap(ctx).Get("Idempotency-Key")
-	next(huma.WithValue(ctx, idempotencyKeyCtx, key))
-}
-
-func idempotencyKey(ctx context.Context) string {
-	s, _ := ctx.Value(idempotencyKeyCtx).(string)
-	return s
-}
 
 func Register(s *Service) func(huma.API) {
 	return func(api huma.API) {
@@ -65,8 +47,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "Charges the offer's price and gives its rewards in one step at the account service, which does not ask the caller again. " +
 				"Send it only from the caller's confirmation of the offer, its price and the balance after it; for a redeem code, say that it cannot be refunded. " +
 				"Retrying with the same Idempotency-Key never charges twice. A redeem code is in order.redeem_codes; show it at once.",
-			Tags:        []string{"shop"},
-			Middlewares: huma.Middlewares{withIdempotencyKey},
+			Tags: []string{"shop"},
 			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "MOEMOEPOINT_INSUFFICIENT, with required when the offer is known, when the live balance is below the price.",
 				409: "SHOP_OFFER_UNAVAILABLE, SHOP_OFFER_SOLD_OUT, SHOP_PURCHASE_LIMIT_REACHED, or ALREADY_EXISTS when the caller already holds one of its items permanently.",

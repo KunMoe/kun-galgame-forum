@@ -4,18 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	stderrors "errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
 
 	"kun-galgame-api/internal/platform/auth/oauth"
-	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/perm"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -42,53 +39,50 @@ func (s stubVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims
 type seenLog struct{ calls [][]string }
 
 type echoed struct {
-	Anon     bool     `json:"anon"`
-	ID       int      `json:"id"`
-	Roles    []string `json:"roles"`
-	Bearer   bool     `json:"bearer"`
-	Token    string   `json:"token"`
-	Moderate bool     `json:"moderate"`
-	Hide     bool     `json:"hide"`
-	Code     int      `json:"code"`
-	Message  string   `json:"message"`
+	Anon     bool            `json:"anon"`
+	ID       int             `json:"id"`
+	Roles    []string        `json:"roles"`
+	Bearer   bool            `json:"bearer"`
+	Token    string          `json:"token"`
+	Moderate bool            `json:"moderate"`
+	Hide     bool            `json:"hide"`
+	Outcome  IdentityOutcome `json:"outcome"`
 }
 
-func newAuthApp(t *testing.T, verifier AccessTokenVerifier, firstSeen FirstSeen) *fiber.App {
+func newAuthApp(t *testing.T, verifier AccessTokenVerifier, firstSeen FirstSeen) http.Handler {
 	t.Helper()
 	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 	authn := NewAuthenticator(rdb, nil, NewBearer(verifier, rdb, firstSeen))
 
-	echo := func(c fiber.Ctx) error {
-		u := GetUser(c)
-		if u == nil {
-			return c.JSON(echoed{Anon: true})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := authn.ResolveIdentity(w, r)
+		if !id.OK() {
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(echoed{Anon: true, Outcome: id.Outcome})
+			return
 		}
-		return c.JSON(echoed{
-			ID: u.ID, Roles: u.Roles, Bearer: u.ViaBearer(),
-			Token: GetAccessToken(c), Moderate: u.CanModerate(), Hide: u.Can(perm.TopicHide),
+		u := id.User
+		_ = json.NewEncoder(w).Encode(echoed{
+			ID: u.ID, Roles: u.Roles, Bearer: u.ViaBearer(), Outcome: id.Outcome,
+			Token: id.AccessToken, Moderate: u.CanModerate(), Hide: u.Can(perm.TopicHide),
 		})
-	}
-	app := fiber.New()
-	app.Get("/required", authn.Auth(), echo)
-	return app
+	})
 }
 
-func call(t *testing.T, app *fiber.App, path, authorization string) (int, echoed) {
+func call(t *testing.T, app http.Handler, path, authorization string) (int, echoed) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if authorization != "" {
-		req.Header.Set(fiber.HeaderAuthorization, authorization)
+		req.Header.Set("Authorization", authorization)
 	}
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(resp.Body)
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+	body := rec.Body.Bytes()
 	var out echoed
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatalf("%s: %s", path, body)
 	}
-	return resp.StatusCode, out
+	return rec.Code, out
 }
 
 func TestBearerAuthenticatesWithoutStaffPowers(t *testing.T) {
@@ -141,24 +135,22 @@ func TestBearerFailures(t *testing.T) {
 		verifier   AccessTokenVerifier
 		firstSeen  FirstSeen
 		path, auth string
-		wantStatus int
-		wantCode   int
+		want       IdentityOutcome
 	}{
 		{"a bad token is refused", stubVerifier{}, nil,
-			"/required", "Bearer expired", 401, 205},
+			"/required", "Bearer expired", IdentityBearerInvalid},
 		{"an empty bearer is still a bearer", stubVerifier{}, nil,
-			"/required", "Bearer ", 401, 205},
+			"/required", "Bearer ", IdentityBearerInvalid},
 		{"closed channel", nil, nil,
-			"/required", "Bearer " + goodToken, 401, 205},
+			"/required", "Bearer " + goodToken, IdentityBearerInvalid},
 		{"an unreachable OP is not a logout", stubVerifier{err: oauth.ErrKeysUnavailable}, nil,
-			"/required", "Bearer " + goodToken, 500, 233},
+			"/required", "Bearer " + goodToken, IdentityBearerKeysUnavailable},
 		{"first-seen provisioning failed", stubVerifier{}, func(context.Context, int, []string) error { return stderrors.New("db down") },
-			"/required", "Bearer " + goodToken, 500, 233},
+			"/required", "Bearer " + goodToken, IdentityBearerProvisioningFailed},
 	} {
 		app := newAuthApp(t, tc.verifier, tc.firstSeen)
-		status, got := call(t, app, tc.path, tc.auth)
-		if status != tc.wantStatus || got.Code != tc.wantCode {
-			t.Errorf("%s: status %d code %d, want %d/%d", tc.why, status, got.Code, tc.wantStatus, tc.wantCode)
+		if _, got := call(t, app, tc.path, tc.auth); got.Outcome != tc.want {
+			t.Errorf("%s: outcome %s, want %s", tc.why, got.Outcome, tc.want)
 		}
 	}
 }
@@ -183,10 +175,9 @@ func TestFailedFirstSeenIsRetried(t *testing.T) {
 
 func TestNonBearerAuthorizationStaysOnTheCookiePath(t *testing.T) {
 	app := newAuthApp(t, stubVerifier{}, nil)
-	expired := errors.ErrAuthExpired()
 	for _, auth := range []string{"", "Basic Zm9vOmJhcg=="} {
-		if status, got := call(t, app, "/required", auth); status != expired.StatusCode || got.Code != expired.Code {
-			t.Errorf("Authorization %q: status %d, %+v; want the cookie path's %d/%d", auth, status, got, expired.StatusCode, expired.Code)
+		if _, got := call(t, app, "/required", auth); got.Outcome != IdentityAnonymous {
+			t.Errorf("Authorization %q: outcome %s, want the cookie path's %s", auth, got.Outcome, IdentityAnonymous)
 		}
 	}
 }

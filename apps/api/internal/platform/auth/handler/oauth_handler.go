@@ -1,13 +1,14 @@
 package handler
 
 import (
+	"encoding/json"
+	"net/http"
+
 	"kun-galgame-api/internal/middleware"
 	authService "kun-galgame-api/internal/platform/auth/service"
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
+	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/response"
-	"kun-galgame-api/pkg/utils"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 type OAuthHandler struct {
@@ -20,49 +21,32 @@ func NewOAuthHandler(authService *authService.AuthService, isProd bool, booster 
 	return &OAuthHandler{authService: authService, secure: isProd, booster: booster}
 }
 
-func (h *OAuthHandler) Callback(c fiber.Ctx) error {
+func (h *OAuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	var req authService.OAuthCallbackRequest
-	if err := utils.ParseAndValidate(c, &req); err != nil {
-		return response.Error(c, err)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, errors.ErrBadRequest("请求格式错误"))
+		return
 	}
-
-	session, appErr := h.authService.OAuthCallback(c.Context(), &req)
+	if err := req.Validate(); err != nil {
+		response.Error(w, err)
+		return
+	}
+	session, appErr := h.authService.OAuthCallback(r.Context(), &req)
 	if appErr != nil {
-		return response.Error(c, appErr)
+		response.Error(w, appErr)
+		return
 	}
-
 	if h.booster != nil {
 		h.booster.Boost(session.User.ID, session.User.Roles)
 	}
-
-	c.Cookie(&fiber.Cookie{
-		Name:     middleware.SessionCookieName,
-		Value:    session.Token,
-		MaxAge:   int(middleware.SessionTTL.Seconds()),
-		HTTPOnly: true,
-		Secure:   h.secure,
-		SameSite: "Lax",
-		Path:     "/",
-	})
-
-	return response.OK(c, session.User)
+	http.SetCookie(w, middleware.SessionCookie(session.Token, int(middleware.SessionTTL.Seconds()), h.secure))
+	response.OK(w, session.User)
 }
 
-func (h *OAuthHandler) Logout(c fiber.Ctx) error {
-	token := c.Cookies(middleware.SessionCookieName)
-	if token != "" {
-		_ = h.authService.Logout(c.Context(), token)
+func (h *OAuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	if cookie, err := r.Cookie(middleware.SessionCookieName); err == nil && cookie.Value != "" {
+		_ = h.authService.Logout(r.Context(), cookie.Value)
 	}
-
-	c.Cookie(&fiber.Cookie{
-		Name:     middleware.SessionCookieName,
-		Value:    "",
-		MaxAge:   -1,
-		HTTPOnly: true,
-		Secure:   h.secure,
-		SameSite: "Lax",
-		Path:     "/",
-	})
-
-	return response.OKMessage(c, "已登出")
+	http.SetCookie(w, middleware.SessionCookie("", -1, h.secure))
+	response.OKMessage(w, "已登出")
 }

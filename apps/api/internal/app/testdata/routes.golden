@@ -1,436 +1,440 @@
-DELETE /api/v1/admin/docs/:doc_id                     cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/friend-links/:friend_link_id     cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/settings/env/variables/:variable cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/topics/:topic_id                 cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/user-contents/:user_id           cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/website-categories/:website_category_id cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/website-tag-groups/:website_tag_group_id cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/website-tags/:website_tag_id     cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/admin/websites/:website_id             cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
-DELETE /api/v1/chat/*                                 cors.New → v1Headers → Relay.Forward
-DELETE /api/v1/collections/:collection_id             cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/collections/:collection_id/follow      cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/collections/:collection_id/works/:work_id cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/comments/:comment_id                   cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/comments/:comment_id/like              cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/galgame-resources/:resource_id         cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/galgame-resources/:resource_id/like    cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/lotteries/:lottery_id                  cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/lotteries/:lottery_id/entries/me       cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/blocked-tags/:tag_id                cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/followed-companies/:company_id      cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/following/:user_id                  cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/notification-preferences/muted-types/:muted_type cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/notifications/:notification_id      cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/shop/loadout/:scope/:slot           cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/topic-drafts/:draft_id              cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/me/walls/:subject_type/:subject_id/follow cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/polls/:poll_id                         cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/polls/:poll_id/vote                    cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/quizzes/:quiz_id                       cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/quizzes/:quiz_id/favorite              cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/ratings/:rating_id                     cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/ratings/:rating_id/like                cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/replies/:reply_id                      cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/replies/:reply_id/reactions/:reaction  cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/shop/offers/:offer_id/restock-alert    cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/todos/:todo_id                         cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/toolsets/:toolset_id                   cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/toolsets/:toolset_id/favorite          cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/toolsets/:toolset_id/resources/:resource_id cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/toolsets/:toolset_id/uploads/:upload_id cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/topics/:topic_id/best-answer           cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/topics/:topic_id/favorite              cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/topics/:topic_id/pinned-reply          cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/topics/:topic_id/reactions/:reaction   cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/update-logs/:update_log_id             cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/wall-comments/:wall_comment_id         cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/wall-comments/:wall_comment_id/like    cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/websites/:website_host/favorite        cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/websites/:website_host/like            cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/work-submissions/:work_id              cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/covers/:cover_id/vote   cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/like                    cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/playtime                cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/playtime/sources        cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/playtime/sources/:client cors.New → v1Headers → fiberAdapter.Handle
-DELETE /api/v1/works/:work_id/resource-publish-ban    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/account-prices                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/activities                             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/activity-groups/:group_id/items        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/annual-recaps/:year              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/annual-recaps/:year/feedback     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/docs/:doc_id                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/friend-links/:friend_link_id     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/galgame-resource-deletions       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/hidden-topics                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/overview                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/overview/daily                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/permission-changes               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/review-items                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/review-items/:review_item_id     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/role-permissions                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/section-requests                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/section-requests/:section_request_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/settings                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/settings/env                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/settings/env/changes             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/topics/:topic_id                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/user-contents/:user_id           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/user-permissions/:user_id        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/website-categories/:website_category_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/website-tag-groups/:website_tag_group_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/website-tags/:website_tag_id     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/websites/:website_id             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/admin/work-merge-folds                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
-GET    /api/v1/agent/runs/:id/stream                  cors.New → v1Headers → Relay.Stream
-GET    /api/v1/agent/uploads/:id                      cors.New → v1Headers → Relay.Upload
-GET    /api/v1/annual-recap-rankings/:year            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/annual-recaps                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/annual-recaps/:user_id                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/app/version                            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/characters                             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/characters/:character_id               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/characters/:character_id/appearances   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/chat/*                                 cors.New → v1Headers → Relay.Forward
-GET    /api/v1/collection-aliases/:alias_id           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collection-tags                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections                            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections/:collection_id             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections/:collection_id/entries     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections/:collection_id/related     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections/:collection_id/works       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/collections/:collection_id/works/:work_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/comments/:comment_id                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/comments/:comment_id/source            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/companies                              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/companies/:company_id                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/companies/:company_id/graph            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/companies/:company_id/works            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/credit-names                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/credit-names/:credit_name_id           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/credit-names/:credit_name_id/credits   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/docs                                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/docs/:doc_slug                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/engines                                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/engines/:engine_id                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/engines/:engine_id/works               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/entity-previews                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/friend-links                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/galgame-resource-relocations/:resource_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/galgame-resources                      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/galgame-resources/:resource_id         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/galgame-resources/:resource_id/source  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/letmoe-resources/:resource_id          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/library-works                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/lotteries/:lottery_id                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/lotteries/:lottery_id/entries          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/lotteries/:lottery_id/winners/:winner_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me                                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/account                             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/activity-settings                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/annual-recaps                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/annual-recaps/:year                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/answered-quizzes                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/blocked-tags                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/blocked-tags/:tag_id                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/collection-progress                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/collections                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/conversations                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/conversations/:user_id              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/conversations/:user_id/messages     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/conversations/:user_id/messages/:message_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/cover-votes                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/creator-status                      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/followed-collections                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/followed-collections/updates        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/followed-companies                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/followed-companies/:company_id      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/following-activities                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/following-activities/summary        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/following/:user_id                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/moemoepoint-entries                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/news-submissions                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/news-submissions/:news_submission_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/notification-preferences            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/notifications                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/notifications/:notification_id      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/notifications/summary               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/permissions                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/playtimes                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/preferences                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/privacy-settings                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/profile-settings                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/quiz-states                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/release-calendar                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/release-calendar/pending            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/release-calendar/tba                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/release-calendar/upcoming           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/shop                                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/topic-drafts                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/topic-drafts/:draft_id              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/topic-states                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/topic-subscriptions                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/walls                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/walls/:subject_type/:subject_id     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/work-submission-reviews             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/work-submissions                    cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/works                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/me/works/:work_id/collections          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-archive                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-archive/:year/:month              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-archive/:year/:month/items        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-items                             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-items/:news_item_id               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/news-sources                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/polls/:poll_id                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/polls/:poll_id/votes                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/problems                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/problems/reasons                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/quizzes                                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/quizzes/:quiz_id                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/quizzes/:quiz_id/answers               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/quizzes/:quiz_id/source                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/rankings/rated-works                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/rankings/topics                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/rankings/users                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/rankings/works                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/ratings                                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/ratings/:rating_id                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/release-calendar                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/release-calendar/pending               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/release-calendar/tba                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/release-calendar/today                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/release-calendar/upcoming              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/replies/:reply_id                      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/replies/:reply_id/reactions            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/replies/:reply_id/source               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/report-reasons                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/comments                        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/replies                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/topics                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/users                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/wall-comments                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/search/works                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/sections                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/series                                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/series/:series_id                      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/series/:series_id/works                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/shop/offers                            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/shop/offers/:offer_id                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/site/features                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/sticker-packs                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/tagged-works                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/tags                                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/tags/:tag_id                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/tags/:tag_id/descendants               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/tags/:tag_id/works                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/todos                                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/todos/:todo_id                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets/:toolset_id                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets/:toolset_id/resources/:resource_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets/:toolset_id/resources/:resource_id/source cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets/:toolset_id/source            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/toolsets/:toolset_id/uploads/:upload_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics                                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/lotteries             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/polls                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/reactions             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/replies               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/section-requests      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/source                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/subscription          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/topics/:topic_id/upvotes               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/traits                                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/traits/:trait_id                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/update-logs                            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/update-logs/:update_log_id             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users                                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/activities              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/collections             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/comments                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/followed-companies      cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/followers               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/following               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/galgame-resources       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/playtime-total          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/replies                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/toolsets                cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/topics                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/wall-comments           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/work-records            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/users/:user_id/works                   cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/walkthroughs                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/walkthroughs/:walkthrough_id           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/wall-comments                          cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/wall-comments/:wall_comment_id         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/wall-comments/:wall_comment_id/source  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/website-categories                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/website-categories/:website_category_slug cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/website-tag-groups                     cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/website-tags                           cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/website-tags/:website_tag_slug         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/websites                               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/websites/:website_host                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/wiki-company-redirects/:wiki_company_id cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/work-submission-candidates             cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/work-submissions                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/work-submissions/:work_id              cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/work-suggestions                       cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works                                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id                         cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/covers/:cover_id        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/letmoe-resources        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/moyu-patches            cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/playtime/sources        cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/record                  cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/:work_id/resources               cors.New → v1Headers → fiberAdapter.Handle
-GET    /api/v1/works/collected-months                 cors.New → v1Headers → fiberAdapter.Handle
-GET    /healthz                                       cors.New → App.setupRoutes
-PATCH  /api/v1/admin/docs/:doc_id                     cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/friend-links/:friend_link_id     cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/review-items/:review_item_id     cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/role-permissions                 cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/section-requests/:section_request_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/sections/:section                cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/settings                         cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/website-categories/:website_category_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/website-tag-groups/:website_tag_group_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/website-tags/:website_tag_id     cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/admin/websites/:website_id             cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
-PATCH  /api/v1/chat/*                                 cors.New → v1Headers → Relay.Forward
-PATCH  /api/v1/collections/:collection_id             cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/collections/:collection_id/works/:work_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/comments/:comment_id                   cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/galgame-resources/:resource_id         cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/lotteries/:lottery_id                  cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/lotteries/:lottery_id/winners/:winner_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/annual-recaps/:year                 cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/conversations/:user_id/messages/:message_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/following/:user_id                  cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/news-submissions/:news_submission_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/privacy-settings                    cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/me/profile                             cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/polls/:poll_id                         cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/quizzes/:quiz_id                       cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/ratings/:rating_id                     cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/replies/:reply_id                      cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/todos/:todo_id                         cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/toolsets/:toolset_id                   cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/toolsets/:toolset_id/resources/:resource_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/toolsets/:toolset_id/uploads/:upload_id cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/topics/:topic_id                       cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/update-logs/:update_log_id             cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/wall-comments/:wall_comment_id         cors.New → v1Headers → fiberAdapter.Handle
-PATCH  /api/v1/work-submissions/:work_id              cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/auth/logout                               cors.New → middleware.NamePreference → OAuthHandler.Logout
-POST   /api/auth/oauth/callback                       cors.New → middleware.NamePreference → OAuthHandler.Callback
-POST   /api/trust/callback                            cors.New → middleware.NamePreference → TrustHandler.Callback
-POST   /api/v1/admin/docs                             cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/admin/friend-links                     cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/admin/website-categories               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/admin/website-tag-groups               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/admin/website-tags                     cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/admin/websites                         cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
-POST   /api/v1/chat/*                                 cors.New → v1Headers → Relay.Forward
-POST   /api/v1/collection-copies                      cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/collection-reports                     cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/collections                            cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/galgame-resources/:resource_id/downloads cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/galgame-resources/:resource_id/expiry-reports cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/images                                 cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/letmoe-resources/:resource_id/downloads cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/lotteries/:lottery_id/code-reveals     cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/lotteries/:lottery_id/returned-code-reveals cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/annual-recaps/:year/draw            cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/check-ins                           cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/conversations/:user_id/messages     cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/creator-applications                cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/news-submission-images              cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/news-submissions                    cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/shop/orders                         cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/me/topic-drafts                        cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/quizzes                                cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/quizzes/:quiz_id/answers               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/ratings                                cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/replies/:reply_id/comments             cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/reports                                cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/todos                                  cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/toolsets                               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/toolsets/:toolset_id/resources         cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/toolsets/:toolset_id/resources/:resource_id/downloads cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/toolsets/:toolset_id/uploads           cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics                                 cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/lotteries             cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/polls                 cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/replies               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/section-requests      cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/upvotes               cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/:topic_id/views                 cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/topics/classify                        cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/update-logs                            cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/wall-comments                          cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/wall-comments/:wall_comment_id/flags   cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/work-edit-images                       cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/work-submissions                       cors.New → v1Headers → fiberAdapter.Handle
-POST   /api/v1/works/:work_id/resources               cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/admin/doc-order                        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/admin/friend-link-order                cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/admin/section-order                    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/admin/settings/env/variables/:variable cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/admin/user-permissions/:user_id        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/agent/*                                cors.New → v1Headers → Relay.Forward
-PUT    /api/v1/chat/*                                 cors.New → v1Headers → Relay.Forward
-PUT    /api/v1/collections/:collection_id/follow      cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/collections/:collection_id/read-marker cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/collections/:collection_id/works/:work_id cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/comments/:comment_id/like              cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/galgame-resources/:resource_id/like    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/lotteries/:lottery_id/entries/me       cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/activity-settings                   cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/annual-recaps/:year/feedback        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/annual-recaps/:year/view            cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/avatar                              cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/blocked-tags/:tag_id                cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/conversations/:user_id/read-marker  cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/followed-companies/:company_id      cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/following-activities/read-marker    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/following/:user_id                  cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/notification-preferences            cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/notification-preferences/muted-types/:muted_type cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/notifications/read-marker           cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/nsfw-display                        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/preferences                         cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/profile-settings                    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/shop/loadout/:scope/:slot           cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/walls/:subject_type/:subject_id/follow cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/me/walls/:subject_type/:subject_id/read-marker cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/polls/:poll_id/vote                    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/quizzes/:quiz_id/favorite              cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/quizzes/:quiz_id/quality-rating        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/ratings/:rating_id/like                cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/replies/:reply_id/reactions/:reaction  cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/shop/offers/:offer_id/restock-alert    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/toolsets/:toolset_id/favorite          cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/toolsets/:toolset_id/practicality      cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/best-answer           cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/favorite              cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/pinned-reply          cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/reactions/:reaction   cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/subscription          cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/topics/:topic_id/subscription/read-marker cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/wall-comments/:wall_comment_id/like    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/websites/:website_host/favorite        cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/websites/:website_host/like            cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/works/:work_id/covers/:cover_id/vote   cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/works/:work_id/like                    cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/works/:work_id/playtime                cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/works/:work_id/record                  cors.New → v1Headers → fiberAdapter.Handle
-PUT    /api/v1/works/:work_id/resource-publish-ban    cors.New → v1Headers → fiberAdapter.Handle
+       /                                                            mounted
+       /api/v1/                                                     mounted
+       /api/v1/agent                                                mounted
+       /api/v1/chat                                                 mounted
+DELETE /api/v1/admin/docs/{doc_id}                                  required
+DELETE /api/v1/admin/friend-links/{friend_link_id}                  required
+DELETE /api/v1/admin/settings/env/variables/{variable}              required
+DELETE /api/v1/admin/topics/{topic_id}                              required
+DELETE /api/v1/admin/user-contents/{user_id}                        required
+DELETE /api/v1/admin/website-categories/{website_category_id}       required
+DELETE /api/v1/admin/website-tag-groups/{website_tag_group_id}      required
+DELETE /api/v1/admin/website-tags/{website_tag_id}                  required
+DELETE /api/v1/admin/websites/{website_id}                          required
+DELETE /api/v1/agent/{path...}                                      mounted
+DELETE /api/v1/chat/{path...}                                       mounted
+DELETE /api/v1/collections/{collection_id}                          required
+DELETE /api/v1/collections/{collection_id}/follow                   required
+DELETE /api/v1/collections/{collection_id}/works/{work_id}          required
+DELETE /api/v1/comments/{comment_id}                                required
+DELETE /api/v1/comments/{comment_id}/like                           required
+DELETE /api/v1/galgame-resources/{resource_id}                      required
+DELETE /api/v1/galgame-resources/{resource_id}/like                 required
+DELETE /api/v1/lotteries/{lottery_id}                               required
+DELETE /api/v1/lotteries/{lottery_id}/entries/me                    required
+DELETE /api/v1/me/blocked-tags/{tag_id}                             required
+DELETE /api/v1/me/followed-companies/{company_id}                   required
+DELETE /api/v1/me/following/{user_id}                               required
+DELETE /api/v1/me/notification-preferences/muted-types/{muted_type} required
+DELETE /api/v1/me/notifications/{notification_id}                   required
+DELETE /api/v1/me/shop/loadout/{scope}/{slot}                       required
+DELETE /api/v1/me/topic-drafts/{draft_id}                           required
+DELETE /api/v1/me/walls/{subject_type}/{subject_id}/follow          required
+DELETE /api/v1/polls/{poll_id}                                      required
+DELETE /api/v1/polls/{poll_id}/vote                                 required
+DELETE /api/v1/quizzes/{quiz_id}                                    required
+DELETE /api/v1/quizzes/{quiz_id}/favorite                           required
+DELETE /api/v1/ratings/{rating_id}                                  required
+DELETE /api/v1/ratings/{rating_id}/like                             required
+DELETE /api/v1/replies/{reply_id}                                   required
+DELETE /api/v1/replies/{reply_id}/reactions/{reaction}              required
+DELETE /api/v1/shop/offers/{offer_id}/restock-alert                 required
+DELETE /api/v1/todos/{todo_id}                                      required
+DELETE /api/v1/toolsets/{toolset_id}                                required
+DELETE /api/v1/toolsets/{toolset_id}/favorite                       required
+DELETE /api/v1/toolsets/{toolset_id}/resources/{resource_id}        required
+DELETE /api/v1/toolsets/{toolset_id}/uploads/{upload_id}            required
+DELETE /api/v1/topics/{topic_id}/best-answer                        required
+DELETE /api/v1/topics/{topic_id}/favorite                           required
+DELETE /api/v1/topics/{topic_id}/pinned-reply                       required
+DELETE /api/v1/topics/{topic_id}/reactions/{reaction}               required
+DELETE /api/v1/update-logs/{update_log_id}                          required
+DELETE /api/v1/wall-comments/{wall_comment_id}                      required
+DELETE /api/v1/wall-comments/{wall_comment_id}/like                 required
+DELETE /api/v1/websites/{website_host}/favorite                     required
+DELETE /api/v1/websites/{website_host}/like                         required
+DELETE /api/v1/work-submissions/{work_id}                           required
+DELETE /api/v1/works/{work_id}/covers/{cover_id}/vote               required
+DELETE /api/v1/works/{work_id}/like                                 required
+DELETE /api/v1/works/{work_id}/playtime                             required
+DELETE /api/v1/works/{work_id}/playtime/sources                     required
+DELETE /api/v1/works/{work_id}/playtime/sources/{client}            required
+DELETE /api/v1/works/{work_id}/resource-publish-ban                 required
+GET    /api/v1/account-prices                                       public
+GET    /api/v1/activities                                           optional
+GET    /api/v1/activity-groups/{group_id}/items                     optional
+GET    /api/v1/admin/annual-recaps/{year}                           required
+GET    /api/v1/admin/annual-recaps/{year}/feedback                  required
+GET    /api/v1/admin/docs/{doc_id}                                  required
+GET    /api/v1/admin/friend-links/{friend_link_id}                  required
+GET    /api/v1/admin/galgame-resource-deletions                     required
+GET    /api/v1/admin/hidden-topics                                  required
+GET    /api/v1/admin/overview                                       required
+GET    /api/v1/admin/overview/daily                                 required
+GET    /api/v1/admin/permission-changes                             required
+GET    /api/v1/admin/review-items                                   required
+GET    /api/v1/admin/review-items/{review_item_id}                  required
+GET    /api/v1/admin/role-permissions                               required
+GET    /api/v1/admin/section-requests                               required
+GET    /api/v1/admin/section-requests/{section_request_id}          required
+GET    /api/v1/admin/settings                                       required
+GET    /api/v1/admin/settings/env                                   required
+GET    /api/v1/admin/settings/env/changes                           required
+GET    /api/v1/admin/topics/{topic_id}                              required
+GET    /api/v1/admin/user-contents/{user_id}                        required
+GET    /api/v1/admin/user-permissions/{user_id}                     required
+GET    /api/v1/admin/website-categories/{website_category_id}       required
+GET    /api/v1/admin/website-tag-groups/{website_tag_group_id}      required
+GET    /api/v1/admin/website-tags/{website_tag_id}                  required
+GET    /api/v1/admin/websites/{website_id}                          required
+GET    /api/v1/admin/work-merge-folds                               required
+GET    /api/v1/agent/runs/{id}/stream                               mounted
+GET    /api/v1/agent/uploads/{id}                                   mounted
+GET    /api/v1/agent/{path...}                                      mounted
+GET    /api/v1/annual-recap-rankings/{year}                         required
+GET    /api/v1/annual-recaps                                        public
+GET    /api/v1/annual-recaps/{user_id}                              public
+GET    /api/v1/app/version                                          public
+GET    /api/v1/characters                                           public
+GET    /api/v1/characters/{character_id}                            public
+GET    /api/v1/characters/{character_id}/appearances                public
+GET    /api/v1/chat/{path...}                                       mounted
+GET    /api/v1/collection-aliases/{alias_id}                        optional
+GET    /api/v1/collection-tags                                      optional
+GET    /api/v1/collections                                          optional
+GET    /api/v1/collections/{collection_id}                          optional
+GET    /api/v1/collections/{collection_id}/entries                  optional
+GET    /api/v1/collections/{collection_id}/related                  optional
+GET    /api/v1/collections/{collection_id}/works                    optional
+GET    /api/v1/collections/{collection_id}/works/{work_id}          optional
+GET    /api/v1/comments/{comment_id}                                optional
+GET    /api/v1/comments/{comment_id}/source                         required
+GET    /api/v1/companies                                            public
+GET    /api/v1/companies/{company_id}                               public
+GET    /api/v1/companies/{company_id}/graph                         public
+GET    /api/v1/companies/{company_id}/works                         public
+GET    /api/v1/credit-names                                         public
+GET    /api/v1/credit-names/{credit_name_id}                        public
+GET    /api/v1/credit-names/{credit_name_id}/credits                public
+GET    /api/v1/docs                                                 public
+GET    /api/v1/docs/{doc_slug}                                      public
+GET    /api/v1/engines                                              public
+GET    /api/v1/engines/{engine_id}                                  public
+GET    /api/v1/engines/{engine_id}/works                            public
+GET    /api/v1/entity-previews                                      public
+GET    /api/v1/friend-links                                         public
+GET    /api/v1/galgame-resource-relocations/{resource_id}           public
+GET    /api/v1/galgame-resources                                    optional
+GET    /api/v1/galgame-resources/{resource_id}                      optional
+GET    /api/v1/galgame-resources/{resource_id}/source               required
+GET    /api/v1/letmoe-resources/{resource_id}                       public
+GET    /api/v1/library-works                                        public
+GET    /api/v1/lotteries/{lottery_id}                               optional
+GET    /api/v1/lotteries/{lottery_id}/entries                       optional
+GET    /api/v1/lotteries/{lottery_id}/winners/{winner_id}           optional
+GET    /api/v1/me                                                   required
+GET    /api/v1/me/account                                           required
+GET    /api/v1/me/activity-settings                                 required
+GET    /api/v1/me/annual-recaps                                     required
+GET    /api/v1/me/annual-recaps/{year}                              required
+GET    /api/v1/me/answered-quizzes                                  required
+GET    /api/v1/me/blocked-tags                                      required
+GET    /api/v1/me/blocked-tags/{tag_id}                             required
+GET    /api/v1/me/collection-progress                               required
+GET    /api/v1/me/collections                                       required
+GET    /api/v1/me/conversations                                     required
+GET    /api/v1/me/conversations/{user_id}                           required
+GET    /api/v1/me/conversations/{user_id}/messages                  required
+GET    /api/v1/me/conversations/{user_id}/messages/{message_id}     required
+GET    /api/v1/me/cover-votes                                       required
+GET    /api/v1/me/creator-status                                    required
+GET    /api/v1/me/followed-collections                              required
+GET    /api/v1/me/followed-collections/updates                      required
+GET    /api/v1/me/followed-companies                                required
+GET    /api/v1/me/followed-companies/{company_id}                   required
+GET    /api/v1/me/following-activities                              required
+GET    /api/v1/me/following-activities/summary                      required
+GET    /api/v1/me/following/{user_id}                               required
+GET    /api/v1/me/moemoepoint-entries                               required
+GET    /api/v1/me/news-submissions                                  required
+GET    /api/v1/me/news-submissions/{news_submission_id}             required
+GET    /api/v1/me/notification-preferences                          required
+GET    /api/v1/me/notifications                                     required
+GET    /api/v1/me/notifications/summary                             required
+GET    /api/v1/me/notifications/{notification_id}                   required
+GET    /api/v1/me/permissions                                       required
+GET    /api/v1/me/playtimes                                         required
+GET    /api/v1/me/preferences                                       required
+GET    /api/v1/me/privacy-settings                                  required
+GET    /api/v1/me/profile-settings                                  required
+GET    /api/v1/me/quiz-states                                       required
+GET    /api/v1/me/release-calendar                                  required
+GET    /api/v1/me/release-calendar/pending                          required
+GET    /api/v1/me/release-calendar/tba                              required
+GET    /api/v1/me/release-calendar/upcoming                         required
+GET    /api/v1/me/shop                                              required
+GET    /api/v1/me/topic-drafts                                      required
+GET    /api/v1/me/topic-drafts/{draft_id}                           required
+GET    /api/v1/me/topic-states                                      required
+GET    /api/v1/me/topic-subscriptions                               required
+GET    /api/v1/me/walls                                             required
+GET    /api/v1/me/walls/{subject_type}/{subject_id}                 required
+GET    /api/v1/me/work-submission-reviews                           required
+GET    /api/v1/me/work-submissions                                  required
+GET    /api/v1/me/works                                             required
+GET    /api/v1/me/works/{work_id}/collections                       required
+GET    /api/v1/news-archive                                         public
+GET    /api/v1/news-archive/{year}/{month}                          public
+GET    /api/v1/news-archive/{year}/{month}/items                    public
+GET    /api/v1/news-items                                           public
+GET    /api/v1/news-items/{news_item_id}                            public
+GET    /api/v1/news-sources                                         public
+GET    /api/v1/polls/{poll_id}                                      optional
+GET    /api/v1/polls/{poll_id}/votes                                optional
+GET    /api/v1/problems                                             public
+GET    /api/v1/problems/reasons                                     public
+GET    /api/v1/quizzes                                              optional
+GET    /api/v1/quizzes/{quiz_id}                                    optional
+GET    /api/v1/quizzes/{quiz_id}/answers                            optional
+GET    /api/v1/quizzes/{quiz_id}/source                             required
+GET    /api/v1/rankings/rated-works                                 public
+GET    /api/v1/rankings/topics                                      public
+GET    /api/v1/rankings/users                                       public
+GET    /api/v1/rankings/works                                       public
+GET    /api/v1/ratings                                              optional
+GET    /api/v1/ratings/{rating_id}                                  optional
+GET    /api/v1/release-calendar                                     public
+GET    /api/v1/release-calendar/pending                             public
+GET    /api/v1/release-calendar/tba                                 public
+GET    /api/v1/release-calendar/today                               public
+GET    /api/v1/release-calendar/upcoming                            public
+GET    /api/v1/replies/{reply_id}                                   optional
+GET    /api/v1/replies/{reply_id}/reactions                         optional
+GET    /api/v1/replies/{reply_id}/source                            required
+GET    /api/v1/report-reasons                                       public
+GET    /api/v1/search/comments                                      optional
+GET    /api/v1/search/replies                                       optional
+GET    /api/v1/search/topics                                        optional
+GET    /api/v1/search/users                                         optional
+GET    /api/v1/search/wall-comments                                 public
+GET    /api/v1/search/works                                         public
+GET    /api/v1/sections                                             public
+GET    /api/v1/series                                               public
+GET    /api/v1/series/{series_id}                                   public
+GET    /api/v1/series/{series_id}/works                             public
+GET    /api/v1/shop/offers                                          public
+GET    /api/v1/shop/offers/{offer_id}                               public
+GET    /api/v1/site/features                                        public
+GET    /api/v1/sticker-packs                                        public
+GET    /api/v1/tagged-works                                         public
+GET    /api/v1/tags                                                 public
+GET    /api/v1/tags/{tag_id}                                        public
+GET    /api/v1/tags/{tag_id}/descendants                            public
+GET    /api/v1/tags/{tag_id}/works                                  public
+GET    /api/v1/todos                                                optional
+GET    /api/v1/todos/{todo_id}                                      optional
+GET    /api/v1/toolsets                                             optional
+GET    /api/v1/toolsets/{toolset_id}                                optional
+GET    /api/v1/toolsets/{toolset_id}/resources/{resource_id}        optional
+GET    /api/v1/toolsets/{toolset_id}/resources/{resource_id}/source required
+GET    /api/v1/toolsets/{toolset_id}/source                         required
+GET    /api/v1/toolsets/{toolset_id}/uploads/{upload_id}            required
+GET    /api/v1/topics                                               optional
+GET    /api/v1/topics/{topic_id}                                    optional
+GET    /api/v1/topics/{topic_id}/lotteries                          optional
+GET    /api/v1/topics/{topic_id}/polls                              optional
+GET    /api/v1/topics/{topic_id}/reactions                          optional
+GET    /api/v1/topics/{topic_id}/replies                            optional
+GET    /api/v1/topics/{topic_id}/section-requests                   required
+GET    /api/v1/topics/{topic_id}/source                             required
+GET    /api/v1/topics/{topic_id}/subscription                       required
+GET    /api/v1/topics/{topic_id}/upvotes                            optional
+GET    /api/v1/traits                                               public
+GET    /api/v1/traits/{trait_id}                                    public
+GET    /api/v1/update-logs                                          optional
+GET    /api/v1/update-logs/{update_log_id}                          optional
+GET    /api/v1/users                                                required
+GET    /api/v1/users/{user_id}                                      optional
+GET    /api/v1/users/{user_id}/activities                           optional
+GET    /api/v1/users/{user_id}/collections                          optional
+GET    /api/v1/users/{user_id}/comments                             optional
+GET    /api/v1/users/{user_id}/followed-companies                   optional
+GET    /api/v1/users/{user_id}/followers                            optional
+GET    /api/v1/users/{user_id}/following                            optional
+GET    /api/v1/users/{user_id}/galgame-resources                    optional
+GET    /api/v1/users/{user_id}/playtime-total                       optional
+GET    /api/v1/users/{user_id}/replies                              optional
+GET    /api/v1/users/{user_id}/toolsets                             optional
+GET    /api/v1/users/{user_id}/topics                               optional
+GET    /api/v1/users/{user_id}/wall-comments                        optional
+GET    /api/v1/users/{user_id}/work-records                         optional
+GET    /api/v1/users/{user_id}/works                                optional
+GET    /api/v1/walkthroughs                                         public
+GET    /api/v1/walkthroughs/{walkthrough_id}                        public
+GET    /api/v1/wall-comments                                        optional
+GET    /api/v1/wall-comments/{wall_comment_id}                      optional
+GET    /api/v1/wall-comments/{wall_comment_id}/source               required
+GET    /api/v1/website-categories                                   public
+GET    /api/v1/website-categories/{website_category_slug}           public
+GET    /api/v1/website-tag-groups                                   public
+GET    /api/v1/website-tags                                         public
+GET    /api/v1/website-tags/{website_tag_slug}                      public
+GET    /api/v1/websites                                             public
+GET    /api/v1/websites/{website_host}                              optional
+GET    /api/v1/wiki-company-redirects/{wiki_company_id}             public
+GET    /api/v1/work-submission-candidates                           required
+GET    /api/v1/work-submissions                                     required
+GET    /api/v1/work-submissions/{work_id}                           required
+GET    /api/v1/work-suggestions                                     public
+GET    /api/v1/works                                                public
+GET    /api/v1/works/collected-months                               public
+GET    /api/v1/works/{work_id}                                      optional
+GET    /api/v1/works/{work_id}/covers/{cover_id}                    optional
+GET    /api/v1/works/{work_id}/letmoe-resources                     public
+GET    /api/v1/works/{work_id}/moyu-patches                         public
+GET    /api/v1/works/{work_id}/playtime/sources                     required
+GET    /api/v1/works/{work_id}/record                               required
+GET    /api/v1/works/{work_id}/resources                            optional
+GET    /healthz                                                     mounted
+PATCH  /api/v1/admin/docs/{doc_id}                                  required
+PATCH  /api/v1/admin/friend-links/{friend_link_id}                  required
+PATCH  /api/v1/admin/review-items/{review_item_id}                  required
+PATCH  /api/v1/admin/role-permissions                               required
+PATCH  /api/v1/admin/section-requests/{section_request_id}          required
+PATCH  /api/v1/admin/sections/{section}                             required
+PATCH  /api/v1/admin/settings                                       required
+PATCH  /api/v1/admin/website-categories/{website_category_id}       required
+PATCH  /api/v1/admin/website-tag-groups/{website_tag_group_id}      required
+PATCH  /api/v1/admin/website-tags/{website_tag_id}                  required
+PATCH  /api/v1/admin/websites/{website_id}                          required
+PATCH  /api/v1/agent/{path...}                                      mounted
+PATCH  /api/v1/chat/{path...}                                       mounted
+PATCH  /api/v1/collections/{collection_id}                          required
+PATCH  /api/v1/collections/{collection_id}/works/{work_id}          required
+PATCH  /api/v1/comments/{comment_id}                                required
+PATCH  /api/v1/galgame-resources/{resource_id}                      required
+PATCH  /api/v1/lotteries/{lottery_id}                               required
+PATCH  /api/v1/lotteries/{lottery_id}/winners/{winner_id}           required
+PATCH  /api/v1/me/annual-recaps/{year}                              required
+PATCH  /api/v1/me/conversations/{user_id}/messages/{message_id}     required
+PATCH  /api/v1/me/following/{user_id}                               required
+PATCH  /api/v1/me/news-submissions/{news_submission_id}             required
+PATCH  /api/v1/me/privacy-settings                                  required
+PATCH  /api/v1/me/profile                                           required
+PATCH  /api/v1/polls/{poll_id}                                      required
+PATCH  /api/v1/quizzes/{quiz_id}                                    required
+PATCH  /api/v1/ratings/{rating_id}                                  required
+PATCH  /api/v1/replies/{reply_id}                                   required
+PATCH  /api/v1/todos/{todo_id}                                      required
+PATCH  /api/v1/toolsets/{toolset_id}                                required
+PATCH  /api/v1/toolsets/{toolset_id}/resources/{resource_id}        required
+PATCH  /api/v1/toolsets/{toolset_id}/uploads/{upload_id}            required
+PATCH  /api/v1/topics/{topic_id}                                    required
+PATCH  /api/v1/update-logs/{update_log_id}                          required
+PATCH  /api/v1/wall-comments/{wall_comment_id}                      required
+PATCH  /api/v1/work-submissions/{work_id}                           required
+POST   /api/auth/logout                                             mounted
+POST   /api/auth/oauth/callback                                     mounted
+POST   /api/trust/callback                                          mounted
+POST   /api/v1/admin/docs                                           required
+POST   /api/v1/admin/friend-links                                   required
+POST   /api/v1/admin/website-categories                             required
+POST   /api/v1/admin/website-tag-groups                             required
+POST   /api/v1/admin/website-tags                                   required
+POST   /api/v1/admin/websites                                       required
+POST   /api/v1/agent/{path...}                                      mounted
+POST   /api/v1/chat/{path...}                                       mounted
+POST   /api/v1/collection-copies                                    required
+POST   /api/v1/collection-reports                                   required
+POST   /api/v1/collections                                          required
+POST   /api/v1/galgame-resources/{resource_id}/downloads            optional
+POST   /api/v1/galgame-resources/{resource_id}/expiry-reports       required
+POST   /api/v1/images                                               required
+POST   /api/v1/letmoe-resources/{resource_id}/downloads             public
+POST   /api/v1/lotteries/{lottery_id}/code-reveals                  required
+POST   /api/v1/lotteries/{lottery_id}/returned-code-reveals         required
+POST   /api/v1/me/annual-recaps/{year}/draw                         required
+POST   /api/v1/me/check-ins                                         required
+POST   /api/v1/me/conversations/{user_id}/messages                  required
+POST   /api/v1/me/creator-applications                              required
+POST   /api/v1/me/news-submission-images                            required
+POST   /api/v1/me/news-submissions                                  required
+POST   /api/v1/me/shop/orders                                       required
+POST   /api/v1/me/topic-drafts                                      required
+POST   /api/v1/quizzes                                              required
+POST   /api/v1/quizzes/{quiz_id}/answers                            required
+POST   /api/v1/ratings                                              required
+POST   /api/v1/replies/{reply_id}/comments                          required
+POST   /api/v1/reports                                              required
+POST   /api/v1/todos                                                required
+POST   /api/v1/toolsets                                             required
+POST   /api/v1/toolsets/{toolset_id}/resources                      required
+POST   /api/v1/toolsets/{toolset_id}/resources/{resource_id}/downloads optional
+POST   /api/v1/toolsets/{toolset_id}/uploads                        required
+POST   /api/v1/topics                                               required
+POST   /api/v1/topics/classify                                      required
+POST   /api/v1/topics/{topic_id}/lotteries                          required
+POST   /api/v1/topics/{topic_id}/polls                              required
+POST   /api/v1/topics/{topic_id}/replies                            required
+POST   /api/v1/topics/{topic_id}/section-requests                   required
+POST   /api/v1/topics/{topic_id}/upvotes                            required
+POST   /api/v1/topics/{topic_id}/views                              optional
+POST   /api/v1/update-logs                                          required
+POST   /api/v1/wall-comments                                        required
+POST   /api/v1/wall-comments/{wall_comment_id}/flags                required
+POST   /api/v1/work-edit-images                                     required
+POST   /api/v1/work-submissions                                     required
+POST   /api/v1/works/{work_id}/resources                            required
+PUT    /api/v1/admin/doc-order                                      required
+PUT    /api/v1/admin/friend-link-order                              required
+PUT    /api/v1/admin/section-order                                  required
+PUT    /api/v1/admin/settings/env/variables/{variable}              required
+PUT    /api/v1/admin/user-permissions/{user_id}                     required
+PUT    /api/v1/agent/{path...}                                      mounted
+PUT    /api/v1/chat/{path...}                                       mounted
+PUT    /api/v1/collections/{collection_id}/follow                   required
+PUT    /api/v1/collections/{collection_id}/read-marker              required
+PUT    /api/v1/collections/{collection_id}/works/{work_id}          required
+PUT    /api/v1/comments/{comment_id}/like                           required
+PUT    /api/v1/galgame-resources/{resource_id}/like                 required
+PUT    /api/v1/lotteries/{lottery_id}/entries/me                    required
+PUT    /api/v1/me/activity-settings                                 required
+PUT    /api/v1/me/annual-recaps/{year}/feedback                     required
+PUT    /api/v1/me/annual-recaps/{year}/view                         required
+PUT    /api/v1/me/avatar                                            required
+PUT    /api/v1/me/blocked-tags/{tag_id}                             required
+PUT    /api/v1/me/conversations/{user_id}/read-marker               required
+PUT    /api/v1/me/followed-companies/{company_id}                   required
+PUT    /api/v1/me/following-activities/read-marker                  required
+PUT    /api/v1/me/following/{user_id}                               required
+PUT    /api/v1/me/notification-preferences                          required
+PUT    /api/v1/me/notification-preferences/muted-types/{muted_type} required
+PUT    /api/v1/me/notifications/read-marker                         required
+PUT    /api/v1/me/nsfw-display                                      required
+PUT    /api/v1/me/preferences                                       required
+PUT    /api/v1/me/profile-settings                                  required
+PUT    /api/v1/me/shop/loadout/{scope}/{slot}                       required
+PUT    /api/v1/me/walls/{subject_type}/{subject_id}/follow          required
+PUT    /api/v1/me/walls/{subject_type}/{subject_id}/read-marker     required
+PUT    /api/v1/polls/{poll_id}/vote                                 required
+PUT    /api/v1/quizzes/{quiz_id}/favorite                           required
+PUT    /api/v1/quizzes/{quiz_id}/quality-rating                     required
+PUT    /api/v1/ratings/{rating_id}/like                             required
+PUT    /api/v1/replies/{reply_id}/reactions/{reaction}              required
+PUT    /api/v1/shop/offers/{offer_id}/restock-alert                 required
+PUT    /api/v1/toolsets/{toolset_id}/favorite                       required
+PUT    /api/v1/toolsets/{toolset_id}/practicality                   required
+PUT    /api/v1/topics/{topic_id}/best-answer                        required
+PUT    /api/v1/topics/{topic_id}/favorite                           required
+PUT    /api/v1/topics/{topic_id}/pinned-reply                       required
+PUT    /api/v1/topics/{topic_id}/reactions/{reaction}               required
+PUT    /api/v1/topics/{topic_id}/subscription                       required
+PUT    /api/v1/topics/{topic_id}/subscription/read-marker           required
+PUT    /api/v1/wall-comments/{wall_comment_id}/like                 required
+PUT    /api/v1/websites/{website_host}/favorite                     required
+PUT    /api/v1/websites/{website_host}/like                         required
+PUT    /api/v1/works/{work_id}/covers/{cover_id}/vote               required
+PUT    /api/v1/works/{work_id}/like                                 required
+PUT    /api/v1/works/{work_id}/playtime                             required
+PUT    /api/v1/works/{work_id}/record                               required
+PUT    /api/v1/works/{work_id}/resource-publish-ban                 required

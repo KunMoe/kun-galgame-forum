@@ -261,7 +261,6 @@ func newWorkFix(t *testing.T) *workFix {
 		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
 		Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	wf := &workFix{writeFix: f, cat: cat, user: user}

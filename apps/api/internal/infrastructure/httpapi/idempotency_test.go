@@ -15,7 +15,6 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 )
@@ -37,7 +36,7 @@ type idemOut struct {
 }
 
 type idemEnv struct {
-	app     *fiber.App
+	app     http.Handler
 	mr      *miniredis.Miniredis
 	rdb     *redis.Client
 	res     *fakeResolver

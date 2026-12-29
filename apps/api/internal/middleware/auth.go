@@ -4,23 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/perm"
-	"kun-galgame-api/pkg/response"
 	"kun-galgame-api/pkg/role"
 
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
-)
-
-type contextKey string
-
-const (
-	UserInfoKey         contextKey = "userInfo"
-	OAuthAccessTokenKey contextKey = "oauthAccessToken"
 )
 
 const (
@@ -31,6 +23,14 @@ const (
 )
 
 var SecureCookies = true
+
+// SessionCookie holds the session for maxAge seconds; a negative one clears it.
+func SessionCookie(token string, maxAge int, secure bool) *http.Cookie {
+	return &http.Cookie{
+		Name: SessionCookieName, Value: token, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode,
+	}
+}
 
 func SessionKey(token string) string { return SessionPrefix + token }
 
@@ -81,30 +81,6 @@ type Authenticator struct {
 
 func NewAuthenticator(rdb *redis.Client, oauthClient *oauth.Client, bearer *Bearer) *Authenticator {
 	return &Authenticator{rdb: rdb, oauthClient: oauthClient, bearer: bearer}
-}
-
-func (a *Authenticator) Auth() fiber.Handler {
-	return func(c fiber.Ctx) error {
-		id := a.ResolveIdentity(c)
-		if id.OK() {
-			AttachIdentity(c, id)
-			return c.Next()
-		}
-		return response.Error(c, id.legacyError())
-	}
-}
-
-func GetUser(c fiber.Ctx) *UserInfo {
-	info, ok := c.Locals(string(UserInfoKey)).(*UserInfo)
-	if !ok {
-		return nil
-	}
-	return info
-}
-
-func GetAccessToken(c fiber.Ctx) string {
-	tok, _ := c.Locals(string(OAuthAccessTokenKey)).(string)
-	return tok
 }
 
 // Hot path: this runs on every authenticated request, so it must handle
@@ -187,21 +163,12 @@ func refreshSession(
 	return IdentitySessionOK, nil
 }
 
-func renewSlidingSession(c fiber.Ctx, rdb *redis.Client, token string) {
-	ctx := c.Context()
+func renewSlidingSession(ctx context.Context, w http.ResponseWriter, rdb *redis.Client, token string) {
 	if ok, _ := rdb.SetNX(ctx, sessionRenewPrefix+token, "1", SessionTTL/2).Result(); !ok {
 		return
 	}
 	rdb.Expire(ctx, SessionKey(token), SessionTTL)
-	c.Cookie(&fiber.Cookie{
-		Name:     SessionCookieName,
-		Value:    token,
-		MaxAge:   int(SessionTTL.Seconds()),
-		HTTPOnly: true,
-		Secure:   SecureCookies,
-		SameSite: "Lax",
-		Path:     "/",
-	})
+	http.SetCookie(w, SessionCookie(token, int(SessionTTL.Seconds()), SecureCookies))
 }
 
 func waitForRefresh(

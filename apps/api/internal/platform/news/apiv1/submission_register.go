@@ -16,7 +16,6 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Summary:     "List the caller's news submissions",
 		Description: "The caller's own submissions, pending included, newest first. A cursor collection over the catalog cursor; the cursor is bound to limit. next_cursor is omitted on the last page.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			http.StatusBadRequest:         "INVALID_CURSOR when the cursor is malformed or was issued for a different limit.",
 			http.StatusForbidden:          "SCOPE_REQUIRED when the catalog token lacks the scope; ACCOUNT_BANNED when the caller is banned.",
@@ -32,7 +31,6 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Summary:     "Get one news submission",
 		Description: "One submission belonging to the caller. Another account's item is NOT_FOUND.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			http.StatusForbidden:          "SCOPE_REQUIRED when the catalog token lacks the scope; ACCOUNT_BANNED when the caller is banned.",
 			http.StatusNotFound:           "NOT_FOUND when the submission is not the caller's.",
@@ -49,7 +47,6 @@ func (s *Service) registerSubmissions(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 		Description:   "Submits a community news item. It stays pending until a NextMoe moderator publishes it. Send content_markdown or source_url. Idempotency-Key is required. Location is the new submission's path.",
 		Tags:          []string{"me"},
-		Middlewares:   huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			http.StatusBadRequest:          "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			http.StatusForbidden:           "SCOPE_REQUIRED when the catalog token lacks the scope; ACCOUNT_BANNED when the caller is banned.",
@@ -67,7 +64,6 @@ func (s *Service) registerSubmissions(api huma.API) {
 		Summary:     "Update a news submission",
 		Description: "Partial update of the caller's submission. Editing a published item, its banner included, returns it to pending until a NextMoe moderator publishes it again. Only a published item can be withdrawn. Withdrawal is state withdrawn sent on its own.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			http.StatusForbidden:           "SCOPE_REQUIRED when the catalog token lacks the scope; ACCOUNT_BANNED when the caller is banned.",
 			http.StatusNotFound:            "NOT_FOUND when the submission is not the caller's.",
@@ -89,7 +85,7 @@ func (s *Service) registerSubmissions(api huma.API) {
 			"file is one part holding a JPEG, PNG or WebP image, at most 4,000,000 bytes; the type is read from the bytes, not from the part's Content-Type. Not counted against the daily image limit; NextMoe applies its own, 30 per account per UTC day. " +
 			"Location is the image URL. Persist the hash, never the URL. sexual is always null.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.RequireMultipart, httpapi.WithAccessToken},
+		Middlewares: huma.Middlewares{httpapi.RequireMultipart},
 		RequestBody: newsImageRequestBody(),
 		Responses: httpapi.ProblemResponses(map[int]string{
 			http.StatusForbidden:             "SCOPE_REQUIRED when the catalog token lacks the scope; ACCOUNT_BANNED when the caller is banned.",

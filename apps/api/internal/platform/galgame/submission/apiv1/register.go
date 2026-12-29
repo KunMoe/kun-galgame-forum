@@ -20,8 +20,7 @@ func (s *Service) Register(api huma.API) {
 			"re-send with is_duplicate_confirmed=true once the submitter has confirmed it is a different work. " +
 			"A banner_hash becomes the work's cover after the mint; has_banner_attached=false means it did not, and the submission stands. " +
 			"Location is the new submission's path.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "SCOPE_REQUIRED without catalog:edit; ACCOUNT_BANNED.",
@@ -38,8 +37,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Get a work submission",
 		Description: "The caller's own claim on the work. A cookie session holding galgame.claim.review may read anyone's. Someone else's claim and no claim are the same NOT_FOUND. " +
 			"ETag is the claim's version, the If-Match for a write.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the caller may not see a claim on this work.",
@@ -56,8 +54,7 @@ func (s *Service) Register(api huma.API) {
 			"A cookie session holding galgame.claim.review sends live or declined (from pending), hidden (from any other state) or unban (from hidden); declined needs a note. " +
 			"unban restores the state the claim was hidden from. The response is read back from catalog; its state is the outcome. " +
 			"If-Match is checked against the claim's current version before the move; absent means no version check.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "PERMISSION_REQUIRED for a reviewer state without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the caller may not see a claim on this work.",
@@ -76,8 +73,7 @@ func (s *Service) Register(api huma.API) {
 		DefaultStatus: http.StatusNoContent,
 		Description: "Deletes the caller's draft from catalog, then the forum's page for it. A page that already carries a resource is kept. " +
 			"Only a draft can be deleted; withdraw a pending or live claim to draft first.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the claim is not the caller's.",
@@ -94,7 +90,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the caller's work submissions",
 		Description: "Claims the caller submitted, newest activity first. state filters; absent lists every state.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -109,7 +104,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the submissions the caller reviewed",
 		Description: "Claims the caller decided on and did not submit. Needs a cookie session holding galgame.claim.review.",
 		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "PERMISSION_REQUIRED without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -124,8 +118,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "List the review queue",
 		Description: "Submissions awaiting or past review on this forum. state absent is pending; hidden lists the claims an unban can restore. " +
 			"Queue rows carry no last_event. Needs a cookie session holding galgame.claim.review.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "UNKNOWN_ENUM_VALUE for an unknown state; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "PERMISSION_REQUIRED without galgame.claim.review, and always for a Bearer request; SCOPE_REQUIRED; ACCOUNT_BANNED.",
@@ -141,8 +134,7 @@ func (s *Service) Register(api huma.API) {
 		Description: "Catalog works matching q that a submitter could publish resources on: unclaimed works, and works this forum claimed in live, draft or pending. " +
 			"Works the forum displays as adult content are left out unless include_nsfw=true. " +
 			"Filtering happens after catalog's page, so a page can be shorter than limit and there is no total.",
-		Tags:        []string{"work-submissions"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"work-submissions"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when q is blank; INVALID_CURSOR; LIMIT_TOO_LARGE.",
 			403: "ACCOUNT_BANNED.",

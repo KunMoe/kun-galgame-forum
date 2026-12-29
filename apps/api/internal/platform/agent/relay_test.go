@@ -7,13 +7,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/agent"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 const (
@@ -23,7 +21,9 @@ const (
 
 type resolver struct{ id middleware.Identity }
 
-func (r resolver) ResolveIdentity(fiber.Ctx) middleware.Identity { return r.id }
+func (r resolver) ResolveIdentity(http.ResponseWriter, *http.Request) middleware.Identity {
+	return r.id
+}
 
 var signedIn = resolver{middleware.Identity{
 	Outcome:     middleware.IdentitySessionOK,
@@ -37,7 +37,7 @@ type seen struct {
 	body                                                           string
 }
 
-func relayApp(t *testing.T, r httpapi.IdentityResolver, upstream http.HandlerFunc) (*fiber.App, *seen) {
+func relayApp(t *testing.T, r httpapi.IdentityResolver, upstream http.HandlerFunc) (http.Handler, *seen) {
 	t.Helper()
 	s := &seen{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -51,18 +51,14 @@ func relayApp(t *testing.T, r httpapi.IdentityResolver, upstream http.HandlerFun
 	return appWith(r, srv.URL+"/"), s
 }
 
-func appWith(r httpapi.IdentityResolver, base string) *fiber.App {
-	app := fiber.New()
-	httpapi.Setup(app, httpapi.Deps{Resolver: r, Mount: agent.NewRelay(base, r).Mount})
-	return app
+func appWith(r httpapi.IdentityResolver, base string) http.Handler {
+	handler, _ := apitest.New(httpapi.Deps{Resolver: r, Mount: agent.NewRelay(base, r).Mount})
+	return handler
 }
 
-func do(t *testing.T, app *fiber.App, req *http.Request) (*http.Response, string) {
+func do(t *testing.T, app http.Handler, req *http.Request) (*http.Response, string) {
 	t.Helper()
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(app, req)
 	b, _ := io.ReadAll(resp.Body)
 	return resp, string(b)
 }

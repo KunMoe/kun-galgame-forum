@@ -7,14 +7,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/recover"
 )
 
 type fakeResolver struct {
@@ -23,7 +20,7 @@ type fakeResolver struct {
 	hook  func()
 }
 
-func (f *fakeResolver) ResolveIdentity(fiber.Ctx) middleware.Identity {
+func (f *fakeResolver) ResolveIdentity(http.ResponseWriter, *http.Request) middleware.Identity {
 	f.calls++
 	if f.hook != nil {
 		f.hook()
@@ -31,15 +28,14 @@ func (f *fakeResolver) ResolveIdentity(fiber.Ctx) middleware.Identity {
 	return f.id
 }
 
-func newTestAPI(t *testing.T, deps Deps, registrars ...func(huma.API)) (*fiber.App, huma.API) {
+func newTestAPI(t *testing.T, deps Deps, registrars ...func(huma.API)) (http.Handler, huma.API) {
 	t.Helper()
-	app := fiber.New(fiber.Config{ErrorHandler: WriteFiberError})
-	app.Use(recover.New())
-	api := Setup(app, deps, registrars...)
-	return app, api
+	mux := http.NewServeMux()
+	api := Setup(mux, deps, registrars...)
+	return middleware.Request(middleware.Recover(Refuse)(Serve(mux))), api
 }
 
-func do(t *testing.T, app *fiber.App, method, path, body string, hdr http.Header) *http.Response {
+func do(t *testing.T, app http.Handler, method, path, body string, hdr http.Header) *http.Response {
 	t.Helper()
 	var rdr io.Reader
 	if body != "" {
@@ -54,12 +50,9 @@ func do(t *testing.T, app *fiber.App, method, path, body string, hdr http.Header
 	if body != "" && req.Header.Get("Content-Type") == "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 8 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = resp.Body.Close() })
-	return resp
+	rec := httptest.NewRecorder()
+	app.ServeHTTP(rec, req)
+	return rec.Result()
 }
 
 func readBody(t *testing.T, resp *http.Response) []byte {

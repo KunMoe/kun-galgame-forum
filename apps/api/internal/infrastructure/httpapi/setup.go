@@ -1,18 +1,17 @@
 package httpapi
 
 import (
-	"errors"
-	"log/slog"
 	"net/http"
+	"path"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-	"github.com/gofiber/fiber/v3"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -37,9 +36,17 @@ type Deps struct {
 	Resolver    IdentityResolver
 	Redis       *redis.Client
 	ProfileGate ProfileGateLookup
-	// Mount registers v1 routes that are not huma operations. They sit behind
-	// v1Headers and ahead of the unmatched handler, and are in no spec.
-	Mount func(fiber.Router)
+	// Mount registers v1 routes that are not huma operations; they are in no spec.
+	Mount func(Mux)
+	// BodyLimit is what one request may upload.
+	BodyLimit int64
+}
+
+// Mux is a http.ServeMux, or one that keeps a list of what was registered.
+type Mux interface {
+	http.Handler
+	Handle(pattern string, handler http.Handler)
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
 }
 
 var installOnce sync.Once
@@ -48,10 +55,9 @@ func IsV1Path(path string) bool {
 	return path == Prefix || strings.HasPrefix(path, Prefix+"/")
 }
 
-func Setup(app *fiber.App, deps Deps, registrars ...func(huma.API)) huma.API {
+// Setup registers the v1 operations on mux, which Serve then serves.
+func Setup(mux Mux, deps Deps, registrars ...func(huma.API)) huma.API {
 	installHumaGlobals()
-
-	app.Use(Prefix, v1Headers)
 
 	cfg := huma.DefaultConfig(infoTitle, infoVersion)
 	cfg.OpenAPIPath = ""
@@ -67,8 +73,7 @@ func Setup(app *fiber.App, deps Deps, registrars ...func(huma.API)) huma.API {
 	cfg.Servers = []*huma.Server{{URL: productionServer}}
 	cfg.Transformers = append(cfg.Transformers, stampProblemTransformer)
 
-	group := app.Group(Prefix)
-	api := humafiber.NewWithGroup(app, group, cfg)
+	api := humago.NewWithPrefix(mux, Prefix, cfg)
 	api.UseMiddleware(newIdentityMiddleware(deps.Resolver))
 	api.UseMiddleware(newProfileGateMiddleware(deps.ProfileGate))
 	api.UseMiddleware(newIdempotencyMiddleware(deps.Redis))
@@ -80,48 +85,86 @@ func Setup(app *fiber.App, deps Deps, registrars ...func(huma.API)) huma.API {
 		register(api)
 	}
 	sealDocument(api.OpenAPI())
-	mirrorHead(app)
+	limitBodies(api.OpenAPI(), deps.BodyLimit)
 	if deps.Mount != nil {
-		deps.Mount(group)
+		deps.Mount(mux)
 	}
-	// Fiber matches in registration order and the legacy /api group spreads
-	// Auth over every path below it: without this, an unmatched
-	// /api/v1 request fell through into it and answered a legacy envelope.
-	app.Use(Prefix, unmatched(api.OpenAPI()))
+	mux.Handle(Prefix+"/", unmatched(api.OpenAPI()))
 	return api
 }
 
-// Fiber adds its automatic HEAD routes at startup, which lands them behind the
-// unmatched handler: every v1 HEAD answered 405.
-func mirrorHead(app *fiber.App) {
-	for _, r := range app.GetRoutes(true) {
-		if r.Method != fiber.MethodGet || !IsV1Path(r.Path) || len(r.Handlers) == 0 {
-			continue
+// huma reads at most 1 MiB of a body and waits five seconds for it unless an
+// operation says otherwise. An upload is larger than the one, and slower than
+// the other on a phone.
+const (
+	bodyReadTimeout   = 30 * time.Second
+	uploadReadTimeout = 5 * time.Minute
+)
+
+func limitBodies(doc *huma.OpenAPI, uploadLimit int64) {
+	for _, item := range doc.Paths {
+		for _, op := range operations(item) {
+			op.BodyReadTimeout = bodyReadTimeout
+			if op.RequestBody != nil && op.RequestBody.Content["multipart/form-data"] != nil {
+				op.BodyReadTimeout, op.MaxBodyBytes = uploadReadTimeout, uploadLimit
+			}
 		}
-		rest := make([]any, 0, len(r.Handlers)-1)
-		for _, h := range r.Handlers[1:] {
-			rest = append(rest, h)
-		}
-		app.Add([]string{fiber.MethodHead}, r.Path, r.Handlers[0], rest...)
 	}
 }
 
-func v1Headers(c fiber.Ctx) error {
-	c.Set(problem.HeaderRequestID, problem.RequestID(c))
-	c.Set("Cache-Control", "no-store")
-	err := c.Next()
-	switch h := &c.Response().Header; c.Response().StatusCode() {
-	case http.StatusUnauthorized:
-		if len(h.Peek(fiber.HeaderWWWAuthenticate)) == 0 {
-			c.Set(fiber.HeaderWWWAuthenticate, wwwAuthenticate)
+// Serve gives every v1 answer its request id, and a refusal the header that says
+// what to do next. Other paths go straight to mux.
+func Serve(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !IsV1Path(r.URL.Path) {
+			mux.ServeHTTP(w, r)
+			return
 		}
-	case http.StatusServiceUnavailable:
-		if len(h.Peek(fiber.HeaderRetryAfter)) == 0 {
-			c.Set(fiber.HeaderRetryAfter, retryAfter503)
+		r = withoutTrailingSlash(r)
+		r = r.WithContext(problem.WithRequestID(r.Context(), problem.RequestID(r.Context())))
+		w.Header().Set(problem.HeaderRequestID, problem.RequestID(r.Context()))
+		w.Header().Set("Cache-Control", "no-store")
+		// ServeMux redirects a path holding ".." or "//" to the clean one, and no
+		// v1 URL is written that way.
+		if path.Clean(r.URL.Path) != r.URL.Path {
+			problem.Write(w, r, NotFound())
+			return
+		}
+		mux.ServeHTTP(&hintWriter{w}, r)
+	})
+}
+
+// /topics/ and /topics have always been one route.
+func withoutTrailingSlash(r *http.Request) *http.Request {
+	if !strings.HasSuffix(r.URL.Path, "/") {
+		return r
+	}
+	trimmed := *r.URL
+	trimmed.Path = strings.TrimRight(r.URL.Path, "/")
+	trimmed.RawPath = strings.TrimRight(r.URL.RawPath, "/")
+	r2 := *r
+	r2.URL = &trimmed
+	return &r2
+}
+
+type hintWriter struct{ http.ResponseWriter }
+
+func (w *hintWriter) WriteHeader(status int) {
+	hint := func(name, value string) {
+		if w.Header().Get(name) == "" {
+			w.Header().Set(name, value)
 		}
 	}
-	return err
+	switch status {
+	case http.StatusUnauthorized:
+		hint("WWW-Authenticate", wwwAuthenticate)
+	case http.StatusServiceUnavailable:
+		hint("Retry-After", retryAfter503)
+	}
+	w.ResponseWriter.WriteHeader(status)
 }
+
+func (w *hintWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func installHumaGlobals() {
 	installOnce.Do(func() {
@@ -162,9 +205,8 @@ func stampProblem(ctx huma.Context, p *problem.Problem) {
 	if ctx == nil || p == nil {
 		return
 	}
-	fc := humafiber.Unwrap(ctx)
-	p.RequestID = problem.RequestID(fc)
-	p.Instance = problem.Instance(fc)
+	p.RequestID = problem.RequestID(ctx.Context())
+	p.Instance = problem.Instance(ctx.URL())
 }
 
 func declareSecurity(doc *huma.OpenAPI) {
@@ -188,25 +230,28 @@ func declareSecurity(doc *huma.OpenAPI) {
 	}
 }
 
-func WriteFiberError(c fiber.Ctx, err error) error {
-	var p *problem.Problem
-	if errors.As(err, &p) {
-		return problem.Write(c, p)
+// Refuse answers a v1 request that never reached an operation.
+func Refuse(w http.ResponseWriter, r *http.Request, status int) {
+	switch status {
+	case http.StatusRequestEntityTooLarge:
+		problem.Write(w, r, problem.New(problem.CodePayloadTooLarge, "The request body is larger than the server accepts."))
+	case http.StatusBadRequest:
+		problem.Write(w, r, problem.New(problem.CodeMalformedBody, "The request body could not be read."))
+	case http.StatusInternalServerError:
+		problem.Write(w, r, nil)
+	default:
+		problem.Write(w, r, NotFound())
 	}
-	var fe *fiber.Error
-	if errors.As(err, &fe) && fe.Code == fiber.StatusRequestEntityTooLarge {
-		return problem.Write(c, problem.New(problem.CodePayloadTooLarge, "The request body is larger than the server accepts."))
-	}
-	return problem.Write(c, problem.Internal(err))
 }
 
-func unmatched(doc *huma.OpenAPI) fiber.Handler {
-	return func(c fiber.Ctx) error {
-		if allow := allowedMethods(doc, strings.TrimPrefix(c.Path(), Prefix)); len(allow) > 0 {
-			c.Set(fiber.HeaderAllow, strings.Join(allow, ", "))
-			return problem.Write(c, problem.New(problem.CodeMethodNotAllowed, "The path exists but this method does not."))
+func unmatched(doc *huma.OpenAPI) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if allow := allowedMethods(doc, strings.TrimPrefix(r.URL.Path, Prefix)); len(allow) > 0 {
+			w.Header().Set("Allow", strings.Join(allow, ", "))
+			problem.Write(w, r, problem.New(problem.CodeMethodNotAllowed, "The path exists but this method does not."))
+			return
 		}
-		return problem.Write(c, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL."))
+		problem.Write(w, r, NotFound())
 	}
 }
 
@@ -249,9 +294,8 @@ func matchesTemplate(tmpl, path string) bool {
 	return true
 }
 
-func writeProblem(ctx huma.Context, p *problem.Problem) {
-	fc := humafiber.Unwrap(ctx)
-	if err := problem.Write(fc, p); err != nil {
-		slog.Error("apiv1 write problem", "request_id", problem.RequestID(fc), "err", err)
-	}
+// WriteProblem refuses a request from inside a huma middleware.
+func WriteProblem(ctx huma.Context, p *problem.Problem) {
+	r, w := humago.Unwrap(ctx)
+	problem.Write(w, r.WithContext(ctx.Context()), p)
 }

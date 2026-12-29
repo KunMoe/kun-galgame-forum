@@ -49,7 +49,7 @@ func (s *Users) patchMyProfile(ctx context.Context, in *patchMyProfileInput) (*p
 	if in.Body.Bio != nil {
 		body["bio"] = *in.Body.Bio
 	}
-	data, err := s.oauth.PatchAuthMe(accessToken(ctx), body)
+	data, err := s.oauth.PatchAuthMe(httpapi.AccessToken(ctx), body)
 	if err != nil {
 		return nil, mapProfileError(err)
 	}

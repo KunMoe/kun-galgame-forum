@@ -14,6 +14,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/schedule"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	"kun-galgame-api/internal/platform/agent"
 	"kun-galgame-api/internal/platform/annualrecap"
 	authHandler "kun-galgame-api/internal/platform/auth/handler"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -82,7 +83,6 @@ import (
 	"kun-galgame-api/pkg/moyuclient"
 	"kun-galgame-api/pkg/newsclient"
 	"kun-galgame-api/pkg/platformsettings"
-	"kun-galgame-api/pkg/response"
 	"kun-galgame-api/pkg/secretbox"
 	"kun-galgame-api/pkg/stickerclient"
 	"kun-galgame-api/pkg/storeclient"
@@ -90,14 +90,15 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
 
 type App struct {
-	Fiber                *fiber.App
+	assistant            *agent.Relay
+	traffic              middleware.Traffic
+	Handler              http.Handler
+	routes               []string
 	Pool                 *pgxpool.Pool
 	Redis                *redis.Client
 	Config               *config.Config
@@ -133,27 +134,21 @@ type App struct {
 	ActivityV1           *activityapiv1.Service
 	TrustV1              *trustapiv1.Service
 
-	OAuthHandler           *authHandler.OAuthHandler
-	LotteryService         *lotteryService.LotteryService
-	AdminPurge             *purge.PurgeService
-	TrustHandler           *trustHandler.TrustHandler
-	NewsV1                 *newsapiv1.Service
-	ImagesV1               *imageapiv1.Service
-	StickersV1             *stickerapiv1.Service
-	Artifact               *artifactclient.Client
-	StopJobs               func(context.Context)
-	RolePermStop           func()
-	StoreLinkStop          func()
-	CommunityNotifyStop    func()
-	LetmoeChangesStop      func()
-	ActivityPushStop       func()
-	AnchorPresentationStop func()
-	APIv1                  huma.API
-	Settings               *setting.Store
-	Platform               *platformsettings.Client
-	PlatformStop           func()
-	TopicAI                *ai.TopicAI
-	AgentMCP               http.Handler
+	OAuthHandler   *authHandler.OAuthHandler
+	LotteryService *lotteryService.LotteryService
+	AdminPurge     *purge.PurgeService
+	TrustHandler   *trustHandler.TrustHandler
+	NewsV1         *newsapiv1.Service
+	ImagesV1       *imageapiv1.Service
+	StickersV1     *stickerapiv1.Service
+	Artifact       *artifactclient.Client
+	stopJobs       func(context.Context)
+	stops          []func()
+	APIv1          huma.API
+	Settings       *setting.Store
+	Platform       *platformsettings.Client
+	TopicAI        *ai.TopicAI
+	AgentMCP       http.Handler
 
 	entityOnce    sync.Once
 	entityResolve content.EntityResolver
@@ -525,46 +520,43 @@ func New(cfg *config.Config) *App {
 			_, err := galgameService.AdoptAndPublish(ctx, catalogCli, token, workID)
 			return err
 		},
-		ResourceChecker:     linkChecker,
-		StoreLinks:          storeLinks,
-		TrustV1:             trustapiv1.New(trustCli, uc, cfg.Trust.Site, cfg.NextMoeAPI.ImageCDNBase),
-		WallV1:              newWallV1(pool, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
-		Community:           communityCli,
-		ContributedWorkIDs:  galgameUserStatsSvc.ContributedWorkIDs,
-		ActivityV1:          newActivityV1(pool, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
-		OAuthHandler:        authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
-		LotteryService:      lotterySvc,
-		OverviewV1:          overviewapiv1.New(adminOverviewRepo, nil),
-		AdminPurge:          adminPurgeSvc,
-		TrustHandler:        trustHandler.NewTrustHandler(trustEnforce, cfg.Trust.CallbackSecret),
-		NewsV1:              newsapiv1.New(newsCli, uc, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithContent(&content.Converter{CDNBase: cfg.NextMoeAPI.ImageCDNBase, SiteBase: httpapi.SiteOrigin, Images: imageMetaResolve(imageMeta)}).WithSubmissions(catalogCli, trustCheck),
-		ImagesV1:            imageapiv1.New(imgCli, catalogCli, pool, cfg.NextMoeAPI.ImageCDNBase),
-		StickersV1:          stickersV1,
-		Artifact:            artCli,
-		StoreLinkStop:       storeLinks.Start(),
-		Platform:            platform,
-		PlatformStop:        platform.Start(),
-		CommunityNotifyStop: communitynotify.New(communityCli, messageRepository, anchorResolver, rdb).Start(),
+		ResourceChecker:    linkChecker,
+		StoreLinks:         storeLinks,
+		TrustV1:            trustapiv1.New(trustCli, uc, cfg.Trust.Site, cfg.NextMoeAPI.ImageCDNBase),
+		WallV1:             newWallV1(pool, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
+		Community:          communityCli,
+		ContributedWorkIDs: galgameUserStatsSvc.ContributedWorkIDs,
+		ActivityV1:         newActivityV1(pool, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
+		OAuthHandler:       authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
+		LotteryService:     lotterySvc,
+		OverviewV1:         overviewapiv1.New(adminOverviewRepo, nil),
+		AdminPurge:         adminPurgeSvc,
+		TrustHandler:       trustHandler.NewTrustHandler(trustEnforce, cfg.Trust.CallbackSecret),
+		NewsV1:             newsapiv1.New(newsCli, uc, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithContent(&content.Converter{CDNBase: cfg.NextMoeAPI.ImageCDNBase, SiteBase: httpapi.SiteOrigin, Images: imageMetaResolve(imageMeta)}).WithSubmissions(catalogCli, trustCheck),
+		ImagesV1:           imageapiv1.New(imgCli, catalogCli, pool, cfg.NextMoeAPI.ImageCDNBase),
+		StickersV1:         stickersV1,
+		Artifact:           artCli,
+		Platform:           platform,
 	}
-	app.LetmoeChangesStop = galgames.Partners.StartLetmoeChanges()
+	app.background(storeLinks.Start(), platform.Start(), app.traffic.Start(), galgames.Partners.StartLetmoeChanges(), communitynotify.New(communityCli, messageRepository, anchorResolver, rdb).Start())
 	app.ActivityV1.WithEntities(app.entityResolver(cfg.NextMoeAPI.ImageCDNBase))
-	app.ActivityPushStop = startActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
-	app.AnchorPresentationStop = startAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)
+	app.background(
+		startActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI),
+		startAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI),
+	)
 
 	if err := adminPermSync.Load(context.Background()); err != nil {
 		slog.Warn("加载权限覆盖失败, 暂时沿用编译期基线", "error", err)
 	}
-	app.RolePermStop = adminPermSync.StartRefresher(60 * time.Second)
+	app.background(adminPermSync.StartRefresher(60 * time.Second))
 
-	app.StopJobs = schedule.Start(recurringJobs(jobDeps{
+	app.stopJobs = schedule.Start(recurringJobs(jobDeps{
 		pool: pool, settings: settings, images: imgCli,
 		users: userStateRepo, messages: messageRepository, purges: adminPurgeRepo, links: storeLinks,
 		stickers: stickersV1, topicAI: topicAI, lotteries: lotteryDrawer, polls: pollDeadlines,
 		claims: galgameClaimSync, revisions: galgameRevisionSync, contributors: galgameContributorSync,
 		mirror: galgameCatalogMirror, merges: galgameMergeSync, ratings: ratingMirror, heldRatings: heldRatingSweep,
 	}))
-
-	app.Fiber = newFiber()
 
 	workHydrator := workrepr.NewHydrator(gc, pool, cfg.NextMoeAPI.ImageCDNBase)
 	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(pool), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
@@ -579,42 +571,22 @@ func New(cfg *config.Config) *App {
 	return app
 }
 
-// The image service caps one file at 10 MiB for this client. Without room for
-// the multipart framing, a 10 MiB image was refused as a 10 MiB body.
-const bodyLimit = 10*1024*1024 + 64*1024
+// background keeps what ends the work New started.
+func (a *App) background(stops ...func()) { a.stops = append(a.stops, stops...) }
 
-func newFiber() *fiber.App {
-	f := fiber.New(fiber.Config{
-		ErrorHandler:   globalErrorHandler,
-		BodyLimit:      bodyLimit,
-		ReadBufferSize: 16 * 1024,
-		// Without Immutable, c.Params/c.Query/c.Get/c.Cookies/c.Body alias
-		// fasthttp's request buffer, which the next request reuses. moyu kept a
-		// c.Cookies session ID in a background refresh and wrote one reader's
-		// session over another's (2026-10-22); here a huma path param went into
-		// the async trust scan. c.Bind() Query/Form/Header/Cookie binders ignore
-		// this flag: clone those fields before they outlive the handler.
-		Immutable: true,
-	})
-	f.Use(recover.New())
-	return f
-}
+// CloseStreams ends the responses that would otherwise hold a shutdown until
+// their run is over.
+func (a *App) CloseStreams() { a.assistant.Close() }
 
-func globalErrorHandler(c fiber.Ctx, err error) error {
-	if httpapi.IsV1Path(c.Path()) {
-		return httpapi.WriteFiberError(c, err)
+// Close ends the background work. A job still running when ctx ends is
+// cancelled.
+func (a *App) Close(ctx context.Context) {
+	a.stopJobs(ctx)
+	for _, stop := range a.stops {
+		stop()
 	}
-	if appErr, ok := err.(*errors.AppError); ok {
-		return response.Error(c, appErr)
-	}
-	// Every retired legacy route reached here as Fiber's 404 and went out as a
-	// 500 with an ERROR line: a browser tab still running an old bundle filled
-	// the log after each retirement, and its reader was told the server broke.
-	if fe, ok := err.(*fiber.Error); ok && fe.Code < fiber.StatusInternalServerError {
-		return response.Error(c, errors.New(errors.CodeBiz, "页面版本已过期，请刷新页面后重试", fe.Code))
-	}
-	slog.Error("未处理的错误", "error", err.Error(), "path", c.Path(), "method", c.Method())
-	return response.Error(c, errors.ErrInternal("服务器内部错误"))
+	a.Pool.Close()
+	_ = a.Redis.Close()
 }
 
 func imageMetaResolve(r *imageclient.MetaResolver) func([]string) map[string]imageclient.ImageMeta {

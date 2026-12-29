@@ -186,7 +186,6 @@ func newG7aFixWith(t *testing.T, checker gate.Checker) *g7aFix {
 		Works: works, Votes: user, Folders: user, Claims: user, Users: f.UserClient, Award: f.recordAward,
 		Check: f.TrustCheck, Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	gf := &g7aFix{writeFix: f, cat: cat, works: works, user: user}

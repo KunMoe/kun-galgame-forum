@@ -151,7 +151,7 @@ func (s *Users) purgeUserContent(ctx context.Context, in *userContentInput) (*pu
 	if prob != nil {
 		return nil, prob
 	}
-	if err := s.purge.Purge(ctx, httpapi.User(ctx).ID, id, accessToken(ctx)); err != nil {
+	if err := s.purge.Purge(ctx, httpapi.User(ctx).ID, id, httpapi.AccessToken(ctx)); err != nil {
 		return nil, mapPurgeError(err)
 	}
 	return &purgeUserContentOutput{}, nil

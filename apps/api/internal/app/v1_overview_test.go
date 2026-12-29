@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
@@ -19,7 +20,6 @@ import (
 	"kun-galgame-api/pkg/perm"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -68,7 +68,6 @@ func newOverviewFix(t *testing.T) *ovFix {
 	t.Cleanup(func() { _ = rdb.Close() })
 	f := &ovFix{db: db, rdb: rdb}
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     testConfig(),
 		Pool:       db,
 		Redis:      rdb,
@@ -177,10 +176,7 @@ func (f *ovFix) get(t *testing.T, rawURL, specPath, session, bearer string) (*ht
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

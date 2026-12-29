@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"log/slog"
 	"mime"
 	"strconv"
 
@@ -10,7 +9,6 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
 // ProblemResponses documents the refusals an operation answers, by status.
@@ -62,33 +60,18 @@ func UnsupportedMedia() *problem.Problem {
 // RequireMultipart refuses any other body before huma tries to read it as one.
 func RequireMultipart(ctx huma.Context, next func(huma.Context)) {
 	if mt, _, err := mime.ParseMediaType(ctx.Header("Content-Type")); err != nil || mt != "multipart/form-data" {
-		fc := humafiber.Unwrap(ctx)
-		if err := problem.Write(fc, UnsupportedMedia()); err != nil {
-			slog.Error("apiv1 write problem", "request_id", problem.RequestID(fc), "err", err)
-		}
+		WriteProblem(ctx, UnsupportedMedia())
 		return
 	}
 	next(ctx)
 }
 
-type (
-	accessTokenKey    struct{}
-	idempotencyKeyKey struct{}
-)
+type idempotencyKeyKey struct{}
 
-// WithAccessToken carries the caller's own token and Idempotency-Key to an
-// operation that acts upstream in the caller's name.
-func WithAccessToken(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	ctx = huma.WithValue(ctx, accessTokenKey{}, middleware.GetAccessToken(fc))
-	next(huma.WithValue(ctx, idempotencyKeyKey{}, fc.Get("Idempotency-Key")))
-}
+// AccessToken is the caller's own token, for a call made in their name.
+func AccessToken(ctx context.Context) string { return middleware.GetAccessToken(ctx) }
 
-func AccessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenKey{}).(string)
-	return s
-}
-
+// IdempotencyKey is the key the caller sent, for a call made in their name.
 func IdempotencyKey(ctx context.Context) string {
 	s, _ := ctx.Value(idempotencyKeyKey{}).(string)
 	return s

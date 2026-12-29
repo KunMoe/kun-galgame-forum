@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
@@ -23,7 +24,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -108,7 +108,6 @@ func newPermFix(t *testing.T) *permFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = "https://image.test.example"
 	f.App = &App{
-		Fiber:  newFiber(),
 		Config: cfg,
 		Pool:   db,
 		Redis:  rdb,
@@ -212,10 +211,7 @@ func (f *permFix) call(t *testing.T, method, rawURL, specPath string, who pmAuth
 	if who.bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+who.bearer)
 	}
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

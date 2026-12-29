@@ -8,13 +8,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
-	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/errors"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 type traitFakeCatalog struct {
@@ -33,7 +31,7 @@ func (f *traitFakeCatalog) CatalogCharacterList(_ context.Context, in client.Cat
 	return &client.CatalogCharacterPage{Items: f.rows, Total: 1234}, nil
 }
 
-func newTraitAPI(t *testing.T) (*fiber.App, *traitFakeCatalog) {
+func newTraitAPI(t *testing.T) (http.Handler, *traitFakeCatalog) {
 	t.Helper()
 	var rows []client.CatalogCharacterRow
 	raw := fmt.Sprintf(`[{"id":"23","display_name":"能美クドリャフカ","latin":"Noumi Kudryavka",
@@ -44,17 +42,13 @@ func newTraitAPI(t *testing.T) (*fiber.App, *traitFakeCatalog) {
 		t.Fatal(err)
 	}
 	cat := &traitFakeCatalog{traits: testTraits(t), rows: rows}
-	app := fiber.New(fiber.Config{ErrorHandler: httpapi.WriteFiberError})
-	httpapi.Setup(app, httpapi.Deps{}, Register(New(cat, nil, "https://image.test.example")))
+	app, _ := apitest.New(httpapi.Deps{}, Register(New(cat, nil, "https://image.test.example")))
 	return app, cat
 }
 
-func getJSON(t *testing.T, app *fiber.App, path string, wantStatus int) map[string]any {
+func getJSON(t *testing.T, app http.Handler, path string, wantStatus int) map[string]any {
 	t.Helper()
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil), fiber.TestConfig{Timeout: 5 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(app, httptest.NewRequest(http.MethodGet, path, nil))
 	defer func() { _ = resp.Body.Close() }()
 	var body map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {

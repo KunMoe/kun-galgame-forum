@@ -63,8 +63,7 @@ func (s *Service) Register(api huma.API) {
 		Description: "Returns the work. Hidden or unknown works are NOT_FOUND; a merged work is ENTITY_MERGED with current_id; a deleted work is ENTITY_DELETED. " +
 			"Local published is not required. include_nsfw=false strips adult tags. Each read adds one view without touching updated_at. " +
 			"viewer is null for an anonymous caller.",
-		Tags:        []string{"works"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"works"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when include_nsfw is not a boolean.",
 			404: "NOT_FOUND when the work does not exist or is hidden; ENTITY_MERGED when it was merged, with current_id.",
@@ -108,8 +107,7 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Get a work cover",
 		Description: "Returns one cover of the work. The cover must belong to the work. " +
 			"A failure to read vote tallies answers vote_count=0 and has_voted=false with a warning, still 200.",
-		Tags:        []string{"works"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"works"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			401: "INVALID_CREDENTIAL for a bad Bearer.",
 			404: "NOT_FOUND when the work or cover does not exist or is hidden, or the cover does not belong to the work; ENTITY_MERGED when the work was merged.",
@@ -125,7 +123,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Vote for a work cover",
 		Description: "Sets the caller's vote on this cover. Voting again changes nothing. One ballot per work: a vote on another cover of the same work moves the ballot.",
 		Tags:        []string{"works"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED without catalog:edit; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the work or cover does not exist or is hidden, or the cover does not belong to the work.",
@@ -141,7 +138,6 @@ func (s *Service) Register(api huma.API) {
 		Summary:     "Withdraw a work cover vote",
 		Description: "Clears the caller's vote on this cover. Withdrawing when not voted changes nothing.",
 		Tags:        []string{"works"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			403: "SCOPE_REQUIRED without catalog:edit; ACCOUNT_BANNED.",
 			404: "NOT_FOUND when the work or cover does not exist or is hidden, or the cover does not belong to the work.",
@@ -159,8 +155,7 @@ func (s *Service) Register(api huma.API) {
 			"It is a batch read and is not paginated: work_ids is required, holds 1 to 100 ids. " +
 			"An id catalog does not know or has hidden is missing. " +
 			"A vote cast in another application can take up to 10 minutes to appear.",
-		Tags:        []string{"me"},
-		Middlewares: huma.Middlewares{httpapi.WithAccessToken},
+		Tags: []string{"me"},
 		Responses: httpapi.ProblemResponses(map[int]string{
 			400: "INVALID_PARAMETER when work_ids is absent, empty, holds more than 100 ids, or holds something that is not a positive decimal integer.",
 			403: "SCOPE_REQUIRED when the token lacks catalog:edit; ACCOUNT_BANNED.",

@@ -10,15 +10,12 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/image/repository"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -99,12 +96,6 @@ func imagePart(form *multipart.Form) (*multipart.FileHeader, *problem.Problem) {
 		return nil, fileTooLong()
 	}
 	return fh, nil
-}
-
-type accessTokenKey struct{}
-
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	next(huma.WithValue(ctx, accessTokenKey{}, middleware.GetAccessToken(humafiber.Unwrap(ctx))))
 }
 
 func (s *Service) createImage(ctx context.Context, in *uploadInput) (*uploadOutput, error) {
@@ -189,7 +180,7 @@ func (s *Service) createWorkEditImage(ctx context.Context, in *uploadInput) (*up
 	if s == nil || s.catalog == nil {
 		return nil, problem.Unavailable(errUnconfigured)
 	}
-	token, _ := ctx.Value(accessTokenKey{}).(string)
+	token := httpapi.AccessToken(ctx)
 	if token == "" {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}

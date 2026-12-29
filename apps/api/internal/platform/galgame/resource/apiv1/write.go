@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/resource"
@@ -129,7 +130,7 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 }
 
 func (s *Service) claimAfterCreate(ctx context.Context, workID int) {
-	token := accessToken(ctx)
+	token := httpapi.AccessToken(ctx)
 	if token == "" {
 		return
 	}

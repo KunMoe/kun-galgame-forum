@@ -13,13 +13,13 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -69,7 +69,6 @@ func newMyCalFix(t *testing.T) *myCalFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = geCDN
 	f.app = &App{
-		Fiber:  newFiber(),
 		Config: cfg,
 		Pool:   db,
 		Redis:  rdb,
@@ -105,10 +104,7 @@ func (f *myCalFix) get(t *testing.T, rawURL, specPath, session string) (*http.Re
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: session})
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 15 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

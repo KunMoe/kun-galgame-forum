@@ -1,16 +1,13 @@
 package apiv1
 
 import (
-	"context"
 	"net/http"
 	"strconv"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
 func problemResponses(byStatus map[int]string) map[string]*huma.Response {
@@ -33,16 +30,6 @@ const (
 	activeCheck = "The caller is checked against the account service's current record first: a banned account is ACCOUNT_BANNED, and a failure of that lookup is SERVICE_UNAVAILABLE with nothing written. "
 	bearerNote  = "Requests authenticated with a Bearer token never carry resource permissions. "
 )
-
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	next(huma.WithValue(ctx, accessTokenCtxKey{}, middleware.GetAccessToken(fc)))
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenCtxKey{}).(string)
-	return s
-}
 
 func Register(svc *Service) func(huma.API) {
 	return func(api huma.API) {
@@ -144,8 +131,7 @@ func registerWork(api huma.API, svc *Service) {
 		DefaultStatus: http.StatusCreated,
 		Description: "Creates a download resource on the work. Idempotency-Key is required. " + activeCheck +
 			"A banned work is RESOURCE_PUBLISH_BANNED. A work whose original language is neither Japanese nor Chinese, or one catalog files as a doujin RPG, SLG, action or 3D game with no VNDB entry, is RESOURCE_HOSTED_ELSEWHERE. Location is the new resource's path.",
-		Tags:        []string{tagWorks},
-		Middlewares: huma.Middlewares{withAccessToken},
+		Tags: []string{tagWorks},
 		Responses: problemResponses(map[int]string{
 			400: "INVALID_PARAMETER when Idempotency-Key is missing or malformed.",
 			403: "RESOURCE_PUBLISH_BANNED, RESOURCE_HOSTED_ELSEWHERE or ACCOUNT_BANNED.",

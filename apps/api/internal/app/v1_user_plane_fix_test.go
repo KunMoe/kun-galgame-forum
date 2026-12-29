@@ -152,7 +152,6 @@ func newG6FixWith(t *testing.T, checker gate.Checker) *g6Fix {
 		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
 		Check: f.TrustCheck, Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	gf := &g6Fix{writeFix: f, cat: cat, user: user}

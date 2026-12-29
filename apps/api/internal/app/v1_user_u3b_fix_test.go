@@ -70,7 +70,6 @@ func newU3bFix(t *testing.T) *u3bFix {
 		copy(out, f.contribIDs)
 		return out, nil
 	}
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	f.addOAuthUser(u3bOwner, "u3b-owner", 0, nil)

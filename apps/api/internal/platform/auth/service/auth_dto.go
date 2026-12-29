@@ -1,8 +1,28 @@
 package service
 
+import (
+	"unicode/utf8"
+
+	"kun-galgame-api/pkg/errors"
+)
+
 type OAuthCallbackRequest struct {
-	Code         string `json:"code" validate:"required,max=2048"`
-	CodeVerifier string `json:"code_verifier" validate:"required,max=256"`
+	Code         string `json:"code"`
+	CodeVerifier string `json:"code_verifier"`
+}
+
+func (r OAuthCallbackRequest) Validate() *errors.AppError {
+	switch {
+	case r.Code == "":
+		return errors.ErrValidation("Code 不能为空")
+	case utf8.RuneCountInString(r.Code) > 2048:
+		return errors.ErrValidation("Code 长度不能大于 2048")
+	case r.CodeVerifier == "":
+		return errors.ErrValidation("CodeVerifier 不能为空")
+	case utf8.RuneCountInString(r.CodeVerifier) > 256:
+		return errors.ErrValidation("CodeVerifier 长度不能大于 256")
+	}
+	return nil
 }
 
 type SessionResponse struct {

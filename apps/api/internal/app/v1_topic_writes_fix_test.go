@@ -17,6 +17,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	activityRepo "kun-galgame-api/internal/platform/activity/repository"
@@ -37,7 +38,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 )
@@ -199,7 +199,6 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin,
 		Images: func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }, Users: uc.Users}
 	f.App = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
 		Pool:       db,
 		Redis:      rdb,
@@ -414,10 +413,7 @@ func (f *writeFix) doJSON(t *testing.T, method, rawURL, session, specPath, idem 
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

@@ -5,13 +5,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestV1CreateCollection(t *testing.T) {
@@ -238,10 +236,7 @@ func TestV1NoBulkMembershipRoute(t *testing.T) {
 		strings.NewReader(`{"collection_ids":[]}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: "sess-alice"})
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	_ = resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
 		t.Fatal("bulk membership route exists")

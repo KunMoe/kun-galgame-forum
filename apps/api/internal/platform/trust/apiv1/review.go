@@ -11,17 +11,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
-
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
-
-type accessTokenKey struct{}
 
 var reviewStates = []string{"pending", "claimed", "actioned", "dismissed"}
 
@@ -54,18 +48,6 @@ type reviewItemOutput struct {
 	Body ReviewItem
 }
 
-// withAccessToken hands the caller's OAuth access token to the handler: the
-// trust admin API authorizes the moderator, not this forum's client.
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	fc := humafiber.Unwrap(ctx)
-	next(huma.WithValue(ctx, accessTokenKey{}, middleware.GetAccessToken(fc)))
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenKey{}).(string)
-	return s
-}
-
 func (s *Service) requireReviewer(ctx context.Context) *problem.Problem {
 	if prob := s.ready(); prob != nil {
 		return prob
@@ -96,7 +78,7 @@ func (s *Service) listReviewItems(ctx context.Context, in *listReviewItemsInput)
 		}
 		q.SubjectAuthorID = int64(authorID)
 	}
-	page, err := s.trust.ListReviewItems(ctx, accessToken(ctx), q)
+	page, err := s.trust.ListReviewItems(ctx, httpapi.AccessToken(ctx), q)
 	if err != nil {
 		return nil, adminProblem(err)
 	}
@@ -145,7 +127,7 @@ func (s *Service) updateReviewItem(ctx context.Context, in *updateReviewItemInpu
 	if prob := checkPatch(patch); prob != nil {
 		return nil, prob
 	}
-	token := accessToken(ctx)
+	token := httpapi.AccessToken(ctx)
 	var err error
 	if patch.State == "claimed" {
 		err = s.trust.ClaimReviewItem(ctx, token, id)
@@ -213,7 +195,7 @@ func legalTargets(state string) string {
 }
 
 func (s *Service) readItem(ctx context.Context, id int64) (*ReviewItem, *problem.Problem) {
-	detail, err := s.trust.GetReviewItem(ctx, accessToken(ctx), id)
+	detail, err := s.trust.GetReviewItem(ctx, httpapi.AccessToken(ctx), id)
 	if err != nil {
 		return nil, adminProblem(err)
 	}

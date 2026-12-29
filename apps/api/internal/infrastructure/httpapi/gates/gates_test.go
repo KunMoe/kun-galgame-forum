@@ -12,12 +12,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 )
 
 func spec(t *testing.T, registrars ...func(huma.API)) *huma.OpenAPI {
 	t.Helper()
-	return httpapi.Setup(fiber.New(), httpapi.Deps{}, registrars...).OpenAPI()
+	return httpapi.Setup(http.NewServeMux(), httpapi.Deps{}, registrars...).OpenAPI()
 }
 
 func get[B any](path string) func(huma.API) {

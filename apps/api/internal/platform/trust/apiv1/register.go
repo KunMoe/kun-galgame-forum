@@ -52,8 +52,7 @@ func Register(s *Service) func(huma.API) {
 			Summary:     "List the review inbox",
 			Description: "This forum's items in the trust-and-safety review inbox, highest priority first with ties broken by descending id. " +
 				"A page-number collection: page × limit may not exceed 10000, and total counts under the same filter as items. " + reviewer,
-			Tags:        tags,
-			Middlewares: huma.Middlewares{withAccessToken},
+			Tags: tags,
 			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks trust.review, or the trust service refuses the caller's moderation role.",
 				503: upstreamDown,
@@ -67,7 +66,6 @@ func Register(s *Service) func(huma.API) {
 			Summary:     "Get a review item",
 			Description: "One review item with the reports behind it. " + reviewer,
 			Tags:        tags,
-			Middlewares: huma.Middlewares{withAccessToken},
 			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks trust.review, or the trust service refuses the caller's moderation role.",
 				404: "NOT_FOUND when the item does not exist or belongs to another site.",
@@ -83,8 +81,7 @@ func Register(s *Service) func(huma.API) {
 			Description: "state claimed takes a pending item for the caller. state actioned or dismissed decides a pending or claimed item; " +
 				"actioned writes a disposition that the trust service delivers back to this forum to enforce. " +
 				"Answers with the item as it stands afterwards. " + reviewer,
-			Tags:        tags,
-			Middlewares: huma.Middlewares{withAccessToken},
+			Tags: tags,
 			Responses: httpapi.ProblemResponses(map[int]string{
 				403: "PERMISSION_REQUIRED when the caller lacks trust.review, or the trust service refuses the caller's moderation role.",
 				404: "NOT_FOUND when the item does not exist or belongs to another site.",

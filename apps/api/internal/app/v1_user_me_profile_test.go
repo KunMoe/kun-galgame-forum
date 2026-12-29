@@ -12,12 +12,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/middleware"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestV1SearchUsers(t *testing.T) {
@@ -253,10 +251,7 @@ func (f *meFix) putAvatarRaw(t *testing.T, session string, raw []byte, contentTy
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: session})
 	}
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

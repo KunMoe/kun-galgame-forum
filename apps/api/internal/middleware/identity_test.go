@@ -16,7 +16,6 @@ import (
 	"kun-galgame-api/pkg/config"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -56,7 +55,7 @@ func cookieReq(sessionToken, authorization string) *http.Request {
 		req.AddCookie(&http.Cookie{Name: SessionCookieName, Value: sessionToken})
 	}
 	if authorization != "" {
-		req.Header.Set(fiber.HeaderAuthorization, authorization)
+		req.Header.Set("Authorization", authorization)
 	}
 	return req
 }
@@ -113,10 +112,8 @@ func newOAuthClient(t *testing.T, tokenStatus int, tokenBody string, userStatus 
 }
 
 type resolveGot struct {
-	id         Identity
-	userAfter  *UserInfo
-	resp       *http.Response
-	bodyBefore []byte
+	id   Identity
+	resp *http.Response
 }
 
 func (h *identHarness) resolve(t *testing.T, req *http.Request) resolveGot {
@@ -124,28 +121,11 @@ func (h *identHarness) resolve(t *testing.T, req *http.Request) resolveGot {
 	if h.authn == nil {
 		h.build()
 	}
-	var got resolveGot
-	app := fiber.New()
-	app.Get("/", func(c fiber.Ctx) error {
-		got.id = h.authn.ResolveIdentity(c)
-		got.bodyBefore = append([]byte(nil), c.Response().Body()...)
-		got.userAfter = GetUser(c)
-		return c.SendString(resolveBody)
-	})
-	resp, err := app.Test(req, fiber.TestConfig{Timeout: 5 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got.resp = resp
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.bodyBefore) != 0 {
-		t.Errorf("resolver wrote body %q", got.bodyBefore)
-	}
-	if string(body) != resolveBody {
-		t.Errorf("response body = %q, want %q (resolver must not write)", body, resolveBody)
+	rec := httptest.NewRecorder()
+	got := resolveGot{id: h.authn.ResolveIdentity(rec, req)}
+	got.resp = rec.Result()
+	if rec.Body.Len() != 0 || rec.Code != http.StatusOK {
+		t.Errorf("resolver answered %d %q, want it to write nothing", rec.Code, rec.Body)
 	}
 	return got
 }
@@ -169,9 +149,6 @@ func TestResolveIdentity(t *testing.T) {
 		if got.id.User != nil || got.id.AccessToken != "" || got.id.Err != nil {
 			t.Errorf("identity = %+v", got.id)
 		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
-		}
 		if sessionCookie(got.resp) != nil {
 			t.Error("unexpected Set-Cookie")
 		}
@@ -185,9 +162,6 @@ func TestResolveIdentity(t *testing.T) {
 		}
 		if got.id.Err != redis.Nil {
 			t.Errorf("Err = %v, want redis.Nil", got.id.Err)
-		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
 		}
 		if h.mr.Exists(SessionKey(sessToken)) || h.mr.Exists("refresh_lock:"+sessToken) {
 			t.Error("missing session must not write redis keys")
@@ -222,9 +196,6 @@ func TestResolveIdentity(t *testing.T) {
 		if got.id.Err == nil || got.id.Err == redis.Nil {
 			t.Errorf("Err = %v, want a non-Nil redis error", got.id.Err)
 		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
-		}
 	})
 
 	t.Run("session refresh dead", func(t *testing.T) {
@@ -243,9 +214,6 @@ func TestResolveIdentity(t *testing.T) {
 		}
 		if h.mr.Exists("refresh_lock:" + sessToken) {
 			t.Error("lock must be deleted")
-		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
 		}
 	})
 
@@ -286,9 +254,6 @@ func TestResolveIdentity(t *testing.T) {
 		got := h.resolve(t, cookieReq(sessToken, ""))
 		if got.id.Outcome != IdentitySessionMissing {
 			t.Fatalf("outcome = %s, want %s", got.id.Outcome, IdentitySessionMissing)
-		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
 		}
 	})
 
@@ -372,9 +337,6 @@ func TestResolveIdentity(t *testing.T) {
 		if got.id.Outcome != IdentitySessionOK {
 			t.Fatalf("outcome = %s, want %s", got.id.Outcome, IdentitySessionOK)
 		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
-		}
 		u := got.id.User
 		if u == nil || u.ID != 42 || u.ViaBearer() {
 			t.Fatalf("user = %+v", u)
@@ -439,9 +401,6 @@ func TestResolveIdentity(t *testing.T) {
 		got := h.resolve(t, cookieReq(sessToken, "Bearer "+goodToken))
 		if got.id.Outcome != IdentityBearerOK {
 			t.Fatalf("outcome = %s, want %s", got.id.Outcome, IdentityBearerOK)
-		}
-		if got.userAfter != nil {
-			t.Error("resolver attached Locals")
 		}
 		u := got.id.User
 		if u == nil || u.ID != 1207 || !u.ViaBearer() || got.id.AccessToken != goodToken {
@@ -553,35 +512,28 @@ func TestRefreshDoesNotResurrectALoggedOutSession(t *testing.T) {
 	}
 }
 
-func TestResolveIdentityBearerShortcut(t *testing.T) {
+func TestSessionThatDoesNotDecodeIsMissing(t *testing.T) {
 	h := newIdentHarness(t)
-	h.verifier = stubVerifier{err: stderrors.New("verify must not run")}
-	h.build()
-	pre := &UserInfo{ID: 9, Roles: []string{"admin"}, viaBearer: true}
-	var id Identity
-	app := fiber.New()
-	app.Get("/", func(c fiber.Ctx) error {
-		c.Locals(string(UserInfoKey), pre)
-		c.Locals(string(OAuthAccessTokenKey), "pre-set")
-		id = h.authn.ResolveIdentity(c)
-		return c.SendString(resolveBody)
-	})
-	resp, err := app.Test(cookieReq("", "Bearer ignored"))
-	if err != nil {
+	if err := h.rdb.Set(t.Context(), SessionKey(sessToken), "{", SessionTTL).Err(); err != nil {
 		t.Fatal(err)
 	}
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
+	if got := h.resolve(t, cookieReq(sessToken, "")); got.id.Outcome != IdentitySessionMissing {
+		t.Errorf("outcome = %s, want %s", got.id.Outcome, IdentitySessionMissing)
+	}
+}
+
+func TestWaitingOnARefreshThatSignsTheReaderOut(t *testing.T) {
+	h := newIdentHarness(t)
+	putSession(t, h.rdb, sessToken, sampleSession(true))
+	if err := h.rdb.Set(t.Context(), "refresh_lock:"+sessToken, "1", 15*time.Second).Err(); err != nil {
 		t.Fatal(err)
 	}
-	if string(body) != resolveBody {
-		t.Fatalf("body = %q", body)
-	}
-	if id.Outcome != IdentityBearerOK || id.User != pre || id.AccessToken != "pre-set" {
-		t.Fatalf("identity = %+v", id)
-	}
-	if !slices.Contains(id.User.Roles, "admin") {
-		t.Error("shortcut must keep the already-attached roles")
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		h.rdb.Del(context.Background(), SessionKey(sessToken))
+	}()
+	if got := h.resolve(t, cookieReq(sessToken, "")); got.id.Outcome != IdentitySessionMissing {
+		t.Errorf("outcome = %s, want %s", got.id.Outcome, IdentitySessionMissing)
 	}
 }
 

@@ -12,7 +12,6 @@ import (
 func (f *writeFix) moveDirectMessagesToChat(t *testing.T) {
 	t.Helper()
 	f.Config.Chat.Enabled = true
-	f.Fiber = newFiber()
 	f.setupRoutes()
 }
 

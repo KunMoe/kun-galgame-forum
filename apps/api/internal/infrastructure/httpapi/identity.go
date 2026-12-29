@@ -11,8 +11,7 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-	"github.com/gofiber/fiber/v3"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
 )
 
 type Tier string
@@ -26,14 +25,8 @@ const (
 const metaTier = "apiv1.tier"
 
 type IdentityResolver interface {
-	ResolveIdentity(c fiber.Ctx) middleware.Identity
+	ResolveIdentity(w http.ResponseWriter, r *http.Request) middleware.Identity
 }
-
-type ctxKey int
-
-const (
-	userCtxKey ctxKey = iota
-)
 
 func Public(op huma.Operation) huma.Operation {
 	declareTier(&op, TierPublic)
@@ -60,16 +53,12 @@ func Required(op huma.Operation) huma.Operation {
 	return op
 }
 
-func User(ctx context.Context) *middleware.UserInfo {
-	u, _ := ctx.Value(userCtxKey).(*middleware.UserInfo)
-	return u
-}
+func User(ctx context.Context) *middleware.UserInfo { return middleware.GetUser(ctx) }
 
-func TierOf(api huma.API, method, fiberPath string) Tier {
-	if api == nil {
-		return ""
-	}
-	return TierFromOp(lookupOp(api, method, fiberPath))
+// OperationAt is the operation served at a route, or nil for a route the
+// document does not know.
+func OperationAt(api huma.API, method, routePath string) *huma.Operation {
+	return lookupOp(api, method, routePath)
 }
 
 func TierFromOp(op *huma.Operation) Tier {
@@ -94,11 +83,11 @@ func declareTier(op *huma.Operation, tier Tier) {
 	ensureProblemResponse(op, http.StatusInternalServerError)
 }
 
-func lookupOp(api huma.API, method, fiberPath string) *huma.Operation {
+func lookupOp(api huma.API, method, routePath string) *huma.Operation {
 	if api == nil {
 		return nil
 	}
-	item := api.OpenAPI().Paths[specPath(fiberPath)]
+	item := api.OpenAPI().Paths[specPath(routePath)]
 	if item == nil {
 		return nil
 	}
@@ -124,23 +113,15 @@ func lookupOp(api huma.API, method, fiberPath string) *huma.Operation {
 	}
 }
 
-func specPath(fiberPath string) string {
-	p := strings.TrimPrefix(fiberPath, Prefix)
-	if p == "" {
-		return "/"
+func specPath(routePath string) string {
+	if p := strings.TrimPrefix(routePath, Prefix); p != "" {
+		return p
 	}
-	parts := strings.Split(p, "/")
-	for i, s := range parts {
-		if strings.HasPrefix(s, ":") {
-			parts[i] = "{" + s[1:] + "}"
-		}
-	}
-	return strings.Join(parts, "/")
+	return "/"
 }
 
 func newIdentityMiddleware(resolver IdentityResolver) func(ctx huma.Context, next func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
-		fc := humafiber.Unwrap(ctx)
 
 		op := ctx.Operation()
 		tier := TierFromOp(op)
@@ -149,18 +130,18 @@ func newIdentityMiddleware(resolver IdentityResolver) func(ctx huma.Context, nex
 			return
 		}
 		if resolver == nil {
-			writeProblem(ctx, problem.Internal(errNoResolver))
+			WriteProblem(ctx, problem.Internal(errNoResolver))
 			return
 		}
 
-		id, p := resolveTier(fc, resolver, tier)
+		r, w := humago.Unwrap(ctx)
+		id, p := resolveTier(w, r.WithContext(ctx.Context()), resolver, tier)
 		if p != nil {
-			writeProblem(ctx, p)
+			WriteProblem(ctx, p)
 			return
 		}
 		if id.OK() {
-			middleware.AttachIdentity(fc, id)
-			ctx = huma.WithValue(ctx, userCtxKey, id.User)
+			ctx = huma.WithContext(ctx, middleware.WithIdentity(ctx.Context(), id))
 		}
 		next(ctx)
 	}
@@ -168,18 +149,18 @@ func newIdentityMiddleware(resolver IdentityResolver) func(ctx huma.Context, nex
 
 // RequireIdentity applies the required tier to a Mount route, which huma's
 // middleware never sees.
-func RequireIdentity(c fiber.Ctx, resolver IdentityResolver) (middleware.Identity, *problem.Problem) {
+func RequireIdentity(w http.ResponseWriter, r *http.Request, resolver IdentityResolver) (middleware.Identity, *problem.Problem) {
 	if resolver == nil {
 		return middleware.Identity{}, problem.Internal(errNoResolver)
 	}
-	return resolveTier(c, resolver, TierRequired)
+	return resolveTier(w, r, resolver, TierRequired)
 }
 
-func resolveTier(fc fiber.Ctx, resolver IdentityResolver, tier Tier) (middleware.Identity, *problem.Problem) {
-	id := resolver.ResolveIdentity(fc)
+func resolveTier(w http.ResponseWriter, r *http.Request, resolver IdentityResolver, tier Tier) (middleware.Identity, *problem.Problem) {
+	id := resolver.ResolveIdentity(w, r)
 	if id.Err != nil {
-		slog.Log(fc.Context(), identityLogLevel(id.Outcome), "apiv1 identity",
-			"request_id", problem.RequestID(fc), "outcome", id.Outcome.String(), "err", id.Err)
+		slog.Log(r.Context(), identityLogLevel(id.Outcome), "apiv1 identity",
+			"request_id", problem.RequestID(r.Context()), "outcome", id.Outcome.String(), "err", id.Err)
 	}
 	if code := mapOutcome(tier, id.Outcome); code != "" {
 		return id, identityProblem(code, id.Err)

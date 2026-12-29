@@ -11,7 +11,6 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -19,26 +18,10 @@ import (
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"github.com/danielgtaylor/huma/v2"
-	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
 )
 
-type accessTokenKey struct{}
-
-// withAccessToken hands the caller's OAuth token to the rating writes, which
-// reach NextMoe as the user.
-func withAccessToken(ctx huma.Context, next func(huma.Context)) {
-	next(huma.WithValue(ctx, accessTokenKey{}, middleware.GetAccessToken(humafiber.Unwrap(ctx))))
-}
-
-func accessToken(ctx context.Context) string {
-	s, _ := ctx.Value(accessTokenKey{}).(string)
-	return s
-}
-
 func requireToken(ctx context.Context) (string, *problem.Problem) {
-	tok := accessToken(ctx)
+	tok := httpapi.AccessToken(ctx)
 	if tok == "" {
 		return "", problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}

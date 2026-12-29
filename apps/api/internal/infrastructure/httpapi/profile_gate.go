@@ -57,16 +57,16 @@ func newProfileGateMiddleware(lookup ProfileGateLookup) func(ctx huma.Context, n
 			return
 		}
 		if lookup == nil {
-			writeProblem(ctx, problem.Internal(errNoProfileGate))
+			WriteProblem(ctx, problem.Internal(errNoProfileGate))
 			return
 		}
 		required, err := lookup(ctx.Context(), userID)
 		if err != nil {
-			writeProblem(ctx, problem.Internal(err))
+			WriteProblem(ctx, problem.Internal(err))
 			return
 		}
 		if required {
-			writeProblem(ctx, problem.New(problem.CodeProfileSignInRequired,
+			WriteProblem(ctx, problem.New(problem.CodeProfileSignInRequired,
 				"The user shows their profile to signed-in users only. Sign in to read it."))
 			return
 		}
