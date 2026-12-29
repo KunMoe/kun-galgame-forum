@@ -52,14 +52,14 @@ func newTopicAIFix(t *testing.T, classify bool) (*writeFix, *fakeModel) {
 	t.Cleanup(srv.Close)
 	f := newWriteFixCommunity(t, nil, nil, func(a *App) {
 		store := setting.NewStore(database.PoolOf(a.DB))
-		if classify {
-			if err := store.Set(t.Context(), map[string]any{setting.TopicAIClassifyEnabled: true}, w3UserAlice); err != nil {
-				t.Fatal(err)
-			}
+		// The client waits 2 s before its first retry, so a model that is down
+		// costs a test this timeout rather than the 10 s default.
+		if err := store.Set(t.Context(), map[string]any{setting.TopicAIClassifyEnabled: classify, setting.TopicAITimeoutMs: 1500}, w3UserAlice); err != nil {
+			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = a.DB.Exec(`DELETE FROM site_setting`).Error })
 		a.Settings = store
-		a.TopicAI = ai.NewTopicAI(aiclient.New(srv.URL, "test"), store, aiRepo.NewAIRepository(a.DB))
+		a.TopicAI = ai.NewTopicAI(aiclient.New(srv.URL, "test"), store, aiRepo.NewAIRepository(database.PoolOf(a.DB)))
 	})
 	f.alice(t)
 	f.putSession(t, "sess-admin", w3UserGrant, "user", "admin")

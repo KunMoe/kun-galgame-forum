@@ -13,7 +13,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 	if s.Topics == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
-	samples, err := s.Topics.SampleTopicReactions([]int{topic.ID})
+	samples, err := s.Topics.SampleTopicReactions(ctx, []int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -25,7 +25,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 	if p != nil {
 		return nil, p
 	}
-	tv, mine, p := s.loadTopicViewer(topic, viewer)
+	tv, mine, p := s.loadTopicViewer(ctx, topic, viewer)
 	if p != nil {
 		return nil, p
 	}
@@ -53,7 +53,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 	if s.replies == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
-	samples, err := s.replies.SampleReplyReactions([]int{row.ID})
+	samples, err := s.replies.SampleReplyReactions(ctx, []int{row.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -67,7 +67,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 	}
 	mine := map[string]struct{}{}
 	if viewer != nil {
-		raw, err := s.replies.GetUserRepliesReactions([]int{row.ID}, viewer.ID)
+		raw, err := s.replies.GetUserRepliesReactions(ctx, []int{row.ID}, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -92,7 +92,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 }
 
 func (x *Interactions) topicEngagementOut(ctx context.Context, topicID int, viewer *middleware.UserInfo) (*topicEngagementOutput, error) {
-	topic, err := x.reads.Topics.FindByID(topicID)
+	topic, err := x.reads.Topics.FindByID(ctx, topicID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -104,7 +104,7 @@ func (x *Interactions) topicEngagementOut(ctx context.Context, topicID int, view
 }
 
 func (x *Interactions) replyEngagementOut(ctx context.Context, topic *model.Topic, replyID int, viewer *middleware.UserInfo) (*replyEngagementOutput, error) {
-	row, err := x.reads.replies.FindByID(replyID)
+	row, err := x.reads.replies.FindByID(ctx, replyID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -116,7 +116,7 @@ func (x *Interactions) replyEngagementOut(ctx context.Context, topic *model.Topi
 }
 
 func (x *Interactions) topicOut(ctx context.Context, topicID int, viewer *middleware.UserInfo) (*topicOutput, error) {
-	topic, err := x.reads.Topics.FindByID(topicID)
+	topic, err := x.reads.Topics.FindByID(ctx, topicID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

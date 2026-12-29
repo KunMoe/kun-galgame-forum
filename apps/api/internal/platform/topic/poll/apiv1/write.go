@@ -11,12 +11,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/model"
+	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func pollDeadlineInvalid() problem.FieldError {
@@ -123,7 +122,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 	if user.ID != topic.UserID && !user.Can(perm.PollCreateAny) {
 		return nil, httpapi.PermissionRequired()
 	}
-	count, err := p.polls.CountByTopicID(topic.ID)
+	count, err := p.polls.CountByTopicID(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -158,7 +157,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 		return nil, prob
 	}
 
-	row := &model.TopicPoll{
+	row := &pollModel.TopicPoll{
 		Title:            title,
 		Description:      description,
 		Type:             string(in.Body.ChoiceType),
@@ -172,16 +171,16 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 		UserID:           user.ID,
 	}
 	var pollID int
-	err = p.db().Transaction(func(tx *gorm.DB) error {
-		id, _, err := p.polls.InsertPoll(tx, row)
+	err = p.polls.InTx(ctx, func(tx *pollRepo.Tx) error {
+		id, _, err := tx.InsertPoll(ctx, row)
 		if err != nil {
 			return err
 		}
 		pollID = id
-		if err := p.polls.InsertPollOptions(tx, id, texts); err != nil {
+		if err := tx.InsertPollOptions(ctx, id, texts); err != nil {
 			return err
 		}
-		return p.polls.TouchTopicStatusUpdateTime(tx, topic.ID, time.Now(), p.reads.BumpCutoff())
+		return tx.TouchStatusUpdateTime(ctx, topic.ID, time.Now(), p.reads.BumpCutoff())
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -200,7 +199,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 
 type plannedOption struct {
 	text   string
-	stored *model.TopicPollOption
+	stored *pollModel.TopicPollOption
 }
 
 func (o plannedOption) newLabel() bool {
@@ -212,7 +211,7 @@ type pollOptionPlan struct {
 	remove []int
 }
 
-func keptOptions(stored []model.TopicPollOption) pollOptionPlan {
+func keptOptions(stored []pollModel.TopicPollOption) pollOptionPlan {
 	plan := pollOptionPlan{final: make([]plannedOption, len(stored))}
 	for i := range stored {
 		plan.final[i] = plannedOption{text: stored[i].Text, stored: &stored[i]}
@@ -220,15 +219,15 @@ func keptOptions(stored []model.TopicPollOption) pollOptionPlan {
 	return plan
 }
 
-func indexOptions(stored []model.TopicPollOption) map[int]*model.TopicPollOption {
-	byID := make(map[int]*model.TopicPollOption, len(stored))
+func indexOptions(stored []pollModel.TopicPollOption) map[int]*pollModel.TopicPollOption {
+	byID := make(map[int]*pollModel.TopicPollOption, len(stored))
 	for i := range stored {
 		byID[stored[i].ID] = &stored[i]
 	}
 	return byID
 }
 
-func refuseRelabel(opt *model.TopicPollOption, text, pointer string, relabelVoted bool) *problem.Problem {
+func refuseRelabel(opt *pollModel.TopicPollOption, text, pointer string, relabelVoted bool) *problem.Problem {
 	if opt.VoteCount > 0 && opt.Text != text && !relabelVoted {
 		return httpapi.ValidationFailed(problem.AtPointer(pointer, problem.ReasonImmutable,
 			"an option that already holds votes keeps its label", nil))
@@ -236,7 +235,7 @@ func refuseRelabel(opt *model.TopicPollOption, text, pointer string, relabelVote
 	return nil
 }
 
-func planPollOptions(stored []model.TopicPollOption, body PollPatch, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+func planPollOptions(stored []pollModel.TopicPollOption, body PollPatch, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
 	switch {
 	case body.Options != nil && body.OptionChanges != nil:
 		return pollOptionPlan{}, httpapi.ValidationFailed(problem.AtPointer("/options", problem.ReasonInconsistentWith,
@@ -250,7 +249,7 @@ func planPollOptions(stored []model.TopicPollOption, body PollPatch, relabelVote
 	}
 }
 
-func planOptionList(stored []model.TopicPollOption, list []PollOptionEdit, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+func planOptionList(stored []pollModel.TopicPollOption, list []PollOptionEdit, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
 	byID := indexOptions(stored)
 	kept := map[int]bool{}
 	var plan pollOptionPlan
@@ -287,7 +286,7 @@ func planOptionList(stored []model.TopicPollOption, list []PollOptionEdit, relab
 	return plan, pollOptionCount("/options", len(plan.final))
 }
 
-func planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChanges, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
+func planOptionChanges(stored []pollModel.TopicPollOption, changes *PollOptionChanges, relabelVoted bool) (pollOptionPlan, *problem.Problem) {
 	byID := indexOptions(stored)
 	var plan pollOptionPlan
 	added, prob := trimPollTexts(changes.Add, "/option_changes/add")
@@ -337,19 +336,19 @@ func planOptionChanges(stored []model.TopicPollOption, changes *PollOptionChange
 	return plan, pollOptionCount("/option_changes", len(plan.final))
 }
 
-func (p *Polls) writeOptionPlan(tx *gorm.DB, pollID int, plan pollOptionPlan) ([]pollRepo.DroppedVote, error) {
-	dropped, err := p.polls.DeletePollOptions(tx, pollID, plan.remove)
+func (p *Polls) writeOptionPlan(ctx context.Context, tx *pollRepo.Tx, pollID int, plan pollOptionPlan) ([]pollRepo.DroppedVote, error) {
+	dropped, err := tx.DeletePollOptions(ctx, pollID, plan.remove)
 	if err != nil {
 		return nil, err
 	}
 	for i, opt := range plan.final {
 		switch {
 		case opt.stored == nil:
-			if err := p.polls.InsertPollOption(tx, pollID, i, opt.text); err != nil {
+			if err := tx.InsertPollOption(ctx, pollID, i, opt.text); err != nil {
 				return nil, err
 			}
 		case opt.stored.Text != opt.text || opt.stored.Position != i:
-			if err := p.polls.UpdatePollOption(tx, opt.stored.ID, i, opt.text); err != nil {
+			if err := tx.UpdatePollOption(ctx, opt.stored.ID, i, opt.text); err != nil {
 				return nil, err
 			}
 		}
@@ -365,11 +364,11 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 	if !capsForPoll(topic, poll, user).Edit {
 		return nil, httpapi.PermissionRequired()
 	}
-	stored, err := p.polls.FindOptionsByPollID(poll.ID)
+	stored, err := p.polls.FindOptionsByPollID(ctx, poll.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	totals, err := p.polls.PollTotals([]int{poll.ID})
+	totals, err := p.polls.PollTotals(ctx, []int{poll.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -467,11 +466,11 @@ func (p *Polls) updatePoll(ctx context.Context, in *updatePollInput) (*pollOutpu
 		}
 	}
 
-	err = p.db().Transaction(func(tx *gorm.DB) error {
-		if err := p.polls.UpdatePollRow(tx, poll.ID, fields); err != nil {
+	err = p.polls.InTx(ctx, func(tx *pollRepo.Tx) error {
+		if err := tx.UpdatePollRow(ctx, poll.ID, fields); err != nil {
 			return err
 		}
-		dropped, err := p.writeOptionPlan(tx, poll.ID, plan)
+		dropped, err := p.writeOptionPlan(ctx, tx, poll.ID, plan)
 		if err != nil {
 			return err
 		}
@@ -495,8 +494,8 @@ func (p *Polls) deletePoll(ctx context.Context, in *pollInput) (*struct{}, error
 	if !capsForPoll(topic, poll, user).Delete {
 		return nil, httpapi.PermissionRequired()
 	}
-	err := p.db().Transaction(func(tx *gorm.DB) error {
-		return p.polls.DeletePollCascade(tx, poll.ID)
+	err := p.polls.InTx(ctx, func(tx *pollRepo.Tx) error {
+		return tx.DeletePollCascade(ctx, poll.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)

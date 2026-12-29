@@ -112,7 +112,7 @@ func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTop
 windows:
 	for range MaxWindows {
 		query.Limit = in.Limit
-		rows, err := s.list.FindKeyset(query)
+		rows, err := s.list.FindKeyset(ctx, query)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -157,7 +157,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 	sectionMap := map[int][]string{}
 	if len(ids) > 0 {
 		var err error
-		if sectionMap, err = s.taxonomy.FindSectionNamesByTopicIDs(ids); err != nil {
+		if sectionMap, err = s.taxonomy.FindSectionNamesByTopicIDs(ctx, ids); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}

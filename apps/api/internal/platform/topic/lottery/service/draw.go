@@ -5,23 +5,20 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sort"
 	"strconv"
-	"sync"
 	"time"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	"kun-galgame-api/pkg/errors"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 const drawSweepBatch = 50
@@ -50,173 +47,25 @@ func rankKey(seed string, lotteryID, userID int) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// pointWeight is the random share a winner draws from a 拼手气 pool. It comes
-// out of the revealed seed rather than crypto/rand so the commit-reveal proof
-// covers the amounts too, not only who won. Four bytes keep the later
-// pool*weight multiplication far away from overflowing int64; the +1 keeps the
-// weight sum non-zero so it can be divided by.
-func pointWeight(seed string, prizeID, userID int) uint64 {
-	mac := hmac.New(sha256.New, []byte(seed))
-	mac.Write(fmt.Appendf(nil, "point:%d:%d", prizeID, userID))
-	return uint64(binary.BigEndian.Uint32(mac.Sum(nil)[:4])) + 1
-}
-
-// pointPayouts turns one point prize into one amount per winner, in the same
-// order the winners were ranked.
-//
-// fixed hands every winner the configured amount. split and random read it as a
-// pool and hand out all of it, so a prize with fewer winners than slots pays
-// each of them more rather than leaving the remainder unspent — that is the
-// point of offering a pool at all.
-func pointPayouts(seed string, prize lotteryModel.TopicLotteryPrize, winners []lotteryModel.TopicLotteryEntry) []int {
-	n := len(winners)
-	if n == 0 || prize.PointAmount <= 0 {
-		return make([]int, n)
-	}
-
-	out := make([]int, n)
-	switch prize.PointMode {
-	case lotteryModel.LotteryPointSplit:
-		each, remainder := prize.PointAmount/n, prize.PointAmount%n
-		for i := range out {
-			out[i] = each
-			if i < remainder {
-				out[i]++
-			}
-		}
-
-	case lotteryModel.LotteryPointRandom:
-		floor := 1
-		if prize.PointAmount < n {
-			floor = 0
-		}
-		rest := prize.PointAmount - floor*n
-
-		weights := make([]uint64, n)
-		var totalWeight uint64
-		for i, w := range winners {
-			weights[i] = pointWeight(seed, prize.ID, w.UserID)
-			totalWeight += weights[i]
-		}
-		handed := 0
-		for i := range out {
-			share := int(uint64(rest) * weights[i] / totalWeight)
-			out[i] = floor + share
-			handed += share
-		}
-		// Integer division always leaves a few points behind; they go to the
-		// best-ranked winners so the pool is spent exactly.
-		for i := 0; handed < rest; i, handed = i+1, handed+1 {
-			out[i%n]++
-		}
-
-	default:
-		for i := range out {
-			out[i] = prize.PointAmount
-		}
-	}
-	return out
-}
-
-// stampPointPayouts fills in PointAwarded on every winner of a point prize. It
-// groups by prize first because a pooled prize is split across exactly the
-// people who won that prize, which the flattened slot list does not say.
-func stampPointPayouts(
-	seed string,
-	slots []lotteryModel.TopicLotteryPrize,
-	winners []lotteryModel.TopicLotteryEntry,
-) {
-	byPrize := map[int][]int{}
-	for i := range winners {
-		if slots[i].Delivery == lotteryModel.LotteryDeliveryPoint {
-			byPrize[slots[i].ID] = append(byPrize[slots[i].ID], i)
-		}
-	}
-	for _, indices := range byPrize {
-		group := make([]lotteryModel.TopicLotteryEntry, len(indices))
-		for k, i := range indices {
-			group[k] = winners[i]
-		}
-		for k, amount := range pointPayouts(seed, slots[indices[0]], group) {
-			winners[indices[k]].PointAwarded = amount
-		}
-	}
-}
-
-type LotteryDrawer struct {
-	svc     *LotteryService
-	running sync.Mutex
-}
-
-// How long a winner has to reveal a code prize before the sweep voids it.
-const lotteryClaimGrace = 7 * 24 * time.Hour
-
-func NewLotteryDrawer(svc *LotteryService) *LotteryDrawer {
-	return &LotteryDrawer{svc: svc}
-}
-
-// Run is the every-minute sweep. topic_poll's notification_sent column sat dead
-// from the day it was declared because the job that was supposed to write it
-// was never built, so the lottery's own deadline handling lives here where it
-// can be seen to run, and the poll half is finally wired up alongside it.
-func (d *LotteryDrawer) Run() {
-	if !d.running.TryLock() {
-		return
-	}
-	defer d.running.Unlock()
-
-	ctx := context.Background()
-	drawn := d.svc.sweepDueLotteries(ctx)
-	closed := d.svc.sweepClosedPolls(ctx)
-	expired := d.svc.sweepExpiredClaims(ctx)
-	if drawn > 0 || closed > 0 || expired > 0 {
-		slog.Info("话题小程序到点处理完成",
-			"lotteries_drawn", drawn, "polls_closed", closed, "claims_expired", expired)
-	}
-}
-
-func (s *LotteryService) sweepDueLotteries(ctx context.Context) int {
-	due, err := s.lotteryRepo.ClaimDue(time.Now(), drawSweepBatch)
-	if err != nil {
-		slog.Warn("抽奖到点扫描失败", "error", err)
-		return 0
-	}
-	drawn := 0
-	for i := range due {
-		if appErr := s.draw(ctx, &due[i]); appErr != nil {
-			slog.Warn("自动开奖失败, 已退回待开奖队列",
-				"lottery_id", due[i].ID, "error", appErr.Message)
-			if err := s.lotteryRepo.ReleaseDrawing(due[i].ID); err != nil {
-				slog.Error("退回待开奖队列失败, 该抽奖会卡在 drawing",
-					"lottery_id", due[i].ID, "error", err)
-			}
-			continue
-		}
-		drawn++
-	}
-	return drawn
-}
-
 // DrawOpen is the author's manual draw. It takes the same status flip the sweep
 // takes, so the two cannot both draw the same lottery.
 func (s *LotteryService) DrawOpen(ctx context.Context, lotteryID int) error {
-	res := s.lotteryRepo.DB().Exec(
-		`UPDATE topic_lottery SET status = 'drawing' WHERE id = ? AND status = 'open'`, lotteryID)
-	if res.Error != nil {
-		return res.Error
-	}
-	if res.RowsAffected == 0 {
-		return ErrLotteryNotOpen
-	}
-	lottery, err := s.lotteryRepo.FindByID(lotteryID)
+	taken, err := s.lotteryRepo.StartDrawing(ctx, lotteryID)
 	if err != nil {
 		return err
 	}
-	if appErr := s.draw(ctx, lottery); appErr != nil {
-		if err := s.lotteryRepo.ReleaseDrawing(lotteryID); err != nil {
-			slog.Error("退回待开奖队列失败", "lottery_id", lotteryID, "error", err)
+	if !taken {
+		return ErrLotteryNotOpen
+	}
+	lottery, err := s.lotteryRepo.FindByID(ctx, lotteryID)
+	if err != nil {
+		return err
+	}
+	if err := s.draw(ctx, lottery); err != nil {
+		if releaseErr := s.lotteryRepo.ReleaseDrawing(ctx, lotteryID); releaseErr != nil {
+			slog.Error("退回待开奖队列失败", "lottery_id", lotteryID, "error", releaseErr)
 		}
-		return appErr
+		return err
 	}
 	return nil
 }
@@ -224,10 +73,10 @@ func (s *LotteryService) DrawOpen(ctx context.Context, lotteryID int) error {
 // draw fixes the winner list once and writes it down. It never recomputes:
 // re-deriving winners at read time would change the answer every time someone
 // new entered or a participant got banned.
-func (s *LotteryService) draw(ctx context.Context, lottery *lotteryModel.TopicLottery) *errors.AppError {
-	prizes, err := s.lotteryRepo.FindPrizes(lottery.ID)
+func (s *LotteryService) draw(ctx context.Context, lottery *lotteryModel.TopicLottery) error {
+	prizes, err := s.lotteryRepo.FindPrizes(ctx, lottery.ID)
 	if err != nil {
-		return errors.ErrInternal("获取奖项失败")
+		return fmt.Errorf("获取奖项失败: %w", err)
 	}
 	slots := make([]lotteryModel.TopicLotteryPrize, 0, len(prizes))
 	for _, p := range prizes {
@@ -237,97 +86,69 @@ func (s *LotteryService) draw(ctx context.Context, lottery *lotteryModel.TopicLo
 	}
 
 	var winners, pool []lotteryModel.TopicLotteryEntry
-	var appErr *errors.AppError
 	if lottery.EntryMode == lotteryModel.LotteryEntryFloor {
-		winners, appErr = s.pickFloorWinners(ctx, lottery, len(slots))
+		winners, err = s.pickFloorWinners(ctx, lottery, len(slots))
 	} else {
-		pool, appErr = s.eligiblePool(ctx, lottery)
-		if appErr == nil {
+		pool, err = s.eligiblePool(ctx, lottery)
+		if err == nil {
 			winners = takeLowestRanked(pool, len(slots))
 		}
 	}
-	if appErr != nil {
-		return appErr
+	if err != nil {
+		return err
 	}
 
 	stampPointPayouts(lottery.Seed, slots, winners)
 	refund := escrowRefund(lottery.PointEscrow, winners)
 
 	now := time.Now()
-	txErr := s.lotteryRepo.DB().Transaction(func(tx *gorm.DB) error {
+	err = s.lotteryRepo.InTx(ctx, func(tx *lotteryRepo.Tx) error {
 		for i := range winners {
-			prize := slots[i]
-			fulfillment := lotteryModel.LotteryFulfillPending
-			if prize.Delivery == lotteryModel.LotteryDeliveryPoint {
-				fulfillment = lotteryModel.LotteryFulfillReceived
-			}
-			fields := map[string]any{
-				"prize_id":      prize.ID,
-				"rank_key":      winners[i].RankKey,
-				"point_awarded": winners[i].PointAwarded,
-				"won_at":        now,
-				"fulfillment":   fulfillment,
-				"updated":       now,
-			}
-			if prize.Delivery == lotteryModel.LotteryDeliveryCode {
-				code, err := s.lotteryRepo.TakeCode(tx, prize.ID, winners[i].UserID)
-				if err != nil {
-					// A prize with fewer codes than slots is the author's mistake,
-					// not a reason to abort the whole draw: the other winners keep
-					// their prizes and this one falls back to manual delivery.
-					slog.Warn("兑换码不足, 该名额改为人工发放",
-						"lottery_id", lottery.ID, "prize_id", prize.ID, "user_id", winners[i].UserID)
-				} else {
-					fields["code_id"] = code.ID
-					fields["claim_deadline"] = now.Add(lotteryClaimGrace)
-				}
-			}
-			if winners[i].ID == 0 {
-				entry := &lotteryModel.TopicLotteryEntry{
-					LotteryID:    lottery.ID,
-					UserID:       winners[i].UserID,
-					ReplyFloor:   winners[i].ReplyFloor,
-					PrizeID:      prize.ID,
-					RankKey:      winners[i].RankKey,
-					PointAwarded: winners[i].PointAwarded,
-					WonAt:        &now,
-					Fulfillment:  fulfillment,
-				}
-				if codeID, ok := fields["code_id"].(int); ok {
-					entry.CodeID = codeID
-				}
-				if deadline, ok := fields["claim_deadline"].(time.Time); ok {
-					entry.ClaimDeadline = &deadline
-				}
-				if err := s.lotteryRepo.CreateEntry(tx, entry); err != nil {
-					return err
-				}
-				winners[i].ID = entry.ID
-				continue
-			}
-			if err := s.lotteryRepo.UpdateEntryFields(tx, winners[i].ID, fields); err != nil {
+			if err := s.settle(ctx, tx, &winners[i], slots[i], now); err != nil {
 				return err
 			}
 		}
-		if err := s.lotteryRepo.SyncEntryCount(tx, lottery.ID); err != nil {
+		if err := tx.SyncEntryCount(ctx, lottery.ID); err != nil {
 			return err
 		}
 		if refund > 0 {
-			if err := s.lotteryRepo.AdjustCachedMoemoepoint(tx, lottery.UserID, refund); err != nil {
+			if err := tx.AdjustCachedMoemoepoint(ctx, lottery.UserID, refund); err != nil {
 				return err
 			}
 		}
-		return s.lotteryRepo.UpdateFields(tx, lottery.ID, map[string]any{
-			"status": lotteryModel.LotteryStatusDrawn, "drawn_at": now, "updated": now,
-			"point_escrow": 0,
-		})
+		return tx.FinishDraw(ctx, lottery.ID, now)
 	})
-	if txErr != nil {
-		return errors.ErrInternal("开奖失败")
+	if err != nil {
+		return fmt.Errorf("写入开奖结果失败: %w", err)
 	}
 
 	s.afterDraw(ctx, lottery, slots, winners, pool, refund)
 	return nil
+}
+
+func (s *LotteryService) settle(ctx context.Context, tx *lotteryRepo.Tx, winner *lotteryModel.TopicLotteryEntry, prize lotteryModel.TopicLotteryPrize, now time.Time) error {
+	winner.PrizeID, winner.WonAt = prize.ID, &now
+	winner.Fulfillment = lotteryModel.LotteryFulfillPending
+	switch prize.Delivery {
+	case lotteryModel.LotteryDeliveryPoint:
+		winner.Fulfillment = lotteryModel.LotteryFulfillReceived
+	case lotteryModel.LotteryDeliveryCode:
+		codeID, err := tx.TakeCode(ctx, prize.ID, winner.UserID)
+		if errors.Is(err, lotteryRepo.ErrNotFound) {
+			// A prize with fewer codes than slots is the author's mistake, not a
+			// reason to abort the whole draw: the other winners keep their prizes
+			// and this one falls back to manual delivery.
+			slog.Warn("兑换码不足, 该名额改为人工发放",
+				"lottery_id", winner.LotteryID, "prize_id", prize.ID, "user_id", winner.UserID)
+			break
+		}
+		if err != nil {
+			return err
+		}
+		deadline := now.Add(lotteryClaimGrace)
+		winner.CodeID, winner.ClaimDeadline = codeID, &deadline
+	}
+	return tx.SaveWinner(ctx, winner)
 }
 
 // eligiblePool ranks every eligible entry by HMAC(seed, lottery:user). Ban
@@ -336,10 +157,10 @@ func (s *LotteryService) draw(ctx context.Context, lottery *lotteryModel.TopicLo
 func (s *LotteryService) eligiblePool(
 	ctx context.Context,
 	lottery *lotteryModel.TopicLottery,
-) ([]lotteryModel.TopicLotteryEntry, *errors.AppError) {
-	entries, err := s.lotteryRepo.FindEntries(lottery.ID)
+) ([]lotteryModel.TopicLotteryEntry, error) {
+	entries, err := s.lotteryRepo.FindEntries(ctx, lottery.ID)
 	if err != nil {
-		return nil, errors.ErrInternal("获取参与记录失败")
+		return nil, fmt.Errorf("获取参与记录失败: %w", err)
 	}
 	uids := userclient.CollectIDs(entries, func(e lotteryModel.TopicLotteryEntry) int { return e.UserID })
 	userMap := s.userClient.Hydrate(ctx, uids)
@@ -371,14 +192,14 @@ func (s *LotteryService) pickFloorWinners(
 	ctx context.Context,
 	lottery *lotteryModel.TopicLottery,
 	slots int,
-) ([]lotteryModel.TopicLotteryEntry, *errors.AppError) {
+) ([]lotteryModel.TopicLotteryEntry, error) {
 	floors, err := ParseFloorRule(lottery.FloorRule, slots)
 	if err != nil {
-		return nil, errors.ErrInternal("楼层规则无法解析")
+		return nil, fmt.Errorf("楼层规则无法解析: %w", err)
 	}
-	replies, err := s.lotteryRepo.FindRepliesByFloors(lottery.TopicID, floors)
+	replies, err := s.lotteryRepo.FindRepliesByFloors(ctx, lottery.TopicID, floors)
 	if err != nil {
-		return nil, errors.ErrInternal("获取楼层失败")
+		return nil, fmt.Errorf("获取楼层失败: %w", err)
 	}
 	byFloor := make(map[int]int, len(replies))
 	for _, r := range replies {
@@ -407,20 +228,6 @@ func (s *LotteryService) pickFloorWinners(
 		})
 	}
 	return out, nil
-}
-
-// escrowRefund is what the author gets back at the draw: the pool they paid
-// for less what the winners were actually paid. A lottery created before the
-// author paid for it has no escrow and refunds nothing.
-func escrowRefund(escrow int, winners []lotteryModel.TopicLotteryEntry) int {
-	paid := 0
-	for _, w := range winners {
-		paid += w.PointAwarded
-	}
-	if escrow <= paid {
-		return 0
-	}
-	return escrow - paid
 }
 
 func (s *LotteryService) afterDraw(ctx context.Context,
@@ -492,72 +299,4 @@ func (s *LotteryService) afterDraw(ctx context.Context,
 // delete each zero point_escrow in the transaction that decides the refund.
 func EscrowRefundKey(lotteryID int) string {
 	return moemoepoint.Key("lottery_escrow_refund", "topic_lottery_"+strconv.Itoa(lotteryID))
-}
-
-// sweepClosedPolls finally writes topic_poll.notification_sent. The column has
-// existed since the poll mini-app shipped with no reader and no writer anywhere
-// in the tree: "tell the voters the poll closed" was declared in the schema and
-// never built, so a deadline passed in silence.
-func (s *LotteryService) sweepClosedPolls(ctx context.Context) int {
-	polls, err := s.lotteryRepo.ClaimPollsPastDeadline(time.Now(), drawSweepBatch)
-	if err != nil {
-		slog.Warn("投票截止扫描失败", "error", err)
-		return 0
-	}
-	for _, poll := range polls {
-		voterIDs, err := s.lotteryRepo.FindPollVoterIDs(poll.ID)
-		if err != nil {
-			slog.Warn("获取投票参与者失败", "poll_id", poll.ID, "error", err)
-			continue
-		}
-		specs := make([]msgService.Spec, 0, len(voterIDs))
-		for _, uid := range voterIDs {
-			specs = append(specs, msgService.Spec{
-				SenderID:   poll.UserID,
-				ReceiverID: uid,
-				Kind:       msgService.NotifyPollClosed,
-				Content:    fmt.Sprintf("您参与的投票「%s」已经截止, 可以查看结果了", poll.Title),
-				TopicID:    poll.TopicID,
-				Ref:        msgModel.PollRef(poll.ID, poll.TopicID),
-			})
-		}
-		if err := s.notifier.EmitMany(ctx, nil, specs); err != nil {
-			slog.Warn("投票截止通知发送失败", "poll_id", poll.ID, "error", err)
-		}
-	}
-	return len(polls)
-}
-
-// sweepExpiredClaims voids a code prize the winner never revealed. The code goes
-// back to the lottery's author, who reads it with revealLotteryReturnedCodes;
-// it is never drawn again for someone else.
-func (s *LotteryService) sweepExpiredClaims(ctx context.Context) int {
-	expired, err := s.lotteryRepo.ClaimExpiredCodeWins(time.Now(), drawSweepBatch)
-	if err != nil {
-		slog.Warn("兑换码领取期限扫描失败", "error", err)
-		return 0
-	}
-	if len(expired) == 0 {
-		return 0
-	}
-	specs := make([]msgService.Spec, 0, len(expired))
-	for _, entry := range expired {
-		lottery, err := s.lotteryRepo.FindByID(entry.LotteryID)
-		if err != nil {
-			continue
-		}
-		specs = append(specs, msgService.Spec{
-			SenderID:   lottery.UserID,
-			ReceiverID: entry.UserID,
-			Kind:       msgService.NotifyLotteryExpired,
-			Content: fmt.Sprintf("您在抽奖「%s」中的兑换码超过领取期限未领取, 已作废",
-				lottery.Title),
-			TopicID: lottery.TopicID,
-			Ref:     msgModel.LotteryRef(lottery.ID, lottery.TopicID),
-		}, expiredCodeReturned(lottery, entry.UserID))
-	}
-	if err := s.notifier.EmitMany(ctx, nil, specs); err != nil {
-		slog.Warn("兑换码过期通知发送失败", "error", err)
-	}
-	return len(expired)
 }

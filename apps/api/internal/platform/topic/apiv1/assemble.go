@@ -28,7 +28,7 @@ func (s *Service) loadReplyExtras(ctx context.Context, replies []model.TopicRepl
 	for i, r := range replies {
 		ids[i] = r.ID
 	}
-	rows, err := s.comments.ListByReplyIDs(ids)
+	rows, err := s.comments.ListByReplyIDs(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -48,21 +48,21 @@ func (s *Service) loadReplyExtras(ctx context.Context, replies []model.TopicRepl
 	for i, id := range commentIDs {
 		docs[id] = commentDocs[i]
 	}
-	samples, err := s.replies.SampleReplyReactions(ids)
+	samples, err := s.replies.SampleReplyReactions(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	mine := map[int]map[string]struct{}{}
 	likedC := map[int]bool{}
 	if viewer != nil {
-		raw, err := s.replies.GetUserRepliesReactions(ids, viewer.ID)
+		raw, err := s.replies.GetUserRepliesReactions(ctx, ids, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
 		for id, toks := range raw {
 			mine[id] = tokenSet(toks)
 		}
-		likedC, err = s.comments.FindCommentLikeStatus(viewer.ID, commentIDs)
+		likedC, err = s.comments.FindCommentLikeStatus(ctx, viewer.ID, commentIDs)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

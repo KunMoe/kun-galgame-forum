@@ -237,6 +237,42 @@ func (q *Queries) GetRoomID(ctx context.Context, name string) (int, error) {
 	return id, err
 }
 
+const insert = `-- name: Insert :exec
+INSERT INTO message (
+	sender_id, receiver_id, type, content, link, status,
+	subject_kind, subject_id, root_kind, root_id, created, updated
+) VALUES ($1, $2, $3, $4, $5, 'unread',
+	NULLIF($6::text, ''), NULLIF($7::bigint, 0),
+	NULLIF($8::text, ''), NULLIF($9::bigint, 0), now(), now())
+`
+
+type InsertParams struct {
+	SenderID    int    `db:"sender_id"`
+	ReceiverID  int    `db:"receiver_id"`
+	Type        string `db:"type"`
+	Content     string `db:"content"`
+	Link        string `db:"link"`
+	SubjectKind string `db:"subject_kind"`
+	SubjectID   int64  `db:"subject_id"`
+	RootKind    string `db:"root_kind"`
+	RootID      int64  `db:"root_id"`
+}
+
+func (q *Queries) Insert(ctx context.Context, arg InsertParams) error {
+	_, err := q.db.Exec(ctx, insert,
+		arg.SenderID,
+		arg.ReceiverID,
+		arg.Type,
+		arg.Content,
+		arg.Link,
+		arg.SubjectKind,
+		arg.SubjectID,
+		arg.RootKind,
+		arg.RootID,
+	)
+	return err
+}
+
 const insertOnce = `-- name: InsertOnce :exec
 INSERT INTO message (
 	sender_id, receiver_id, type, content, link, status,

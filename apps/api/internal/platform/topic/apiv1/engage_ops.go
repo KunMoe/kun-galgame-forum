@@ -2,7 +2,6 @@ package apiv1
 
 import (
 	"context"
-	"errors"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
@@ -12,25 +11,19 @@ import (
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type Interactions struct {
 	reads  *Service
-	db     *gorm.DB
 	notify msgService.Notifier
 	award  AwardFunc
 }
 
-func NewInteractions(reads *Service, db *gorm.DB, notify msgService.Notifier, award AwardFunc) *Interactions {
-	if db == nil && reads != nil && reads.Topics != nil {
-		db = reads.Topics.DB()
-	}
+func NewInteractions(reads *Service, notify msgService.Notifier, award AwardFunc) *Interactions {
 	if award == nil {
 		award = moemoepoint.Award
 	}
-	return &Interactions{reads: reads, db: db, notify: notify, award: award}
+	return &Interactions{reads: reads, notify: notify, award: award}
 }
 
 type topicReactionInput struct {
@@ -100,19 +93,8 @@ type listReplyReactionsInput struct {
 	collect.Page
 }
 
-type EngageError struct {
-	P *problem.Problem
-}
-
-func (e EngageError) Error() string {
-	if e.P == nil {
-		return ""
-	}
-	return e.P.Error()
-}
-
 func (x *Interactions) ready() *problem.Problem {
-	if x == nil || x.reads == nil || x.db == nil {
+	if x == nil || x.reads == nil || !x.reads.Topics.Ready() {
 		return problem.Internal(ErrUnconfigured)
 	}
 	return nil
@@ -154,17 +136,6 @@ func (x *Interactions) afterCommit(err error, jobs []pendingAward) error {
 		x.award(j.userID, j.delta, j.reason, j.ref, j.key)
 	}
 	return nil
-}
-
-func MapEngageErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	var ee EngageError
-	if errors.As(err, &ee) && ee.P != nil {
-		return ee.P
-	}
-	return problem.Internal(err)
 }
 
 func selfLikeForbidden() *problem.Problem {

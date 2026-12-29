@@ -18,8 +18,6 @@ import (
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type AdminTopics struct {
@@ -33,7 +31,7 @@ func NewAdminTopics(reads *apiv1.Service, lots *lotteryRepo.LotteryRepository, a
 }
 
 func (a *AdminTopics) ready() *problem.Problem {
-	if a == nil || a.reads == nil || a.reads.Topics == nil || a.lots == nil || a.award == nil {
+	if a == nil || a.reads == nil || a.reads.Topics == nil || !a.lots.Ready() || a.award == nil {
 		return problem.Internal(apiv1.ErrUnconfigured)
 	}
 	return nil
@@ -104,7 +102,7 @@ func (a *AdminTopics) listHiddenTopics(ctx context.Context, in *listHiddenTopics
 	if prob := in.CheckDepth(); prob != nil {
 		return nil, prob
 	}
-	rows, count, err := a.reads.Topics.ListHiddenTopics(in.HiddenBy, strings.TrimSpace(in.Q), in.Offset(), in.Limit)
+	rows, count, err := a.reads.Topics.ListHiddenTopics(ctx, in.HiddenBy, strings.TrimSpace(in.Q), in.Offset(), in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -135,20 +133,20 @@ func (a *AdminTopics) listHiddenTopics(ctx context.Context, in *listHiddenTopics
 			Author:     author,
 			ReplyCount: row.ReplyCount,
 			BumpedAt:   repr.Timestamp(row.StatusUpdateTime),
-			CreatedAt:  repr.Timestamp(row.Created),
+			CreatedAt:  repr.Timestamp(row.CreatedAt),
 		})
 	}
 	total, relation := count, "eq"
 	return &listHiddenTopicsOutput{Body: repr.NewPageList(items, total, relation)}, nil
 }
 
-func (a *AdminTopics) findTopic(tx *gorm.DB, idStr string, lock bool) (*repository.HiddenTopicRow, *problem.Problem) {
+func (a *AdminTopics) findTopic(ctx context.Context, tx *repository.Tx, idStr string, lock bool) (*repository.HiddenTopicRow, *problem.Problem) {
 	id, ok := repr.ParsePathID(idStr)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	row, err := a.reads.Topics.FindHiddenTopicRow(tx, id, lock)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	row, err := tx.FindHiddenTopicRow(ctx, id, lock)
+	if errors.Is(err, repository.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -161,16 +159,16 @@ func (a *AdminTopics) getAdminTopic(ctx context.Context, in *adminTopicInput) (*
 	if prob := a.require(ctx, perm.TopicDeleteAny); prob != nil {
 		return nil, prob
 	}
-	db := a.reads.Topics.DB()
-	row, prob := a.findTopic(db, in.TopicID, false)
+	db := repository.On(a.reads.Topics.Pool())
+	row, prob := a.findTopic(ctx, db, in.TopicID, false)
 	if prob != nil {
 		return nil, prob
 	}
-	counts, err := a.reads.Topics.CountTopicDependents(db, row.ID)
+	counts, err := db.CountTopicDependents(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	escrow, err := a.reads.Topics.SumOpenEscrow(db, row.ID)
+	escrow, err := db.SumOpenEscrow(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -222,35 +220,35 @@ func (a *AdminTopics) purgeTopic(ctx context.Context, in *adminTopicInput) (*pur
 		counts  repository.TopicPurgeCounts
 		refunds []escrowRefund
 	)
-	err := a.reads.Topics.DB().Transaction(func(tx *gorm.DB) error {
-		found, prob := a.findTopic(tx, in.TopicID, true)
+	err := a.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		found, prob := a.findTopic(ctx, tx.Tx, in.TopicID, true)
 		if prob != nil {
-			return apiv1.EngageError{P: prob}
+			return prob
 		}
 		row = found
-		lotteries, err := a.reads.Topics.LockTopicLotteries(tx, row.ID)
+		lotteries, err := tx.LockTopicLotteries(ctx, row.ID)
 		if err != nil {
 			return err
 		}
 		for _, l := range lotteries {
 			if l.Status == lotteryModel.LotteryStatusDrawing {
-				return apiv1.EngageError{P: lotteryapiv1.LotteryDrawn()}
+				return lotteryapiv1.LotteryDrawn()
 			}
 			if l.Status == lotteryModel.LotteryStatusOpen && l.PointEscrow > 0 {
-				if err := a.lots.AdjustCachedMoemoepoint(tx, l.UserID, l.PointEscrow); err != nil {
+				if err := tx.AdjustCachedMoemoepoint(ctx, l.UserID, l.PointEscrow); err != nil {
 					return err
 				}
 				refunds = append(refunds, escrowRefund{lotteryID: l.ID, authorID: l.UserID, amount: l.PointEscrow})
 			}
 		}
-		counts, err = a.reads.Topics.CountTopicDependents(tx, row.ID)
+		counts, err = tx.CountTopicDependents(ctx, row.ID)
 		if err != nil {
 			return err
 		}
-		return a.reads.Topics.PurgeTopic(tx, row.ID)
+		return tx.PurgeTopic(ctx, row.ID)
 	})
 	if err != nil {
-		return nil, apiv1.MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	for _, r := range refunds {
 		a.award(r.authorID, r.amount, moemoepoint.ReasonContentApproved, lotteryapiv1.EscrowRef(r.lotteryID), lotteryService.EscrowRefundKey(r.lotteryID))

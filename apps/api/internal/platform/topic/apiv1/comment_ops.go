@@ -8,9 +8,8 @@ import (
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) getComment(ctx context.Context, in *commentInput) (*commentOutput, error) {
@@ -33,9 +32,9 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	if s == nil || s.comments == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
-	row, err := s.comments.FindVisibleCommentRow(commentID)
+	row, err := s.comments.FindVisibleCommentRow(ctx, commentID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
@@ -50,7 +49,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	}
 	liked := map[int]bool{}
 	if viewer != nil {
-		liked, err = s.comments.FindCommentLikeStatus(viewer.ID, []int{row.ID})
+		liked, err = s.comments.FindCommentLikeStatus(ctx, viewer.ID, []int{row.ID})
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -60,7 +59,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 		likedC: liked,
 		users:  users,
 	}
-	floor, err := s.replies.FloorByID(row.TopicReplyID)
+	floor, err := s.replies.FloorByID(ctx, row.TopicReplyID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
+	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -22,7 +23,7 @@ type pollCaps struct {
 // The legacy face let the topic's author edit a poll they cannot delete and
 // the poll's author delete a poll they cannot edit, because create and update
 // asked for the topic's author while delete asked for the poll's.
-func capsForPoll(topic *model.Topic, poll *model.TopicPoll, user *middleware.UserInfo) pollCaps {
+func capsForPoll(topic *model.Topic, poll *pollModel.TopicPoll, user *middleware.UserInfo) pollCaps {
 	if topic == nil || poll == nil || user == nil {
 		return pollCaps{}
 	}
@@ -33,11 +34,11 @@ func capsForPoll(topic *model.Topic, poll *model.TopicPoll, user *middleware.Use
 	}
 }
 
-func pollIsClosed(poll *model.TopicPoll, now time.Time) bool {
+func pollIsClosed(poll *pollModel.TopicPoll, now time.Time) bool {
 	return poll.Deadline != nil && now.After(*poll.Deadline)
 }
 
-func canViewPollResults(poll *model.TopicPoll, user *middleware.UserInfo, hasVoted bool) bool {
+func canViewPollResults(poll *pollModel.TopicPoll, user *middleware.UserInfo, hasVoted bool) bool {
 	if user != nil && (user.ID == poll.UserID || user.Can(perm.PollViewRestricted)) {
 		return true
 	}
@@ -54,14 +55,14 @@ func canViewPollResults(poll *model.TopicPoll, user *middleware.UserInfo, hasVot
 }
 
 type pollBundle struct {
-	options map[int][]model.TopicPollOption
+	options map[int][]pollModel.TopicPollOption
 	totals  map[int]pollRepo.PollTotals
 	voters  map[int][]int
 	choices map[int][]int
 	users   map[int]userclient.User
 }
 
-func (p *Polls) loadPollBundle(ctx context.Context, polls []model.TopicPoll, viewer *middleware.UserInfo) (*pollBundle, *problem.Problem) {
+func (p *Polls) loadPollBundle(ctx context.Context, polls []pollModel.TopicPoll, viewer *middleware.UserInfo) (*pollBundle, *problem.Problem) {
 	ids := make([]int, len(polls))
 	named := make([]int, 0, len(polls))
 	for i, poll := range polls {
@@ -70,15 +71,15 @@ func (p *Polls) loadPollBundle(ctx context.Context, polls []model.TopicPoll, vie
 			named = append(named, poll.ID)
 		}
 	}
-	options, err := p.polls.ListPollOptions(ids)
+	options, err := p.polls.ListPollOptions(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	byPoll := map[int][]model.TopicPollOption{}
+	byPoll := map[int][]pollModel.TopicPollOption{}
 	for _, opt := range options {
 		byPoll[opt.PollID] = append(byPoll[opt.PollID], opt)
 	}
-	rawTotals, err := p.polls.PollTotals(ids)
+	rawTotals, err := p.polls.PollTotals(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -86,7 +87,7 @@ func (p *Polls) loadPollBundle(ctx context.Context, polls []model.TopicPoll, vie
 	for _, row := range rawTotals {
 		totals[row.PollID] = row
 	}
-	samples, err := p.polls.SamplePollVoters(named, pollSampleVoters)
+	samples, err := p.polls.SamplePollVoters(ctx, named, pollSampleVoters)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -98,7 +99,7 @@ func (p *Polls) loadPollBundle(ctx context.Context, polls []model.TopicPoll, vie
 	}
 	choices := map[int][]int{}
 	if viewer != nil {
-		rows, err := p.polls.ViewerChoices(ids, viewer.ID)
+		rows, err := p.polls.ViewerChoices(ctx, ids, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -116,7 +117,7 @@ func (p *Polls) loadPollBundle(ctx context.Context, polls []model.TopicPoll, vie
 	return &pollBundle{options: byPoll, totals: totals, voters: voters, choices: choices, users: users}, nil
 }
 
-func (p *Polls) buildPolls(ctx context.Context, topic *model.Topic, polls []model.TopicPoll, viewer *middleware.UserInfo) ([]Poll, *problem.Problem) {
+func (p *Polls) buildPolls(ctx context.Context, topic *model.Topic, polls []pollModel.TopicPoll, viewer *middleware.UserInfo) ([]Poll, *problem.Problem) {
 	if len(polls) == 0 {
 		return []Poll{}, nil
 	}
@@ -135,7 +136,7 @@ func (p *Polls) buildPolls(ctx context.Context, topic *model.Topic, polls []mode
 	return out, nil
 }
 
-func (p *Polls) mapPoll(topic *model.Topic, poll *model.TopicPoll, bundle *pollBundle, viewer *middleware.UserInfo) (Poll, bool) {
+func (p *Polls) mapPoll(topic *model.Topic, poll *pollModel.TopicPoll, bundle *pollBundle, viewer *middleware.UserInfo) (Poll, bool) {
 	author, ok := bundle.users[poll.UserID]
 	if ok && !userclient.IsRenderable(author) {
 		return Poll{}, false
@@ -192,7 +193,7 @@ func (p *Polls) mapPoll(topic *model.Topic, poll *model.TopicPoll, bundle *pollB
 	}, true
 }
 
-func pollResults(cdn string, poll *model.TopicPoll, options []model.TopicPollOption, bundle *pollBundle) *PollResults {
+func pollResults(cdn string, poll *pollModel.TopicPoll, options []pollModel.TopicPollOption, bundle *pollBundle) *PollResults {
 	tallies := make([]PollOptionResult, len(options))
 	for i, opt := range options {
 		tallies[i] = PollOptionResult{OptionID: repr.ID(opt.ID), VoteCount: opt.VoteCount}
@@ -216,7 +217,7 @@ func pollResults(cdn string, poll *model.TopicPoll, options []model.TopicPollOpt
 	}
 }
 
-func chosenIDs(options []model.TopicPollOption, chosen []int) []repr.DecimalID {
+func chosenIDs(options []pollModel.TopicPollOption, chosen []int) []repr.DecimalID {
 	picked := map[int]bool{}
 	for _, id := range chosen {
 		picked[id] = true
@@ -238,7 +239,7 @@ func (p *Polls) listTopicPolls(ctx context.Context, in *listTopicPollsInput) (*l
 	if prob != nil {
 		return nil, prob
 	}
-	rows, err := p.polls.ListPollsOfTopic(topic.ID)
+	rows, err := p.polls.ListPollsOfTopic(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -257,8 +258,8 @@ func (p *Polls) getPoll(ctx context.Context, in *pollInput) (*pollOutput, error)
 	return p.pollOut(ctx, topic, poll, user)
 }
 
-func (p *Polls) pollOut(ctx context.Context, topic *model.Topic, poll *model.TopicPoll, user *middleware.UserInfo) (*pollOutput, error) {
-	built, prob := p.buildPolls(ctx, topic, []model.TopicPoll{*poll}, user)
+func (p *Polls) pollOut(ctx context.Context, topic *model.Topic, poll *pollModel.TopicPoll, user *middleware.UserInfo) (*pollOutput, error) {
+	built, prob := p.buildPolls(ctx, topic, []pollModel.TopicPoll{*poll}, user)
 	if prob != nil {
 		return nil, prob
 	}
@@ -271,7 +272,7 @@ func (p *Polls) pollOut(ctx context.Context, topic *model.Topic, poll *model.Top
 // A write answers with the whole poll, and the row it changed is the stale one
 // the handler started from.
 func (p *Polls) reloadOut(ctx context.Context, topic *model.Topic, pollID int, user *middleware.UserInfo) (*pollOutput, error) {
-	fresh, err := p.polls.FindByID(pollID)
+	fresh, err := p.polls.FindByID(ctx, pollID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

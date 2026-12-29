@@ -6,8 +6,8 @@ import (
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
-
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/pkg/problem"
 )
 
 func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput) (*topicEngagementOutput, error) {
@@ -16,13 +16,13 @@ func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, inserted, err := x.reads.Topics.InsertTopicFavorite(tx, topic.ID, user.ID)
+		id, inserted, err := tx.InsertTopicFavorite(ctx, topic.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
-		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "favorite_count", 1); err != nil {
+		if err := tx.AdjustTopicCount(ctx, topic.ID, "favorite_count", 1); err != nil {
 			return err
 		}
 		if user.ID == topic.UserID {
@@ -38,7 +38,7 @@ func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput
 		return notifyTopicLink(ctx, tx, user.ID, topic.UserID, "favorite", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }
@@ -49,13 +49,13 @@ func (x *Interactions) unfavoriteTopic(ctx context.Context, in *topicFavoriteInp
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, deleted, err := x.reads.Topics.DeleteTopicFavoriteRow(tx, topic.ID, user.ID)
+		id, deleted, err := tx.DeleteTopicFavoriteRow(ctx, topic.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
-		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "favorite_count", -1); err != nil {
+		if err := tx.AdjustTopicCount(ctx, topic.ID, "favorite_count", -1); err != nil {
 			return err
 		}
 		if user.ID == topic.UserID {
@@ -71,7 +71,7 @@ func (x *Interactions) unfavoriteTopic(ctx context.Context, in *topicFavoriteInp
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }

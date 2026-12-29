@@ -54,8 +54,8 @@ func (a *TopicAI) ClassifyModel() string { return a.settings.String(setting.Topi
 
 func (a *TopicAI) summaryModel() string { return a.settings.String(setting.TopicAISummaryModel) }
 
-func (a *TopicAI) choices() ([]SectionChoice, error) {
-	rows, err := a.Repo.SectionChoices()
+func (a *TopicAI) choices(ctx context.Context) ([]SectionChoice, error) {
+	rows, err := a.Repo.SectionChoices(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (a *TopicAI) choices() ([]SectionChoice, error) {
 }
 
 func (a *TopicAI) Classify(ctx context.Context, title, body string) (Verdict, error) {
-	choices, err := a.choices()
+	choices, err := a.choices(ctx)
 	if err != nil {
 		return Verdict{}, err
 	}
@@ -162,7 +162,7 @@ func (a *TopicAI) summarizeNow(ctx context.Context, topicID int, title, body str
 	if err != nil {
 		return err
 	}
-	return a.Repo.SetSummary(topicID, &summary, a.summaryModel())
+	return a.Repo.SetSummary(ctx, topicID, &summary, a.summaryModel())
 }
 
 // editDrift counts the runes an edit inserted plus the runes it deleted,

@@ -8,16 +8,16 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*updateTopicOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil {
+	if !w.ready() {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
@@ -42,11 +42,11 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		return nil, httpapi.PermissionRequired()
 	}
 
-	storedSections, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
+	storedSections, err := w.reads.taxonomy.FindSectionNamesByTopicID(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	storedGrants, err := w.reads.Topics.FindAccessGrants(topic.ID)
+	storedGrants, err := w.reads.Topics.FindAccessGrants(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -70,7 +70,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 	if section == "" {
 		return nil, httpapi.ValidationFailed(problem.AtPointer("/sections", problem.ReasonRequired, "the topic has no section yet", nil))
 	}
-	rules, err := w.reads.taxonomy.FindSectionRules(nil, []string{storedSection, section})
+	rules, err := w.reads.taxonomy.FindSectionRules(ctx, []string{storedSection, section})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -154,7 +154,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		drift = ai.EditDrift(topic.Content, body)
 	}
 	var awards []pendingAward
-	err = w.db().Transaction(func(tx *gorm.DB) error {
+	err = w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		updates := map[string]any{}
 		if titleChanged {
 			updates["title"] = title
@@ -194,27 +194,27 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 			updates["hidden_by"] = ""
 		}
 		if len(updates) > 0 {
-			if err := w.reads.Topics.UpdateTopicFields(tx, topic.ID, updates); err != nil {
+			if err := tx.UpdateTopicFields(ctx, topic.ID, updates); err != nil {
 				return err
 			}
 		}
 		if textChanged {
-			if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
+			if err := tx.TouchStatusUpdateTime(ctx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 				return err
 			}
 		}
 		if grantsTouched {
-			if err := w.reads.Topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
+			if err := tx.ReplaceAccessGrants(ctx, topic.ID, grants); err != nil {
 				return err
 			}
 		}
 		if sectionChanged {
-			if err := w.reads.taxonomy.ReplaceSectionRelations(tx, topic.ID, []int{rule.ID}); err != nil {
+			if err := tx.ReplaceSectionRelations(ctx, topic.ID, []int{rule.ID}); err != nil {
 				return err
 			}
 		}
 		if drift > 0 && w.ai != nil {
-			if err := w.ai.Repo.AddSummaryDrift(tx, topic.ID, drift); err != nil {
+			if err := aiRepo.On(tx.Conn()).AddSummaryDrift(ctx, topic.ID, drift); err != nil {
 				return err
 			}
 		}
@@ -228,11 +228,8 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		}
 		return nil
 	})
-	if p := TxProblem(err); p != nil {
-		return nil, p
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	w.flushAwards(awards)
 	if textChanged {
@@ -242,7 +239,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		w.ai.AfterEdit(topic, drift, title, body)
 	}
 
-	fresh, p := w.loadTopic(topic.ID)
+	fresh, p := w.loadTopic(ctx, topic.ID)
 	if p != nil {
 		return nil, p
 	}

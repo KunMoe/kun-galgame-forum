@@ -107,6 +107,16 @@ func Internal(err error) *Problem {
 	return p
 }
 
+// From is the problem err carries, or INTERNAL_ERROR for any other error. err
+// must not be nil.
+func From(err error) *Problem {
+	var p *Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	return Internal(err)
+}
+
 func Unavailable(err error) *Problem {
 	p := New(CodeServiceUnavailable, unavailableDetail)
 	p.cause = err

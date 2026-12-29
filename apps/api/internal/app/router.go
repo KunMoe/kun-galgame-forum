@@ -148,11 +148,11 @@ func (a *App) newTopicV1() *topicapiv1.Service {
 		cdn = a.Config.NextMoeAPI.ImageCDNBase
 	}
 	return topicapiv1.New(
-		topicRepo.NewTopicListRepository(a.DB),
-		topicRepo.NewTopicRepository(a.DB),
-		topicRepo.NewTopicTaxonomyRepository(a.DB),
-		topicRepo.NewReplyRepository(a.DB),
-		topicRepo.NewCommentRepository(a.DB),
+		topicRepo.NewTopicListRepository(database.PoolOf(a.DB)),
+		topicRepo.NewTopicRepository(database.PoolOf(a.DB)),
+		topicRepo.NewTopicTaxonomyRepository(database.PoolOf(a.DB)),
+		topicRepo.NewReplyRepository(database.PoolOf(a.DB)),
+		topicRepo.NewCommentRepository(database.PoolOf(a.DB)),
 		a.UserClient,
 		a.contentConverter(cdn),
 		a.settingsStore(),

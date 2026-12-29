@@ -58,7 +58,7 @@ func (s *Service) listTopicReplies(ctx context.Context, in *listTopicRepliesInpu
 	for i, r := range selected {
 		moeIDs[i] = r.UserID
 	}
-	moe, err := s.Topics.LookupMoemoepoints(moeIDs)
+	moe, err := s.Topics.LookupMoemoepoints(ctx, moeIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -96,7 +96,7 @@ func (s *Service) gatherReplyPage(ctx context.Context, query repository.ReplyKey
 	q := query
 	for range MaxWindows {
 		q.Limit = limit
-		rows, err := s.replies.FindKeyset(q)
+		rows, err := s.replies.FindKeyset(ctx, q)
 		if err != nil {
 			return pg, problem.Internal(err)
 		}
@@ -163,7 +163,7 @@ func (s *Service) buildOneReply(ctx context.Context, topic *model.Topic, row mod
 	if u, ok := users[row.UserID]; ok && !userclient.IsRenderable(u) {
 		return nil, httpapi.NotFound()
 	}
-	moe, err := s.Topics.LookupMoemoepoints([]int{row.UserID})
+	moe, err := s.Topics.LookupMoemoepoints(ctx, []int{row.UserID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

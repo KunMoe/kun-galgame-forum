@@ -18,8 +18,6 @@ import (
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type Lotteries struct {
@@ -54,24 +52,20 @@ func NewLotteries(
 }
 
 func (l *Lotteries) ready() *problem.Problem {
-	if l == nil || l.reads == nil || l.svc == nil || l.lots == nil || l.lots.DB() == nil || l.award == nil {
+	if l == nil || l.reads == nil || l.svc == nil || !l.lots.Ready() || l.award == nil {
 		return problem.Internal(apiv1.ErrUnconfigured)
 	}
 	return nil
 }
 
-func (l *Lotteries) db() *gorm.DB {
-	return l.lots.DB()
-}
-
-func (l *Lotteries) findLottery(idStr string) (*lotteryModel.TopicLottery, *problem.Problem) {
+func (l *Lotteries) findLottery(ctx context.Context, idStr string) (*lotteryModel.TopicLottery, *problem.Problem) {
 	id, ok := repr.ParsePathID(idStr)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	lottery, err := l.lots.FindByID(id)
+	lottery, err := l.lots.FindByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, lotteryRepo.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
@@ -86,7 +80,7 @@ func (l *Lotteries) visibleLottery(ctx context.Context, idStr string) (*lotteryM
 	if prob := l.ready(); prob != nil {
 		return nil, nil, nil, prob
 	}
-	lottery, prob := l.findLottery(idStr)
+	lottery, prob := l.findLottery(ctx, idStr)
 	if prob != nil {
 		return nil, nil, nil, prob
 	}

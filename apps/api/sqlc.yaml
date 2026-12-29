@@ -41,6 +41,13 @@ sql:
           - { column: galgame_quiz_answer.id, go_type: int }
           - { column: kungal_user_state.muted_notification_types, go_type: { type: string, slice: true } }
           - { column: topic_section.mascot_image_hashes, go_type: { type: string, slice: true } }
+          - { column: topic_draft.id, go_type: int }
+          - { column: topic.cover_images, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
+          - { column: topic_draft.cover_images, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
+          - { column: topic_draft.sections, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
+          - { column: topic_draft.prize_image_hashes, go_type: { type: string, slice: true } }
+          - { column: topic_lottery_prize.image_hashes, go_type: { type: string, slice: true } }
+          - { column: topic_lottery_prize.nsfw_hashes, go_type: { type: string, slice: true } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/community/trust/queries.sql
@@ -87,8 +94,28 @@ sql:
     gen: { go: { <<: *go, out: internal/platform/toolset/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
+    queries: internal/platform/topic/ai/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/ai/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/topic/draft/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/draft/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/topic/lottery/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/lottery/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
     queries: internal/platform/topic/miniapp/queries.sql
     gen: { go: { <<: *go, out: internal/platform/topic/miniapp/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/topic/poll/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/poll/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/topic/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/topic/section/repository/queries.sql

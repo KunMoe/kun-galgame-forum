@@ -119,7 +119,7 @@ func main() {
 			err = notifySummaries(store, *sender, *topicID, since, *dryRun)
 		}
 	case "announce":
-		err = announce(store, *sender, *title)
+		err = announce(ctx, store, *sender, *title)
 	case "forget":
 		var n int64
 		if n, err = store.Forget(*dryRun); err == nil {
@@ -585,7 +585,7 @@ func notifySummaries(store *relocation.Store, sender, topicID int, since time.Ti
 	return nil
 }
 
-func announce(store *relocation.Store, sender int, title string) error {
+func announce(ctx context.Context, store *relocation.Store, sender int, title string) error {
 	if sender <= 0 {
 		return fmt.Errorf("-sender is required")
 	}
@@ -593,7 +593,7 @@ func announce(store *relocation.Store, sender int, title string) error {
 	if err != nil {
 		return err
 	}
-	id, err := store.Announce(sender, title, string(body))
+	id, err := store.Announce(ctx, sender, title, string(body))
 	if err != nil {
 		return err
 	}

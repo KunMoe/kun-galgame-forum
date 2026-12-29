@@ -36,7 +36,7 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 	w := topicapiv1.NewWrites(reads, state, check, scan, a.TopicAward, notify)
 	topicAI := a.TopicAI
 	if topicAI == nil && a.DB != nil {
-		topicAI = ai.NewTopicAI(nil, a.settingsStore(), aiRepo.NewAIRepository(a.DB))
+		topicAI = ai.NewTopicAI(nil, a.settingsStore(), aiRepo.NewAIRepository(database.PoolOf(a.DB)))
 	}
 	w.SetAI(topicAI)
 	return w

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
@@ -16,12 +15,10 @@ import (
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/internal/platform/topic/service"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*createReplyOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil {
+	if !w.ready() {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
@@ -39,8 +36,8 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 
 	var awards []pendingAward
 	var replyID int
-	err := w.db().Transaction(func(tx *gorm.DB) error {
-		floor, err := repository.NextReplyFloor(tx, topic.ID)
+	err := w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
+		floor, err := tx.NextReplyFloor(ctx, topic.ID)
 		if err != nil {
 			return err
 		}
@@ -50,25 +47,25 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 			Floor:   floor,
 			Content: body,
 		}
-		if err := w.reads.replies.CreateReply(tx, row); err != nil {
+		if err := tx.CreateReply(ctx, row); err != nil {
 			return err
 		}
-		if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
+		if err := tx.TouchStatusUpdateTime(ctx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 			return err
 		}
-		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {
+		if err := tx.RecomputeTopicCounts(ctx, topic.ID); err != nil {
 			return err
 		}
 		preview := truncatePreview(strings.TrimSpace(body), moemoepoint.TextPreviewLength)
 		mentioned := service.MentionedIDs(body, mentionCap)
-		levels, err := repository.SubscriptionLevels(tx, topic.ID, []int{topic.UserID})
+		levels, err := tx.SubscriptionLevels(ctx, topic.ID, []int{topic.UserID})
 		if err != nil {
 			return err
 		}
 		if topic.UserID != user.ID {
 			if levels[topic.UserID] == model.SubscriptionWatching {
 				var h service.InteractionHelpers
-				if err := h.CreateReplyMessage(tx, user.ID, topic.UserID, "replied", preview, topic.ID, row.Floor, 0, msgModel.ReplyRef(row.ID, topic.ID)); err != nil {
+				if err := h.CreateReplyMessage(ctx, tx, user.ID, topic.UserID, "replied", preview, topic.ID, row.Floor, 0, msgModel.ReplyRef(row.ID, topic.ID)); err != nil {
 					return err
 				}
 			}
@@ -77,7 +74,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		if err := w.notifyReplyMentions(ctx, tx, user.ID, row, body); err != nil {
 			return err
 		}
-		if err := repository.FanOutReply(tx, repository.ReplyFanOut{
+		if err := tx.FanOutReply(ctx, repository.ReplyFanOut{
 			TopicID:    topic.ID,
 			Floor:      row.Floor,
 			ReplyID:    row.ID,
@@ -93,16 +90,13 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		replyID = row.ID
 		return nil
 	})
-	if p := TxProblem(err); p != nil {
-		return nil, p
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	w.flushAwards(awards)
 	w.scanReply(verdict, replyID, user.ID, body)
 
-	fresh, p := w.loadReply(replyID)
+	fresh, p := w.loadReply(ctx, replyID)
 	if p != nil {
 		return nil, p
 	}
@@ -120,7 +114,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 }
 
 func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*updateReplyOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil {
+	if !w.ready() {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
@@ -159,8 +153,8 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 		return nil, p
 	}
 	now := time.Now()
-	err := w.db().Transaction(func(tx *gorm.DB) error {
-		if err := w.reads.replies.UpdateReplyContent(tx, row.ID, map[string]any{
+	err := w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
+		if err := tx.UpdateReplyContent(ctx, row.ID, map[string]any{
 			"content": body,
 			"edited":  &now,
 		}); err != nil {
@@ -173,7 +167,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 	}
 	w.scanReply(verdict, row.ID, row.UserID, body)
 
-	fresh, p := w.loadReply(row.ID)
+	fresh, p := w.loadReply(ctx, row.ID)
 	if p != nil {
 		return nil, p
 	}
@@ -188,7 +182,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 }
 
 func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct{}, error) {
-	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
+	if !w.ready() || w.state == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
@@ -200,38 +194,33 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 	}
 	authorDelete := user.ID == row.UserID
 	var awards []pendingAward
-	err := w.db().Transaction(func(tx *gorm.DB) error {
+	err := w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		penalty := 3
 		if authorDelete {
-			var comments int64
-			if err := tx.Model(&model.TopicComment{}).
-				Where("topic_reply_id = ? AND status = 0", row.ID).
-				Count(&comments).Error; err != nil {
+			comments, err := tx.CountReplyComments(ctx, row.ID)
+			if err != nil {
 				return err
 			}
-			penalty = 3 * (row.LikeCount + int(comments) + 1)
-			balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), row.UserID)
+			penalty = 3 * (row.LikeCount + comments + 1)
+			balance, err := w.state.LockBalance(ctx, tx.Conn(), row.UserID)
 			if err != nil {
 				return err
 			}
 			if balance < penalty {
-				return TxFail{P: MoemoepointInsufficient(penalty)}
+				return MoemoepointInsufficient(penalty)
 			}
 		}
-		if err := w.reads.replies.DeleteRepliesByIDs(tx, []int{row.ID}); err != nil {
+		if err := tx.DeleteRepliesByIDs(ctx, []int{row.ID}); err != nil {
 			return err
 		}
-		if err := service.RecomputeTopicCounts(tx, row.TopicID); err != nil {
+		if err := tx.RecomputeTopicCounts(ctx, row.TopicID); err != nil {
 			return err
 		}
 		awards = append(awards, replyDeletedAward(row.UserID, row.ID, penalty))
 		return nil
 	})
-	if p := TxProblem(err); p != nil {
-		return nil, p
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	w.flushAwards(awards)
 	return nil, nil

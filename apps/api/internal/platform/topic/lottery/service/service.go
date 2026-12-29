@@ -114,7 +114,7 @@ func (s *LotteryService) EntryBlock(ctx context.Context, lottery *lotteryModel.T
 		return EntryBlockOwnLottery, nil
 	}
 	if lottery.EntryMode == lotteryModel.LotteryEntryReply {
-		replied, err := s.lotteryRepo.HasRepliedTo(lottery.TopicID, userID)
+		replied, err := s.lotteryRepo.HasRepliedTo(ctx, lottery.TopicID, userID)
 		if err != nil {
 			return "", err
 		}

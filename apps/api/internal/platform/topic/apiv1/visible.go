@@ -10,10 +10,9 @@ import (
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/access"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) VisibleTopic(ctx context.Context, idStr string) (*model.Topic, *middleware.UserInfo, *problem.Problem) {
@@ -33,16 +32,16 @@ func (s *Service) VisibleTopic(ctx context.Context, idStr string) (*model.Topic,
 }
 
 func (s *Service) ReadableTopic(ctx context.Context, id int, viewer *middleware.UserInfo) (*model.Topic, *problem.Problem) {
-	topic, err := s.Topics.FindByID(id)
+	topic, err := s.Topics.FindByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
 	var grants []model.TopicAccessGrant
 	if access.NeedsGrants(topic) {
-		grants, err = s.Topics.FindAccessGrants(topic.ID)
+		grants, err = s.Topics.FindAccessGrants(ctx, topic.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -64,9 +63,9 @@ func (s *Service) visibleReply(ctx context.Context, idStr string) (*model.Topic,
 	if !ok {
 		return nil, nil, nil, httpapi.NotFound()
 	}
-	row, err := s.replies.FindByID(id)
+	row, err := s.replies.FindByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, nil, problem.Internal(err)
@@ -92,9 +91,9 @@ func (s *Service) visibleComment(ctx context.Context, idStr string) (*model.Topi
 	if !ok {
 		return nil, nil, nil, nil, httpapi.NotFound()
 	}
-	comment, err := s.comments.FindCommentByID(id)
+	comment, err := s.comments.FindCommentByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, nil, nil, problem.Internal(err)

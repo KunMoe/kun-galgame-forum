@@ -7,8 +7,6 @@ import (
 
 	"kun-galgame-api/internal/platform/setting"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
-
-	"gorm.io/gorm"
 )
 
 const (
@@ -34,7 +32,7 @@ func (a *TopicAI) Sweep() {
 }
 
 func (a *TopicAI) recheck(ctx context.Context) {
-	topics, err := a.Repo.UnverifiedTopics(time.Now().Add(-time.Minute), sweepBatch)
+	topics, err := a.Repo.UnverifiedTopics(ctx, time.Now().Add(-time.Minute), sweepBatch)
 	if err != nil {
 		slog.Warn("topic recheck: read failed", "error", err)
 		return
@@ -45,8 +43,8 @@ func (a *TopicAI) recheck(ctx context.Context) {
 			slog.Warn("topic recheck: model failed", "topic_id", t.ID, "error", err)
 			return
 		}
-		err = a.Repo.DB().Transaction(func(tx *gorm.DB) error {
-			if err := a.Repo.SaveClassification(tx, aiRepo.TopicClassification{
+		err = a.Repo.InTx(ctx, func(tx *aiRepo.Tx) error {
+			if err := tx.SaveClassification(ctx, aiRepo.TopicClassification{
 				TopicID: t.ID, Section: verdict.Section, Source: "model", Model: a.ClassifyModel(), Reason: verdict.Reason,
 			}); err != nil {
 				return err
@@ -54,11 +52,11 @@ func (a *TopicAI) recheck(ctx context.Context) {
 			if verdict.Section == t.Section {
 				return nil
 			}
-			pending, err := a.Repo.HasPendingRequest(tx, t.ID)
+			pending, err := tx.HasPendingRequest(ctx, t.ID)
 			if err != nil || pending {
 				return err
 			}
-			return a.Repo.CreateRequest(tx, &aiRepo.TopicSectionRequest{
+			return tx.CreateRequest(ctx, &aiRepo.TopicSectionRequest{
 				TopicID: t.ID, FromSection: t.Section, ToSection: verdict.Section,
 				Reason: RecheckReason(verdict.Reason),
 			})
@@ -71,7 +69,7 @@ func (a *TopicAI) recheck(ctx context.Context) {
 
 func (a *TopicAI) backfillSummaries(ctx context.Context) {
 	minLen := a.settings.Int(setting.TopicSummaryMinLength)
-	topics, err := a.Repo.TopicsNeedingSummary(time.Now().Add(-sweepSummaryWindow), minLen,
+	topics, err := a.Repo.TopicsNeedingSummary(ctx, time.Now().Add(-sweepSummaryWindow), minLen,
 		a.settings.Int(setting.TopicSummaryRegenerateThreshold), sweepBatch)
 	if err != nil {
 		slog.Warn("topic summary sweep: read failed", "error", err)
@@ -79,7 +77,7 @@ func (a *TopicAI) backfillSummaries(ctx context.Context) {
 	}
 	for _, t := range topics {
 		if !a.wantsSummary(t.Content) {
-			if err := a.Repo.SetSummary(t.ID, nil, a.summaryModel()); err != nil {
+			if err := a.Repo.SetSummary(ctx, t.ID, nil, a.summaryModel()); err != nil {
 				slog.Warn("topic summary sweep: write failed", "topic_id", t.ID, "error", err)
 			}
 			continue

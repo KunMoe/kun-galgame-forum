@@ -3,20 +3,18 @@ package service
 import (
 	"context"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
-
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/topic/repository"
 )
 
 type InteractionHelpers struct{}
 
 func (InteractionHelpers) CreateTopicMessageWithContent(ctx context.Context,
-	tx *gorm.DB,
+	tx *repository.Tx,
 	senderID, receiverID int,
 	msgType, content string,
 	topicID, replyFloor, commentID int,
@@ -25,7 +23,7 @@ func (InteractionHelpers) CreateTopicMessageWithContent(ctx context.Context,
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, tx.Conn(), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
@@ -36,8 +34,9 @@ func (InteractionHelpers) CreateTopicMessageWithContent(ctx context.Context,
 	})
 }
 
-func (InteractionHelpers) CreateReplyMessage(
-	tx *gorm.DB,
+// CreateReplyMessage always adds a row: every reply is worth its own notice.
+func (InteractionHelpers) CreateReplyMessage(ctx context.Context,
+	tx *repository.Tx,
 	senderID, receiverID int,
 	msgType, content string,
 	topicID, replyFloor, commentID int,
@@ -46,31 +45,18 @@ func (InteractionHelpers) CreateReplyMessage(
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	link := msgService.BuildTopicLink(topicID, replyFloor, commentID)
-	return tx.Create(&msgModel.Message{
+	return msgRepo.Insert(ctx, tx.Conn(), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
 		Content:    content,
-		Link:       link,
+		Link:       msgService.BuildTopicLink(topicID, replyFloor, commentID),
 		Status:     "unread",
 		Ref:        ref,
-	}).Error
+	})
 }
 
-func recomputeTopicCounts(tx *gorm.DB, topicID int) error {
-	return tx.Exec(`
-		UPDATE topic SET
-			reply_count   = (SELECT COUNT(*) FROM topic_reply  WHERE topic_id = ? AND status = 0),
-			comment_count = (SELECT COUNT(*) FROM topic_comment WHERE topic_id = ? AND status = 0)
-		WHERE id = ?`, topicID, topicID, topicID).Error
-}
-
-func RecomputeTopicCounts(tx *gorm.DB, topicID int) error {
-	return recomputeTopicCounts(tx, topicID)
-}
-
-func (h InteractionHelpers) NotifyMentionsLimited(ctx context.Context, tx *gorm.DB, senderID, topicID, replyFloor, commentID int, ref msgModel.Ref, content string, limit int, muted map[int]bool) error {
+func (h InteractionHelpers) NotifyMentionsLimited(ctx context.Context, tx *repository.Tx, senderID, topicID, replyFloor, commentID int, ref msgModel.Ref, content string, limit int, muted map[int]bool) error {
 	preview := truncate(markdown.StripReferenceTokens(content), moemoepoint.TextPreviewLength)
 	for _, uid := range MentionedIDs(content, limit) {
 		if muted[uid] {

@@ -12,6 +12,14 @@ WHERE NOT EXISTS (
 	WHERE m.sender_id = @sender_id::int AND m.receiver_id = @receiver_id::int AND m.type = @type::text
 		AND m.subject_kind = @subject_kind::text AND m.subject_id = @subject_id::bigint);
 
+-- name: Insert :exec
+INSERT INTO message (
+	sender_id, receiver_id, type, content, link, status,
+	subject_kind, subject_id, root_kind, root_id, created, updated
+) VALUES (@sender_id, @receiver_id, @type, @content, @link, 'unread',
+	NULLIF(@subject_kind::text, ''), NULLIF(@subject_id::bigint, 0),
+	NULLIF(@root_kind::text, ''), NULLIF(@root_id::bigint, 0), now(), now());
+
 -- name: UpsertCommunityMirror :exec
 -- The seq guard makes a replayed page (cursor lost, two replicas) a no-op,
 -- so it cannot flip a read row back to unread.

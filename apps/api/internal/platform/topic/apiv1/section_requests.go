@@ -7,18 +7,17 @@ import (
 	"net/http"
 	"strings"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"gorm.io/gorm"
 )
 
 type TopicSectionRequest struct {
@@ -80,7 +79,7 @@ const (
 )
 
 func (w *Writes) sectionRequestsReady() *problem.Problem {
-	if w == nil || w.reads == nil || w.db() == nil || w.ai == nil || w.ai.Repo == nil {
+	if !w.ready() || w.ai == nil || w.ai.Repo == nil {
 		return problem.Internal(ErrUnconfigured)
 	}
 	return nil
@@ -98,18 +97,9 @@ func (w *Writes) mapRequests(ctx context.Context, rows []aiRepo.TopicSectionRequ
 	if p != nil {
 		return nil, p
 	}
-	titles := map[int]string{}
-	if len(tids) > 0 {
-		var ts []struct {
-			ID    int
-			Title string
-		}
-		if err := w.db().Table("topic").Select("id, title").Where("id IN ?", tids).Scan(&ts).Error; err != nil {
-			return nil, problem.Internal(err)
-		}
-		for _, t := range ts {
-			titles[t.ID] = t.Title
-		}
+	titles, err := w.reads.Topics.Titles(ctx, tids)
+	if err != nil {
+		return nil, problem.Internal(err)
 	}
 	out := make([]TopicSectionRequest, 0, len(rows))
 	for _, r := range rows {
@@ -122,7 +112,7 @@ func (w *Writes) mapRequests(ctx context.Context, rows []aiRepo.TopicSectionRequ
 			ToSection:   TopicSectionKey(r.ToSection),
 			Reason:      r.Reason,
 			State:       r.State,
-			CreatedAt:   repr.Timestamp(r.Created),
+			CreatedAt:   repr.Timestamp(r.CreatedAt),
 			DecidedAt:   repr.TimestampPtr(r.DecidedAt),
 		}
 		if r.RequestedBy != nil {
@@ -152,7 +142,7 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	if reason == "" {
 		return nil, httpapi.ValidationFailed(TooShort("/reason"))
 	}
-	stored, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
+	stored, err := w.reads.taxonomy.FindSectionNamesByTopicID(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -164,7 +154,7 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	if to == from {
 		return nil, httpapi.ValidationFailed(problem.AtPointer("/section", problem.ReasonNotAllowedValue, "the topic is already in this section", nil))
 	}
-	rules, err := w.reads.taxonomy.FindSectionRules(nil, []string{to})
+	rules, err := w.reads.taxonomy.FindSectionRules(ctx, []string{to})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -173,21 +163,18 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	}
 	uid := user.ID
 	req := aiRepo.TopicSectionRequest{TopicID: topic.ID, RequestedBy: &uid, FromSection: from, ToSection: to, Reason: reason}
-	err = w.db().Transaction(func(tx *gorm.DB) error {
-		pending, err := w.ai.Repo.HasPendingRequest(tx, topic.ID)
+	err = w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
+		pending, err := aiRepo.On(tx.Conn()).HasPendingRequest(ctx, topic.ID)
 		if err != nil {
 			return err
 		}
 		if pending {
-			return TxFail{P: problem.New(problem.CodeAlreadyExists, "This topic already has a request waiting for staff.")}
+			return problem.New(problem.CodeAlreadyExists, "This topic already has a request waiting for staff.")
 		}
-		return w.ai.Repo.CreateRequest(tx, &req)
+		return aiRepo.On(tx.Conn()).CreateRequest(ctx, &req)
 	})
-	if p := TxProblem(err); p != nil {
-		return nil, p
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	items, p := w.mapRequests(ctx, []aiRepo.TopicSectionRequest{req})
 	if p != nil {
@@ -207,7 +194,7 @@ func (w *Writes) listTopicSectionRequests(ctx context.Context, in *topicSectionR
 	if user == nil || (user.ID != topic.UserID && !user.Can(perm.TopicEditAny)) {
 		return nil, httpapi.PermissionRequired()
 	}
-	rows, err := w.ai.Repo.TopicRequests(topic.ID, topicRequestLimit)
+	rows, err := w.ai.Repo.TopicRequests(ctx, topic.ID, topicRequestLimit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -229,7 +216,7 @@ func (w *Writes) getAdminSectionRequest(ctx context.Context, in *sectionRequestP
 	if !ok {
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	}
-	req, err := w.ai.Repo.FindRequest(id)
+	req, err := w.ai.Repo.FindRequest(ctx, id)
 	if errors.Is(err, aiRepo.ErrRequestNotFound) {
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	}
@@ -261,7 +248,7 @@ func (w *Writes) listAdminSectionRequests(ctx context.Context, in *adminSectionR
 	if _, p := w.staff(ctx); p != nil {
 		return nil, p
 	}
-	rows, err := w.ai.Repo.Requests(in.State, 0, adminRequestLimit)
+	rows, err := w.ai.Repo.Requests(ctx, in.State, 0, adminRequestLimit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -288,20 +275,20 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 	}
 	var awards []pendingAward
 	var decided aiRepo.TopicSectionRequest
-	err := w.db().Transaction(func(tx *gorm.DB) error {
-		req, err := w.ai.Repo.LockRequest(tx, id)
+	err := w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
+		req, err := aiRepo.On(tx.Conn()).LockRequest(ctx, id)
 		if err != nil {
 			return err
 		}
 		if req.State != "pending" {
 			return errRequestDecided
 		}
-		var authorID int
-		if err := tx.Table("topic").Select("user_id").Where("id = ?", req.TopicID).Scan(&authorID).Error; err != nil {
+		authorID, err := tx.TopicAuthor(ctx, req.TopicID)
+		if err != nil {
 			return err
 		}
 		if in.Body.State == "approved" {
-			delta, err := w.moveTopicSection(tx, req.TopicID, req.FromSection, req.ToSection)
+			delta, err := w.moveTopicSection(ctx, tx, req.TopicID, req.FromSection, req.ToSection)
 			if err != nil {
 				return err
 			}
@@ -309,7 +296,7 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 				awards = append(awards, topicCostChangedAward(authorID, req.TopicID, delta))
 			}
 		}
-		if err := w.ai.Repo.DecideRequest(tx, req.ID, in.Body.State, staffID); err != nil {
+		if err := aiRepo.On(tx.Conn()).DecideRequest(ctx, req.ID, in.Body.State, staffID); err != nil {
 			return err
 		}
 		if err := w.notifyRequestDecision(ctx, tx, staffID, authorID, req, in.Body.State); err != nil {
@@ -328,7 +315,7 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 		return nil, problem.Internal(err)
 	}
 	w.flushAwards(awards)
-	fresh, err := w.ai.Repo.FindRequest(decided.ID)
+	fresh, err := w.ai.Repo.FindRequest(ctx, decided.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -342,15 +329,15 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 // moveTopicSection files the topic under to and returns the author's
 // moemoepoint delta. A topic that left from since the request was filed is
 // moved all the same: staff decided on where it should end up.
-func (w *Writes) moveTopicSection(tx *gorm.DB, topicID int, from, to string) (int, error) {
-	stored, err := w.reads.taxonomy.FindSectionNamesByTopicID(topicID)
+func (w *Writes) moveTopicSection(ctx context.Context, tx *repository.Tx, topicID int, from, to string) (int, error) {
+	stored, err := tx.TopicSection(ctx, topicID)
 	if err != nil {
 		return 0, err
 	}
-	if len(stored) > 0 {
-		from = stored[0]
+	if stored != "" {
+		from = stored
 	}
-	rules, err := w.reads.taxonomy.FindSectionRules(tx, []string{from, to})
+	rules, err := tx.FindSectionRules(ctx, []string{from, to})
 	if err != nil {
 		return 0, err
 	}
@@ -358,29 +345,25 @@ func (w *Writes) moveTopicSection(tx *gorm.DB, topicID int, from, to string) (in
 	if !ok {
 		return 0, fmt.Errorf("topic section %q is missing", to)
 	}
-	if err := w.reads.taxonomy.ReplaceSectionRelations(tx, topicID, []int{rule.ID}); err != nil {
+	if err := tx.ReplaceSectionRelations(ctx, topicID, []int{rule.ID}); err != nil {
 		return 0, err
 	}
-	if err := tx.Table("topic").Where("id = ?", topicID).Update("category", rule.LegacyCategory).Error; err != nil {
+	if err := tx.SetTopicCategory(ctx, topicID, rule.LegacyCategory); err != nil {
 		return 0, err
 	}
 	return topicSectionFootprint(rule.CostsMoemoepoint) - topicSectionFootprint(rules[from].CostsMoemoepoint), nil
 }
 
-func (w *Writes) notifyRequestDecision(ctx context.Context, tx *gorm.DB, staffID, authorID int, req *aiRepo.TopicSectionRequest, state string) error {
+func (w *Writes) notifyRequestDecision(ctx context.Context, tx *repository.Tx, staffID, authorID int, req *aiRepo.TopicSectionRequest, state string) error {
 	if w.notify == nil || req.RequestedBy == nil {
 		return nil
 	}
-	labels := map[string]string{}
-	var rows []struct{ Name, Label string }
-	if err := tx.Table("topic_section").Select("name, label").Where("name IN ?", []string{req.FromSection, req.ToSection}).Scan(&rows).Error; err != nil {
+	labels, err := tx.SectionLabels(ctx)
+	if err != nil {
 		return err
 	}
-	for _, r := range rows {
-		labels[r.Name] = r.Label
-	}
 	content := ai.RequestDecisionNotice(labels[req.FromSection], labels[req.ToSection], state == "approved")
-	return w.notify.Emit(ctx, database.ConnOf(tx), msgService.Spec{
+	return w.notify.Emit(ctx, tx.Conn(), msgService.Spec{
 		SenderID:   staffID,
 		ReceiverID: authorID,
 		Kind:       msgService.NotifySystemNotice,

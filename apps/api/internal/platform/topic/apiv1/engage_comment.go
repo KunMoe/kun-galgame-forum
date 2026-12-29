@@ -7,8 +7,8 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
-
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/pkg/problem"
 )
 
 func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*commentOutput, error) {
@@ -23,9 +23,9 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 		return nil, selfLikeForbidden()
 	}
 	var jobs []pendingAward
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, inserted, err := x.reads.comments.InsertCommentLike(tx, comment.ID, user.ID)
+		id, inserted, err := tx.InsertCommentLike(ctx, comment.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
@@ -41,7 +41,7 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 			msgService.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	return x.reads.commentOut(ctx, topic, comment.ID, user)
 }
@@ -55,9 +55,9 @@ func (x *Interactions) unlikeComment(ctx context.Context, in *commentInput) (*co
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, deleted, err := x.reads.comments.DeleteCommentLikeRow(tx, comment.ID, user.ID)
+		id, deleted, err := tx.DeleteCommentLikeRow(ctx, comment.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
@@ -71,7 +71,7 @@ func (x *Interactions) unlikeComment(ctx context.Context, in *commentInput) (*co
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	return x.reads.commentOut(ctx, topic, comment.ID, user)
 }

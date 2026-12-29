@@ -7,12 +7,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func TestV1ListTopicRepliesTraversalParity(t *testing.T) {
@@ -118,18 +117,8 @@ func TestV1ListTopicRepliesFillsAfterBanned(t *testing.T) {
 }
 
 func TestV1ListTopicRepliesStopsAtTheWindowThatFillsThePage(t *testing.T) {
-	f := newDetailFix(t)
-	var windows atomic.Int32
-	name := "count-reply-windows-" + t.Name()
-	if err := f.db.Callback().Query().After("gorm:query").Register(name, func(tx *gorm.DB) {
-		sql := tx.Statement.SQL.String()
-		if strings.Contains(sql, "topic_reply") && strings.Contains(sql, "ORDER BY floor") {
-			windows.Add(1)
-		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Callback().Query().Remove(name) })
+	pool, recorder := testdb.Record(t)
+	f := newDetailFixOn(t, database.Gorm(pool))
 
 	resp, body := f.do(t, http.MethodGet, "/api/v1/topics/"+strconv.Itoa(d1TopicList)+"/replies?limit=2", "", "/topics/{topic_id}/replies", nil)
 	if resp.StatusCode != 200 {
@@ -138,8 +127,14 @@ func TestV1ListTopicRepliesStopsAtTheWindowThatFillsThePage(t *testing.T) {
 	if list := decodeReplyList(t, body); len(list.Items) != 2 || list.NextCursor == nil {
 		t.Fatalf("first page = %s", body)
 	}
-	if n := windows.Load(); n != 1 {
-		t.Errorf("read %d reply windows for a page the first window filled, want 1", n)
+	windows := 0
+	for _, sql := range recorder.SQL() {
+		if strings.Contains(sql, "FROM topic_reply r") && strings.Contains(sql, "ORDER BY r.floor") {
+			windows++
+		}
+	}
+	if windows != 1 {
+		t.Errorf("read %d reply windows for a page the first window filled, want 1", windows)
 	}
 }
 

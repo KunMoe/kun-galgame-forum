@@ -16,6 +16,8 @@ import (
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
+	pollService "kun-galgame-api/internal/platform/topic/poll/service"
 
 	"gorm.io/gorm"
 )
@@ -104,7 +106,8 @@ func TestNotificationRefsOfClosedPolls(t *testing.T) {
 		WHERE v.user_id = ? AND p.deadline <= now() AND p.user_id <> v.user_id`, w3UserBob).Scan(&closed).Error; err != nil {
 		t.Fatal(err)
 	}
-	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
+	pool := database.PoolOf(f.db)
+	pollService.NewDeadlines(pollRepo.NewPollRepository(pool), msgService.NewNotifier(msgRepo.NewMessageRepository(pool))).Sweep(t.Context())
 
 	want := make([]string, 0, len(closed))
 	for _, p := range closed {

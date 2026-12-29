@@ -22,7 +22,7 @@ func (a *App) newTopicV1Polls(reads *topicapiv1.Service) *pollapiv1.Polls {
 	var polls *pollRepo.PollRepository
 	notify := a.Notifier
 	if a.DB != nil {
-		polls = pollRepo.NewPollRepository(a.DB)
+		polls = pollRepo.NewPollRepository(database.PoolOf(a.DB))
 		if notify == nil {
 			notify = msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(a.DB)))
 		}

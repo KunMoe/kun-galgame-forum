@@ -1,286 +1,192 @@
 package repository
 
 import (
+	"context"
+	"errors"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
-	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/lottery/repository/sqlcgen"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var ErrNotFound = errors.New("lottery: row not found")
+
 type LotteryRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
 }
 
-func NewLotteryRepository(db *gorm.DB) *LotteryRepository {
-	return &LotteryRepository{db: db}
+func NewLotteryRepository(pool *pgxpool.Pool) *LotteryRepository {
+	return &LotteryRepository{pool: pool, q: sqlcgen.New(pool)}
 }
 
-func (r *LotteryRepository) DB() *gorm.DB { return r.db }
+func (r *LotteryRepository) Ready() bool { return r != nil && r.pool != nil }
 
-func (r *LotteryRepository) FindByID(id int) (*lotteryModel.TopicLottery, error) {
-	var lottery lotteryModel.TopicLottery
-	err := r.db.First(&lottery, id).Error
-	return &lottery, err
-}
-
-func (r *LotteryRepository) CountByTopicID(topicID int) (int64, error) {
-	var count int64
-	err := r.db.Model(&lotteryModel.TopicLottery{}).Where("topic_id = ?", topicID).Count(&count).Error
-	return count, err
-}
-
-func (r *LotteryRepository) Create(tx *gorm.DB, lottery *lotteryModel.TopicLottery) error {
-	return tx.Create(lottery).Error
-}
-
-func (r *LotteryRepository) UpdateFields(tx *gorm.DB, lotteryID int, fields map[string]any) error {
-	if len(fields) == 0 {
-		return nil
+func one[T any](row T, err error) (*T, error) {
+	if database.NoRows(err) {
+		return nil, ErrNotFound
 	}
-	return tx.Model(&lotteryModel.TopicLottery{}).Where("id = ?", lotteryID).Updates(fields).Error
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
 }
 
-func (r *LotteryRepository) FindPrizes(lotteryID int) ([]lotteryModel.TopicLotteryPrize, error) {
-	var rows []lotteryModel.TopicLotteryPrize
-	err := r.db.Where("lottery_id = ?", lotteryID).Order("sort_order ASC, id ASC").Find(&rows).Error
-	return rows, err
+func (r *LotteryRepository) FindByID(ctx context.Context, id int) (*lotteryModel.TopicLottery, error) {
+	return one(r.q.GetLottery(ctx, id))
 }
 
-func (r *LotteryRepository) FindPrizesForLotteries(ids []int) ([]lotteryModel.TopicLotteryPrize, error) {
+func (r *LotteryRepository) CountByTopicID(ctx context.Context, topicID int) (int64, error) {
+	return r.q.CountLotteries(ctx, topicID)
+}
+
+func (r *LotteryRepository) FindByTopicNewestFirst(ctx context.Context, topicID int) ([]lotteryModel.TopicLottery, error) {
+	return r.q.ListLotteries(ctx, topicID)
+}
+
+func (r *LotteryRepository) FindPrizes(ctx context.Context, lotteryID int) ([]lotteryModel.TopicLotteryPrize, error) {
+	return r.q.ListPrizes(ctx, []int{lotteryID})
+}
+
+func (r *LotteryRepository) FindPrizesForLotteries(ctx context.Context, ids []int) ([]lotteryModel.TopicLotteryPrize, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var rows []lotteryModel.TopicLotteryPrize
-	err := r.db.Where("lottery_id IN ?", ids).Order("lottery_id ASC, sort_order ASC, id ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListPrizes(ctx, ids)
 }
 
-func (r *LotteryRepository) CreatePrize(tx *gorm.DB, prize *lotteryModel.TopicLotteryPrize) error {
-	return tx.Create(prize).Error
+func (r *LotteryRepository) FindPrizeByID(ctx context.Context, id int) (*lotteryModel.TopicLotteryPrize, error) {
+	return one(r.q.GetPrize(ctx, id))
 }
 
-func (r *LotteryRepository) DeletePrizes(tx *gorm.DB, lotteryID int) error {
-	if err := tx.Where("lottery_id = ?", lotteryID).Delete(&lotteryModel.TopicLotteryCode{}).Error; err != nil {
-		return err
-	}
-	return tx.Where("lottery_id = ?", lotteryID).Delete(&lotteryModel.TopicLotteryPrize{}).Error
-}
-
-func (r *LotteryRepository) CreateCode(tx *gorm.DB, code *lotteryModel.TopicLotteryCode) error {
-	return tx.Create(code).Error
-}
-
-// Keyed by prize id across every lottery asked for: the topic page renders up
-// to ten lotteries at once and one query per lottery is one query too many on a
-// path every topic view hits.
-func (r *LotteryRepository) CountCodesForLotteries(lotteryIDs []int) (map[int]int, error) {
+// CountCodesForLotteries is keyed by prize id across every lottery asked for:
+// the topic page renders up to ten lotteries at once and one query per lottery
+// is one query too many on a path every topic view hits.
+func (r *LotteryRepository) CountCodesForLotteries(ctx context.Context, lotteryIDs []int) (map[int]int, error) {
+	out := map[int]int{}
 	if len(lotteryIDs) == 0 {
-		return map[int]int{}, nil
+		return out, nil
 	}
-	var rows []struct {
-		PrizeID int
-		Total   int
-	}
-	err := r.db.Model(&lotteryModel.TopicLotteryCode{}).
-		Select("prize_id, COUNT(*) AS total").
-		Where("lottery_id IN ?", lotteryIDs).
-		Group("prize_id").Find(&rows).Error
-	out := make(map[int]int, len(rows))
+	rows, err := r.q.CountCodes(ctx, lotteryIDs)
 	for _, row := range rows {
 		out[row.PrizeID] = row.Total
 	}
 	return out, err
 }
 
-// TakeCode hands one unclaimed code to a winner. The UPDATE is the lock: two
-// concurrent claims cannot both match claimed_by = 0 on the same row, so the
-// loser gets RowsAffected 0 and retries against the next code instead of two
-// people being handed the same key.
-func (r *LotteryRepository) TakeCode(tx *gorm.DB, prizeID, userID int) (*lotteryModel.TopicLotteryCode, error) {
-	var code lotteryModel.TopicLotteryCode
-	err := tx.Where("prize_id = ? AND claimed_by = 0", prizeID).Order("id ASC").First(&code).Error
-	if err != nil {
-		return nil, err
-	}
-	now := time.Now()
-	res := tx.Model(&lotteryModel.TopicLotteryCode{}).
-		Where("id = ? AND claimed_by = 0", code.ID).
-		Updates(map[string]any{"claimed_by": userID, "claimed_at": now})
-	if res.Error != nil {
-		return nil, res.Error
-	}
-	if res.RowsAffected == 0 {
-		return nil, gorm.ErrRecordNotFound
-	}
-	code.ClaimedBy = userID
-	code.ClaimedAt = &now
-	return &code, nil
+func (r *LotteryRepository) FindCodeByID(ctx context.Context, id int) (*lotteryModel.TopicLotteryCode, error) {
+	return one(r.q.GetCode(ctx, id))
 }
 
-func (r *LotteryRepository) FindCodeByID(id int) (*lotteryModel.TopicLotteryCode, error) {
-	var code lotteryModel.TopicLotteryCode
-	err := r.db.First(&code, id).Error
-	return &code, err
+func (r *LotteryRepository) FindEntry(ctx context.Context, lotteryID, userID int) (*lotteryModel.TopicLotteryEntry, error) {
+	return one(r.q.GetEntry(ctx, sqlcgen.GetEntryParams{LotteryID: lotteryID, UserID: userID}))
 }
 
-func (r *LotteryRepository) FindEntry(lotteryID, userID int) (*lotteryModel.TopicLotteryEntry, error) {
-	var entry lotteryModel.TopicLotteryEntry
-	err := r.db.Where("lottery_id = ? AND user_id = ?", lotteryID, userID).First(&entry).Error
-	return &entry, err
-}
-
-func (r *LotteryRepository) FindEntriesForUser(lotteryIDs []int, userID int) (map[int]lotteryModel.TopicLotteryEntry, error) {
+func (r *LotteryRepository) FindEntriesForUser(ctx context.Context, lotteryIDs []int, userID int) (map[int]lotteryModel.TopicLotteryEntry, error) {
+	out := map[int]lotteryModel.TopicLotteryEntry{}
 	if len(lotteryIDs) == 0 || userID == 0 {
-		return map[int]lotteryModel.TopicLotteryEntry{}, nil
+		return out, nil
 	}
-	var rows []lotteryModel.TopicLotteryEntry
-	err := r.db.Where("lottery_id IN ? AND user_id = ?", lotteryIDs, userID).Find(&rows).Error
-	out := make(map[int]lotteryModel.TopicLotteryEntry, len(rows))
+	rows, err := r.q.ListUserEntries(ctx, sqlcgen.ListUserEntriesParams{LotteryIds: lotteryIDs, UserID: userID})
 	for _, row := range rows {
 		out[row.LotteryID] = row
 	}
 	return out, err
 }
 
-func (r *LotteryRepository) FindEntries(lotteryID int) ([]lotteryModel.TopicLotteryEntry, error) {
-	var rows []lotteryModel.TopicLotteryEntry
-	err := r.db.Where("lottery_id = ?", lotteryID).Order("id ASC").Find(&rows).Error
-	return rows, err
+func (r *LotteryRepository) FindEntries(ctx context.Context, lotteryID int) ([]lotteryModel.TopicLotteryEntry, error) {
+	return r.q.ListEntries(ctx, lotteryID)
 }
 
-func (r *LotteryRepository) FindWinnersForLotteries(ids []int) ([]lotteryModel.TopicLotteryEntry, error) {
+type LotteryEntryKey struct {
+	Created time.Time
+	ID      int
+}
+
+func (r *LotteryRepository) FindEntriesAfter(ctx context.Context, lotteryID, limit int, after *LotteryEntryKey) ([]lotteryModel.TopicLotteryEntry, error) {
+	in := sqlcgen.ListEntriesAfterParams{LotteryID: lotteryID, PageLimit: limit}
+	if after != nil {
+		in.AfterCreated, in.AfterID = &after.Created, after.ID
+	}
+	return r.q.ListEntriesAfter(ctx, in)
+}
+
+func (r *LotteryRepository) FindWinnersForLotteries(ctx context.Context, ids []int) ([]lotteryModel.TopicLotteryEntry, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	var rows []lotteryModel.TopicLotteryEntry
-	err := r.db.Where("lottery_id IN ? AND prize_id > 0", ids).
-		Order("lottery_id ASC, prize_id ASC, id ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListWinners(ctx, ids)
 }
 
-func (r *LotteryRepository) CreateEntry(tx *gorm.DB, entry *lotteryModel.TopicLotteryEntry) error {
-	return tx.Create(entry).Error
+func (r *LotteryRepository) FindWinner(ctx context.Context, lotteryID, entryID int) (*lotteryModel.TopicLotteryEntry, error) {
+	return one(r.q.GetWinner(ctx, sqlcgen.GetWinnerParams{ID: entryID, LotteryID: lotteryID}))
 }
 
-func (r *LotteryRepository) SyncEntryCount(tx *gorm.DB, lotteryID int) error {
-	return tx.Exec(`
-		UPDATE topic_lottery SET entry_count =
-			(SELECT COUNT(*) FROM topic_lottery_entry WHERE lottery_id = ?)
-		WHERE id = ?`, lotteryID, lotteryID).Error
+func (r *LotteryRepository) HasRepliedTo(ctx context.Context, topicID, userID int) (bool, error) {
+	return r.q.HasReplied(ctx, sqlcgen.HasRepliedParams{TopicID: topicID, UserID: userID})
 }
 
-func (r *LotteryRepository) UpdateEntryFields(tx *gorm.DB, entryID int, fields map[string]any) error {
-	return tx.Model(&lotteryModel.TopicLotteryEntry{}).Where("id = ?", entryID).Updates(fields).Error
-}
+type FloorReply = sqlcgen.ListRepliesByFloorsRow
 
-func (r *LotteryRepository) HasRepliedTo(topicID, userID int) (bool, error) {
-	var count int64
-	err := r.db.Table("topic_reply").
-		Where("topic_id = ? AND user_id = ? AND status = 0", topicID, userID).
-		Count(&count).Error
-	return count > 0, err
-}
-
-type FloorReply struct {
-	Floor  int
-	UserID int
-}
-
-func (r *LotteryRepository) FindRepliesByFloors(topicID int, floors []int) ([]FloorReply, error) {
+func (r *LotteryRepository) FindRepliesByFloors(ctx context.Context, topicID int, floors []int) ([]FloorReply, error) {
 	if len(floors) == 0 {
 		return nil, nil
 	}
-	var rows []FloorReply
-	err := r.db.Table("topic_reply").
-		Select("floor, user_id").
-		Where("topic_id = ? AND status = 0 AND floor IN ?", topicID, floors).
-		Order("floor ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListRepliesByFloors(ctx, sqlcgen.ListRepliesByFloorsParams{TopicID: topicID, Floors: floors})
 }
 
-// A lottery left in 'drawing' is picked up again after this long. Recovery is
-// safe rather than a double-draw risk: the draw writes its winners in one
-// transaction, so a process that died mid-draw committed nothing, and one that
-// finished left status = 'drawn', which this does not match.
+// drawStaleAfter is how long a lottery may stay in 'drawing' before the sweep
+// takes it again.
 const drawStaleAfter = 15 * time.Minute
 
-// ClaimDue takes at most limit open lotteries whose draw condition has fired and
-// flips them to 'drawing' in the same statement. The status flip IS the lock:
-// the sweep runs every minute and a slow draw must not be started twice, which
-// would hand out a second set of winners for the same prizes.
-func (r *LotteryRepository) ClaimDue(now time.Time, limit int) ([]lotteryModel.TopicLottery, error) {
-	var rows []lotteryModel.TopicLottery
-	err := r.db.Raw(`
-		UPDATE topic_lottery SET status = 'drawing', updated = ?
-		WHERE id IN (
-			SELECT id FROM topic_lottery
-			WHERE (
-				status = 'open'
-				AND (
-				  (draw_mode = 'deadline' AND deadline IS NOT NULL AND deadline <= ?)
-				  OR (draw_mode = 'threshold' AND draw_threshold > 0 AND entry_count >= draw_threshold)
-				)
-			  ) OR (status = 'drawing' AND updated <= ?)
-			ORDER BY id ASC
-			LIMIT ?
-			FOR UPDATE SKIP LOCKED
-		)
-		RETURNING *`, now, now, now.Add(-drawStaleAfter), limit).Scan(&rows).Error
-	return rows, err
+// ClaimDue takes at most limit open lotteries whose draw condition has fired.
+func (r *LotteryRepository) ClaimDue(ctx context.Context, limit int) ([]lotteryModel.TopicLottery, error) {
+	return r.q.ClaimDue(ctx, sqlcgen.ClaimDueParams{StaleBefore: time.Now().Add(-drawStaleAfter), Batch: limit})
+}
+
+// StartDrawing takes the same status flip the sweep takes, so the author's
+// manual draw and the sweep cannot both draw the same lottery.
+func (r *LotteryRepository) StartDrawing(ctx context.Context, lotteryID int) (bool, error) {
+	n, err := r.q.StartDrawing(ctx, lotteryID)
+	return n > 0, err
 }
 
 // ReleaseDrawing puts a lottery whose draw transaction failed back in the queue.
-func (r *LotteryRepository) ReleaseDrawing(lotteryID int) error {
-	return r.db.Exec(`UPDATE topic_lottery SET status = 'open' WHERE id = ? AND status = 'drawing'`,
-		lotteryID).Error
+func (r *LotteryRepository) ReleaseDrawing(ctx context.Context, lotteryID int) error {
+	return r.q.ReleaseDrawing(ctx, lotteryID)
 }
 
-// ClaimPollsPastDeadline is the poll half of the deadline sweep. topic_poll has
-// carried a notification_sent column since it was created with no reader and no
-// writer: the "tell the voters it closed" feature was declared and never built,
-// so a poll simply went quiet. This is that writer, and the flag is what keeps
-// the every-minute sweep from re-notifying.
-func (r *LotteryRepository) ClaimPollsPastDeadline(now time.Time, limit int) ([]model.TopicPoll, error) {
-	var rows []model.TopicPoll
-	err := r.db.Raw(`
-		UPDATE topic_poll SET notification_sent = true, updated = ?
-		WHERE id IN (
-			SELECT id FROM topic_poll
-			WHERE notification_sent = false
-			  AND deadline IS NOT NULL AND deadline <= ?
-			ORDER BY id ASC
-			LIMIT ?
-			FOR UPDATE SKIP LOCKED
-		)
-		RETURNING *`, now, now, limit).Scan(&rows).Error
-	return rows, err
+// ClaimExpiredCodeWins voids the code wins nobody revealed in time.
+func (r *LotteryRepository) ClaimExpiredCodeWins(ctx context.Context, limit int) ([]lotteryModel.TopicLotteryEntry, error) {
+	return r.q.ClaimExpiredWins(ctx, limit)
 }
 
-// ClaimExpiredCodeWins flips past-deadline pending code wins to 'forfeited' in
-// the same statement that selects them, so the every-minute sweep cannot notify
-// the same winner twice.
-func (r *LotteryRepository) ClaimExpiredCodeWins(now time.Time, limit int) ([]lotteryModel.TopicLotteryEntry, error) {
-	var rows []lotteryModel.TopicLotteryEntry
-	err := r.db.Raw(`
-		UPDATE topic_lottery_entry SET fulfillment = 'forfeited', updated = ?
-		WHERE id IN (
-			SELECT id FROM topic_lottery_entry
-			WHERE fulfillment = 'pending'
-			  AND code_id <> 0
-			  AND claim_deadline IS NOT NULL AND claim_deadline <= ?
-			ORDER BY id ASC
-			LIMIT ?
-			FOR UPDATE SKIP LOCKED
-		)
-		RETURNING *`, now, now, limit).Scan(&rows).Error
-	return rows, err
+// MoveFulfillment only moves the entry if it is still in one of from, so two
+// writers racing on the same winner cannot both succeed.
+func (r *LotteryRepository) MoveFulfillment(ctx context.Context, entryID int, from []string, to string) (bool, error) {
+	n, err := r.q.MoveFulfillment(ctx, sqlcgen.MoveFulfillmentParams{Target: to, ID: entryID, FromStates: from})
+	return n > 0, err
 }
 
-func (r *LotteryRepository) FindPollVoterIDs(pollID int) ([]int, error) {
-	var ids []int
-	err := r.db.Table("topic_poll_vote").Distinct("user_id").
-		Where("poll_id = ?", pollID).Pluck("user_id", &ids).Error
-	return ids, err
+// ReturnedCode is a code that went back to the lottery's author: no winner was
+// drawn for its slot, or its winner let the claim deadline pass.
+type ReturnedCode = sqlcgen.ListReturnedCodesRow
+
+func (r *LotteryRepository) FindReturnedCodes(ctx context.Context, lotteryID int) ([]ReturnedCode, error) {
+	return r.q.ListReturnedCodes(ctx, lotteryID)
+}
+
+func (r *LotteryRepository) CountReturnedCodes(ctx context.Context, lotteryIDs []int) (map[int]int, error) {
+	out := make(map[int]int, len(lotteryIDs))
+	if len(lotteryIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.q.CountReturnedCodes(ctx, lotteryIDs)
+	for _, row := range rows {
+		out[row.LotteryID] = row.Total
+	}
+	return out, err
 }

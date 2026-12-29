@@ -39,6 +39,14 @@ func InsertOnce(ctx context.Context, db database.Conn, m *model.Message) error {
 	})
 }
 
+// Insert always adds a row, for a notice the receiver should get every time.
+func Insert(ctx context.Context, db database.Conn, m *model.Message) error {
+	return sqlcgen.New(db).Insert(ctx, sqlcgen.InsertParams{
+		SenderID: m.SenderID, ReceiverID: m.ReceiverID, Type: m.Type, Content: m.Content, Link: m.Link,
+		SubjectKind: m.SubjectKind, SubjectID: m.SubjectID, RootKind: m.RootKind, RootID: m.RootID,
+	})
+}
+
 func (r *MessageRepository) UpsertCommunityMirror(ctx context.Context, m *model.Message) error {
 	return r.q.UpsertCommunityMirror(ctx, sqlcgen.UpsertCommunityMirrorParams{
 		Content: m.Content, Link: m.Link, Status: m.Status, Type: m.Type, SenderID: m.SenderID, ReceiverID: m.ReceiverID,

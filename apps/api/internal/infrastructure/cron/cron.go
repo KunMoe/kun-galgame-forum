@@ -36,7 +36,8 @@ type Jobs struct {
 	RatingMirror               func()
 	HeldRatingSweep            func()
 	DlsiteCampaignRefresh      func()
-	TopicMiniAppDeadlines      func()
+	LotteryDeadlines           func()
+	PollDeadlines              func()
 	UserPurgeArchiveExpiry     func()
 	StickerPackRefresh         func()
 	NotificationRetention      func()
@@ -120,8 +121,11 @@ func Start(
 
 	// Every minute, not every ten: a lottery deadline is a promise to the people
 	// waiting for it, and the sweep is one indexed query against two tables.
-	if jobs.TopicMiniAppDeadlines != nil {
-		schedule(c, "* * * * *", "话题小程序到点处理", jobs.TopicMiniAppDeadlines)
+	if jobs.LotteryDeadlines != nil {
+		schedule(c, "* * * * *", "抽奖到点处理", jobs.LotteryDeadlines)
+	}
+	if jobs.PollDeadlines != nil {
+		schedule(c, "* * * * *", "投票截止通知", jobs.PollDeadlines)
 	}
 
 	if jobs.UserPurgeArchiveExpiry != nil {

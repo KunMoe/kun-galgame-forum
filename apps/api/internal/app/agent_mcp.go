@@ -19,9 +19,9 @@ func (a *App) newAgentMCP() http.Handler {
 		Profiles: a.OAuthClient,
 		Search:   searchRepo.NewSearchRepository(database.PoolOf(a.DB)),
 		Topics:   a.newTopicV1(),
-		Rows:     topicRepo.NewTopicRepository(a.DB),
-		Taxonomy: topicRepo.NewTopicTaxonomyRepository(a.DB),
-		Replies:  topicRepo.NewReplyRepository(a.DB),
+		Rows:     topicRepo.NewTopicRepository(database.PoolOf(a.DB)),
+		Taxonomy: topicRepo.NewTopicTaxonomyRepository(database.PoolOf(a.DB)),
+		Replies:  topicRepo.NewReplyRepository(database.PoolOf(a.DB)),
 		Users:    a.UserClient,
 		API:      agentmcp.NewForumAPI("http://127.0.0.1:" + a.Config.Server.Port + "/api/v1"),
 	})

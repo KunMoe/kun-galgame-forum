@@ -15,7 +15,7 @@ type PreviewFunc func(ctx context.Context, ids []int) (map[int]content.TopicPrev
 
 func Previews(topics *repository.TopicRepository, users *userclient.Client, images func([]string) map[string]imageclient.ImageMeta, cdn string) PreviewFunc {
 	return func(ctx context.Context, ids []int) (map[int]content.TopicPreview, error) {
-		rows, err := topics.FindByIDs(ids)
+		rows, err := topics.FindByIDs(ctx, ids)
 		if err != nil {
 			return nil, err
 		}

@@ -14,7 +14,6 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
-	"gorm.io/gorm"
 )
 
 const subscriptionSort = "last_reply_desc"
@@ -105,7 +104,7 @@ func (x *Interactions) getTopicSubscription(ctx context.Context, in *topicSubscr
 	if p != nil {
 		return nil, p
 	}
-	row, err := repository.FindSubscription(x.db, user.ID, topic.ID)
+	row, err := x.reads.Topics.FindSubscription(ctx, user.ID, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -121,9 +120,9 @@ func (x *Interactions) setTopicSubscription(ctx context.Context, in *setTopicSub
 		return nil, p
 	}
 	var row *model.TopicSubscription
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		var err error
-		row, err = repository.SetSubscriptionLevel(tx, user.ID, topic.ID, string(in.Body.NotificationLevel))
+		row, err = tx.SetSubscriptionLevel(ctx, user.ID, topic.ID, string(in.Body.NotificationLevel))
 		return err
 	})
 	if err != nil {
@@ -141,9 +140,9 @@ func (x *Interactions) markTopicRead(ctx context.Context, in *markTopicReadInput
 		return nil, p
 	}
 	var row *model.TopicSubscription
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		var err error
-		row, err = repository.MarkTopicRead(tx, user.ID, topic.ID, in.Body.Floor)
+		row, err = tx.MarkTopicRead(ctx, user.ID, topic.ID, in.Body.Floor)
 		return err
 	})
 	if err != nil {
@@ -180,7 +179,7 @@ func (x *Interactions) listTopicSubscriptions(ctx context.Context, in *listTopic
 	var last repository.SubscribedTopicRow
 windows:
 	for range MaxWindows {
-		rows, err := x.reads.Topics.ListSubscribed(query)
+		rows, err := x.reads.Topics.ListSubscribed(ctx, query)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -188,7 +187,7 @@ windows:
 		if more {
 			rows = rows[:in.Limit]
 		}
-		readable, p := x.readableSubscriptions(rows, view)
+		readable, p := x.readableSubscriptions(ctx, rows, view)
 		if p != nil {
 			return nil, p
 		}
@@ -235,7 +234,7 @@ windows:
 
 // A subscription outlives the access that allowed it: the topic can be hidden
 // or narrowed to a role later, so every row is judged again as getTopic would.
-func (x *Interactions) readableSubscriptions(rows []repository.SubscribedTopicRow, view access.View) ([]bool, *problem.Problem) {
+func (x *Interactions) readableSubscriptions(ctx context.Context, rows []repository.SubscribedTopicRow, view access.View) ([]bool, *problem.Problem) {
 	var restricted []int
 	for _, row := range rows {
 		topic := subscribedTopicModel(row)
@@ -246,7 +245,7 @@ func (x *Interactions) readableSubscriptions(rows []repository.SubscribedTopicRo
 	grants := map[int][]model.TopicAccessGrant{}
 	if len(restricted) > 0 {
 		var err error
-		grants, err = x.reads.Topics.FindAccessGrantsForTopics(restricted)
+		grants, err = x.reads.Topics.FindAccessGrantsForTopics(ctx, restricted)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

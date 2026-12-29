@@ -3,16 +3,13 @@ package apiv1
 import (
 	"context"
 
-	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/platform/topic/model"
+	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/topic/service"
-
-	"gorm.io/gorm"
 )
 
-func (p *Polls) notifyDroppedVotes(ctx context.Context, tx *gorm.DB, editorID int, poll *model.TopicPoll, title string, open bool,
-	stored []model.TopicPollOption, dropped []pollRepo.DroppedVote) error {
+func (p *Polls) notifyDroppedVotes(ctx context.Context, tx *pollRepo.Tx, editorID int, poll *pollModel.TopicPoll, title string, open bool,
+	stored []pollModel.TopicPollOption, dropped []pollRepo.DroppedVote) error {
 	if p.notify == nil || len(dropped) == 0 {
 		return nil
 	}
@@ -20,5 +17,5 @@ func (p *Polls) notifyDroppedVotes(ctx context.Context, tx *gorm.DB, editorID in
 	for _, opt := range stored {
 		labels[opt.ID] = opt.Text
 	}
-	return p.notify.EmitMany(ctx, database.ConnOf(tx), service.DroppedVoteNotices(editorID, poll.TopicID, title, open, labels, dropped))
+	return p.notify.EmitMany(ctx, tx.Conn(), service.DroppedVoteNotices(editorID, poll.TopicID, title, open, labels, dropped))
 }

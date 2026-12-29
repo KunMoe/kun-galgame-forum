@@ -13,13 +13,12 @@ import (
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type prizePlan struct {
@@ -279,21 +278,21 @@ func EscrowRef(lotteryID int) string {
 // locking the row: two lotteries created at once serialize on that lock, and
 // the second one sees what the first one took. OAuth hears about it after the
 // commit, and its answer overwrites the cache.
-func (l *Lotteries) chargeEscrow(tx *gorm.DB, authorID, amount int) error {
+func (l *Lotteries) chargeEscrow(ctx context.Context, tx *lotteryRepo.Tx, authorID, amount int) error {
 	if amount <= 0 {
 		return nil
 	}
-	balance, err := l.reads.Topics.LockMoemoepoint(tx, authorID)
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	balance, err := tx.LockMoemoepoint(ctx, authorID)
+	if err != nil && !errors.Is(err, lotteryRepo.ErrNotFound) {
 		return err
 	}
 	if balance < amount {
-		return apiv1.EngageError{P: apiv1.MoemoepointInsufficient(amount)}
+		return apiv1.MoemoepointInsufficient(amount)
 	}
-	return l.lots.AdjustCachedMoemoepoint(tx, authorID, -amount)
+	return tx.AdjustCachedMoemoepoint(ctx, authorID, -amount)
 }
 
-func (l *Lotteries) writePrizes(tx *gorm.DB, lotteryID int, prizes []prizePlan) error {
+func (l *Lotteries) writePrizes(ctx context.Context, tx *lotteryRepo.Tx, lotteryID int, prizes []prizePlan) error {
 	for i, p := range prizes {
 		pointMode := p.pointMode
 		if pointMode == "" {
@@ -311,7 +310,7 @@ func (l *Lotteries) writePrizes(tx *gorm.DB, lotteryID int, prizes []prizePlan) 
 			Slots:       p.slots,
 			SortOrder:   i,
 		}
-		if err := l.lots.CreatePrize(tx, row); err != nil {
+		if err := tx.CreatePrize(ctx, row); err != nil {
 			return err
 		}
 		for _, code := range p.codes {
@@ -319,9 +318,7 @@ func (l *Lotteries) writePrizes(tx *gorm.DB, lotteryID int, prizes []prizePlan) 
 			if err != nil {
 				return err
 			}
-			if err := l.lots.CreateCode(tx, &lotteryModel.TopicLotteryCode{
-				LotteryID: lotteryID, PrizeID: row.ID, Secret: sealed,
-			}); err != nil {
+			if err := tx.CreateCode(ctx, lotteryID, row.ID, sealed); err != nil {
 				return err
 			}
 		}
@@ -344,7 +341,7 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 	if !staff && !l.svc.CreatorEligible(ctx, user.ID) {
 		return nil, lotteryCreatorIneligible()
 	}
-	count, err := l.lots.CountByTopicID(topic.ID)
+	count, err := l.lots.CountByTopicID(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -422,20 +419,20 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 		row.MinMoemoepoint = *body.MinMoemoepoint
 	}
 
-	err = l.db().Transaction(func(tx *gorm.DB) error {
-		if err := l.chargeEscrow(tx, user.ID, row.PointEscrow); err != nil {
+	err = l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		if err := l.chargeEscrow(ctx, tx, user.ID, row.PointEscrow); err != nil {
 			return err
 		}
-		if err := l.lots.Create(tx, row); err != nil {
+		if err := tx.Create(ctx, row); err != nil {
 			return err
 		}
-		if err := l.writePrizes(tx, row.ID, prizes); err != nil {
+		if err := l.writePrizes(ctx, tx, row.ID, prizes); err != nil {
 			return err
 		}
-		return l.lots.TouchTopic(tx, topic.ID, now, l.reads.BumpCutoff())
+		return tx.TouchStatusUpdateTime(ctx, topic.ID, now, l.reads.BumpCutoff())
 	})
 	if err != nil {
-		return nil, apiv1.MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	if row.PointEscrow > 0 {
 		l.award(user.ID, -row.PointEscrow, moemoepoint.ReasonContentRemoved, EscrowRef(row.ID),

@@ -60,11 +60,11 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	if a.DB == nil {
 		return nil
 	}
-	topics := topicRepo.NewTopicRepository(a.DB)
-	replies := topicRepo.NewReplyRepository(a.DB)
-	comments := topicRepo.NewCommentRepository(a.DB)
-	polls := pollRepo.NewPollRepository(a.DB)
-	lotteries := lotteryRepo.NewLotteryRepository(a.DB)
+	topics := topicRepo.NewTopicRepository(database.PoolOf(a.DB))
+	replies := topicRepo.NewReplyRepository(database.PoolOf(a.DB))
+	comments := topicRepo.NewCommentRepository(database.PoolOf(a.DB))
+	polls := pollRepo.NewPollRepository(database.PoolOf(a.DB))
+	lotteries := lotteryRepo.NewLotteryRepository(database.PoolOf(a.DB))
 	todos := updateRepo.NewStore(database.PoolOf(a.DB))
 	ratings := galgameRepo.NewRatingStore(a.DB)
 	resources := galgameRepo.NewResourceV1Store(a.DB)
@@ -74,8 +74,8 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	toolsets := toolsetRepo.NewStore(database.PoolOf(a.DB))
 	anchors := anchor.New(database.PoolOf(a.DB), nil)
 
-	topicTitle := func(id int) string {
-		if t, err := topics.FindByID(id); err == nil {
+	topicTitle := func(ctx context.Context, id int) string {
+		if t, err := topics.FindByID(ctx, id); err == nil {
 			return t.Title
 		}
 		return ""
@@ -98,9 +98,9 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 
 	return trustapiv1.Subjects{
 		"forum_topic": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			t, err := topics.FindByID(id)
+			t, err := topics.FindByID(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, nil)
+				return trustapiv1.Subject{}, gone(err, topicRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Hidden: t.Status != 0, Title: t.Title, Markdown: t.Content, Path: topicPath(t.ID),
@@ -108,48 +108,48 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			}, nil
 		},
 		"forum_reply": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			r, err := replies.FindByID(id)
+			r, err := replies.FindByID(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, nil)
+				return trustapiv1.Subject{}, gone(err, topicRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Hidden: r.Status != 0, Title: fmt.Sprintf("%d 楼", r.Floor), Markdown: r.Content,
 				Path:        fmt.Sprintf("/topic/%d?reply=%d", r.TopicID, r.Floor),
-				ParentTitle: topicTitle(r.TopicID), ParentPath: topicPath(r.TopicID),
+				ParentTitle: topicTitle(ctx, r.TopicID), ParentPath: topicPath(r.TopicID),
 				AuthorID: r.UserID, CreatedAt: r.CreatedAt,
 			}, nil
 		},
 		"forum_comment": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			c, err := comments.FindCommentByID(id)
+			c, err := comments.FindCommentByID(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, nil)
+				return trustapiv1.Subject{}, gone(err, topicRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Hidden: c.Status != 0, Markdown: c.Content,
 				Path:        fmt.Sprintf("/topic/%d?comment=%d", c.TopicID, c.ID),
-				ParentTitle: topicTitle(c.TopicID), ParentPath: topicPath(c.TopicID),
+				ParentTitle: topicTitle(ctx, c.TopicID), ParentPath: topicPath(c.TopicID),
 				AuthorID: c.UserID, CreatedAt: c.CreatedAt,
 			}, nil
 		},
 		"forum_topic_poll": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			p, err := polls.FindByID(id)
+			p, err := polls.FindByID(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, nil)
+				return trustapiv1.Subject{}, gone(err, pollRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Title: p.Title, Markdown: p.Description, Path: topicPath(p.TopicID),
-				ParentTitle: topicTitle(p.TopicID), ParentPath: topicPath(p.TopicID),
+				ParentTitle: topicTitle(ctx, p.TopicID), ParentPath: topicPath(p.TopicID),
 				AuthorID: p.UserID, CreatedAt: p.CreatedAt,
 			}, nil
 		},
 		"forum_topic_lottery": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			l, err := lotteries.FindByID(id)
+			l, err := lotteries.FindByID(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, nil)
+				return trustapiv1.Subject{}, gone(err, lotteryRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Title: l.Title, Markdown: l.Description, Path: topicPath(l.TopicID),
-				ParentTitle: topicTitle(l.TopicID), ParentPath: topicPath(l.TopicID),
+				ParentTitle: topicTitle(ctx, l.TopicID), ParentPath: topicPath(l.TopicID),
 				AuthorID: l.UserID, CreatedAt: l.CreatedAt,
 			}, nil
 		},
@@ -321,13 +321,13 @@ func (a *App) trustThreads() trustapiv1.Threads {
 	if a.DB == nil {
 		return nil
 	}
-	topics := topicRepo.NewTopicRepository(a.DB)
-	replies := topicRepo.NewReplyRepository(a.DB)
-	comments := topicRepo.NewCommentRepository(a.DB)
+	topics := topicRepo.NewTopicRepository(database.PoolOf(a.DB))
+	replies := topicRepo.NewReplyRepository(database.PoolOf(a.DB))
+	comments := topicRepo.NewCommentRepository(database.PoolOf(a.DB))
 	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
 
-	topicPost := func(id int) []trustapiv1.ThreadPost {
-		t, err := topics.FindByID(id)
+	topicPost := func(ctx context.Context, id int) []trustapiv1.ThreadPost {
+		t, err := topics.FindByID(ctx, id)
 		if err != nil {
 			return nil
 		}
@@ -352,20 +352,20 @@ func (a *App) trustThreads() trustapiv1.Threads {
 	}
 
 	return trustapiv1.Threads{
-		"forum_reply": func(_ context.Context, id int) ([]trustapiv1.ThreadPost, error) {
-			r, err := replies.FindByID(id)
+		"forum_reply": func(ctx context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			r, err := replies.FindByID(ctx, id)
 			if err != nil {
-				return nil, gone(err, nil)
+				return nil, gone(err, topicRepo.ErrNotFound)
 			}
-			return topicPost(r.TopicID), nil
+			return topicPost(ctx, r.TopicID), nil
 		},
-		"forum_comment": func(_ context.Context, id int) ([]trustapiv1.ThreadPost, error) {
-			c, err := comments.FindCommentByID(id)
+		"forum_comment": func(ctx context.Context, id int) ([]trustapiv1.ThreadPost, error) {
+			c, err := comments.FindCommentByID(ctx, id)
 			if err != nil {
-				return nil, gone(err, nil)
+				return nil, gone(err, topicRepo.ErrNotFound)
 			}
-			posts := topicPost(c.TopicID)
-			if r, err := replies.FindByID(c.TopicReplyID); err == nil {
+			posts := topicPost(ctx, c.TopicID)
+			if r, err := replies.FindByID(ctx, c.TopicReplyID); err == nil {
 				posts = append(posts, trustapiv1.ThreadPost{
 					Role: "reply", Hidden: r.Status != 0, Floor: r.Floor, Markdown: r.Content,
 					Path:     fmt.Sprintf("/topic/%d?reply=%d", r.TopicID, r.Floor),
@@ -373,7 +373,7 @@ func (a *App) trustThreads() trustapiv1.Threads {
 				})
 			}
 			if c.ParentCommentID != nil {
-				if pc, err := comments.FindCommentByID(*c.ParentCommentID); err == nil {
+				if pc, err := comments.FindCommentByID(ctx, *c.ParentCommentID); err == nil {
 					posts = append(posts, trustapiv1.ThreadPost{
 						Role: "parent_comment", Hidden: pc.Status != 0, Markdown: pc.Content,
 						Path:     fmt.Sprintf("/topic/%d?comment=%d", pc.TopicID, pc.ID),

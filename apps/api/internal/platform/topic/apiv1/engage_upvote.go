@@ -9,9 +9,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func trimUpvoteNote(p *string) string {
@@ -42,23 +41,23 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 		rowID   int
 		created time.Time
 	)
-	err := x.db.Transaction(func(tx *gorm.DB) error {
+	err := x.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		balance, err := x.reads.Topics.LockMoemoepoint(tx, user.ID)
+		balance, err := tx.LockMoemoepoint(ctx, user.ID)
 		if err != nil {
 			return err
 		}
 		if balance < moemoepoint.CostUpvoteSender {
 			p := problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance is below what the operation costs.")
 			p.SetExtension("required", moemoepoint.CostUpvoteSender)
-			return EngageError{P: p}
+			return p
 		}
-		id, at, err := x.reads.Topics.InsertTopicUpvote(tx, topic.ID, user.ID, note)
+		id, at, err := tx.InsertTopicUpvote(ctx, topic.ID, user.ID, note)
 		if err != nil {
 			return err
 		}
 		rowID, created = id, at
-		if err := x.reads.Topics.ApplyUpvoteCountAndTime(tx, topic.ID, time.Now(), x.reads.BumpCutoff()); err != nil {
+		if err := tx.ApplyUpvoteCountAndTime(ctx, topic.ID, time.Now(), x.reads.BumpCutoff()); err != nil {
 			return err
 		}
 		ref := moemoepoint.Ref("topic_upvote", id)
@@ -81,7 +80,7 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 		return notifyTopicLink(ctx, tx, user.ID, topic.UserID, "upvoted", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	users, p := x.reads.LookupUsers(ctx, []int{user.ID})
 	if p != nil {

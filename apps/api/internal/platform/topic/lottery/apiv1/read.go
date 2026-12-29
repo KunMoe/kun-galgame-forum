@@ -35,15 +35,15 @@ func (l *Lotteries) loadBundle(ctx context.Context, lotteries []lotteryModel.Top
 	for i, row := range lotteries {
 		ids[i] = row.ID
 	}
-	prizes, err := l.lots.FindPrizesForLotteries(ids)
+	prizes, err := l.lots.FindPrizesForLotteries(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	winners, err := l.lots.FindWinnersForLotteries(ids)
+	winners, err := l.lots.FindWinnersForLotteries(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	codes, err := l.lots.CountCodesForLotteries(ids)
+	codes, err := l.lots.CountCodesForLotteries(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -54,7 +54,7 @@ func (l *Lotteries) loadBundle(ctx context.Context, lotteries []lotteryModel.Top
 		mine:    map[int]lotteryModel.TopicLotteryEntry{},
 	}
 	if viewer != nil {
-		b.mine, err = l.lots.FindEntriesForUser(ids, viewer.ID)
+		b.mine, err = l.lots.FindEntriesForUser(ctx, ids, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -64,7 +64,7 @@ func (l *Lotteries) loadBundle(ctx context.Context, lotteries []lotteryModel.Top
 				authored = append(authored, row.ID)
 			}
 		}
-		b.returned, err = l.lots.CountReturnedCodes(authored)
+		b.returned, err = l.lots.CountReturnedCodes(ctx, authored)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -341,7 +341,7 @@ func (l *Lotteries) listTopicLotteries(ctx context.Context, in *listTopicLotteri
 	if prob != nil {
 		return nil, prob
 	}
-	rows, err := l.lots.FindByTopicNewestFirst(topic.ID)
+	rows, err := l.lots.FindByTopicNewestFirst(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -361,7 +361,7 @@ func (l *Lotteries) getLottery(ctx context.Context, in *getLotteryInput) (*lotte
 }
 
 func (l *Lotteries) lotteryOut(ctx context.Context, lotteryID int, user *middleware.UserInfo, includeNSFW bool) (*lotteryOutput, error) {
-	row, err := l.lots.FindByID(lotteryID)
+	row, err := l.lots.FindByID(ctx, lotteryID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -420,7 +420,7 @@ func (l *Lotteries) listLotteryEntries(ctx context.Context, in *listLotteryEntri
 	if limit <= 0 {
 		limit = collect.DefaultLimit
 	}
-	rows, err := l.lots.FindEntriesAfter(lottery.ID, limit+1, pos)
+	rows, err := l.lots.FindEntriesAfter(ctx, lottery.ID, limit+1, pos)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

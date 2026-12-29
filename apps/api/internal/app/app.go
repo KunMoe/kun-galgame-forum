@@ -56,6 +56,8 @@ import (
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
+	pollService "kun-galgame-api/internal/platform/topic/poll/service"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	topicService "kun-galgame-api/internal/platform/topic/service"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
@@ -385,12 +387,11 @@ func New(cfg *config.Config) *App {
 	messageSvc := msgService.NewMessageService(communityCli)
 	notifier := msgService.NewNotifier(messageRepository)
 
-	topicRepository := topicRepo.NewTopicRepository(db)
-	replyRepository := topicRepo.NewReplyRepository(db)
-	topicCommentRepo := topicRepo.NewCommentRepository(db)
-	lotteryRepository := lotteryRepo.NewLotteryRepository(db)
-	replySvc := topicService.NewReplyService(replyRepository)
-	commentSvc := topicService.NewCommentService(replyRepository, topicCommentRepo)
+	topicRepository := topicRepo.NewTopicRepository(database.PoolOf(db))
+	replyRepository := topicRepo.NewReplyRepository(database.PoolOf(db))
+	topicCommentRepo := topicRepo.NewCommentRepository(database.PoolOf(db))
+	lotteryRepository := lotteryRepo.NewLotteryRepository(database.PoolOf(db))
+	topicRemovals := topicService.NewRemovals(topicRepository, replyRepository, topicCommentRepo)
 	lotteryBox, err := secretbox.New(cfg.Lottery.CodeKey)
 	if err != nil {
 		slog.Error("KUN_LOTTERY_CODE_KEY 无效, 兑换码托管已禁用 (抽奖其余功能不受影响)", "error", err)
@@ -401,6 +402,7 @@ func New(cfg *config.Config) *App {
 	lotterySvc := lotteryService.NewLotteryService(
 		lotteryRepository, userStateRepo, uc, notifier, lotteryBox)
 	lotteryDrawer := lotteryService.NewLotteryDrawer(lotterySvc)
+	pollDeadlines := pollService.NewDeadlines(pollRepo.NewPollRepository(database.PoolOf(db)), notifier)
 
 	galgameCommunityPostRepo := galgameRepo.NewCommunityPostRepository(db)
 	creatorSvc := galgameService.NewCreatorService(galgameRepo.NewRatingStore(db), galgameUserStatsSvc, uc)
@@ -445,14 +447,14 @@ func New(cfg *config.Config) *App {
 	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
 	trustRegistry := enforce.Registry{
 		"forum_topic": {
-			Hide: func(_ context.Context, id int) error {
-				return topicRepository.UpdateFields(id, map[string]any{"status": 1, "hidden_by": "trust"})
+			Hide: func(ctx context.Context, id int) error {
+				return topicRepository.UpdateFields(ctx, id, map[string]any{"status": 1, "hidden_by": "trust"})
 			},
-			Remove: func(_ context.Context, id int) error {
-				return topicRepository.UpdateFields(id, map[string]any{"status": 1, "hidden_by": "trust"})
+			Remove: func(ctx context.Context, id int) error {
+				return topicRepository.UpdateFields(ctx, id, map[string]any{"status": 1, "hidden_by": "trust"})
 			},
-			AuthorID: func(_ context.Context, id int) (int, error) {
-				t, err := topicRepository.FindByID(id)
+			AuthorID: func(ctx context.Context, id int) (int, error) {
+				t, err := topicRepository.FindByID(ctx, id)
 				if err != nil {
 					return 0, nil
 				}
@@ -460,10 +462,10 @@ func New(cfg *config.Config) *App {
 			},
 		},
 		"forum_reply": {
-			Hide:   func(_ context.Context, id int) error { return replyRepository.SetStatus(id, 1) },
-			Remove: func(_ context.Context, id int) error { return replySvc.ModerationRemove(id) },
-			AuthorID: func(_ context.Context, id int) (int, error) {
-				r, err := replyRepository.FindByID(id)
+			Hide:   func(ctx context.Context, id int) error { return replyRepository.SetStatus(ctx, id, 1) },
+			Remove: topicRemovals.Reply,
+			AuthorID: func(ctx context.Context, id int) (int, error) {
+				r, err := replyRepository.FindByID(ctx, id)
 				if err != nil {
 					return 0, nil
 				}
@@ -471,10 +473,10 @@ func New(cfg *config.Config) *App {
 			},
 		},
 		"forum_comment": {
-			Hide:   func(_ context.Context, id int) error { return topicCommentRepo.SetStatus(id, 1) },
-			Remove: func(_ context.Context, id int) error { return commentSvc.ModerationRemove(id) },
-			AuthorID: func(_ context.Context, id int) (int, error) {
-				c, err := topicCommentRepo.FindCommentByID(id)
+			Hide:   func(ctx context.Context, id int) error { return topicCommentRepo.SetStatus(ctx, id, 1) },
+			Remove: topicRemovals.Comment,
+			AuthorID: func(ctx context.Context, id int) (int, error) {
+				c, err := topicCommentRepo.FindCommentByID(ctx, id)
 				if err != nil {
 					return 0, nil
 				}
@@ -495,7 +497,7 @@ func New(cfg *config.Config) *App {
 		stickerPackRefresh = stickersV1.Refresh
 	}
 
-	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(db))
+	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(database.PoolOf(db)))
 
 	app := &App{
 		DB: db, Redis: rdb, Config: cfg, OAuthClient: oauthClient,
@@ -551,7 +553,8 @@ func New(cfg *config.Config) *App {
 			RatingMirror:               ratingMirror.Run,
 			HeldRatingSweep:            heldRatingSweep.Run,
 			DlsiteCampaignRefresh:      storeLinks.RefreshCampaign,
-			TopicMiniAppDeadlines:      lotteryDrawer.Run,
+			LotteryDeadlines:           lotteryDrawer.Run,
+			PollDeadlines:              func() { pollDeadlines.Sweep(context.Background()) },
 			UserPurgeArchiveExpiry:     expirePurgeArchive(adminPurgeRepo),
 			StickerPackRefresh:         stickerPackRefresh,
 			NotificationRetention:      expireReadNotifications(messageRepository, func() int { return settings.Int(setting.NotificationRetentionDays) }),

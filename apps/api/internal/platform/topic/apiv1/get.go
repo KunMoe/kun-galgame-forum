@@ -42,7 +42,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	sectionMap, err := s.taxonomy.FindSectionNamesByTopicIDs([]int{topic.ID})
+	sectionMap, err := s.taxonomy.FindSectionNamesByTopicIDs(ctx, []int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -50,7 +50,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	specials, p := s.loadSpecialReplies(topic)
+	specials, p := s.loadSpecialReplies(ctx, topic)
 	if p != nil {
 		return nil, p
 	}
@@ -58,7 +58,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if p != nil {
 		return nil, p
 	}
-	samples, err := s.Topics.SampleTopicReactions([]int{topic.ID})
+	samples, err := s.Topics.SampleTopicReactions(ctx, []int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -86,12 +86,12 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	for _, r := range specials {
 		moeIDs = append(moeIDs, r.UserID)
 	}
-	moe, err := s.Topics.LookupMoemoepoints(moeIDs)
+	moe, err := s.Topics.LookupMoemoepoints(ctx, moeIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 
-	tv, mine, p := s.loadTopicViewer(topic, viewer)
+	tv, mine, p := s.loadTopicViewer(ctx, topic, viewer)
 	if p != nil {
 		return nil, p
 	}
@@ -142,7 +142,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	}, nil
 }
 
-func (s *Service) loadSpecialReplies(topic *model.Topic) ([]model.TopicReply, *problem.Problem) {
+func (s *Service) loadSpecialReplies(ctx context.Context, topic *model.Topic) ([]model.TopicReply, *problem.Problem) {
 	ids := make([]int, 0, 2)
 	if topic.PinnedReplyID != nil {
 		ids = append(ids, *topic.PinnedReplyID)
@@ -156,7 +156,7 @@ func (s *Service) loadSpecialReplies(topic *model.Topic) ([]model.TopicReply, *p
 	if s.replies == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
-	rows, err := s.replies.FindRepliesByIDs(ids)
+	rows, err := s.replies.FindRepliesByIDs(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -165,7 +165,7 @@ func (s *Service) loadSpecialReplies(topic *model.Topic) ([]model.TopicReply, *p
 		if row.TopicID != topic.ID {
 			continue
 		}
-		byID[row.ID] = row.TopicReply
+		byID[row.ID] = row
 	}
 	out := make([]model.TopicReply, 0, len(ids))
 	for _, id := range ids {

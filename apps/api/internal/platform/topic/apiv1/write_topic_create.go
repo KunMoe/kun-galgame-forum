@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -14,12 +13,10 @@ import (
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*createTopicOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
+	if !w.ready() || w.state == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	user := w.caller(ctx)
@@ -56,7 +53,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		token = *in.Body.ClassificationToken
 	}
 	decision := w.decideSection(ctx, user.ID, title, body, token, requested)
-	rules, err := w.reads.taxonomy.FindSectionRules(nil, []string{decision.section})
+	rules, err := w.reads.taxonomy.FindSectionRules(ctx, []string{decision.section})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -72,21 +69,21 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 
 	var awards []pendingAward
 	var topicID int
-	err = w.db().Transaction(func(tx *gorm.DB) error {
-		balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), user.ID)
+	err = w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
+		balance, err := w.state.LockBalance(ctx, tx.Conn(), user.ID)
 		if err != nil {
 			return err
 		}
-		todayCount, err := w.reads.Topics.CountTodayTopicsByUser(tx, user.ID)
+		todayCount, err := tx.CountTodayTopicsByUser(ctx, user.ID)
 		if err != nil {
 			return err
 		}
 		limit := balance/moemoepoint.DailyTopicPerMoemoepoint + 1
 		if todayCount >= int64(limit) {
-			return TxFail{P: dailyLimitReached(limit)}
+			return dailyLimitReached(limit)
 		}
 		if consume && balance < moemoepoint.CostConsumeSection {
-			return TxFail{P: MoemoepointInsufficient(moemoepoint.CostConsumeSection)}
+			return MoemoepointInsufficient(moemoepoint.CostConsumeSection)
 		}
 		topic := &model.Topic{
 			AccessScope:          in.Body.AccessScope,
@@ -98,24 +95,24 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 			UserID:               user.ID,
 			CoverImages:          covers,
 		}
-		if err := w.reads.Topics.CreateTopic(tx, topic); err != nil {
+		if err := tx.CreateTopic(ctx, topic); err != nil {
 			return err
 		}
-		if err := w.reads.Topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
+		if err := tx.ReplaceAccessGrants(ctx, topic.ID, grants); err != nil {
 			return err
 		}
-		if err := w.reads.taxonomy.ReplaceSectionRelations(tx, topic.ID, []int{rule.ID}); err != nil {
+		if err := tx.ReplaceSectionRelations(ctx, topic.ID, []int{rule.ID}); err != nil {
 			return err
 		}
 		if decision.source != "" {
-			if err := w.ai.Repo.SaveClassification(tx, aiRepo.TopicClassification{
+			if err := aiRepo.On(tx.Conn()).SaveClassification(ctx, aiRepo.TopicClassification{
 				TopicID: topic.ID, Section: decision.section, Source: decision.source,
 				Model: w.ai.ClassifyModel(), Reason: decision.reason,
 			}); err != nil {
 				return err
 			}
 		}
-		if err := repository.WatchOwnTopic(tx, user.ID, topic.ID); err != nil {
+		if err := tx.WatchOwnTopic(ctx, user.ID, topic.ID); err != nil {
 			return err
 		}
 		if err := w.notifyTopicMentions(ctx, tx, user.ID, topic.ID, body); err != nil {
@@ -125,17 +122,14 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		awards = append(awards, topicCreatedAward(user.ID, topic.ID, consume))
 		return nil
 	})
-	if p := TxProblem(err); p != nil {
-		return nil, p
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	w.flushAwards(awards)
 	w.scanTopic(verdict, topicID, user.ID, moderation)
 	w.ai.Summarize(topicID, title, body)
 
-	topic, p := w.loadTopic(topicID)
+	topic, p := w.loadTopic(ctx, topicID)
 	if p != nil {
 		return nil, p
 	}

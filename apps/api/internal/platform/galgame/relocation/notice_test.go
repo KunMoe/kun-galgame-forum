@@ -226,10 +226,10 @@ func TestAnnouncePostsOneTopicInTheForumSection(t *testing.T) {
 	}
 	clean()
 	t.Cleanup(clean)
-	if _, err := store.Announce(announcer, "  ", "body"); err == nil {
+	if _, err := store.Announce(t.Context(), announcer, "  ", "body"); err == nil {
 		t.Error("an announcement without a title was posted")
 	}
-	id, err := store.Announce(announcer, " 资源搬迁公告 ", "正文\n\n第二段")
+	id, err := store.Announce(t.Context(), announcer, " 资源搬迁公告 ", "正文\n\n第二段")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestAnnouncePostsOneTopicInTheForumSection(t *testing.T) {
 		t.Errorf("author watch rows = %d, want 1", n)
 	}
 
-	if _, err := store.Announce(announcer, "资源搬迁公告", "again"); !errors.Is(err, ErrAnnounced) {
+	if _, err := store.Announce(t.Context(), announcer, "资源搬迁公告", "again"); !errors.Is(err, ErrAnnounced) {
 		t.Errorf("second announce: err = %v, want ErrAnnounced", err)
 	}
 	if n := count(t, db, `SELECT COUNT(*) FROM topic WHERE user_id = ?`, announcer); n != 1 {

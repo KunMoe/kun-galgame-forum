@@ -11,11 +11,10 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 func (l *Lotteries) enterLottery(ctx context.Context, in *lotteryInput) (*lotteryOutput, error) {
@@ -23,9 +22,9 @@ func (l *Lotteries) enterLottery(ctx context.Context, in *lotteryInput) (*lotter
 	if prob != nil {
 		return nil, prob
 	}
-	if _, err := l.lots.FindEntry(lottery.ID, user.ID); err == nil {
+	if _, err := l.lots.FindEntry(ctx, lottery.ID, user.ID); err == nil {
 		return l.lotteryOut(ctx, lottery.ID, user, false)
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+	} else if !errors.Is(err, lotteryRepo.ErrNotFound) {
 		return nil, problem.Internal(err)
 	}
 	reason, err := l.svc.EntryBlock(ctx, lottery, user.ID)
@@ -39,12 +38,12 @@ func (l *Lotteries) enterLottery(ctx context.Context, in *lotteryInput) (*lotter
 	default:
 		return nil, lotteryIneligible(reason)
 	}
-	err = l.db().Transaction(func(tx *gorm.DB) error {
-		inserted, err := l.lots.InsertEntryIfAbsent(tx, lottery.ID, user.ID)
+	err = l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		inserted, err := tx.InsertEntryIfAbsent(ctx, lottery.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
-		return l.lots.SyncEntryCount(tx, lottery.ID)
+		return tx.SyncEntryCount(ctx, lottery.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -57,8 +56,8 @@ func (l *Lotteries) withdrawLottery(ctx context.Context, in *lotteryInput) (*lot
 	if prob != nil {
 		return nil, prob
 	}
-	entry, err := l.lots.FindEntry(lottery.ID, user.ID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	entry, err := l.lots.FindEntry(ctx, lottery.ID, user.ID)
+	if errors.Is(err, lotteryRepo.ErrNotFound) {
 		return l.lotteryOut(ctx, lottery.ID, user, false)
 	}
 	if err != nil {
@@ -68,12 +67,12 @@ func (l *Lotteries) withdrawLottery(ctx context.Context, in *lotteryInput) (*lot
 	if entry.PrizeID > 0 || lottery.Status != lotteryModel.LotteryStatusOpen || pastClose {
 		return nil, lotteryClosed()
 	}
-	err = l.db().Transaction(func(tx *gorm.DB) error {
-		deleted, err := l.lots.DeleteUnwonEntry(tx, lottery.ID, user.ID)
+	err = l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		deleted, err := tx.DeleteUnwonEntry(ctx, lottery.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
-		return l.lots.SyncEntryCount(tx, lottery.ID)
+		return tx.SyncEntryCount(ctx, lottery.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -95,8 +94,8 @@ func (l *Lotteries) getLotteryWinner(ctx context.Context, in *lotteryWinnerInput
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	entry, err := l.lots.FindWinner(lottery.ID, winnerID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	entry, err := l.lots.FindWinner(ctx, lottery.ID, winnerID)
+	if errors.Is(err, lotteryRepo.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -134,7 +133,7 @@ func (l *Lotteries) updateLotteryWinner(ctx context.Context, in *updateLotteryWi
 		return nil, prob
 	}
 	user := httpapi.User(ctx)
-	lottery, prob := l.findLottery(in.LotteryID)
+	lottery, prob := l.findLottery(ctx, in.LotteryID)
 	if prob != nil {
 		return nil, prob
 	}
@@ -142,8 +141,8 @@ func (l *Lotteries) updateLotteryWinner(ctx context.Context, in *updateLotteryWi
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	entry, err := l.lots.FindWinner(lottery.ID, winnerID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	entry, err := l.lots.FindWinner(ctx, lottery.ID, winnerID)
+	if errors.Is(err, lotteryRepo.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -166,7 +165,7 @@ func (l *Lotteries) updateLotteryWinner(ctx context.Context, in *updateLotteryWi
 		return nil, httpapi.PermissionRequired()
 	}
 	if target != entry.Fulfillment {
-		prize, err := l.lots.FindPrizeByID(entry.PrizeID)
+		prize, err := l.lots.FindPrizeByID(ctx, entry.PrizeID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -176,7 +175,7 @@ func (l *Lotteries) updateLotteryWinner(ctx context.Context, in *updateLotteryWi
 		if !slices.Contains(offlineMoves[entry.Fulfillment], target) {
 			return nil, invalidStateTransition("The winner is " + entry.Fulfillment + ", which is final.")
 		}
-		moved, err := l.lots.MoveFulfillment(l.db(), entry.ID, []string{entry.Fulfillment}, target, time.Now())
+		moved, err := l.lots.MoveFulfillment(ctx, entry.ID, []string{entry.Fulfillment}, target)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -201,12 +200,12 @@ func (l *Lotteries) revealLotteryCode(ctx context.Context, in *lotteryInput) (*l
 		return nil, prob
 	}
 	user := httpapi.User(ctx)
-	lottery, prob := l.findLottery(in.LotteryID)
+	lottery, prob := l.findLottery(ctx, in.LotteryID)
 	if prob != nil {
 		return nil, prob
 	}
-	entry, err := l.lots.FindEntry(lottery.ID, user.ID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	entry, err := l.lots.FindEntry(ctx, lottery.ID, user.ID)
+	if errors.Is(err, lotteryRepo.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -218,7 +217,7 @@ func (l *Lotteries) revealLotteryCode(ctx context.Context, in *lotteryInput) (*l
 	if entry.Fulfillment == lotteryModel.LotteryFulfillForfeited {
 		return nil, problem.New(problem.CodeRedemptionCodeForfeited, "The code was given up or not revealed in time.")
 	}
-	code, err := l.lots.FindCodeByID(entry.CodeID)
+	code, err := l.lots.FindCodeByID(ctx, entry.CodeID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -231,8 +230,8 @@ func (l *Lotteries) revealLotteryCode(ctx context.Context, in *lotteryInput) (*l
 		return nil, problem.Internal(err)
 	}
 	if entry.Fulfillment != lotteryModel.LotteryFulfillReceived {
-		moved, err := l.lots.MoveFulfillment(l.db(), entry.ID,
-			[]string{lotteryModel.LotteryFulfillPending, lotteryModel.LotteryFulfillShipped}, lotteryModel.LotteryFulfillReceived, time.Now())
+		moved, err := l.lots.MoveFulfillment(ctx, entry.ID,
+			[]string{lotteryModel.LotteryFulfillPending, lotteryModel.LotteryFulfillShipped}, lotteryModel.LotteryFulfillReceived)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -254,7 +253,7 @@ func (l *Lotteries) revealLotteryReturnedCodes(ctx context.Context, in *lotteryI
 		return nil, prob
 	}
 	user := httpapi.User(ctx)
-	lottery, prob := l.findLottery(in.LotteryID)
+	lottery, prob := l.findLottery(ctx, in.LotteryID)
 	if prob != nil {
 		return nil, prob
 	}
@@ -265,7 +264,7 @@ func (l *Lotteries) revealLotteryReturnedCodes(ctx context.Context, in *lotteryI
 	if !settled(lottery.Status) {
 		return &lotteryReturnedCodesOutput{Body: repr.NewList(items, nil)}, nil
 	}
-	rows, err := l.lots.FindReturnedCodes(lottery.ID)
+	rows, err := l.lots.FindReturnedCodes(ctx, lottery.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

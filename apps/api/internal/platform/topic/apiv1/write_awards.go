@@ -15,8 +15,6 @@ import (
 	"kun-galgame-api/internal/platform/topic/service"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type pendingAward struct {
@@ -27,11 +25,8 @@ type pendingAward struct {
 	key    string
 }
 
-func (w *Writes) db() *gorm.DB {
-	if w == nil || w.reads == nil || w.reads.Topics == nil {
-		return nil
-	}
-	return w.reads.Topics.DB()
+func (w *Writes) ready() bool {
+	return w != nil && w.reads != nil && w.reads.Topics.Ready()
 }
 
 func (w *Writes) caller(ctx context.Context) *middleware.UserInfo {
@@ -47,16 +42,16 @@ func (w *Writes) flushAwards(awards []pendingAward) {
 	}
 }
 
-func (w *Writes) notifyTopicMentions(ctx context.Context, tx *gorm.DB, senderID, topicID int, content string) error {
+func (w *Writes) notifyTopicMentions(ctx context.Context, tx *repository.Tx, senderID, topicID int, content string) error {
 	return w.notifyMentions(ctx, tx, senderID, topicID, 0, msgModel.TopicRef(topicID), content)
 }
 
-func (w *Writes) notifyReplyMentions(ctx context.Context, tx *gorm.DB, senderID int, reply *model.TopicReply, content string) error {
+func (w *Writes) notifyReplyMentions(ctx context.Context, tx *repository.Tx, senderID int, reply *model.TopicReply, content string) error {
 	return w.notifyMentions(ctx, tx, senderID, reply.TopicID, reply.Floor, msgModel.ReplyRef(reply.ID, reply.TopicID), content)
 }
 
-func (w *Writes) notifyMentions(ctx context.Context, tx *gorm.DB, senderID, topicID, replyFloor int, ref msgModel.Ref, content string) error {
-	muted, err := mutedReaders(tx, topicID, service.MentionedIDs(content, mentionCap))
+func (w *Writes) notifyMentions(ctx context.Context, tx *repository.Tx, senderID, topicID, replyFloor int, ref msgModel.Ref, content string) error {
+	muted, err := mutedReaders(ctx, tx, topicID, service.MentionedIDs(content, mentionCap))
 	if err != nil {
 		return err
 	}
@@ -64,8 +59,8 @@ func (w *Writes) notifyMentions(ctx context.Context, tx *gorm.DB, senderID, topi
 	return h.NotifyMentionsLimited(ctx, tx, senderID, topicID, replyFloor, 0, ref, content, mentionCap, muted)
 }
 
-func mutedReaders(tx *gorm.DB, topicID int, userIDs []int) (map[int]bool, error) {
-	levels, err := repository.SubscriptionLevels(tx, topicID, userIDs)
+func mutedReaders(ctx context.Context, tx *repository.Tx, topicID int, userIDs []int) (map[int]bool, error) {
+	levels, err := tx.SubscriptionLevels(ctx, topicID, userIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -150,49 +145,18 @@ func (w *Writes) scanReply(verdict gate.Verdict, replyID, authorID int, text str
 	w.scan.ScanBg(gate.SubjectKindReply, strconv.Itoa(replyID), text, int64(authorID), verdict.Skipped)
 }
 
-func (w *Writes) loadTopic(id int) (*model.Topic, *problem.Problem) {
-	topic, err := w.reads.Topics.FindByID(id)
+func (w *Writes) loadTopic(ctx context.Context, id int) (*model.Topic, *problem.Problem) {
+	topic, err := w.reads.Topics.FindByID(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	return topic, nil
 }
 
-func (w *Writes) loadReply(id int) (*model.TopicReply, *problem.Problem) {
-	row, err := w.reads.replies.FindByID(id)
+func (w *Writes) loadReply(ctx context.Context, id int) (*model.TopicReply, *problem.Problem) {
+	row, err := w.reads.replies.FindByID(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	return row, nil
-}
-
-type TxFail struct {
-	P *problem.Problem
-}
-
-func (e TxFail) Error() string {
-	if e.P == nil {
-		return "tx fail"
-	}
-	return e.P.Error()
-}
-
-func TxProblem(err error) *problem.Problem {
-	var f TxFail
-	if asTxFail(err, &f) {
-		return f.P
-	}
-	return nil
-}
-
-func asTxFail(err error, dest *TxFail) bool {
-	if err == nil {
-		return false
-	}
-	f, ok := err.(TxFail)
-	if !ok {
-		return false
-	}
-	*dest = f
-	return true
 }

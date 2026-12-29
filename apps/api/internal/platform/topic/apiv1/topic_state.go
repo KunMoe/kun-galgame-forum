@@ -56,11 +56,11 @@ func (s *Service) listTopicStates(ctx context.Context, in *listTopicStatesInput)
 	if prob != nil {
 		return nil, prob
 	}
-	favorited, err := s.Topics.UserFavoritedTopicIDs(user.ID, unique)
+	favorited, err := s.Topics.UserFavoritedTopicIDs(ctx, user.ID, unique)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	reactions, err := s.Topics.UserTopicReactions(user.ID, unique)
+	reactions, err := s.Topics.UserTopicReactions(ctx, user.ID, unique)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -121,7 +121,7 @@ func (s *Service) readableTopics(ctx context.Context, ids []int, user *middlewar
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.Topics.FindByIDs(ids)
+	rows, err := s.Topics.FindByIDs(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -133,7 +133,7 @@ func (s *Service) readableTopics(ctx context.Context, ids []int, user *middlewar
 	}
 	grants := map[int][]model.TopicAccessGrant{}
 	if len(needGrants) > 0 {
-		grants, err = s.Topics.FindAccessGrantsForTopics(needGrants)
+		grants, err = s.Topics.FindAccessGrantsForTopics(ctx, needGrants)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

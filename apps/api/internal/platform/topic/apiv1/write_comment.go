@@ -10,19 +10,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/internal/platform/topic/service"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 const (
@@ -85,7 +83,7 @@ func storeCommentText(text string) (string, *problem.Problem) {
 }
 
 func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*createCommentOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil {
+	if !w.ready() {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, reply, user, p := w.reads.visibleReply(ctx, in.ReplyID)
@@ -96,7 +94,7 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 	if p != nil {
 		return nil, p
 	}
-	parent, p := w.reads.parentComment(reply, in.Body.ParentCommentID)
+	parent, p := w.reads.parentComment(ctx, reply, in.Body.ParentCommentID)
 	if p != nil {
 		return nil, p
 	}
@@ -113,30 +111,30 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 
 	var awards []pendingAward
 	var commentID int
-	err := w.db().Transaction(func(tx *gorm.DB) error {
+	err := w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		awards = awards[:0]
-		id, _, err := w.reads.comments.InsertComment(tx, reply.ID, topic.ID, user.ID, inReplyTo, parentID, body)
+		id, _, err := tx.InsertComment(ctx, reply.ID, topic.ID, user.ID, inReplyTo, parentID, body)
 		if err != nil {
 			return err
 		}
 		commentID = id
-		if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
+		if err := tx.TouchStatusUpdateTime(ctx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 			return err
 		}
-		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {
+		if err := tx.RecomputeTopicCounts(ctx, topic.ID); err != nil {
 			return err
 		}
 		if inReplyTo == user.ID {
 			return nil
 		}
 		awards = append(awards, commentedAward(inReplyTo, id))
-		muted, err := mutedReaders(tx, topic.ID, []int{inReplyTo})
+		muted, err := mutedReaders(ctx, tx, topic.ID, []int{inReplyTo})
 		if err != nil || muted[inReplyTo] {
 			return err
 		}
 		var h service.InteractionHelpers
 		preview := truncatePreview(strings.TrimSpace(body), moemoepoint.TextPreviewLength)
-		return h.CreateReplyMessage(tx, user.ID, inReplyTo, "commented", preview, topic.ID, 0, id, msgModel.TopicCommentRef(id, topic.ID))
+		return h.CreateReplyMessage(ctx, tx, user.ID, inReplyTo, "commented", preview, topic.ID, 0, id, msgModel.TopicCommentRef(id, topic.ID))
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -154,7 +152,7 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 	}, nil
 }
 
-func (s *Service) parentComment(reply *model.TopicReply, raw *repr.DecimalID) (*model.TopicComment, *problem.Problem) {
+func (s *Service) parentComment(ctx context.Context, reply *model.TopicReply, raw *repr.DecimalID) (*model.TopicComment, *problem.Problem) {
 	if raw == nil {
 		return nil, nil
 	}
@@ -162,9 +160,9 @@ func (s *Service) parentComment(reply *model.TopicReply, raw *repr.DecimalID) (*
 	if !ok {
 		return nil, httpapi.ValidationFailed(unknownParentComment())
 	}
-	row, err := s.comments.FindCommentByID(id)
+	row, err := s.comments.FindCommentByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.ValidationFailed(unknownParentComment())
 		}
 		return nil, problem.Internal(err)
@@ -176,7 +174,7 @@ func (s *Service) parentComment(reply *model.TopicReply, raw *repr.DecimalID) (*
 }
 
 func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*commentOutput, error) {
-	if w == nil || w.reads == nil || w.db() == nil {
+	if !w.ready() {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
@@ -202,7 +200,7 @@ func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*co
 		return nil, p
 	}
 	now := time.Now()
-	if err := w.reads.comments.UpdateCommentBody(w.db(), comment.ID, body, now); err != nil {
+	if err := w.reads.comments.UpdateCommentBody(ctx, comment.ID, body, now); err != nil {
 		return nil, problem.Internal(err)
 	}
 	w.scanComment(verdict, comment.ID, comment.UserID, body)
@@ -210,7 +208,7 @@ func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*co
 }
 
 func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}, error) {
-	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
+	if !w.ready() || w.state == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
@@ -221,7 +219,7 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 	if !capsForComment(topic, comment.UserID, user).Delete {
 		return nil, httpapi.PermissionRequired()
 	}
-	likes, err := w.reads.comments.CountCommentLikes(comment.ID)
+	likes, err := w.reads.comments.CountCommentLikes(ctx, comment.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -231,20 +229,20 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 	}
 
 	var awards []pendingAward
-	err = w.db().Transaction(func(tx *gorm.DB) error {
+	err = w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
 		awards = awards[:0]
 		// A moderator could not remove a comment whose author was too poor to
 		// pay for it: the balance was a hard gate and the deletion rolled back.
 		// The charge is best effort now, capped at the cached balance.
-		balance, err := w.state.LockBalance(ctx, database.ConnOf(tx), comment.UserID)
+		balance, err := w.state.LockBalance(ctx, tx.Conn(), comment.UserID)
 		if err != nil {
 			return err
 		}
 		charge := min(penalty, balance)
-		if err := w.reads.comments.DeleteComment(tx, comment.ID); err != nil {
+		if err := tx.DeleteComment(ctx, comment.ID); err != nil {
 			return err
 		}
-		if err := service.RecomputeTopicCounts(tx, comment.TopicID); err != nil {
+		if err := tx.RecomputeTopicCounts(ctx, comment.TopicID); err != nil {
 			return err
 		}
 		if charge > 0 {

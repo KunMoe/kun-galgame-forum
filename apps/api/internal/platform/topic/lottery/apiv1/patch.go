@@ -12,11 +12,10 @@ import (
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (b LotteryPatch) firstFieldBesidesState(storedClosesAt *time.Time) string {
@@ -84,36 +83,36 @@ func (l *Lotteries) moveLotteryState(ctx context.Context, lottery *lotteryModel.
 	case lotteryModel.LotteryStatusDrawn:
 		if err := l.svc.DrawOpen(ctx, lottery.ID); err != nil {
 			if errors.Is(err, lotteryService.ErrLotteryNotOpen) {
-				return nil, l.currentStateTransition(lottery.ID, target)
+				return nil, l.currentStateTransition(ctx, lottery.ID, target)
 			}
 			return nil, problem.Internal(err)
 		}
 	case lotteryModel.LotteryStatusCancelled:
 		var escrow int
-		err := l.db().Transaction(func(tx *gorm.DB) error {
-			held, ok, err := l.lots.CancelIfOpen(tx, lottery.ID, time.Now())
+		err := l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+			held, ok, err := tx.CancelIfOpen(ctx, lottery.ID)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				return apiv1.EngageError{P: l.currentStateTransition(lottery.ID, target)}
+				return l.currentStateTransition(ctx, lottery.ID, target)
 			}
 			escrow = held
 			if held > 0 {
-				return l.lots.AdjustCachedMoemoepoint(tx, lottery.UserID, held)
+				return tx.AdjustCachedMoemoepoint(ctx, lottery.UserID, held)
 			}
 			return nil
 		})
 		if err != nil {
-			return nil, apiv1.MapEngageErr(err)
+			return nil, problem.From(err)
 		}
 		l.refundEscrow(lottery.UserID, lottery.ID, escrow)
 	}
 	return l.lotteryOut(ctx, lottery.ID, user, false)
 }
 
-func (l *Lotteries) currentStateTransition(lotteryID int, target string) *problem.Problem {
-	row, err := l.lots.FindByID(lotteryID)
+func (l *Lotteries) currentStateTransition(ctx context.Context, lotteryID int, target string) *problem.Problem {
+	row, err := l.lots.FindByID(ctx, lotteryID)
 	if err != nil {
 		return problem.Internal(err)
 	}
@@ -129,7 +128,7 @@ type lotteryEdit struct {
 	textChanged bool
 }
 
-func (l *Lotteries) planEdit(lottery *lotteryModel.TopicLottery, body LotteryPatch) (*lotteryEdit, *problem.Problem) {
+func (l *Lotteries) planEdit(ctx context.Context, lottery *lotteryModel.TopicLottery, body LotteryPatch) (*lotteryEdit, *problem.Problem) {
 	var bad []problem.FieldError
 	entered := lottery.EntryCount > 0
 	shape := lotteryShape{
@@ -173,7 +172,7 @@ func (l *Lotteries) planEdit(lottery *lotteryModel.TopicLottery, body LotteryPat
 		bad = append(bad, fields...)
 		shape.prizes, shape.fromRequest, edit.prizes = prizes, true, prizes
 	} else {
-		stored, err := l.lots.FindPrizes(lottery.ID)
+		stored, err := l.lots.FindPrizes(ctx, lottery.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -218,7 +217,6 @@ func (l *Lotteries) planEdit(lottery *lotteryModel.TopicLottery, body LotteryPat
 		"draw_mode":      shape.drawMode,
 		"draw_threshold": threshold,
 		"deadline":       shape.closesAt,
-		"updated":        time.Now(),
 	}
 	if body.MinAccountAgeDays != nil {
 		edit.fields["min_account_age_days"] = *body.MinAccountAgeDays
@@ -234,7 +232,7 @@ func (l *Lotteries) planEdit(lottery *lotteryModel.TopicLottery, body LotteryPat
 }
 
 func (l *Lotteries) editLottery(ctx context.Context, lottery *lotteryModel.TopicLottery, user *middleware.UserInfo, body LotteryPatch) (*lotteryOutput, error) {
-	edit, prob := l.planEdit(lottery, body)
+	edit, prob := l.planEdit(ctx, lottery, body)
 	if prob != nil {
 		return nil, prob
 	}
@@ -248,44 +246,44 @@ func (l *Lotteries) editLottery(ctx context.Context, lottery *lotteryModel.Topic
 	}
 
 	delta := 0
-	err := l.db().Transaction(func(tx *gorm.DB) error {
-		locked, err := l.lots.LockByID(tx, lottery.ID)
+	err := l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		locked, err := tx.LockByID(ctx, lottery.ID)
 		if err != nil {
 			return err
 		}
 		if locked.Status != lotteryModel.LotteryStatusOpen {
-			return apiv1.EngageError{P: lotteryClosed()}
+			return lotteryClosed()
 		}
 		if locked.EntryCount > 0 && (edit.rewrite || locked.EntryMode != edit.shape.entryMode) {
-			return apiv1.EngageError{P: httpapi.ValidationFailed(problem.AtPointer("/prizes", problem.ReasonImmutable,
-				"someone entered while this edit was being made", nil))}
+			return httpapi.ValidationFailed(problem.AtPointer("/prizes", problem.ReasonImmutable,
+				"someone entered while this edit was being made", nil))
 		}
 		if edit.rewrite {
 			delta = edit.shape.budget() - locked.PointEscrow
 			edit.fields["point_escrow"] = edit.shape.budget()
 			if delta > 0 {
-				if err := l.chargeEscrow(tx, locked.UserID, delta); err != nil {
+				if err := l.chargeEscrow(ctx, tx, locked.UserID, delta); err != nil {
 					return err
 				}
 			} else if delta < 0 {
-				if err := l.lots.AdjustCachedMoemoepoint(tx, locked.UserID, -delta); err != nil {
+				if err := tx.AdjustCachedMoemoepoint(ctx, locked.UserID, -delta); err != nil {
 					return err
 				}
 			}
 		}
-		if err := l.lots.UpdateFields(tx, lottery.ID, edit.fields); err != nil {
+		if err := tx.UpdateFields(ctx, lottery.ID, edit.fields); err != nil {
 			return err
 		}
 		if !edit.rewrite {
 			return nil
 		}
-		if err := l.lots.DeletePrizes(tx, lottery.ID); err != nil {
+		if err := tx.DeletePrizes(ctx, lottery.ID); err != nil {
 			return err
 		}
-		return l.writePrizes(tx, lottery.ID, edit.prizes)
+		return l.writePrizes(ctx, tx, lottery.ID, edit.prizes)
 	})
 	if err != nil {
-		return nil, apiv1.MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	if delta != 0 {
 		reason := moemoepoint.ReasonContentRemoved
@@ -314,22 +312,22 @@ func (l *Lotteries) deleteLottery(ctx context.Context, in *lotteryInput) (*delet
 		return nil, LotteryDrawn()
 	}
 	var escrow int
-	err := l.db().Transaction(func(tx *gorm.DB) error {
-		held, ok, err := l.lots.DeleteDeletable(tx, lottery.ID, caps.Staff)
+	err := l.lots.InTx(ctx, func(tx *lotteryRepo.Tx) error {
+		held, ok, err := tx.DeleteDeletable(ctx, lottery.ID, caps.Staff)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return apiv1.EngageError{P: LotteryDrawn()}
+			return LotteryDrawn()
 		}
 		escrow = held
 		if held > 0 {
-			return l.lots.AdjustCachedMoemoepoint(tx, lottery.UserID, held)
+			return tx.AdjustCachedMoemoepoint(ctx, lottery.UserID, held)
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, apiv1.MapEngageErr(err)
+		return nil, problem.From(err)
 	}
 	l.refundEscrow(lottery.UserID, lottery.ID, escrow)
 	return &deleteLotteryOutput{}, nil

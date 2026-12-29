@@ -10,13 +10,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/apiv1"
-	"kun-galgame-api/internal/platform/topic/model"
+	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 func pollClosed() *problem.Problem {
@@ -29,7 +27,7 @@ func voteAlreadyCast() *problem.Problem {
 		"The caller has already voted and this poll does not allow changing a vote.")
 }
 
-func pollChoiceCountField(poll *model.TopicPoll, n int) []problem.FieldError {
+func pollChoiceCountField(poll *pollModel.TopicPoll, n int) []problem.FieldError {
 	switch {
 	case n < poll.MinChoice:
 		min := poll.MinChoice
@@ -47,8 +45,8 @@ func pollChoiceCountField(poll *model.TopicPoll, n int) []problem.FieldError {
 // Nothing tied option_id to poll_id and there is no composite foreign key, so
 // hosting your own poll and naming another poll's option ids moved that
 // option's vote_count. The id must be one of this poll's own options.
-func (p *Polls) chosenOptionIDs(poll *model.TopicPoll, raw []repr.DecimalID) ([]int, *problem.Problem) {
-	options, err := p.polls.FindOptionsByPollID(poll.ID)
+func (p *Polls) chosenOptionIDs(ctx context.Context, poll *pollModel.TopicPoll, raw []repr.DecimalID) ([]int, *problem.Problem) {
+	options, err := p.polls.FindOptionsByPollID(ctx, poll.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -86,12 +84,12 @@ func (p *Polls) setPollVote(ctx context.Context, in *setPollVoteInput) (*pollOut
 	if prob != nil {
 		return nil, prob
 	}
-	chosen, prob := p.chosenOptionIDs(poll, in.Body.OptionIDs)
+	chosen, prob := p.chosenOptionIDs(ctx, poll, in.Body.OptionIDs)
 	if prob != nil {
 		return nil, prob
 	}
-	err := p.db().Transaction(func(tx *gorm.DB) error {
-		current, err := p.polls.LockUserVotes(tx, poll.ID, user.ID)
+	err := p.polls.InTx(ctx, func(tx *pollRepo.Tx) error {
+		current, err := tx.LockUserVotes(ctx, poll.ID, user.ID)
 		if err != nil {
 			return err
 		}
@@ -99,15 +97,12 @@ func (p *Polls) setPollVote(ctx context.Context, in *setPollVoteInput) (*pollOut
 			return nil
 		}
 		if prob := p.refuseVoteChange(poll, len(current) > 0); prob != nil {
-			return apiv1.TxFail{P: prob}
+			return prob
 		}
-		return p.moveVotes(tx, poll.ID, user.ID, chosen)
+		return p.moveVotes(ctx, tx, poll.ID, user.ID, chosen)
 	})
-	if prob := apiv1.TxProblem(err); prob != nil {
-		return nil, prob
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	return p.reloadOut(ctx, topic, poll.ID, user)
 }
@@ -117,8 +112,8 @@ func (p *Polls) clearPollVote(ctx context.Context, in *pollInput) (*pollOutput, 
 	if prob != nil {
 		return nil, prob
 	}
-	err := p.db().Transaction(func(tx *gorm.DB) error {
-		current, err := p.polls.LockUserVotes(tx, poll.ID, user.ID)
+	err := p.polls.InTx(ctx, func(tx *pollRepo.Tx) error {
+		current, err := tx.LockUserVotes(ctx, poll.ID, user.ID)
 		if err != nil {
 			return err
 		}
@@ -126,20 +121,17 @@ func (p *Polls) clearPollVote(ctx context.Context, in *pollInput) (*pollOutput, 
 			return nil
 		}
 		if prob := p.refuseVoteChange(poll, true); prob != nil {
-			return apiv1.TxFail{P: prob}
+			return prob
 		}
-		return p.moveVotes(tx, poll.ID, user.ID, nil)
+		return p.moveVotes(ctx, tx, poll.ID, user.ID, nil)
 	})
-	if prob := apiv1.TxProblem(err); prob != nil {
-		return nil, prob
-	}
 	if err != nil {
-		return nil, problem.Internal(err)
+		return nil, problem.From(err)
 	}
 	return p.reloadOut(ctx, topic, poll.ID, user)
 }
 
-func (p *Polls) refuseVoteChange(poll *model.TopicPoll, hasVoted bool) *problem.Problem {
+func (p *Polls) refuseVoteChange(poll *pollModel.TopicPoll, hasVoted bool) *problem.Problem {
 	if pollIsClosed(poll, time.Now()) {
 		return pollClosed()
 	}
@@ -152,17 +144,17 @@ func (p *Polls) refuseVoteChange(poll *model.TopicPoll, hasVoted bool) *problem.
 // Only rows that really moved move a counter. The delete names the options the
 // caller is giving up and the insert conflicts on the ones they keep, so
 // repeating the same PUT returns no rows either way and touches no count.
-func (p *Polls) moveVotes(tx *gorm.DB, pollID, userID int, chosen []int) error {
-	dropped, err := p.polls.DeleteUserVotesExcept(tx, pollID, userID, chosen)
+func (p *Polls) moveVotes(ctx context.Context, tx *pollRepo.Tx, pollID, userID int, chosen []int) error {
+	dropped, err := tx.DeleteUserVotesExcept(ctx, pollID, userID, chosen)
 	if err != nil {
 		return err
 	}
-	if err := p.polls.AddOptionVoteCounts(tx, dropped, -1); err != nil {
+	if err := tx.AddOptionVoteCounts(ctx, dropped, -1); err != nil {
 		return err
 	}
 	var added []int
 	for _, id := range chosen {
-		_, inserted, err := p.polls.InsertUserVote(tx, pollID, id, userID)
+		inserted, err := tx.InsertUserVote(ctx, pollID, id, userID)
 		if err != nil {
 			return err
 		}
@@ -170,7 +162,7 @@ func (p *Polls) moveVotes(tx *gorm.DB, pollID, userID int, chosen []int) error {
 			added = append(added, id)
 		}
 	}
-	return p.polls.AddOptionVoteCounts(tx, added, 1)
+	return tx.AddOptionVoteCounts(ctx, added, 1)
 }
 
 func (p *Polls) listPollVotes(ctx context.Context, in *listPollVotesInput) (*listPollVotesOutput, error) {
@@ -185,7 +177,7 @@ func (p *Polls) listPollVotes(ctx context.Context, in *listPollVotesInput) (*lis
 	}
 	hasVoted := false
 	if user != nil {
-		choices, err := p.polls.ViewerChoices([]int{poll.ID}, user.ID)
+		choices, err := p.polls.ViewerChoices(ctx, []int{poll.ID}, user.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -221,12 +213,12 @@ func (p *Polls) listPollVotes(ctx context.Context, in *listPollVotesInput) (*lis
 			PollID:    repr.ID(poll.ID),
 			OptionID:  repr.ID(row.OptionID),
 			Voter:     voter,
-			CreatedAt: repr.Timestamp(row.Created),
+			CreatedAt: repr.Timestamp(row.CreatedAt),
 		})
 	}
 	var next *string
 	if more {
-		cur := collect.EncodeCursor(apiv1.HistorySort, fp, last.Created.UTC().Format(time.RFC3339Nano), fmt.Sprint(last.ID))
+		cur := collect.EncodeCursor(apiv1.HistorySort, fp, last.CreatedAt.UTC().Format(time.RFC3339Nano), fmt.Sprint(last.ID))
 		next = &cur
 	}
 	return &listPollVotesOutput{Body: repr.NewList(items, next)}, nil
@@ -243,7 +235,7 @@ func (p *Polls) gatherVotes(
 	)
 	window := pos
 	for range apiv1.MaxWindows {
-		rows, err := p.polls.ListPollVotesKeyset(pollID, limit, window)
+		rows, err := p.polls.ListPollVotesKeyset(ctx, pollID, limit, window)
 		if err != nil {
 			return nil, last, false, problem.Internal(err)
 		}
@@ -271,7 +263,7 @@ func (p *Polls) gatherVotes(
 		if !more {
 			return out, last, false, nil
 		}
-		window = &repository.EngageHistoryPos{Created: last.Created, ID: last.ID}
+		window = &repository.EngageHistoryPos{Created: last.CreatedAt, ID: last.ID}
 	}
 	return out, last, true, nil
 }

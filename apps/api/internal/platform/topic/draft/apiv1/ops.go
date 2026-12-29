@@ -15,8 +15,6 @@ import (
 	draftModel "kun-galgame-api/internal/platform/topic/draft/model"
 	draftRepo "kun-galgame-api/internal/platform/topic/draft/repository"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 const MaxTopicDraftsPerUser = 30
@@ -30,7 +28,7 @@ func NewDrafts(drafts *draftRepo.TopicDraftRepository) *Drafts {
 }
 
 func (d *Drafts) ready() *problem.Problem {
-	if d == nil || d.drafts == nil || d.drafts.DB() == nil {
+	if d == nil || !d.drafts.Ready() {
 		return problem.Internal(apiv1.ErrUnconfigured)
 	}
 	return nil
@@ -116,7 +114,7 @@ func (d *Drafts) listTopicDrafts(ctx context.Context, in *listTopicDraftsInput) 
 		limit = collect.DefaultLimit
 	}
 
-	rows, err := d.drafts.FindKeysetForUser(user.ID, limit+1, pos)
+	rows, err := d.drafts.FindKeysetForUser(ctx, user.ID, limit+1, pos)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -175,7 +173,7 @@ func (d *Drafts) createTopicDraft(ctx context.Context, in *createTopicDraftInput
 			&problem.FieldParams{MinLength: &min}))
 	}
 
-	count, err := d.drafts.CountByUser(user.ID)
+	count, err := d.drafts.CountByUser(ctx, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -210,7 +208,7 @@ func (d *Drafts) createTopicDraft(ctx context.Context, in *createTopicDraftInput
 		Lotteries:            miniApps.lotteries,
 		PrizeImageHashes:     miniApps.prizeImages,
 	}
-	if err := d.drafts.Create(draft); err != nil {
+	if err := d.drafts.Create(ctx, draft); err != nil {
 		return nil, problem.Internal(err)
 	}
 	body, err := mapDraft(draft)
@@ -235,7 +233,7 @@ func (d *Drafts) deleteTopicDraft(ctx context.Context, in *topicDraftInput) (*de
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	n, err := d.drafts.DeleteForUser(id, user.ID)
+	n, err := d.drafts.DeleteForUser(ctx, id, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -259,9 +257,9 @@ func (d *Drafts) ownDraft(ctx context.Context, idStr string) (*draftModel.TopicD
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	draft, err := d.drafts.GetByIDForUser(id, user.ID)
+	draft, err := d.drafts.GetByIDForUser(ctx, id, user.ID)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, draftRepo.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)

@@ -39,7 +39,7 @@ func DecodeHistoryCursor(cursor, fingerprint string) (*repository.EngageHistoryP
 }
 
 func encodeHistoryCursor(fingerprint string, row repository.EngageHistoryRow) string {
-	return collect.EncodeCursor(HistorySort, fingerprint, row.Created.UTC().Format(time.RFC3339Nano), strconv.Itoa(row.ID))
+	return collect.EncodeCursor(HistorySort, fingerprint, row.CreatedAt.UTC().Format(time.RFC3339Nano), strconv.Itoa(row.ID))
 }
 
 func HistoryLimit(n int) int {
@@ -92,7 +92,7 @@ func (x *Interactions) gatherHistory(
 		if !more {
 			return pg, nil
 		}
-		pos = &repository.EngageHistoryPos{Created: pg.last.Created, ID: pg.last.ID}
+		pos = &repository.EngageHistoryPos{Created: pg.last.CreatedAt, ID: pg.last.ID}
 	}
 	pg.hasMore = true
 	return pg, nil
@@ -132,7 +132,7 @@ func (x *Interactions) listTopicUpvotes(ctx context.Context, in *listTopicUpvote
 		if window != nil {
 			start = window
 		}
-		return x.reads.Topics.ListTopicUpvotesKeyset(topic.ID, limit, start)
+		return x.reads.Topics.ListTopicUpvotesKeyset(ctx, topic.ID, limit, start)
 	})
 	if p != nil {
 		return nil, p
@@ -149,7 +149,7 @@ func (x *Interactions) listTopicUpvotes(ctx context.Context, in *listTopicUpvote
 			TopicID:   repr.ID(topic.ID),
 			Upvoter:   x.userRefOf(users, row.UserID),
 			Note:      notePtr(row.Description),
-			CreatedAt: repr.Timestamp(row.Created),
+			CreatedAt: repr.Timestamp(row.CreatedAt),
 		})
 	}
 	var next *string
@@ -179,7 +179,7 @@ func (x *Interactions) listTopicReactions(ctx context.Context, in *listTopicReac
 		if window != nil {
 			start = window
 		}
-		return x.reads.Topics.ListTopicReactionsKeyset(topic.ID, limit, start)
+		return x.reads.Topics.ListTopicReactionsKeyset(ctx, topic.ID, limit, start)
 	})
 	if p != nil {
 		return nil, p
@@ -206,7 +206,7 @@ func (x *Interactions) listReplyReactions(ctx context.Context, in *listReplyReac
 		if window != nil {
 			start = window
 		}
-		return x.reads.replies.ListReplyReactionsKeyset(reply.ID, limit, start)
+		return x.reads.replies.ListReplyReactionsKeyset(ctx, reply.ID, limit, start)
 	})
 	if p != nil {
 		return nil, p
@@ -226,7 +226,7 @@ func (x *Interactions) reactionsPage(ctx context.Context, fp string, pg historyP
 			ID:        repr.ID(row.ID),
 			Reaction:  ReactionToken(row.Reaction),
 			Reactor:   x.userRefOf(users, row.UserID),
-			CreatedAt: repr.Timestamp(row.Created),
+			CreatedAt: repr.Timestamp(row.CreatedAt),
 		})
 	}
 	var next *string

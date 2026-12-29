@@ -5,7 +5,6 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -22,14 +21,14 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 	if !capsForTopic(topic, user).Edit {
 		return nil, httpapi.PermissionRequired()
 	}
-	sections, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
+	sections, err := w.reads.taxonomy.FindSectionNamesByTopicID(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if sections == nil {
 		sections = []string{}
 	}
-	grants, err := repository.ListAccessGrants(w.db(), topic.ID)
+	grants, err := w.reads.Topics.ListAccessGrants(ctx, topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

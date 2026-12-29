@@ -155,11 +155,11 @@ func (s *server) searchTopics(ctx context.Context, req *mcp.CallToolRequest, in 
 	if len(items) == 0 {
 		return textResult(fmt.Sprintf("没有找到包含「%s」的话题。可以换个写法或减少关键词再试。", in.Query)), Cards{Cards: []Card{}}, nil
 	}
-	labels, err := s.Taxonomy.SectionLabels()
+	labels, err := s.Taxonomy.SectionLabels(ctx)
 	if err != nil {
 		return nil, Cards{}, fail("search topics", err)
 	}
-	bodies, err := s.bodies(items)
+	bodies, err := s.bodies(ctx, items)
 	if err != nil {
 		return nil, Cards{}, fail("search topics", err)
 	}
@@ -208,7 +208,7 @@ func (s *server) getTopic(ctx context.Context, req *mcp.CallToolRequest, in getT
 		return nil, Cards{}, notVisible
 	}
 	item := items[0]
-	labels, err := s.Taxonomy.SectionLabels()
+	labels, err := s.Taxonomy.SectionLabels(ctx)
 	if err != nil {
 		return nil, Cards{}, fail("get topic", err)
 	}
@@ -251,7 +251,7 @@ func (s *server) getTopic(ctx context.Context, req *mcp.CallToolRequest, in getT
 	return textResult(b.String()), Cards{Cards: []Card{card}}, nil
 }
 
-func (s *server) bodies(items []topicapiv1.TopicSummary) (map[string]string, error) {
+func (s *server) bodies(ctx context.Context, items []topicapiv1.TopicSummary) (map[string]string, error) {
 	ids := make([]int, 0, len(items))
 	for _, item := range items {
 		if item.AISummary == nil {
@@ -263,7 +263,7 @@ func (s *server) bodies(items []topicapiv1.TopicSummary) (map[string]string, err
 	if len(ids) == 0 {
 		return out, nil
 	}
-	topics, err := s.Rows.FindByIDs(ids)
+	topics, err := s.Rows.FindByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +274,7 @@ func (s *server) bodies(items []topicapiv1.TopicSummary) (map[string]string, err
 }
 
 func (s *server) highlights(ctx context.Context, topic *model.Topic) ([]model.TopicReply, map[int]string, error) {
-	rows, err := s.Replies.BestAndMostLikedReplies(topic.ID, topic.BestAnswerID, highlightLimit)
+	rows, err := s.Replies.BestAndMostLikedReplies(ctx, topic.ID, topic.BestAnswerID, highlightLimit)
 	if err != nil || len(rows) == 0 {
 		return nil, nil, err
 	}

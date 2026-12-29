@@ -112,11 +112,11 @@ func newFixture(t *testing.T) *fixture {
 			"admin": {AdultConfirmed: true, NSFWDisplay: "show"},
 		},
 		Search: searchRepo.NewSearchRepository(database.PoolOf(db)),
-		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(db), topicRepo.NewTopicTaxonomyRepository(db),
-			topicRepo.NewReplyRepository(db), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
-		Rows:     topicRepo.NewTopicRepository(db),
-		Taxonomy: topicRepo.NewTopicTaxonomyRepository(db),
-		Replies:  topicRepo.NewReplyRepository(db),
+		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(database.PoolOf(db)), topicRepo.NewTopicTaxonomyRepository(database.PoolOf(db)),
+			topicRepo.NewReplyRepository(database.PoolOf(db)), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
+		Rows:     topicRepo.NewTopicRepository(database.PoolOf(db)),
+		Taxonomy: topicRepo.NewTopicTaxonomyRepository(database.PoolOf(db)),
+		Replies:  topicRepo.NewReplyRepository(database.PoolOf(db)),
 		Users:    uc,
 	})
 	srv := httptest.NewServer(h)

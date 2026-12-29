@@ -225,7 +225,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 			return out
 		},
 		LotteryService: lotteryService.NewLotteryService(
-			lotteryRepo.NewLotteryRepository(db), state, uc,
+			lotteryRepo.NewLotteryRepository(database.PoolOf(db)), state, uc,
 			msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db))), testLotteryBox(t),
 		),
 	}

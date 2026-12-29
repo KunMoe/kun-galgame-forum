@@ -13,11 +13,10 @@ import (
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/model"
+	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type Polls struct {
@@ -36,20 +35,16 @@ func NewPolls(reads *apiv1.Service, polls *pollRepo.PollRepository, check *gate.
 		scan = gate.NewScanService(nil)
 	}
 	if polls == nil && reads != nil && reads.Topics != nil {
-		polls = pollRepo.NewPollRepository(reads.Topics.DB())
+		polls = pollRepo.NewPollRepository(reads.Topics.Pool())
 	}
 	return &Polls{reads: reads, polls: polls, check: check, scan: scan, notify: notify}
 }
 
 func (p *Polls) ready() *problem.Problem {
-	if p == nil || p.reads == nil || p.polls == nil || p.polls.DB() == nil {
+	if p == nil || p.reads == nil || !p.polls.Ready() {
 		return problem.Internal(apiv1.ErrUnconfigured)
 	}
 	return nil
-}
-
-func (p *Polls) db() *gorm.DB {
-	return p.polls.DB()
 }
 
 func (p *Polls) rejectContent(ctx context.Context, text string, authorID int) (gate.Verdict, *problem.Problem) {
@@ -68,7 +63,7 @@ func (p *Polls) scanPoll(verdict gate.Verdict, pollID, authorID int, text string
 	p.scan.ScanBg(gate.SubjectKindTopicPoll, strconv.Itoa(pollID), text, int64(authorID), verdict.Skipped)
 }
 
-func (p *Polls) visiblePoll(ctx context.Context, idStr string) (*model.TopicPoll, *model.Topic, *middleware.UserInfo, *problem.Problem) {
+func (p *Polls) visiblePoll(ctx context.Context, idStr string) (*pollModel.TopicPoll, *model.Topic, *middleware.UserInfo, *problem.Problem) {
 	if prob := p.ready(); prob != nil {
 		return nil, nil, nil, prob
 	}
@@ -76,9 +71,9 @@ func (p *Polls) visiblePoll(ctx context.Context, idStr string) (*model.TopicPoll
 	if !ok {
 		return nil, nil, nil, httpapi.NotFound()
 	}
-	poll, err := p.polls.FindByID(id)
+	poll, err := p.polls.FindByID(ctx, id)
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, pollRepo.ErrNotFound) {
 			return nil, nil, nil, httpapi.NotFound()
 		}
 		return nil, nil, nil, problem.Internal(err)

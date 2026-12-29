@@ -1,6 +1,8 @@
 package apiv1
 
 import (
+	"context"
+
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/problem"
@@ -40,23 +42,23 @@ func replyViewer(topic *model.Topic, reply *model.TopicReply, viewer *middleware
 	}
 }
 
-func (s *Service) loadTopicViewer(topic *model.Topic, viewer *middleware.UserInfo) (*TopicViewer, map[string]struct{}, *problem.Problem) {
+func (s *Service) loadTopicViewer(ctx context.Context, topic *model.Topic, viewer *middleware.UserInfo) (*TopicViewer, map[string]struct{}, *problem.Problem) {
 	if viewer == nil {
 		return nil, nil, nil
 	}
 	if s.Topics == nil {
 		return nil, nil, problem.Internal(ErrUnconfigured)
 	}
-	toks, err := s.Topics.GetUserTopicReactions(topic.ID, viewer.ID)
+	toks, err := s.Topics.GetUserTopicReactions(ctx, topic.ID, viewer.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
 	mine := tokenSet(toks)
-	fav, err := s.Topics.HasUserFavorited(viewer.ID, topic.ID)
+	fav, err := s.Topics.HasUserFavorited(ctx, viewer.ID, topic.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
-	up, err := s.Topics.HasUserUpvoted(viewer.ID, topic.ID)
+	up, err := s.Topics.HasUserUpvoted(ctx, viewer.ID, topic.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
