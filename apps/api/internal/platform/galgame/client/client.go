@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"kun-galgame-api/pkg/errors"
-	"kun-galgame-api/pkg/namepref"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -19,13 +18,9 @@ const briefCacheTTL = 2 * time.Minute
 
 const batchCacheMaxEntries = 4096
 
-// origName is part of the key because the cached values hold names this
-// request already rendered: without it, the first reader to warm an entry
-// decides which language every other reader sees for the next two minutes.
 type batchCacheKey struct {
-	id       int
-	sfw      bool
-	origName bool
+	id  int
+	sfw bool
 }
 
 type batchCacheEntry[T any] struct {
@@ -42,13 +37,12 @@ func cachedBatch[T any](
 	sfw bool,
 	fetch func([]int) (map[int]T, *errors.AppError),
 ) (map[int]T, *errors.AppError) {
-	origName := namepref.PrefersOriginal(ctx)
 	result := make(map[int]T, len(ids))
 	var missing []int
 	now := time.Now()
 	mu.RLock()
 	for _, id := range ids {
-		if e, ok := cache[batchCacheKey{id, sfw, origName}]; ok && now.Before(e.expire) {
+		if e, ok := cache[batchCacheKey{id, sfw}]; ok && now.Before(e.expire) {
 			if e.found {
 				result[id] = e.val
 			}
@@ -71,7 +65,7 @@ func cachedBatch[T any](
 	}
 	for _, id := range missing {
 		v, ok := fetched[id]
-		cache[batchCacheKey{id, sfw, origName}] = batchCacheEntry[T]{found: ok, val: v, expire: expire}
+		cache[batchCacheKey{id, sfw}] = batchCacheEntry[T]{found: ok, val: v, expire: expire}
 		if ok {
 			result[id] = v
 		}

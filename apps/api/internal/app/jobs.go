@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/schedule"
+	activitypush "kun-galgame-api/internal/platform/activity/push"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/image/refping"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -46,6 +47,9 @@ type jobDeps struct {
 	merges       *galgameService.GalgameMergeSync
 	ratings      *galgameService.RatingMirror
 	heldRatings  *galgameService.HeldRatingSweep
+
+	activities *activitypush.Pusher
+	anchors    *activitypush.Presenter
 }
 
 func recurringJobs(d jobDeps) []schedule.Job {
@@ -77,6 +81,9 @@ func recurringJobs(d jobDeps) []schedule.Job {
 		{Name: "抽奖到点处理", Spec: "* * * * *", Run: d.lotteries.Run},
 		{Name: "投票截止通知", Spec: "* * * * *", Run: func(ctx context.Context) { d.polls.Sweep(ctx) }},
 		{Name: "话题自动分区复核与摘要补全", Spec: "*/10 * * * *", Run: d.topicAI.Sweep},
+
+		{Name: "活动推送对账", Spec: "30 4 * * *", Run: d.activities.Reconcile},
+		{Name: "评论对象展示对账", Spec: "0 5 * * *", Run: d.anchors.Reconcile},
 
 		{Name: "清空存档过期清理", Spec: "30 3 * * *", Run: report("清空存档过期清理", func(ctx context.Context) (int64, error) {
 			return d.purges.ExpireArchive(ctx, time.Now().Add(-purgeRepo.ArchiveRetention), expiryBatch)

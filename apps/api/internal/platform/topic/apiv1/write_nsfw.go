@@ -6,17 +6,11 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
-	"kun-galgame-api/pkg/imageclient"
 )
 
 const nsfwImageScan = 200
 
-// SetImages lets NSFW judgement read the image service's grading of a
-// topic's pictures; without it only the model judges.
-func (w *Writes) SetImages(images func(hashes []string) map[string]imageclient.ImageMeta) {
-	w.images = images
-}
-
+// hasExplicitImages reads the image service's own grading of the pictures.
 func (w *Writes) hasExplicitImages(body string, covers model.ImageTokens) bool {
 	if w.images == nil {
 		return false

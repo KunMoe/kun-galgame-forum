@@ -34,18 +34,6 @@ func (r *AIRepository) SectionChoices(ctx context.Context) ([]SectionChoiceRow, 
 	return r.q.ListSectionChoices(ctx)
 }
 
-// FindClassification is nil for a topic nobody classified.
-func (r *AIRepository) FindClassification(ctx context.Context, topicID int) (*TopicClassification, error) {
-	c, err := r.q.GetClassification(ctx, topicID)
-	if database.NoRows(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &c, nil
-}
-
 // UnverifiedTopics are topics published while the model was unreachable.
 func (r *AIRepository) UnverifiedTopics(ctx context.Context, olderThan time.Time, limit int) ([]PendingTopic, error) {
 	return r.q.ListUnverified(ctx, sqlcgen.ListUnverifiedParams{OlderThan: olderThan, Batch: limit})

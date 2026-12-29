@@ -2,7 +2,6 @@ package client
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -11,7 +10,6 @@ import (
 	"strings"
 
 	"kun-galgame-api/pkg/errors"
-	"kun-galgame-api/pkg/namepref"
 )
 
 const catalogNameCreditsCap = 50
@@ -307,32 +305,20 @@ func PickCatalogName(displayName, latin string) string {
 // terminal across every projection of the public face — detail records, roster
 // rows, voices, credits, via_label and search hits all carry the same three
 // fields — so there is exactly one render path and no projection needs its own.
-//
-// A reader who asked for 原名 flips the head of that chain, which is why the
-// preference travels on the context rather than a parameter: one switch here
-// reaches every projection, and a projection that took its own shortcut would
-// silently keep rendering Chinese.
 func CatalogEntityName(ctx context.Context, localized map[string]catLocalizedName, displayName, latin string) string {
 	zh := pickLocalized(localized, catalogZhLocales)
-	if namepref.PrefersOriginal(ctx) {
-		return cmp.Or(displayName, zh, latin)
-	}
 	if zh != "" {
 		return zh
 	}
 	return PickCatalogName(displayName, latin)
 }
 
-// CatalogEntityNames adds the name the reader did not choose for a secondary
-// line, empty when that is already what CatalogEntityName rendered.
+// CatalogEntityNames adds the record's own name for a secondary line, empty when
+// that is already what CatalogEntityName rendered.
 func CatalogEntityNames(ctx context.Context, localized map[string]catLocalizedName, displayName, latin string) (name, original string) {
 	name = CatalogEntityName(ctx, localized, displayName, latin)
-	other := displayName
-	if namepref.PrefersOriginal(ctx) {
-		other = pickLocalized(localized, catalogZhLocales)
-	}
-	if other != "" && other != name {
-		original = other
+	if displayName != "" && displayName != name {
+		original = displayName
 	}
 	return name, original
 }

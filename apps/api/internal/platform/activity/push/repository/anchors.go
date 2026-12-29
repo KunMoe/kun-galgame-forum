@@ -48,7 +48,7 @@ func (s *Store) SaveSentAnchor(ctx context.Context, k Anchor, rev int64, removed
 
 func (s *Store) AckAnchors(ctx context.Context, claims []AnchorClaim) error {
 	for _, c := range claims {
-		if err := s.q.AckAnchor(ctx, sqlcgen.AckAnchorParams{AnchorKind: c.AnchorKind, AnchorID: c.AnchorID, Enqueued: c.Enqueued}); err != nil {
+		if err := s.q.AckAnchor(ctx, sqlcgen.AckAnchorParams(c)); err != nil {
 			return err
 		}
 	}

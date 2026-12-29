@@ -24,11 +24,6 @@ type Writes struct {
 	images        func(hashes []string) map[string]imageclient.ImageMeta
 }
 
-// SetAI turns on model classification and summaries; without it both are off.
-func (w *Writes) SetAI(a *ai.TopicAI) {
-	w.ai = a
-}
-
 func NewWrites(
 	reads *Service,
 	state *userRepo.StateRepository,
@@ -36,6 +31,8 @@ func NewWrites(
 	scan *gate.ScanService,
 	award AwardFunc,
 	notify msgService.Notifier,
+	topicAI *ai.TopicAI,
+	images func(hashes []string) map[string]imageclient.ImageMeta,
 ) *Writes {
 	if check == nil {
 		check = gate.NewCheckService(nil)
@@ -49,7 +46,7 @@ func NewWrites(
 	if state == nil && reads != nil && reads.Topics != nil {
 		state = userRepo.NewStateRepository(reads.Topics.Pool())
 	}
-	return &Writes{reads: reads, state: state, check: check, scan: scan, award: award, notify: notify}
+	return &Writes{reads: reads, state: state, check: check, scan: scan, award: award, notify: notify, ai: topicAI, images: images}
 }
 
 type createTopicInput struct {

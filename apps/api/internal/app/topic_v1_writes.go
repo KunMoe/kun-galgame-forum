@@ -32,13 +32,11 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 	if notify == nil && a.Pool != nil {
 		notify = msgService.NewNotifier(msgRepo.NewMessageRepository(a.Pool))
 	}
-	w := topicapiv1.NewWrites(reads, state, check, scan, a.TopicAward, notify)
 	topicAI := a.TopicAI
 	if topicAI == nil && a.Pool != nil {
 		topicAI = ai.NewTopicAI(nil, a.settingsStore(), aiRepo.NewAIRepository(a.Pool))
 	}
-	w.SetAI(topicAI)
-	return w
+	return topicapiv1.NewWrites(reads, state, check, scan, a.TopicAward, notify, topicAI, a.ImageMeta)
 }
 
 func (a *App) settingsStore() *setting.Store {

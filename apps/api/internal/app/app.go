@@ -540,10 +540,9 @@ func New(cfg *config.Config) *App {
 	}
 	app.background(storeLinks.Start(), platform.Start(), app.traffic.Start(), galgames.Partners.StartLetmoeChanges(), communitynotify.New(communityCli, messageRepository, anchorResolver, rdb).Start())
 	app.ActivityV1.WithEntities(app.entityResolver(cfg.NextMoeAPI.ImageCDNBase))
-	app.background(
-		startActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI),
-		startAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI),
-	)
+	activityPush := newActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
+	anchorPush := newAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)
+	app.background(activityPush.Start(), anchorPush.Start())
 
 	if err := adminPermSync.Load(context.Background()); err != nil {
 		slog.Warn("加载权限覆盖失败, 暂时沿用编译期基线", "error", err)
@@ -556,6 +555,7 @@ func New(cfg *config.Config) *App {
 		stickers: stickersV1, topicAI: topicAI, lotteries: lotteryDrawer, polls: pollDeadlines,
 		claims: galgameClaimSync, revisions: galgameRevisionSync, contributors: galgameContributorSync,
 		mirror: galgameCatalogMirror, merges: galgameMergeSync, ratings: ratingMirror, heldRatings: heldRatingSweep,
+		activities: activityPush, anchors: anchorPush,
 	}))
 
 	workHydrator := workrepr.NewHydrator(gc, pool, cfg.NextMoeAPI.ImageCDNBase)

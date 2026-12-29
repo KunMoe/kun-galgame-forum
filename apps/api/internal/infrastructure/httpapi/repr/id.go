@@ -41,10 +41,6 @@ func TimestampPtr(t *time.Time) *DateTime {
 	return &s
 }
 
-func Date(t time.Time) CalendarDate {
-	return CalendarDate(t.UTC().Format(dateLayout))
-}
-
 type DecimalID string
 
 func (DecimalID) Schema(huma.Registry) *huma.Schema {

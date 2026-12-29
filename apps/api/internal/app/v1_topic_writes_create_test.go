@@ -11,6 +11,41 @@ import (
 	"kun-galgame-api/pkg/problem"
 )
 
+func TestV1TopicWithAnExplicitPictureIsNSFW(t *testing.T) {
+	f := newWriteFix(t, nil)
+	f.alice(t)
+	marked := func(method, path, spec string, key int, body map[string]any) (string, any) {
+		t.Helper()
+		resp, raw := f.doJSON(t, method, path, "sess-alice", spec, keyUUID(key), nil, body)
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, raw)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return strID(out["id"]), out["is_nsfw"]
+	}
+	create := func(key int, hash string) (string, any) {
+		return marked(http.MethodPost, "/api/v1/topics", "/topics", key, map[string]any{
+			"title": "a picture", "content_markdown": "see /image/" + hash,
+			"category": "galgame", "sections": []string{"news"}, "is_nsfw": false, "access_scope": "public",
+		})
+	}
+	if _, nsfw := create(1, gradedExplicitHash); nsfw != true {
+		t.Errorf("a new topic with an explicit picture: is_nsfw %v", nsfw)
+	}
+	id, nsfw := create(2, w3CoverHash)
+	if nsfw != false {
+		t.Errorf("a new topic with a safe picture: is_nsfw %v", nsfw)
+	}
+	if _, nsfw := marked(http.MethodPatch, "/api/v1/topics/"+id, "/topics/{topic_id}", 3, map[string]any{
+		"content_markdown": "now /image/" + gradedExplicitHash,
+	}); nsfw != true {
+		t.Errorf("an explicit picture added later: is_nsfw %v", nsfw)
+	}
+}
+
 func TestV1CreateTopicSuccess(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)

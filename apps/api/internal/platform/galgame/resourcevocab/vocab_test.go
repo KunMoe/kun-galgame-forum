@@ -73,17 +73,7 @@ func TestRuntimeKeysAreLetMoesInItsOrder(t *testing.T) {
 	}
 }
 
-func TestRuntimesNormalizeToVocabularyOrder(t *testing.T) {
-	got, ok := Runtimes([]string{"tyranor", "yukihub", "native-ios", "tyranor-next", "native-and"})
-	if !ok || stringsJoin(got) != "native-and,tyranor-next,yukihub,native-ios,tyranor" {
-		t.Fatalf("got %v ok=%v", got, ok)
-	}
-}
-
 func TestYukiHubIsAnEmulatorRuntime(t *testing.T) {
-	if !IsEmulatorRuntime("yukihub") {
-		t.Fatal("yukihub launches other engines; it is an emulator runtime")
-	}
 	widened := "," + stringsJoin(RuntimeFilter([]string{"emulator"})) + ","
 	if !strings.Contains(widened, ",yukihub,") {
 		t.Fatalf("the emulator filter must reach yukihub: %s", widened)

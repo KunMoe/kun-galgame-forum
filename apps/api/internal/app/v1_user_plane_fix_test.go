@@ -581,7 +581,7 @@ func (u *g6User) ListMyPlaytime(_ context.Context, token, _ string, _ int) ([]ca
 	u.playSweeps++
 	var out []catalogclient.PlaytimeRecord
 	for _, row := range u.play[token] {
-		out = append(out, catalogclient.PlaytimeRecord{WorkID: row.WorkID, Minutes: row.Minutes})
+		out = append(out, catalogclient.PlaytimeRecord(row))
 	}
 	return out, "", nil
 }

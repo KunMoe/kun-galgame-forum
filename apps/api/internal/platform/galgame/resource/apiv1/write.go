@@ -192,11 +192,9 @@ func (s *Service) updateGalgameResource(ctx context.Context, in *patchResourceIn
 			fields["type"] = typ
 		}
 	}
-	langs := []string(row.Languages)
 	if patch.ResourceLanguages != nil {
-		cleaned, lerrs := uniqueVocab("/resource_languages", strs(patch.ResourceLanguages), resourcevocab.LanguageKeys, 1)
+		langs, lerrs := uniqueVocab("/resource_languages", strs(patch.ResourceLanguages), resourcevocab.LanguageKeys, 1)
 		errs = append(errs, lerrs...)
-		langs = cleaned
 		if len(lerrs) == 0 {
 			fields["languages"] = resourcevocab.Keys(langs)
 			fields["language"] = resourcevocab.CompatLanguage(langs)

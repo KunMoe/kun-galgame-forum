@@ -67,7 +67,7 @@ func run(ctx context.Context, cfg config.DatabaseConfig, command string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer func() { _ = m.Close() }()
 
 	switch command {
 	case "up":

@@ -9,6 +9,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func startActivityPush(pool *pgxpool.Pool, community *communityclient.Client, activities *activityapiv1.Service, redirectURI string) func() {
-	return activitypush.New(pushRepo.NewStore(pool), community, activities, activitypush.Origin(redirectURI)).Start()
+func newActivityPush(pool *pgxpool.Pool, community *communityclient.Client, activities *activityapiv1.Service, redirectURI string) *activitypush.Pusher {
+	return activitypush.New(pushRepo.NewStore(pool), community, activities, activitypush.Origin(redirectURI))
 }

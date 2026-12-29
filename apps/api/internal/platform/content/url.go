@@ -29,10 +29,7 @@ func parseReplyRef(dest, text string) (replyID, floor int, ok bool) {
 	if !ok {
 		return 0, 0, false
 	}
-	if strings.HasPrefix(text, "#") {
-		text = text[1:]
-	}
-	floor, ok = parsePositiveInt(text)
+	floor, ok = parsePositiveInt(strings.TrimPrefix(text, "#"))
 	if !ok {
 		return 0, 0, false
 	}

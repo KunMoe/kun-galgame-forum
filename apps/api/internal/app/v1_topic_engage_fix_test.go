@@ -368,13 +368,6 @@ func (f *engageFix) topicTime(t *testing.T, id int, col string) time.Time {
 	return ts
 }
 
-func (f *engageFix) xmin(t *testing.T, table string, id int) string {
-	t.Helper()
-	var s string
-	testdb.Read(t, f.db, &s, "SELECT xmin::text FROM "+table+" WHERE id = $1", id)
-	return s
-}
-
 func (f *engageFix) sqlIDs(t *testing.T, q string, args ...any) []string {
 	t.Helper()
 	var ids []int

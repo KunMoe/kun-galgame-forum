@@ -247,12 +247,11 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 		}
 	}
 
-	prompt := row.Question
 	if patch.PromptText != nil {
 		if utf8.RuneCountInString(*patch.PromptText) > maxPrompt {
 			errs = append(errs, httpapi.TooLong("/prompt_text", maxPrompt))
 		} else {
-			prompt = trimSpace(*patch.PromptText)
+			prompt := trimSpace(*patch.PromptText)
 			if prompt == "" {
 				errs = append(errs, tooShort("/prompt_text", 1))
 			} else {
@@ -261,22 +260,20 @@ func (s *Service) updateQuiz(ctx context.Context, in *patchQuizInput) (*quizOutp
 			}
 		}
 	}
-	desc := row.Description
 	if patch.DescriptionMarkdown != nil {
 		if utf8.RuneCountInString(*patch.DescriptionMarkdown) > maxDescription {
 			errs = append(errs, httpapi.TooLong("/description_markdown", maxDescription))
 		} else {
-			desc = markdown.NormalizeStoredContent(*patch.DescriptionMarkdown)
+			desc := markdown.NormalizeStoredContent(*patch.DescriptionMarkdown)
 			fields["description"] = desc
 			modParts = append(modParts, desc)
 		}
 	}
-	expl := row.Explanation
 	if patch.ExplanationMarkdown != nil {
 		if utf8.RuneCountInString(*patch.ExplanationMarkdown) > maxExplanation {
 			errs = append(errs, httpapi.TooLong("/explanation_markdown", maxExplanation))
 		} else {
-			expl = markdown.NormalizeStoredContent(*patch.ExplanationMarkdown)
+			expl := markdown.NormalizeStoredContent(*patch.ExplanationMarkdown)
 			fields["explanation"] = expl
 			modParts = append(modParts, expl)
 		}

@@ -74,7 +74,7 @@ func claim(dsn string, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer func() { _ = m.Close() }()
 	_, err = m.Up(ctx)
 	return err
 }

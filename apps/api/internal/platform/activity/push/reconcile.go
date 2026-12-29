@@ -14,7 +14,11 @@ import (
 
 const reconcilePage = 1000
 
+// Reconcile repairs, once a day, what the outbox missed.
 func (p *Pusher) Reconcile(ctx context.Context) {
+	if !p.ready() {
+		return
+	}
 	start := time.Now()
 	orphanRev := start.UnixMicro()
 	stored, err := p.loadStored(ctx)

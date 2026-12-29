@@ -47,8 +47,6 @@ func index(keys []string) map[string]int {
 
 var (
 	languageIndex = index(LanguageKeys)
-	platformIndex = index(PlatformKeys)
-	runtimeIndex  = index(RuntimeKeys)
 	runtimeSet    = func() map[string]bool {
 		m := map[string]bool{}
 		for _, k := range RuntimeRelevantTypes {
@@ -66,11 +64,6 @@ var (
 )
 
 func HasRuntimeAxis(resourceType string) bool { return runtimeSet[resourceType] }
-
-func IsEmulatorRuntime(runtime string) bool { return emulatorRuntimeSet[runtime] }
-
-func Platforms(in []string) (Keys, bool) { return Normalize(in, platformIndex) }
-func Runtimes(in []string) (Keys, bool)  { return Normalize(in, runtimeIndex) }
 
 // RuntimeFilter widens emulator, which a resource stores when its uploader
 // said only that it needs one, to every emulator runtime.

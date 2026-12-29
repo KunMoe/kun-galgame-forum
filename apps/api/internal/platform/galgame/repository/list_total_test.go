@@ -33,7 +33,7 @@ func TestListTotalsCountOncePerFilter(t *testing.T) {
 	}
 	personal := base
 	personal.ExcludeIDs = []int{1}
-	if ask(personal) == ask(personal) {
+	if first := ask(personal); ask(personal) == first {
 		t.Error("a list that names its works was kept")
 	}
 

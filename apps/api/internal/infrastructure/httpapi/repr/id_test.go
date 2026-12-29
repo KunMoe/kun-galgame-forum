@@ -24,13 +24,10 @@ func TestID(t *testing.T) {
 	}
 }
 
-func TestTimestampAndDate(t *testing.T) {
+func TestTimestamp(t *testing.T) {
 	ts := time.Date(2026, 9, 18, 10, 11, 12, 345e6, time.FixedZone("CST", 8*3600))
 	if got := Timestamp(ts); got != "2026-09-18T02:11:12Z" {
 		t.Errorf("Timestamp = %q", got)
-	}
-	if got := Date(ts); got != "2026-09-18" {
-		t.Errorf("Date = %q", got)
 	}
 	if TimestampPtr(nil) != nil {
 		t.Error("TimestampPtr(nil) not nil")

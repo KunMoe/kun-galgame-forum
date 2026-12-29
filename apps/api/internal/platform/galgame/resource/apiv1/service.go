@@ -48,8 +48,6 @@ type pendingAward struct {
 	key    string
 }
 
-type accessTokenCtxKey struct{}
-
 type Service struct {
 	store      *resourceRepo.Store
 	works      *repository.Works

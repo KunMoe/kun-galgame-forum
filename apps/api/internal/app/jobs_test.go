@@ -17,6 +17,13 @@ func TestEveryRecurringJobIsScheduled(t *testing.T) {
 		}
 		names[job.Name] = true
 	}
+	// Both were dropped once when the two schedulers were merged; nothing failed,
+	// the outbox just stopped being repaired.
+	for _, name := range []string{"活动推送对账", "评论对象展示对账"} {
+		if !names[name] {
+			t.Errorf("%s is not scheduled", name)
+		}
+	}
 	if (schedule.Job{Spec: "61 * * * *"}).Valid() == nil {
 		t.Error("a minute that does not exist passed as a schedule")
 	}

@@ -116,7 +116,6 @@ func TestClaimantAttribution(t *testing.T) {
 type claimFeedStub struct {
 	mu    sync.Mutex
 	total int64
-	page  int
 	asked []url.Values
 }
 

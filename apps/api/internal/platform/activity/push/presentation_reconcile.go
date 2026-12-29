@@ -11,7 +11,11 @@ import (
 
 const presentationLocalPage = 500
 
+// Reconcile repairs, once a day, what the outbox missed.
 func (p *Presenter) Reconcile(ctx context.Context) {
+	if !p.ready() {
+		return
+	}
 	start := time.Now()
 	// Revision is the read time: stamp orphanRev before listing stored, and each page's rev before that page's state read.
 	orphanRev := start.UnixMicro()
