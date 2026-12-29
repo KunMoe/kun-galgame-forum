@@ -1,12 +1,14 @@
 package relocation
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"strconv"
-	"strings"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const awayPredicate = `g.original_language IS NOT NULL
@@ -19,10 +21,10 @@ type Selection struct {
 	Exclude []int
 }
 
-const selectionWhere = `(` + awayPredicate + ` OR r.work_id = ANY(?::int[])) AND r.work_id <> ALL(?::int[])`
+const selectionWhere = `(` + awayPredicate + ` OR r.work_id = ANY($1::int[])) AND r.work_id <> ALL($2::int[])`
 
 func (sel Selection) args() []any {
-	return []any{intArray(sel.Include), intArray(sel.Exclude)}
+	return []any{append([]int{}, sel.Include...), append([]int{}, sel.Exclude...)}
 }
 
 // update_time is written once, by the column DEFAULT at insert; an edit only
@@ -47,11 +49,11 @@ const stableKeys = ` - 'download' - 'view' - 'likes'`
 var ErrChanged = errors.New("relocation: the resource changed or went away after it was exported")
 
 type Store struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
 }
 
-func NewStore(db *gorm.DB) *Store {
-	return &Store{db: db}
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
 }
 
 type Census struct {
@@ -63,61 +65,53 @@ type Census struct {
 	Retired   int64
 }
 
-func (s *Store) Census(sel Selection) (Census, error) {
+func (s *Store) Census(ctx context.Context, sel Selection) (Census, error) {
 	var c Census
-	err := s.db.Raw(`SELECT COUNT(DISTINCT r.work_id) AS works, COUNT(*) AS resources, COUNT(DISTINCT r.user_id) AS uploaders
+	err := s.pool.QueryRow(ctx, `SELECT COUNT(DISTINCT r.work_id), COUNT(*), COUNT(DISTINCT r.user_id)
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
-		WHERE `+selectionWhere, sel.args()...).Scan(&c).Error
+		WHERE `+selectionWhere, sel.args()...).Scan(&c.Works, &c.Resources, &c.Uploaders)
 	if err != nil {
 		return c, err
 	}
-	var ledger struct{ Snapshots, Pushed, Retired int64 }
-	err = s.db.Raw(`SELECT COUNT(*) AS snapshots, COUNT(pushed_at) AS pushed, COUNT(retired_at) AS retired
-		FROM galgame_resource_relocation`).Scan(&ledger).Error
-	c.Snapshots, c.Pushed, c.Retired = ledger.Snapshots, ledger.Pushed, ledger.Retired
+	err = s.pool.QueryRow(ctx, `SELECT COUNT(*), COUNT(pushed_at), COUNT(retired_at)
+		FROM galgame_resource_relocation`).Scan(&c.Snapshots, &c.Pushed, &c.Retired)
 	return c, err
 }
 
-func (s *Store) UnsyncedWorks() ([]int, error) {
-	var ids []int
-	err := s.db.Raw(`SELECT DISTINCT r.work_id FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
-		WHERE g.original_language IS NULL ORDER BY 1`).Scan(&ids).Error
-	return ids, err
+func (s *Store) UnsyncedWorks(ctx context.Context) ([]int, error) {
+	return database.Column[int](ctx, s.pool, `SELECT DISTINCT r.work_id FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
+		WHERE g.original_language IS NULL ORDER BY 1`)
 }
 
 type WorkLanguage struct {
-	WorkID   int    `gorm:"column:work_id"`
-	Language string `gorm:"column:original_language"`
+	WorkID   int    `db:"work_id"`
+	Language string `db:"original_language"`
 }
 
-func (s *Store) CandidateWorks(sel Selection) ([]WorkLanguage, error) {
-	var rows []WorkLanguage
-	err := s.db.Raw(`SELECT DISTINCT r.work_id, COALESCE(g.original_language, '') AS original_language
+func (s *Store) CandidateWorks(ctx context.Context, sel Selection) ([]WorkLanguage, error) {
+	return database.Rows[WorkLanguage](ctx, s.pool, `SELECT DISTINCT r.work_id, COALESCE(g.original_language, '') AS original_language
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
 		WHERE `+selectionWhere+`
-		ORDER BY r.work_id`, sel.args()...).Scan(&rows).Error
-	return rows, err
+		ORDER BY r.work_id`, sel.args()...)
 }
 
 type WorkTally struct {
-	WorkID     int    `gorm:"column:work_id"`
-	Resources  int    `gorm:"column:resources"`
-	Uploaders  int    `gorm:"column:uploaders"`
-	LastUpload string `gorm:"column:last_upload"`
+	WorkID     int    `db:"work_id"`
+	Resources  int    `db:"resources"`
+	Uploaders  int    `db:"uploaders"`
+	LastUpload string `db:"last_upload"`
 }
 
-func (s *Store) WorksWithResources() ([]WorkTally, error) {
-	var rows []WorkTally
-	err := s.db.Raw(`SELECT work_id, COUNT(*) AS resources, COUNT(DISTINCT user_id) AS uploaders,
+func (s *Store) WorksWithResources(ctx context.Context) ([]WorkTally, error) {
+	return database.Rows[WorkTally](ctx, s.pool, `SELECT work_id, COUNT(*) AS resources, COUNT(DISTINCT user_id) AS uploaders,
 			to_char(MAX(created), 'YYYY-MM-DD') AS last_upload
-		FROM galgame_resource GROUP BY work_id ORDER BY work_id`).Scan(&rows).Error
-	return rows, err
+		FROM galgame_resource GROUP BY work_id ORDER BY work_id`)
 }
 
 // Snapshot records every candidate resource. A resource already pushed keeps
 // the payload LetMoe was sent; one that is not is refreshed to its current state.
-func (s *Store) Snapshot(sel Selection) (int64, error) {
-	res := s.db.Exec(`INSERT INTO galgame_resource_relocation (resource_id, work_id, uploader_id, payload)
+func (s *Store) Snapshot(ctx context.Context, sel Selection) (int64, error) {
+	return database.Exec(ctx, s.pool, `INSERT INTO galgame_resource_relocation (resource_id, work_id, uploader_id, payload)
 		SELECT r.id, r.work_id, r.user_id, `+payloadExpr+`
 		FROM galgame_resource r JOIN galgame g ON g.id = r.work_id
 		WHERE `+selectionWhere+`
@@ -125,120 +119,97 @@ func (s *Store) Snapshot(sel Selection) (int64, error) {
 			SET payload = EXCLUDED.payload, work_id = EXCLUDED.work_id,
 			    uploader_id = EXCLUDED.uploader_id, exported_at = now()
 			WHERE galgame_resource_relocation.pushed_at IS NULL`, sel.args()...)
-	return res.RowsAffected, res.Error
 }
 
-func (s *Store) UnpushedLikers() ([]int, error) {
-	var ids []int
-	err := s.db.Raw(`SELECT DISTINCT (k->>'user_id')::int
+func (s *Store) UnpushedLikers(ctx context.Context) ([]int, error) {
+	return database.Column[int](ctx, s.pool, `SELECT DISTINCT (k->>'user_id')::int
 		FROM galgame_resource_relocation m, jsonb_array_elements(m.payload->'likes') k
-		WHERE m.pushed_at IS NULL ORDER BY 1`).Scan(&ids).Error
-	return ids, err
+		WHERE m.pushed_at IS NULL ORDER BY 1`)
 }
 
 // DropLikes takes these users' likes out of every snapshot not pushed yet.
 // LetMoe turns a like into a favourite, and its clean-up of deleted accounts
 // has already passed: a favourite imported for one would never be removed.
-func (s *Store) DropLikes(userIDs []int) (int64, error) {
+func (s *Store) DropLikes(ctx context.Context, userIDs []int) (int64, error) {
 	if len(userIDs) == 0 {
 		return 0, nil
 	}
-	gone := intArray(userIDs)
-	res := s.db.Exec(`UPDATE galgame_resource_relocation m
+	return database.Exec(ctx, s.pool, `UPDATE galgame_resource_relocation m
 		SET payload = jsonb_set(m.payload, '{likes}', COALESCE((
 			SELECT jsonb_agg(t.k ORDER BY t.ord)
 			FROM jsonb_array_elements(m.payload->'likes') WITH ORDINALITY AS t(k, ord)
-			WHERE (t.k->>'user_id')::int <> ALL(?::int[])), '[]'::jsonb))
+			WHERE (t.k->>'user_id')::int <> ALL($1::int[])), '[]'::jsonb))
 		WHERE m.pushed_at IS NULL AND EXISTS (
 			SELECT 1 FROM jsonb_array_elements(m.payload->'likes') k
-			WHERE (k->>'user_id')::int = ANY(?::int[]))`, gone, gone)
-	return res.RowsAffected, res.Error
+			WHERE (k->>'user_id')::int = ANY($2::int[]))`, userIDs, userIDs)
 }
 
 type Snapshot struct {
-	ResourceID int             `gorm:"column:resource_id"`
-	Payload    json.RawMessage `gorm:"column:payload"`
+	ResourceID int             `db:"resource_id"`
+	Payload    json.RawMessage `db:"payload"`
 }
 
-func (s *Store) Unpushed(limit int) ([]Snapshot, error) {
-	var rows []Snapshot
-	err := s.db.Raw(`SELECT resource_id, payload FROM galgame_resource_relocation
-		WHERE pushed_at IS NULL ORDER BY resource_id LIMIT ?`, limit).Scan(&rows).Error
-	return rows, err
+func (s *Store) Unpushed(ctx context.Context, limit int) ([]Snapshot, error) {
+	return database.Rows[Snapshot](ctx, s.pool, `SELECT resource_id, payload FROM galgame_resource_relocation
+		WHERE pushed_at IS NULL ORDER BY resource_id LIMIT $1`, limit)
 }
 
-func (s *Store) All() ([]Snapshot, error) {
-	var rows []Snapshot
-	err := s.db.Raw(`SELECT resource_id, payload FROM galgame_resource_relocation ORDER BY resource_id`).Scan(&rows).Error
-	return rows, err
+func (s *Store) All(ctx context.Context) ([]Snapshot, error) {
+	return database.Rows[Snapshot](ctx, s.pool, `SELECT resource_id, payload FROM galgame_resource_relocation ORDER BY resource_id`)
 }
 
-func (s *Store) SaveReceipt(resourceID int, destinationID int64, public bool) error {
-	return s.db.Exec(`UPDATE galgame_resource_relocation
-		SET destination_id = ?, destination_public = ?, pushed_at = COALESCE(pushed_at, now())
-		WHERE resource_id = ?`, destinationID, public, resourceID).Error
+func (s *Store) SaveReceipt(ctx context.Context, resourceID int, destinationID int64, public bool) error {
+	_, err := s.pool.Exec(ctx, `UPDATE galgame_resource_relocation
+		SET destination_id = $1, destination_public = $2, pushed_at = COALESCE(pushed_at, now())
+		WHERE resource_id = $3`, destinationID, public, resourceID)
+	return err
 }
 
-func (s *Store) Receipts() ([]Receipt, error) {
-	var rows []Receipt
-	err := s.db.Raw(`SELECT resource_id AS forum_id, destination_id AS resource_id, destination_public AS public
-		FROM galgame_resource_relocation WHERE destination_id IS NOT NULL ORDER BY resource_id`).Scan(&rows).Error
-	return rows, err
+func (s *Store) Receipts(ctx context.Context) ([]Receipt, error) {
+	return database.Rows[Receipt](ctx, s.pool, `SELECT resource_id AS forum_id, destination_id AS resource_id, destination_public AS public
+		FROM galgame_resource_relocation WHERE destination_id IS NOT NULL ORDER BY resource_id`)
 }
 
-func (s *Store) Retirable() ([]int, error) {
-	var ids []int
-	err := s.db.Raw(`SELECT m.resource_id FROM galgame_resource_relocation m
+func (s *Store) Retirable(ctx context.Context) ([]int, error) {
+	return database.Column[int](ctx, s.pool, `SELECT m.resource_id FROM galgame_resource_relocation m
 		JOIN galgame_resource r ON r.id = m.resource_id
 		WHERE m.destination_id IS NOT NULL AND m.retired_at IS NULL
-		ORDER BY m.resource_id`).Scan(&ids).Error
-	return ids, err
+		ORDER BY m.resource_id`)
 }
 
 // Retire deletes the forum's row for a resource LetMoe has confirmed. It goes
 // around resourceapiv1's delete on purpose: that path debits the publish reward
 // as content_removed, which the uploader would read as "资源被移除".
-func (s *Store) Retire(resourceID int) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		var workID int
-		err := tx.Raw(`SELECT r.work_id FROM galgame_resource r
+func (s *Store) Retire(ctx context.Context, resourceID int) error {
+	return database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		workID, err := database.Value[int](ctx, tx, `SELECT r.work_id FROM galgame_resource r
 			JOIN galgame_resource_relocation m ON m.resource_id = r.id
-			WHERE r.id = ? AND m.destination_id IS NOT NULL AND m.retired_at IS NULL
+			WHERE r.id = $1 AND m.destination_id IS NOT NULL AND m.retired_at IS NULL
 			  AND (`+payloadExpr+`)`+stableKeys+` = m.payload`+stableKeys+`
-			FOR UPDATE OF r`, resourceID).Scan(&workID).Error
+			FOR UPDATE OF r`, resourceID)
+		if database.NoRows(err) {
+			return ErrChanged
+		}
 		if err != nil {
 			return err
 		}
-		if workID == 0 {
-			return ErrChanged
-		}
-		if err := tx.Exec(`DELETE FROM galgame_resource WHERE id = ?`, resourceID).Error; err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM galgame_resource WHERE id = $1`, resourceID); err != nil {
 			return err
 		}
-		if err := tx.Exec(`UPDATE galgame SET resource_count = GREATEST(resource_count - 1, 0) WHERE id = ?`, workID).Error; err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE galgame SET resource_count = GREATEST(resource_count - 1, 0) WHERE id = $1`, workID); err != nil {
 			return err
 		}
-		return tx.Exec(`UPDATE galgame_resource_relocation SET retired_at = now() WHERE resource_id = ?`, resourceID).Error
+		_, err = tx.Exec(ctx, `UPDATE galgame_resource_relocation SET retired_at = now() WHERE resource_id = $1`, resourceID)
+		return err
 	})
 }
 
 // Forget empties the snapshot of every retired resource. The row stays: it is
 // what the old resource page redirects by.
-func (s *Store) Forget(dryRun bool) (int64, error) {
+func (s *Store) Forget(ctx context.Context, dryRun bool) (int64, error) {
 	const kept = `retired_at IS NOT NULL AND payload <> '{}'::jsonb`
 	if dryRun {
-		var n int64
-		err := s.db.Raw(`SELECT COUNT(*) FROM galgame_resource_relocation WHERE ` + kept).Scan(&n).Error
-		return n, err
+		return database.Value[int64](ctx, s.pool, `SELECT COUNT(*) FROM galgame_resource_relocation WHERE `+kept)
 	}
-	res := s.db.Exec(`UPDATE galgame_resource_relocation SET payload = '{}'::jsonb WHERE ` + kept)
-	return res.RowsAffected, res.Error
-}
-
-func intArray(ids []int) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = strconv.Itoa(id)
-	}
-	return "{" + strings.Join(parts, ",") + "}"
+	return database.Exec(ctx, s.pool, `UPDATE galgame_resource_relocation SET payload = '{}'::jsonb WHERE `+kept)
 }

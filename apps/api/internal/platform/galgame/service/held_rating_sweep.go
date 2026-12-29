@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/pkg/userclient"
 )
 
@@ -14,10 +14,10 @@ type heldRatingAuthors interface {
 }
 
 type heldRatingSweepStore interface {
-	HeldRatingUsers() ([]int, error)
-	DropHeldRatingsOf(userIDs []int) (int64, error)
-	DeletedHoldsOnListedWorks() ([]repository.HeldRatingRef, error)
-	DropDeletedHold(id int) error
+	HeldRatingUsers(ctx context.Context) ([]int, error)
+	DropHeldRatingsOf(ctx context.Context, userIDs []int) (int64, error)
+	DeletedHoldsOnListedWorks(ctx context.Context) ([]ratingRepo.HeldRef, error)
+	DropDeletedHold(ctx context.Context, id int) error
 }
 
 // HeldRatingSweep drops the held ratings nothing else will ever drop: those
@@ -46,11 +46,11 @@ func (s *HeldRatingSweep) WithRestoredWorks(fate workFate, current currentRating
 	return s
 }
 
-func (s *HeldRatingSweep) Run() {
+func (s *HeldRatingSweep) Run(ctx context.Context) {
 	if s == nil || s.store == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	s.dropDeletedAccounts(ctx)
 	s.dropDeletedOnRestoredWorks(ctx)
@@ -60,7 +60,7 @@ func (s *HeldRatingSweep) dropDeletedAccounts(ctx context.Context) {
 	if s.users == nil {
 		return
 	}
-	ids, err := s.store.HeldRatingUsers()
+	ids, err := s.store.HeldRatingUsers(ctx)
 	if err != nil || len(ids) == 0 {
 		if err != nil {
 			slog.Warn("暂存评分清扫: 读取作者失败", "error", err)
@@ -78,7 +78,7 @@ func (s *HeldRatingSweep) dropDeletedAccounts(ctx context.Context) {
 			deleted = append(deleted, id)
 		}
 	}
-	n, err := s.store.DropHeldRatingsOf(deleted)
+	n, err := s.store.DropHeldRatingsOf(ctx, deleted)
 	if err != nil {
 		slog.Warn("暂存评分清扫: 删除失败", "error", err)
 		return
@@ -96,7 +96,7 @@ func (s *HeldRatingSweep) dropDeletedOnRestoredWorks(ctx context.Context) {
 	if s.fate == nil || s.current == nil {
 		return
 	}
-	holds, err := s.store.DeletedHoldsOnListedWorks()
+	holds, err := s.store.DeletedHoldsOnListedWorks(ctx)
 	if err != nil {
 		slog.Warn("暂存评分清扫: 读取已恢复作品的暂存评分失败", "error", err)
 		return
@@ -108,7 +108,7 @@ func (s *HeldRatingSweep) dropDeletedOnRestoredWorks(ctx context.Context) {
 		if !seen {
 			if reason, err = s.fate(ctx, int64(h.WorkID)); err != nil {
 				slog.Warn("暂存评分清扫: 无法确认作品是否已恢复", "work_id", h.WorkID, "error", err)
-				reason = repository.HeldDeleted
+				reason = ratingRepo.HeldDeleted
 			}
 			fates[h.WorkID] = reason
 		}
@@ -123,7 +123,7 @@ func (s *HeldRatingSweep) dropDeletedOnRestoredWorks(ctx context.Context) {
 		if found && current == int64(h.ID) {
 			continue
 		}
-		if err := s.store.DropDeletedHold(h.ID); err != nil {
+		if err := s.store.DropDeletedHold(ctx, h.ID); err != nil {
 			slog.Warn("暂存评分清扫: 删除失败", "rating_id", h.ID, "error", err)
 			return
 		}

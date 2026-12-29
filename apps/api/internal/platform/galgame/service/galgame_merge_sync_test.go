@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
 	"kun-galgame-api/pkg/errors"
 
 	"github.com/alicebob/miniredis/v2"
@@ -30,7 +30,7 @@ func newFakeMerge(ids ...int) *fakeMergeRepo {
 	return &fakeMergeRepo{local: local}
 }
 
-func (f *fakeMergeRepo) ReferencedIDsIn(ids []int) ([]int, error) {
+func (f *fakeMergeRepo) ReferencedIDsIn(_ context.Context, ids []int) ([]int, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -43,24 +43,24 @@ func (f *fakeMergeRepo) ReferencedIDsIn(ids []int) ([]int, error) {
 	return out, nil
 }
 
-func (f *fakeMergeRepo) Fold(oldWorkID, newWorkID int) (repository.MergeCounts, error) {
+func (f *fakeMergeRepo) Fold(_ context.Context, oldWorkID, newWorkID int) (mergeRepo.MergeCounts, error) {
 	f.folds = append(f.folds, [2]int{oldWorkID, newWorkID})
 	delete(f.local, oldWorkID)
 	if f.active == nil {
 		f.active = map[int]int{}
 	}
 	f.active[oldWorkID] = newWorkID
-	return repository.MergeCounts{}, nil
+	return mergeRepo.MergeCounts{}, nil
 }
 
-func (f *fakeMergeRepo) ActiveFold(oldWorkID int) (*repository.MergeFold, error) {
+func (f *fakeMergeRepo) ActiveFold(_ context.Context, oldWorkID int) (*mergeRepo.MergeFold, error) {
 	if to, ok := f.active[oldWorkID]; ok {
-		return &repository.MergeFold{OldWorkID: oldWorkID, NewWorkID: to}, nil
+		return &mergeRepo.MergeFold{OldWorkID: oldWorkID, NewWorkID: to}, nil
 	}
 	return nil, nil
 }
 
-func (f *fakeMergeRepo) FoldChain(workID int) ([]int, error) {
+func (f *fakeMergeRepo) FoldChain(_ context.Context, workID int) ([]int, error) {
 	chain := []int{workID}
 	for to, ok := f.active[workID]; ok; to, ok = f.active[to] {
 		chain = append(chain, to)
@@ -68,7 +68,7 @@ func (f *fakeMergeRepo) FoldChain(workID int) ([]int, error) {
 	return chain, nil
 }
 
-func (f *fakeMergeRepo) Unfold(oldWorkID int) (*repository.UnfoldReport, error) {
+func (f *fakeMergeRepo) Unfold(_ context.Context, oldWorkID int) (*mergeRepo.UnfoldReport, error) {
 	if f.unfoldErr != nil {
 		return nil, f.unfoldErr
 	}
@@ -79,7 +79,7 @@ func (f *fakeMergeRepo) Unfold(oldWorkID int) (*repository.UnfoldReport, error) 
 	f.unfolds = append(f.unfolds, oldWorkID)
 	delete(f.active, oldWorkID)
 	f.local[oldWorkID] = true
-	return &repository.UnfoldReport{OldWorkID: oldWorkID, NewWorkID: to}, nil
+	return &mergeRepo.UnfoldReport{OldWorkID: oldWorkID, NewWorkID: to}, nil
 }
 
 type fakeSurvivors struct {

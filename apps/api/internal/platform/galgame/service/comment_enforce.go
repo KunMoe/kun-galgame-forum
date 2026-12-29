@@ -9,7 +9,7 @@ import (
 )
 
 type legacyGalgameCommentMap interface {
-	FindMapByLegacyID(legacyID int) (*model.GalgameCommentCommunityMap, error)
+	FindMapByLegacyID(ctx context.Context, legacyID int) (*model.GalgameCommentCommunityMap, error)
 }
 
 type GalgameCommentEnforcer struct {
@@ -22,7 +22,7 @@ func NewGalgameCommentEnforcer(community *communityclient.Client, posts legacyGa
 }
 
 func (e *GalgameCommentEnforcer) Tombstone(ctx context.Context, legacyID int) error {
-	m, err := e.posts.FindMapByLegacyID(legacyID)
+	m, err := e.posts.FindMapByLegacyID(ctx, legacyID)
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func (e *GalgameCommentEnforcer) Tombstone(ctx context.Context, legacyID int) er
 }
 
 func (e *GalgameCommentEnforcer) AuthorID(ctx context.Context, legacyID int) (int, error) {
-	m, err := e.posts.FindMapByLegacyID(legacyID)
+	m, err := e.posts.FindMapByLegacyID(ctx, legacyID)
 	if err != nil || m == nil {
 		return 0, nil
 	}

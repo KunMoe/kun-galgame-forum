@@ -37,7 +37,7 @@ func (r *Resolver) Start() func() {
 		// Without this the coupon reverts to the static landing page for a whole
 		// cron period after every deploy: the campaign is only ever learned from a
 		// purchase-links answer, and a site whose links are all minted has none.
-		r.RefreshCampaign()
+		r.RefreshCampaign(ctx)
 		r.run(ctx)
 	}()
 	return func() {
@@ -49,7 +49,7 @@ func (r *Resolver) Start() func() {
 // RefreshCampaign re-reads the running campaign. Every mint already restates it,
 // but a site whose links are all minted mints nothing for days, so the cron
 // carries the coupon on its own.
-func (r *Resolver) RefreshCampaign() {
+func (r *Resolver) RefreshCampaign(ctx context.Context) {
 	if !r.Configured() || r.stopped() {
 		return
 	}
@@ -57,7 +57,7 @@ func (r *Resolver) RefreshCampaign() {
 	if probe == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), mintTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mintTimeout)
 	defer cancel()
 	links, err := r.client.PurchaseLinks(ctx, probe)
 	if err != nil {

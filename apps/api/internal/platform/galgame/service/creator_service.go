@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/pkg/role"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -40,18 +40,18 @@ type CreatorEligibility struct {
 }
 
 type CreatorService struct {
-	ratingRepo *repository.RatingStore
+	ratingRepo *ratingRepo.Store
 	stats      *GalgameUserStatsService
 	userClient *userclient.Client
 }
 
-func NewCreatorService(ratingRepo *repository.RatingStore, stats *GalgameUserStatsService, userClient *userclient.Client) *CreatorService {
+func NewCreatorService(ratingRepo *ratingRepo.Store, stats *GalgameUserStatsService, userClient *userclient.Client) *CreatorService {
 	return &CreatorService{ratingRepo: ratingRepo, stats: stats, userClient: userClient}
 }
 
 func (s *CreatorService) eligibility(ctx context.Context, userID int) (*CreatorEligibility, error) {
 	stats := s.stats.Stats(ctx, int64(userID))
-	reviews, rErr := s.ratingRepo.CountReviewsWithMinLength(userID, creatorReviewMinLen)
+	reviews, rErr := s.ratingRepo.CountReviewsWithMinLength(ctx, userID, creatorReviewMinLen)
 	if rErr != nil {
 		return nil, rErr
 	}

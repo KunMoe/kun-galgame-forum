@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/galgame/model"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/pkg/catalogclient"
 
 	"github.com/redis/go-redis/v9"
@@ -27,17 +27,17 @@ type ratingFeed interface {
 }
 
 type ratingMirrorStore interface {
-	MirrorRating(r model.GalgameRating) error
-	DropRating(id int) error
-	HoldRating(id int, reason string) error
-	PurgeHeldRatings(before time.Time) (int64, error)
-	RatingOwner(id int) (userID, workID int, ok bool, err error)
-	ParkGoneRating(id int, workID int64) error
-	UnparkGoneRating(id int) error
-	ParkedGoneRatings() (map[int]int64, error)
+	MirrorRating(ctx context.Context, r model.GalgameRating) error
+	DropRating(ctx context.Context, id int) error
+	HoldRating(ctx context.Context, id int, reason string) error
+	PurgeHeldRatings(ctx context.Context, before time.Time) (int64, error)
+	RatingOwner(ctx context.Context, id int) (userID, workID int, ok bool, err error)
+	ParkGoneRating(ctx context.Context, id int, workID int64) error
+	UnparkGoneRating(ctx context.Context, id int) error
+	ParkedGoneRatings(ctx context.Context) (map[int]int64, error)
 }
 
-// workFate answers repository.HeldDeleted or repository.HeldMerged when catalog
+// workFate answers ratingRepo.HeldDeleted or ratingRepo.HeldMerged when catalog
 // deleted or merged the work, and "" while it is live.
 type workFate func(ctx context.Context, workID int64) (string, error)
 
@@ -128,7 +128,7 @@ func aspect(v *int) int {
 	return *v
 }
 
-func (m *RatingMirror) Run() {
+func (m *RatingMirror) Run(ctx context.Context) {
 	if m == nil || m.feed == nil || m.store == nil || m.rdb == nil {
 		return
 	}
@@ -138,7 +138,7 @@ func (m *RatingMirror) Run() {
 	}
 	defer m.running.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), ratingMirrorTimeout)
+	ctx, cancel := context.WithTimeout(ctx, ratingMirrorTimeout)
 	defer cancel()
 
 	cursor, err := m.rdb.Get(ctx, RatingMirrorCursorKey).Result()
@@ -173,7 +173,7 @@ func (m *RatingMirror) Run() {
 			break
 		}
 	}
-	if n, err := m.store.PurgeHeldRatings(time.Now().Add(-heldMergedFor)); err != nil {
+	if n, err := m.store.PurgeHeldRatings(ctx, time.Now().Add(-heldMergedFor)); err != nil {
 		slog.Warn("评分镜像: 清理合并期满的暂存评分失败", "error", err)
 	} else if n > 0 {
 		slog.Info("评分镜像: 已清理合并期满的暂存评分", "count", n)
@@ -211,7 +211,7 @@ func (m *RatingMirror) apply(ctx context.Context, items []catalogclient.RatingCh
 			slog.Warn("评分镜像: 跳过缺少作品或作者的评分", "rating_id", it.ID)
 			continue
 		}
-		if err := m.store.MirrorRating(m.Row(it.Rating)); err != nil {
+		if err := m.store.MirrorRating(ctx, m.Row(it.Rating)); err != nil {
 			return written, dropped, err
 		}
 		written++
@@ -225,12 +225,12 @@ func (m *RatingMirror) apply(ctx context.Context, items []catalogclient.RatingCh
 // holding the cursor: one work that keeps failing would otherwise stop every
 // rating behind it. Only a database error stops the page.
 func (m *RatingMirror) settleGone(ctx context.Context, id int, goneWork int64, fates map[int64]string, live map[[2]int64]int64) (bool, error) {
-	user, work, ok, err := m.store.RatingOwner(id)
+	user, work, ok, err := m.store.RatingOwner(ctx, id)
 	if err != nil {
 		return false, err
 	}
 	if !ok {
-		return false, m.store.UnparkGoneRating(id)
+		return false, m.store.UnparkGoneRating(ctx, id)
 	}
 	if goneWork <= 0 {
 		goneWork = int64(work)
@@ -238,25 +238,25 @@ func (m *RatingMirror) settleGone(ctx context.Context, id int, goneWork int64, f
 	reason, err := m.heldFor(ctx, id, int64(user), int64(work), goneWork, fates, live)
 	if err != nil {
 		slog.Warn("评分镜像: 无法确认评分为何被移除, 暂存待重试", "rating_id", id, "work_id", goneWork, "error", err)
-		return false, m.store.ParkGoneRating(id, goneWork)
+		return false, m.store.ParkGoneRating(ctx, id, goneWork)
 	}
 	if reason == ratingLive {
-		return false, m.store.UnparkGoneRating(id)
+		return false, m.store.UnparkGoneRating(ctx, id)
 	}
 	if reason != "" {
-		if err := m.store.HoldRating(id, reason); err != nil {
+		if err := m.store.HoldRating(ctx, id, reason); err != nil {
 			return false, err
 		}
-		return false, m.store.UnparkGoneRating(id)
+		return false, m.store.UnparkGoneRating(ctx, id)
 	}
-	if err := m.store.DropRating(id); err != nil {
+	if err := m.store.DropRating(ctx, id); err != nil {
 		return false, err
 	}
-	return true, m.store.UnparkGoneRating(id)
+	return true, m.store.UnparkGoneRating(ctx, id)
 }
 
 func (m *RatingMirror) retryGone(ctx context.Context) {
-	parked, err := m.store.ParkedGoneRatings()
+	parked, err := m.store.ParkedGoneRatings(ctx)
 	if err != nil {
 		slog.Warn("评分镜像: 读取待重试的移除评分失败", "error", err)
 		return
@@ -289,7 +289,7 @@ func (m *RatingMirror) heldFor(ctx context.Context, id int, user, work, goneWork
 		}
 	}
 	if other, found := live[[2]int64{user, work}]; found && other != int64(id) {
-		return repository.HeldMerged, nil
+		return ratingRepo.HeldMerged, nil
 	}
 	if m.current != nil {
 		current, found, err := m.current(ctx, user, work)
@@ -300,7 +300,7 @@ func (m *RatingMirror) heldFor(ctx context.Context, id int, user, work, goneWork
 			return ratingLive, nil
 		}
 		if found {
-			return repository.HeldMerged, nil
+			return ratingRepo.HeldMerged, nil
 		}
 	}
 	return "", nil

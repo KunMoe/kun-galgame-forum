@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
+
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"gorm.io/gorm"
 )
 
 type MergeFold struct {
@@ -43,32 +46,36 @@ type UnfoldReport struct {
 }
 
 type foldRow struct {
-	Table  string `gorm:"column:table_name"`
+	Table  string `db:"table_name"`
 	Action string
-	RowKey []byte `gorm:"column:row_key"`
+	RowKey []byte
 	Before []byte
 }
 
-func (r *GalgameMergeRepository) ActiveFold(oldWorkID int) (*MergeFold, error) {
-	return activeFold(r.db, oldWorkID)
+func (r *Folds) ActiveFold(ctx context.Context, oldWorkID int) (*MergeFold, error) {
+	return activeFold(ctx, r.pool, oldWorkID)
 }
 
-func activeFold(db *gorm.DB, oldWorkID int) (*MergeFold, error) {
-	var f MergeFold
-	res := db.Raw(`SELECT id, old_work_id, new_work_id FROM galgame_merge_fold
-		WHERE old_work_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1`, oldWorkID).Scan(&f)
-	if res.Error != nil || res.RowsAffected == 0 {
-		return nil, res.Error
+func activeFold(ctx context.Context, db database.Conn, oldWorkID int) (*MergeFold, error) {
+	fs, err := database.Rows[MergeFold](ctx, db, `SELECT id, old_work_id, new_work_id FROM galgame_merge_fold
+		WHERE old_work_id = $1 AND undone_at IS NULL ORDER BY id DESC LIMIT 1`, oldWorkID)
+	if err != nil || len(fs) == 0 {
+		return nil, err
 	}
+	f := fs[0]
 	return &f, nil
 }
 
 // FoldChain is workID followed by every work it has since been folded into:
 // rows a fold moved onto workID travel on with each later fold.
-func (r *GalgameMergeRepository) FoldChain(workID int) ([]int, error) {
+func (r *Folds) FoldChain(ctx context.Context, workID int) ([]int, error) {
+	return foldChain(ctx, r.pool, workID)
+}
+
+func foldChain(ctx context.Context, db database.Conn, workID int) ([]int, error) {
 	chain := []int{workID}
 	for len(chain) < 16 {
-		next, err := activeFold(r.db, chain[len(chain)-1])
+		next, err := activeFold(ctx, db, chain[len(chain)-1])
 		if err != nil {
 			return nil, err
 		}
@@ -88,48 +95,47 @@ func (r *GalgameMergeRepository) FoldChain(workID int) ([]int, error) {
 // one, by their ledgers: an undo that runs before theirs takes its rows back
 // from wherever those folds put them and corrects their ledgers, so their own
 // undo does not move the same rows a second time.
-func (r *GalgameMergeRepository) Unfold(oldWorkID int) (*UnfoldReport, error) {
+func (r *Folds) Unfold(ctx context.Context, oldWorkID int) (*UnfoldReport, error) {
 	var report *UnfoldReport
-	err := r.db.Transaction(func(tx *gorm.DB) error {
-		var fold struct {
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		folds, err := database.Rows[struct {
 			ID             int64
 			OldWorkID      int
 			NewWorkID      int
 			OldRow         []byte
 			SurvivorBefore []byte
 			SurvivorAfter  []byte
+		}](ctx, tx, `SELECT id, old_work_id, new_work_id, old_row, survivor_before, survivor_after
+			FROM galgame_merge_fold WHERE old_work_id = $1 AND undone_at IS NULL
+			ORDER BY id DESC LIMIT 1 FOR UPDATE`, oldWorkID)
+		if err != nil || len(folds) == 0 {
+			return err
 		}
-		res := tx.Raw(`SELECT id, old_work_id, new_work_id, old_row, survivor_before, survivor_after
-			FROM galgame_merge_fold WHERE old_work_id = ? AND undone_at IS NULL
-			ORDER BY id DESC LIMIT 1 FOR UPDATE`, oldWorkID).Scan(&fold)
-		if res.Error != nil || res.RowsAffected == 0 {
-			return res.Error
-		}
+		fold := folds[0]
 		u := &unfolder{tx: tx, foldID: fold.ID, old: fold.OldWorkID, survivor: fold.NewWorkID,
 			columns: map[string][]string{}, touched: map[int]bool{fold.OldWorkID: true, fold.NewWorkID: true},
 			report: &UnfoldReport{FoldID: fold.ID, OldWorkID: fold.OldWorkID, NewWorkID: fold.NewWorkID}}
 
 		if fold.OldRow != nil {
-			if err := u.restoreOldRow(fold.OldRow); err != nil {
+			if err := u.restoreOldRow(ctx, fold.OldRow); err != nil {
 				return err
 			}
 		}
-
-		var rows []foldRow
-		if err := tx.Raw(`SELECT table_name, action, row_key, before FROM galgame_merge_fold_row
-			WHERE fold_id = ? ORDER BY id`, fold.ID).Scan(&rows).Error; err != nil {
+		rows, err := database.Rows[foldRow](ctx, tx, `SELECT table_name, action, row_key, before FROM galgame_merge_fold_row
+			WHERE fold_id = $1 ORDER BY id`, fold.ID)
+		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			if err := u.apply(row); err != nil {
+			if err := u.apply(ctx, row); err != nil {
 				return fmt.Errorf("unfold %s %s: %w", row.Table, row.Action, err)
 			}
 		}
-		if err := u.restoreSurvivor(fold.OldRow, fold.SurvivorBefore, fold.SurvivorAfter); err != nil {
+		if err := u.restoreSurvivor(ctx, fold.OldRow, fold.SurvivorBefore, fold.SurvivorAfter); err != nil {
 			return err
 		}
 		for id := range u.touched {
-			if err := recountAfterFold(tx, id); err != nil {
+			if err := recountAfterFold(ctx, tx, id); err != nil {
 				return err
 			}
 		}
@@ -137,8 +143,8 @@ func (r *GalgameMergeRepository) Unfold(oldWorkID int) (*UnfoldReport, error) {
 		if err != nil {
 			return err
 		}
-		if err := tx.Exec(`UPDATE galgame_merge_fold SET undone_at = ?, undo_problems = ?::jsonb WHERE id = ?`,
-			time.Now(), string(problems), fold.ID).Error; err != nil {
+		if err := execute(ctx, tx, `UPDATE galgame_merge_fold SET undone_at = $1, undo_problems = $2::jsonb WHERE id = $3`,
+			time.Now(), string(problems), fold.ID); err != nil {
 			return err
 		}
 		report = u.report
@@ -148,7 +154,7 @@ func (r *GalgameMergeRepository) Unfold(oldWorkID int) (*UnfoldReport, error) {
 }
 
 type unfolder struct {
-	tx       *gorm.DB
+	tx       pgx.Tx
 	foldID   int64
 	old      int
 	survivor int
@@ -170,25 +176,25 @@ type laterEntry struct {
 	Before  []byte
 }
 
-func (u *unfolder) later(table string, rowKey []byte, at int, after int64) (*laterEntry, error) {
-	var e laterEntry
-	res := u.tx.Raw(`SELECT r.id, g.id AS fold_id, g.new_work_id AS new_work, r.action, r.before
+func (u *unfolder) later(ctx context.Context, table string, rowKey []byte, at int, after int64) (*laterEntry, error) {
+	es, err := database.Rows[laterEntry](ctx, u.tx, `SELECT r.id, g.id AS fold_id, g.new_work_id AS new_work, r.action, r.before
 		FROM galgame_merge_fold_row r JOIN galgame_merge_fold g ON g.id = r.fold_id
-		WHERE g.undone_at IS NULL AND g.old_work_id = ? AND g.id > ? AND r.table_name = ? AND r.row_key = ?::jsonb
-		ORDER BY g.id LIMIT 1`, at, after, table, string(rowKey)).Scan(&e)
-	if res.Error != nil || res.RowsAffected == 0 {
-		return nil, res.Error
+		WHERE g.undone_at IS NULL AND g.old_work_id = $1 AND g.id > $2 AND r.table_name = $3 AND r.row_key = $4::jsonb
+		ORDER BY g.id LIMIT 1`, at, after, table, string(rowKey))
+	if err != nil || len(es) == 0 {
+		return nil, err
 	}
+	e := es[0]
 	return &e, nil
 }
 
 // trace follows a row this fold left on the survivor through the later folds
 // that moved or repointed it. It ends where the row is now, or at the later
 // ledger entry that dropped it.
-func (u *unfolder) trace(table string, rowKey []byte) (at int, carried []*laterEntry, dropped *laterEntry, err error) {
+func (u *unfolder) trace(ctx context.Context, table string, rowKey []byte) (at int, carried []*laterEntry, dropped *laterEntry, err error) {
 	at, after := u.survivor, u.foldID
 	for range 16 {
-		e, err := u.later(table, rowKey, at, after)
+		e, err := u.later(ctx, table, rowKey, at, after)
 		if err != nil || e == nil {
 			return at, carried, nil, err
 		}
@@ -206,11 +212,7 @@ func (u *unfolder) trace(table string, rowKey []byte) (at int, carried []*laterE
 	return at, carried, nil, nil
 }
 
-func (u *unfolder) chainFrom(workID int) ([]int, error) {
-	return (&GalgameMergeRepository{db: u.tx}).FoldChain(workID)
-}
-
-func (u *unfolder) void(entries ...*laterEntry) error {
+func (u *unfolder) void(ctx context.Context, entries ...*laterEntry) error {
 	ids := make([]int64, 0, len(entries))
 	for _, e := range entries {
 		if e != nil {
@@ -220,7 +222,7 @@ func (u *unfolder) void(entries ...*laterEntry) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	return u.tx.Exec(`DELETE FROM galgame_merge_fold_row WHERE id IN ?`, ids).Error
+	return execute(ctx, u.tx, `DELETE FROM galgame_merge_fold_row WHERE id = ANY($1)`, ids)
 }
 
 func mergeTableOf(name string) (mergeTable, bool) {
@@ -244,12 +246,12 @@ func ledgerKey(raw []byte, column string) (int64, error) {
 // rows, and there is no table left to put them back in.
 var retiredMergeTables = map[string]bool{"galgame_favorite": true}
 
-func (u *unfolder) apply(row foldRow) error {
+func (u *unfolder) apply(ctx context.Context, row foldRow) error {
 	switch {
 	case retiredMergeTables[row.Table]:
 		return nil
 	case row.Action == "moved":
-		return u.moveBack(row)
+		return u.moveBack(ctx, row)
 	case row.Action == "dropped":
 		t, ok := mergeTableOf(row.Table)
 		if !ok {
@@ -259,18 +261,18 @@ func (u *unfolder) apply(row foldRow) error {
 		if err != nil {
 			return err
 		}
-		return u.restoreSnapshot(t, key, row.Before, u.survivor)
+		return u.restoreSnapshot(ctx, t, key, row.Before, u.survivor)
 	case row.Table == "galgame_contributor" && row.Action == "summed":
-		return u.unsumContributor(row)
+		return u.unsumContributor(ctx, row)
 	case row.Table == "galgame_view_daily" && row.Action == "summed":
-		return u.unsumViews(row)
+		return u.unsumViews(ctx, row)
 	case row.Table == "feed_activity" && row.Action == "repointed":
-		return u.repointFeed(row)
+		return u.repointFeed(ctx, row)
 	}
 	return fmt.Errorf("unknown ledger row")
 }
 
-func (u *unfolder) moveBack(row foldRow) error {
+func (u *unfolder) moveBack(ctx context.Context, row foldRow) error {
 	t, ok := mergeTableOf(row.Table)
 	if !ok {
 		return fmt.Errorf("table %s is not folded", row.Table)
@@ -279,29 +281,28 @@ func (u *unfolder) moveBack(row foldRow) error {
 	if err != nil {
 		return err
 	}
-	at, carried, dropped, err := u.trace(t.table, row.RowKey)
+	at, carried, dropped, err := u.trace(ctx, t.table, row.RowKey)
 	if err != nil {
 		return err
 	}
 	if dropped != nil {
-		if err := u.restoreSnapshot(t, key, dropped.Before, dropped.NewWork); err != nil {
+		if err := u.restoreSnapshot(ctx, t, key, dropped.Before, dropped.NewWork); err != nil {
 			return err
 		}
 		if t.table == "galgame_contributor" {
-			if err := u.unsumAbsorbedBy(dropped.FoldID, key); err != nil {
+			if err := u.unsumAbsorbedBy(ctx, dropped.FoldID, key); err != nil {
 				return err
 			}
 		}
-		return u.void(append(carried, dropped)...)
+		return u.void(ctx, append(carried, dropped)...)
 	}
 	guard := ""
 	if t.peer != "" {
 		guard = fmt.Sprintf("AND NOT EXISTS (SELECT 1 FROM %[1]s x WHERE x.work_id = @old AND x.%[2]s = %[1]s.%[2]s)", t.table, t.peer)
 	}
-	moved, refused, err := u.isolated(func() (int64, error) {
-		res := u.tx.Exec(fmt.Sprintf(`UPDATE %[1]s SET work_id = @old WHERE %[2]s = @key AND work_id = @at %[3]s`,
-			t.table, t.key, guard), map[string]any{"old": u.old, "key": key, "at": at})
-		return res.RowsAffected, res.Error
+	moved, refused, err := u.isolated(ctx, func() (int64, error) {
+		return database.Exec(ctx, u.tx, fmt.Sprintf(`UPDATE %[1]s SET work_id = @old WHERE %[2]s = @key AND work_id = @at %[3]s`,
+			t.table, t.key, guard), pgx.NamedArgs{"old": u.old, "key": key, "at": at})
 	})
 	if err != nil {
 		return err
@@ -312,10 +313,10 @@ func (u *unfolder) moveBack(row foldRow) error {
 	}
 	if moved > 0 {
 		u.report.Restored += moved
-		return u.void(carried...)
+		return u.void(ctx, carried...)
 	}
-	var now []int
-	if err := u.tx.Raw(fmt.Sprintf(`SELECT work_id FROM %s WHERE %s = ?`, t.table, t.key), key).Scan(&now).Error; err != nil {
+	now, err := database.Column[int](ctx, u.tx, fmt.Sprintf(`SELECT work_id FROM %s WHERE %s = $1`, t.table, t.key), key)
+	if err != nil {
 		return err
 	}
 	switch {
@@ -334,16 +335,16 @@ func (u *unfolder) moveBack(row foldRow) error {
 // row; catalog's own undo splits a folded row back out only while the row it
 // was folded into still exists, so this one does the same: someone who undid
 // the survivor's copy since keeps it undone. A purged author's row stays out.
-func (u *unfolder) restoreSnapshot(t mergeTable, key int64, before []byte, into int) error {
+func (u *unfolder) restoreSnapshot(ctx context.Context, t mergeTable, key int64, before []byte, into int) error {
 	table := t.table
 	var row map[string]any
 	if err := json.Unmarshal(before, &row); err != nil {
 		return err
 	}
 	if uid, ok := row["user_id"].(float64); ok {
-		var purged bool
-		if err := u.tx.Raw(`SELECT EXISTS (SELECT 1 FROM user_purge_archive WHERE target_user_id = ? AND restored_at IS NULL)`,
-			int(uid)).Scan(&purged).Error; err != nil {
+		purged, err := database.Value[bool](ctx, u.tx, `SELECT EXISTS (SELECT 1 FROM user_purge_archive WHERE target_user_id = $1 AND restored_at IS NULL)`,
+			int(uid))
+		if err != nil {
 			return err
 		}
 		if purged {
@@ -352,13 +353,13 @@ func (u *unfolder) restoreSnapshot(t mergeTable, key int64, before []byte, into 
 		}
 	}
 	if peer, ok := row[t.peer]; ok && t.peer != "" {
-		chain, err := u.chainFrom(into)
+		chain, err := foldChain(ctx, u.tx, into)
 		if err != nil {
 			return err
 		}
-		var alive bool
-		if err := u.tx.Raw(fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE work_id IN ? AND %s = ?)`, table, t.peer),
-			chain, peer).Scan(&alive).Error; err != nil {
+		alive, err := database.Value[bool](ctx, u.tx, fmt.Sprintf(`SELECT EXISTS (SELECT 1 FROM %s WHERE work_id = ANY($1) AND %s = $2)`, table, t.peer),
+			chain, peer)
+		if err != nil {
 			return err
 		}
 		if !alive {
@@ -371,7 +372,7 @@ func (u *unfolder) restoreSnapshot(t mergeTable, key int64, before []byte, into 
 	if err != nil {
 		return err
 	}
-	n, refused, err := u.isolated(func() (int64, error) { return u.insertJSON(table, raw) })
+	n, refused, err := u.isolated(ctx, func() (int64, error) { return u.insertJSON(ctx, table, raw) })
 	if err != nil {
 		return err
 	}
@@ -390,19 +391,20 @@ func (u *unfolder) restoreSnapshot(t mergeTable, key int64, before []byte, into 
 // a key taken) inside a savepoint and reports the refusal instead of failing:
 // a refusal that repeats on every run would hold the redirect feed cursor for
 // good.
-func (u *unfolder) isolated(write func() (int64, error)) (int64, string, error) {
-	if err := u.tx.SavePoint("unfold_row").Error; err != nil {
+func (u *unfolder) isolated(ctx context.Context, write func() (int64, error)) (int64, string, error) {
+	savepoint, err := u.tx.Begin(ctx)
+	if err != nil {
 		return 0, "", err
 	}
 	n, err := write()
 	if err == nil {
-		return n, "", nil
+		return n, "", savepoint.Commit(ctx)
 	}
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) || (!strings.HasPrefix(pg.Code, "23") && !strings.HasPrefix(pg.Code, "22")) {
 		return 0, "", err
 	}
-	if rb := u.tx.RollbackTo("unfold_row").Error; rb != nil {
+	if rb := savepoint.Rollback(ctx); rb != nil {
 		return 0, "", rb
 	}
 	if pg.Code == "23503" {
@@ -421,15 +423,15 @@ const unsumContributorSQL = `
 		revision_count = GREATEST(t.revision_count - a.revision_count, 0),
 		first_at = CASE WHEN t.first_at = LEAST(b.first_at, a.first_at) THEN b.first_at ELSE t.first_at END,
 		last_at  = CASE WHEN t.last_at = GREATEST(b.last_at, a.last_at) THEN b.last_at ELSE t.last_at END
-	FROM jsonb_populate_record(NULL::galgame_contributor, ?::jsonb) b,
-	     jsonb_populate_record(NULL::galgame_contributor, ?::jsonb) a
-	WHERE t.id = ?`
+	FROM jsonb_populate_record(NULL::galgame_contributor, $1::jsonb) b,
+	     jsonb_populate_record(NULL::galgame_contributor, $2::jsonb) a
+	WHERE t.id = $3`
 
 // unsumContributor takes this fold's absorbed revisions back off the survivor's
 // contributor row. When a later fold dropped that row into another one, the
 // count comes off that one instead, and the later fold's snapshots stop
 // carrying it.
-func (u *unfolder) unsumContributor(row foldRow) error {
+func (u *unfolder) unsumContributor(ctx context.Context, row foldRow) error {
 	key, err := ledgerKey(row.RowKey, "id")
 	if err != nil {
 		return err
@@ -438,25 +440,25 @@ func (u *unfolder) unsumContributor(row foldRow) error {
 	if err := json.Unmarshal(row.Before, &parts); err != nil {
 		return err
 	}
-	_, _, dropped, err := u.trace("galgame_contributor", row.RowKey)
+	_, _, dropped, err := u.trace(ctx, "galgame_contributor", row.RowKey)
 	if err != nil {
 		return err
 	}
 	target := key
 	if dropped != nil {
-		var into struct {
+		intos, err := database.Rows[struct {
 			ID     int64
 			RowKey []byte
+		}](ctx, u.tx, `SELECT id, row_key FROM galgame_merge_fold_row WHERE fold_id = $1 AND action = 'summed'
+			AND table_name = 'galgame_contributor' AND before->'absorbed'->>'id' = $2`, dropped.FoldID, strconv.FormatInt(key, 10))
+		if err != nil {
+			return err
 		}
-		res := u.tx.Raw(`SELECT id, row_key FROM galgame_merge_fold_row WHERE fold_id = ? AND action = 'summed'
-			AND table_name = 'galgame_contributor' AND before->'absorbed'->>'id' = ?`, dropped.FoldID, strconv.FormatInt(key, 10)).Scan(&into)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
+		if len(intos) == 0 {
 			u.problem("galgame_contributor", key, UnfoldGone, nil)
 			return nil
 		}
+		into := intos[0]
 		if target, err = ledgerKey(into.RowKey, "id"); err != nil {
 			return err
 		}
@@ -466,20 +468,20 @@ func (u *unfolder) unsumContributor(row foldRow) error {
 		if err := json.Unmarshal(parts.Absorbed, &absorbed); err != nil {
 			return err
 		}
-		if err := u.tx.Exec(`UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{revision_count}',
-			to_jsonb(GREATEST((before->>'revision_count')::int - ?, 0))) WHERE id = ?`, absorbed.RevisionCount, dropped.ID).Error; err != nil {
+		if err := execute(ctx, u.tx, `UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{revision_count}',
+			to_jsonb(GREATEST((before->>'revision_count')::int - $1, 0))) WHERE id = $2`, absorbed.RevisionCount, dropped.ID); err != nil {
 			return err
 		}
-		if err := u.tx.Exec(`UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{absorbed,revision_count}',
-			to_jsonb(GREATEST((before->'absorbed'->>'revision_count')::int - ?, 0))) WHERE id = ?`, absorbed.RevisionCount, into.ID).Error; err != nil {
+		if err := execute(ctx, u.tx, `UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{absorbed,revision_count}',
+			to_jsonb(GREATEST((before->'absorbed'->>'revision_count')::int - $1, 0))) WHERE id = $2`, absorbed.RevisionCount, into.ID); err != nil {
 			return err
 		}
 	}
-	res := u.tx.Exec(unsumContributorSQL, string(parts.Survivor), string(parts.Absorbed), target)
-	if res.Error != nil {
-		return res.Error
+	n, err := database.Exec(ctx, u.tx, unsumContributorSQL, string(parts.Survivor), string(parts.Absorbed), target)
+	if err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
+	if n == 0 {
 		u.problem("galgame_contributor", key, UnfoldGone, nil)
 	}
 	return nil
@@ -488,17 +490,17 @@ func (u *unfolder) unsumContributor(row foldRow) error {
 // unsumAbsorbedBy reverses what a later fold added into one of its survivor's
 // contributor rows from a row of this fold's, and drops that entry: the row
 // itself is back on the old work.
-func (u *unfolder) unsumAbsorbedBy(foldID, key int64) error {
-	var entry struct {
+func (u *unfolder) unsumAbsorbedBy(ctx context.Context, foldID, key int64) error {
+	entrys, err := database.Rows[struct {
 		ID     int64
 		RowKey []byte
 		Before []byte
+	}](ctx, u.tx, `SELECT id, row_key, before FROM galgame_merge_fold_row WHERE fold_id = $1 AND action = 'summed'
+		AND table_name = 'galgame_contributor' AND before->'absorbed'->>'id' = $2`, foldID, strconv.FormatInt(key, 10))
+	if err != nil || len(entrys) == 0 {
+		return err
 	}
-	res := u.tx.Raw(`SELECT id, row_key, before FROM galgame_merge_fold_row WHERE fold_id = ? AND action = 'summed'
-		AND table_name = 'galgame_contributor' AND before->'absorbed'->>'id' = ?`, foldID, strconv.FormatInt(key, 10)).Scan(&entry)
-	if res.Error != nil || res.RowsAffected == 0 {
-		return res.Error
-	}
+	entry := entrys[0]
 	target, err := ledgerKey(entry.RowKey, "id")
 	if err != nil {
 		return err
@@ -507,16 +509,16 @@ func (u *unfolder) unsumAbsorbedBy(foldID, key int64) error {
 	if err := json.Unmarshal(entry.Before, &parts); err != nil {
 		return err
 	}
-	if err := u.tx.Exec(unsumContributorSQL, string(parts.Survivor), string(parts.Absorbed), target).Error; err != nil {
+	if err := execute(ctx, u.tx, unsumContributorSQL, string(parts.Survivor), string(parts.Absorbed), target); err != nil {
 		return err
 	}
-	return u.tx.Exec(`DELETE FROM galgame_merge_fold_row WHERE id = ?`, entry.ID).Error
+	return execute(ctx, u.tx, `DELETE FROM galgame_merge_fold_row WHERE id = $1`, entry.ID)
 }
 
 // unsumViews takes the old work's daily views back off wherever later folds
 // summed them, and lowers those folds' snapshots by the same amount so their
 // own undo moves only what was theirs.
-func (u *unfolder) unsumViews(row foldRow) error {
+func (u *unfolder) unsumViews(ctx context.Context, row foldRow) error {
 	var bucket struct {
 		Day   string `json:"day"`
 		Count int    `json:"count"`
@@ -526,34 +528,34 @@ func (u *unfolder) unsumViews(row foldRow) error {
 	}
 	at, after := u.survivor, u.foldID
 	for range 16 {
-		e, err := u.later("galgame_view_daily", row.RowKey, at, after)
+		e, err := u.later(ctx, "galgame_view_daily", row.RowKey, at, after)
 		if err != nil {
 			return err
 		}
 		if e == nil || e.Action != "summed" {
 			break
 		}
-		if err := u.tx.Exec(`UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{count}',
-			to_jsonb(GREATEST((before->>'count')::int - ?, 0))) WHERE id = ?`, bucket.Count, e.ID).Error; err != nil {
+		if err := execute(ctx, u.tx, `UPDATE galgame_merge_fold_row SET before = jsonb_set(before, '{count}',
+			to_jsonb(GREATEST((before->>'count')::int - $1, 0))) WHERE id = $2`, bucket.Count, e.ID); err != nil {
 			return err
 		}
 		at, after = e.NewWork, e.FoldID
 		u.touched[at] = true
 	}
-	if err := u.tx.Exec(`UPDATE galgame_view_daily SET count = GREATEST(count - ?, 0) WHERE entity_id = ? AND day = ?`,
-		bucket.Count, at, bucket.Day).Error; err != nil {
+	if err := execute(ctx, u.tx, `UPDATE galgame_view_daily SET count = GREATEST(count - $1, 0) WHERE entity_id = $2 AND day = $3`,
+		bucket.Count, at, bucket.Day); err != nil {
 		return err
 	}
-	if err := u.tx.Exec(`DELETE FROM galgame_view_daily WHERE entity_id = ? AND day = ? AND count = 0`, at, bucket.Day).Error; err != nil {
+	if err := execute(ctx, u.tx, `DELETE FROM galgame_view_daily WHERE entity_id = $1 AND day = $2 AND count = 0`, at, bucket.Day); err != nil {
 		return err
 	}
-	return u.tx.Exec(`
-		INSERT INTO galgame_view_daily (entity_id, day, count) VALUES (?, ?, ?)
+	return execute(ctx, u.tx, `
+		INSERT INTO galgame_view_daily (entity_id, day, count) VALUES ($1, $2, $3)
 		ON CONFLICT (entity_id, day) DO UPDATE SET count = galgame_view_daily.count + EXCLUDED.count`,
-		u.old, bucket.Day, bucket.Count).Error
+		u.old, bucket.Day, bucket.Count)
 }
 
-func (u *unfolder) repointFeed(row foldRow) error {
+func (u *unfolder) repointFeed(ctx context.Context, row foldRow) error {
 	key, err := ledgerKey(row.RowKey, "id")
 	if err != nil {
 		return err
@@ -565,33 +567,33 @@ func (u *unfolder) repointFeed(row foldRow) error {
 	if err := json.Unmarshal(row.Before, &before); err != nil {
 		return err
 	}
-	at, carried, _, err := u.trace("feed_activity", row.RowKey)
+	at, carried, _, err := u.trace(ctx, "feed_activity", row.RowKey)
 	if err != nil {
 		return err
 	}
-	res := u.tx.Exec(`UPDATE feed_activity SET work_id = ?, link = ? WHERE id = ? AND work_id = ?`,
+	n, err := database.Exec(ctx, u.tx, `UPDATE feed_activity SET work_id = $1, link = $2 WHERE id = $3 AND work_id = $4`,
 		before.WorkID, before.Link, key, at)
-	if res.Error != nil {
-		return res.Error
+	if err != nil {
+		return err
 	}
-	if res.RowsAffected == 0 {
+	if n == 0 {
 		u.problem("feed_activity", key, UnfoldGone, nil)
 		return nil
 	}
-	u.report.Restored += res.RowsAffected
-	return u.void(carried...)
+	u.report.Restored += n
+	return u.void(ctx, carried...)
 }
 
 // restoreOldRow puts the old work's galgame row back. A row can already be
 // there: a like or a wall comment on the revived work creates a stub before
 // the next sync; the snapshot then folds into it the way FoldTx folds rows,
 // and the counters nothing recounts are added.
-func (u *unfolder) restoreOldRow(oldRow []byte) error {
-	n, err := u.insertJSON("galgame", oldRow)
+func (u *unfolder) restoreOldRow(ctx context.Context, oldRow []byte) error {
+	n, err := u.insertJSON(ctx, "galgame", oldRow)
 	if err != nil || n > 0 {
 		return err
 	}
-	return u.tx.Exec(`
+	return execute(ctx, u.tx, `
 		UPDATE galgame g SET
 			view = g.view + COALESCE(o.view, 0),
 			favorite_count = g.favorite_count + COALESCE(o.favorite_count, 0),
@@ -607,7 +609,7 @@ func (u *unfolder) restoreOldRow(oldRow []byte) error {
 			content_limit = COALESCE(g.content_limit, o.content_limit),
 			original_language = COALESCE(g.original_language, o.original_language),
 			catalog_checked_at = COALESCE(g.catalog_checked_at, o.catalog_checked_at)
-		FROM jsonb_populate_record(NULL::galgame, ?::jsonb) o WHERE g.id = ?`, string(oldRow), u.old).Error
+		FROM jsonb_populate_record(NULL::galgame, $1::jsonb) o WHERE g.id = $2`, string(oldRow), u.old)
 }
 
 // The columns of the survivor's row a fold writes, compared to tell whether
@@ -618,32 +620,32 @@ const survivorColumns = `published, resource_publish_banned, resource_publish_ba
 // the old work's views, and every flag the fold changed that nothing has
 // changed since. A survivor row the fold created goes, but only while nothing
 // references it and nobody has written to it.
-func (u *unfolder) restoreSurvivor(oldRow, before, after []byte) error {
-	var exists bool
-	if err := u.tx.Raw(`SELECT EXISTS (SELECT 1 FROM galgame WHERE id = ?)`, u.survivor).Scan(&exists).Error; err != nil {
+func (u *unfolder) restoreSurvivor(ctx context.Context, oldRow, before, after []byte) error {
+	exists, err := database.Value[bool](ctx, u.tx, `SELECT EXISTS (SELECT 1 FROM galgame WHERE id = $1)`, u.survivor)
+	if err != nil {
 		return err
 	}
 	if !exists {
-		return u.restoreFoldedSurvivor(oldRow, before, after)
+		return u.restoreFoldedSurvivor(ctx, oldRow, before, after)
 	}
 	if before == nil && oldRow != nil {
-		var untouched bool
-		if err := u.tx.Raw(`SELECT (`+prefixed("g", survivorColumns)+`) IS NOT DISTINCT FROM (`+prefixed("a", survivorColumns)+`)
-			FROM galgame g, jsonb_populate_record(NULL::galgame, ?::jsonb) a WHERE g.id = ?`,
-			sqlJSON(after), u.survivor).Scan(&untouched).Error; err != nil {
+		untouched, err := database.Value[bool](ctx, u.tx, `SELECT (`+prefixed("g", survivorColumns)+`) IS NOT DISTINCT FROM (`+prefixed("a", survivorColumns)+`)
+			FROM galgame g, jsonb_populate_record(NULL::galgame, $1::jsonb) a WHERE g.id = $2`,
+			sqlJSON(after), u.survivor)
+		if err != nil {
 			return err
 		}
-		referenced, err := (&GalgameMergeRepository{db: u.tx}).referencedBeyondRow(u.survivor)
+		referenced, err := referencedBeyondRow(ctx, u.tx, u.survivor)
 		if err != nil {
 			return err
 		}
 		if untouched && !referenced {
 			delete(u.touched, u.survivor)
-			return u.tx.Exec(`DELETE FROM galgame WHERE id = ?`, u.survivor).Error
+			return execute(ctx, u.tx, `DELETE FROM galgame WHERE id = $1`, u.survivor)
 		}
 		before = []byte(`{"published": false, "resource_publish_banned": false, "creator_user_id": null}`)
 	}
-	return u.tx.Exec(`
+	return execute(ctx, u.tx, `
 		UPDATE galgame g SET
 			view = GREATEST(g.view - COALESCE(o.view, 0), 0),
 			published = CASE WHEN g.published IS NOT DISTINCT FROM a.published
@@ -660,10 +662,10 @@ func (u *unfolder) restoreSurvivor(oldRow, before, after []byte) error {
 				THEN COALESCE(b.created, g.created) ELSE g.created END,
 			resource_update_time = CASE WHEN g.resource_update_time IS NOT DISTINCT FROM a.resource_update_time
 				THEN COALESCE(b.resource_update_time, g.resource_update_time) ELSE g.resource_update_time END
-		FROM jsonb_populate_record(NULL::galgame, ?::jsonb) a,
-		     jsonb_populate_record(NULL::galgame, ?::jsonb) b,
-		     jsonb_populate_record(NULL::galgame, ?::jsonb) o
-		WHERE g.id = ?`, sqlJSON(after), sqlJSON(before), sqlJSON(oldRow), u.survivor).Error
+		FROM jsonb_populate_record(NULL::galgame, $1::jsonb) a,
+		     jsonb_populate_record(NULL::galgame, $2::jsonb) b,
+		     jsonb_populate_record(NULL::galgame, $3::jsonb) o
+		WHERE g.id = $4`, sqlJSON(after), sqlJSON(before), sqlJSON(oldRow), u.survivor)
 }
 
 // restoreFoldedSurvivor handles a survivor a later fold has merged away: the
@@ -671,7 +673,7 @@ func (u *unfolder) restoreSurvivor(oldRow, before, after []byte) error {
 // snapshot of the survivor goes back to what it was before this fold where
 // nothing changed it in between. Flags the later fold ORed into its own
 // survivor cannot be taken apart, so a flag this fold had changed is reported.
-func (u *unfolder) restoreFoldedSurvivor(oldRow, before, after []byte) error {
+func (u *unfolder) restoreFoldedSurvivor(ctx context.Context, oldRow, before, after []byte) error {
 	if oldRow == nil {
 		return nil
 	}
@@ -681,35 +683,35 @@ func (u *unfolder) restoreFoldedSurvivor(oldRow, before, after []byte) error {
 		OldRow []byte
 	}
 	for range 16 {
-		var next struct {
+		nexts, err := database.Rows[struct {
 			ID        int64
 			NewWorkID int
 			OldRow    []byte
+		}](ctx, u.tx, `SELECT id, new_work_id, old_row FROM galgame_merge_fold
+			WHERE old_work_id = $1 AND id > $2 AND undone_at IS NULL ORDER BY id LIMIT 1`, at, after64)
+		if err != nil {
+			return err
 		}
-		res := u.tx.Raw(`SELECT id, new_work_id, old_row FROM galgame_merge_fold
-			WHERE old_work_id = ? AND id > ? AND undone_at IS NULL ORDER BY id LIMIT 1`, at, after64).Scan(&next)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
+		if len(nexts) == 0 {
 			break
 		}
+		next := nexts[0]
 		if first == nil {
 			first = &struct {
 				ID     int64
 				OldRow []byte
 			}{next.ID, next.OldRow}
 		}
-		if err := u.tx.Exec(`UPDATE galgame_merge_fold SET old_row = jsonb_set(old_row, '{view}',
-			to_jsonb(GREATEST((old_row->>'view')::int - COALESCE((?::jsonb->>'view')::int, 0), 0)))
-			WHERE id = ? AND old_row IS NOT NULL`, string(oldRow), next.ID).Error; err != nil {
+		if err := execute(ctx, u.tx, `UPDATE galgame_merge_fold SET old_row = jsonb_set(old_row, '{view}',
+			to_jsonb(GREATEST((old_row->>'view')::int - COALESCE(($1::jsonb->>'view')::int, 0), 0)))
+			WHERE id = $2 AND old_row IS NOT NULL`, string(oldRow), next.ID); err != nil {
 			return err
 		}
 		at, after64 = next.NewWorkID, next.ID
 	}
 	u.touched[at] = true
-	if err := u.tx.Exec(`UPDATE galgame SET view = GREATEST(view - COALESCE((?::jsonb->>'view')::int, 0), 0) WHERE id = ?`,
-		string(oldRow), at).Error; err != nil {
+	if err := execute(ctx, u.tx, `UPDATE galgame SET view = GREATEST(view - COALESCE(($1::jsonb->>'view')::int, 0), 0) WHERE id = $2`,
+		string(oldRow), at); err != nil {
 		return err
 	}
 	if first == nil || after == nil {
@@ -731,8 +733,8 @@ func (u *unfolder) restoreFoldedSurvivor(oldRow, before, after []byte) error {
 		}
 		if fmt.Sprint(was) != fmt.Sprint(a[f]) {
 			changed = true
-			if err := u.tx.Exec(`UPDATE galgame_merge_fold SET old_row = jsonb_set(old_row, ?::text[], ?::jsonb)
-				WHERE id = ? AND old_row->? = ?::jsonb`, "{"+f+"}", jsonValue(was), first.ID, f, jsonValue(a[f])).Error; err != nil {
+			if err := execute(ctx, u.tx, `UPDATE galgame_merge_fold SET old_row = jsonb_set(old_row, $1::text[], $2::jsonb)
+				WHERE id = $3 AND old_row->$4 = $5::jsonb`, "{"+f+"}", jsonValue(was), first.ID, f, jsonValue(a[f])); err != nil {
 				return err
 			}
 		}
@@ -767,15 +769,16 @@ func sqlJSON(raw []byte) any {
 
 // insertJSON inserts a row archived with to_jsonb, naming only the columns the
 // archive holds: a column added since then takes its default instead of NULL.
-func (u *unfolder) insertJSON(table string, raw []byte) (int64, error) {
+func (u *unfolder) insertJSON(ctx context.Context, table string, raw []byte) (int64, error) {
 	var row map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &row); err != nil {
 		return 0, err
 	}
 	columns, ok := u.columns[table]
 	if !ok {
-		if err := u.tx.Raw(`SELECT column_name FROM information_schema.columns
-			WHERE table_schema = current_schema() AND table_name = ? AND is_generated = 'NEVER'`, table).Scan(&columns).Error; err != nil {
+		var err error
+		if columns, err = database.Column[string](ctx, u.tx, `SELECT column_name FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = $1 AND is_generated = 'NEVER'`, table); err != nil {
 			return 0, err
 		}
 		u.columns[table] = columns
@@ -790,9 +793,8 @@ func (u *unfolder) insertJSON(table string, raw []byte) (int64, error) {
 		return 0, errors.New("archived row names no column of " + table)
 	}
 	list := strings.Join(keep, ", ")
-	res := u.tx.Exec(fmt.Sprintf(`INSERT INTO %[1]s (%[2]s) SELECT %[2]s FROM jsonb_populate_record(NULL::%[1]s, ?::jsonb)
+	return database.Exec(ctx, u.tx, fmt.Sprintf(`INSERT INTO %[1]s (%[2]s) SELECT %[2]s FROM jsonb_populate_record(NULL::%[1]s, $1::jsonb)
 		ON CONFLICT DO NOTHING`, table, list), string(raw))
-	return res.RowsAffected, res.Error
 }
 
 type FoldSummary struct {
@@ -809,12 +811,12 @@ type FoldSummary struct {
 }
 
 // ListFolds pages the fold ledger newest first.
-func (r *GalgameMergeRepository) ListFolds(offset, limit int) ([]FoldSummary, int, error) {
-	var total int64
-	if err := r.db.Raw(`SELECT count(*) FROM galgame_merge_fold`).Scan(&total).Error; err != nil {
+func (r *Folds) ListFolds(ctx context.Context, offset, limit int) ([]FoldSummary, int, error) {
+	total, err := database.Value[int64](ctx, r.pool, `SELECT count(*) FROM galgame_merge_fold`)
+	if err != nil {
 		return nil, 0, err
 	}
-	var rows []struct {
+	rows, err := database.Rows[struct {
 		ID        int64
 		OldWorkID int
 		NewWorkID int
@@ -825,8 +827,7 @@ func (r *GalgameMergeRepository) ListFolds(offset, limit int) ([]FoldSummary, in
 		Summed    int
 		Repointed int
 		Problems  string
-	}
-	if err := r.db.Raw(`
+	}](ctx, r.pool, `
 		SELECT f.id, f.old_work_id, f.new_work_id, f.folded_at, f.undone_at,
 			COALESCE(f.undo_problems, '[]'::jsonb)::text AS problems,
 			count(r.id) FILTER (WHERE r.action = 'moved') AS moved,
@@ -834,7 +835,8 @@ func (r *GalgameMergeRepository) ListFolds(offset, limit int) ([]FoldSummary, in
 			count(r.id) FILTER (WHERE r.action = 'summed') AS summed,
 			count(r.id) FILTER (WHERE r.action = 'repointed') AS repointed
 		FROM galgame_merge_fold f LEFT JOIN galgame_merge_fold_row r ON r.fold_id = f.id
-		GROUP BY f.id ORDER BY f.id DESC LIMIT ? OFFSET ?`, limit, offset).Scan(&rows).Error; err != nil {
+		GROUP BY f.id ORDER BY f.id DESC LIMIT $1 OFFSET $2`, limit, offset)
+	if err != nil {
 		return nil, 0, err
 	}
 	out := make([]FoldSummary, 0, len(rows))

@@ -7,10 +7,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
+	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type workLikeInput struct {
@@ -37,7 +36,7 @@ func (s *Service) putWorkLike(ctx context.Context, in *workLikeInput) (*workEnga
 	if p != nil {
 		return nil, p
 	}
-	ownerID, p := s.LocalCreator(workID)
+	ownerID, p := s.LocalCreator(ctx, workID)
 	if p != nil {
 		return nil, p
 	}
@@ -46,28 +45,28 @@ func (s *Service) putWorkLike(ctx context.Context, in *workLikeInput) (*workEnga
 	}
 	preview := kernel.WorkNamePreview(ctx, row)
 	var jobs []kernel.PendingAward
-	err := s.Store.InTx(func(tx *gorm.DB) error {
+	err := s.Store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		if err := s.Store.EnsureLocal(tx, workID); err != nil {
+		if err := tx.EnsureLocal(ctx, workID); err != nil {
 			return err
 		}
-		id, inserted, err := s.Store.InsertLike(tx, user.ID, workID)
+		id, inserted, err := tx.InsertLike(ctx, user.ID, workID)
 		if err != nil || !inserted {
 			return err
 		}
-		if err := s.Store.AdjustLikeCount(tx, workID, 1); err != nil {
+		if err := tx.AdjustLikeCount(ctx, workID, 1); err != nil {
 			return err
 		}
 		if ownerID <= 0 {
 			return nil
 		}
-		if err := s.Store.CreateLikedMessage(ctx, tx, user.ID, ownerID, preview, workID); err != nil {
+		if err := kernel.NotifyWork(ctx, tx.Conn(), "liked", user.ID, ownerID, preview, workID); err != nil {
 			return err
 		}
 		jobs = append(jobs, kernel.PendingAward{
 			UserID: ownerID, Delta: 1, Reason: moemoepoint.ReasonLiked,
 			Ref: moemoepoint.Ref("galgame", workID),
-			Key: moemoepoint.Key("liked", "galgame_like_"+strconv.FormatInt(id, 10)),
+			Key: moemoepoint.Key("liked", "galgame_like_"+strconv.Itoa(id)),
 		})
 		return nil
 	})
@@ -75,7 +74,7 @@ func (s *Service) putWorkLike(ctx context.Context, in *workLikeInput) (*workEnga
 		return nil, problem.Internal(err)
 	}
 	s.FlushAwards(jobs)
-	return s.workEngagement(workID, user.ID)
+	return s.workEngagement(ctx, workID, user.ID)
 }
 
 func (s *Service) deleteWorkLike(ctx context.Context, in *workLikeInput) (*workEngagementOutput, error) {
@@ -93,18 +92,18 @@ func (s *Service) deleteWorkLike(ctx context.Context, in *workLikeInput) (*workE
 	if _, p := s.CatalogWork(ctx, workID); p != nil {
 		return nil, p
 	}
-	ownerID, p := s.LocalCreator(workID)
+	ownerID, p := s.LocalCreator(ctx, workID)
 	if p != nil {
 		return nil, p
 	}
 	var jobs []kernel.PendingAward
-	err := s.Store.InTx(func(tx *gorm.DB) error {
+	err := s.Store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		id, deleted, err := s.Store.DeleteLike(tx, user.ID, workID)
+		id, deleted, err := tx.DeleteLike(ctx, user.ID, workID)
 		if err != nil || !deleted {
 			return err
 		}
-		if err := s.Store.AdjustLikeCount(tx, workID, -1); err != nil {
+		if err := tx.AdjustLikeCount(ctx, workID, -1); err != nil {
 			return err
 		}
 		if ownerID <= 0 {
@@ -113,7 +112,7 @@ func (s *Service) deleteWorkLike(ctx context.Context, in *workLikeInput) (*workE
 		jobs = append(jobs, kernel.PendingAward{
 			UserID: ownerID, Delta: -1, Reason: moemoepoint.ReasonLiked,
 			Ref: moemoepoint.Ref("galgame", workID),
-			Key: moemoepoint.Key("unliked", "galgame_like_"+strconv.FormatInt(id, 10)),
+			Key: moemoepoint.Key("unliked", "galgame_like_"+strconv.Itoa(id)),
 		})
 		return nil
 	})
@@ -121,15 +120,15 @@ func (s *Service) deleteWorkLike(ctx context.Context, in *workLikeInput) (*workE
 		return nil, problem.Internal(err)
 	}
 	s.FlushAwards(jobs)
-	return s.workEngagement(workID, user.ID)
+	return s.workEngagement(ctx, workID, user.ID)
 }
 
-func (s *Service) workEngagement(workID, userID int) (*workEngagementOutput, error) {
-	n, err := s.Store.LikeCount(workID)
+func (s *Service) workEngagement(ctx context.Context, workID, userID int) (*workEngagementOutput, error) {
+	n, err := s.Store.LikeCount(ctx, workID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	liked, err := s.Store.HasLiked(userID, workID)
+	liked, err := s.Store.HasLiked(ctx, userID, workID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

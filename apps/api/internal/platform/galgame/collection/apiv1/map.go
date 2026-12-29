@@ -14,6 +14,7 @@ import (
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/kernel"
+	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/catalogclient"
@@ -21,7 +22,6 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"golang.org/x/sync/errgroup"
-	"gorm.io/gorm"
 )
 
 const previewCoversPerCollection = 4
@@ -309,7 +309,7 @@ func (s *Service) summariesOf(ctx context.Context, folders []catalogclient.Folde
 		return nil, p
 	}
 	previews := s.previewsOf(ctx, folders, token, includeNSFW)
-	views := s.collectionViews(ids)
+	views := s.collectionViews(ctx, ids)
 	items := make([]CollectionSummary, 0, len(folders))
 	for _, f := range folders {
 		sum, ok, p := s.toSummary(ctx, f, user, vsOf(f), previews[f.ID], views[f.ID])
@@ -328,11 +328,11 @@ func (s *Service) collectionOf(ctx context.Context, folder catalogclient.Folder,
 	return s.toCollection(ctx, folder, user, vs, pv, views)
 }
 
-func (s *Service) collectionViews(ids []int64) map[int64]int {
+func (s *Service) collectionViews(ctx context.Context, ids []int64) map[int64]int {
 	if s.Store == nil || !s.Store.Ready() {
 		return map[int64]int{}
 	}
-	views, err := s.Store.CollectionViews(ids)
+	views, err := s.collections.Views(ctx, ids)
 	if err != nil {
 		slog.Warn("collection: view counts unreadable", "err", err)
 		return map[int64]int{}
@@ -442,7 +442,7 @@ func (s *Service) firstAddSideEffects(ctx context.Context, userID, workID int) {
 	if s.Store == nil || !s.Store.Ready() {
 		return
 	}
-	ownerID, p := s.LocalCreator(workID)
+	ownerID, p := s.LocalCreator(ctx, workID)
 	if p != nil {
 		slog.Error("collection: membership stored but local bookkeeping failed", "work_id", workID, "user_id", userID, "err", p)
 		return
@@ -457,18 +457,18 @@ func (s *Service) firstAddSideEffects(ctx context.Context, userID, workID int) {
 		}
 	}
 	var jobs []kernel.PendingAward
-	txErr := s.Store.InTx(func(tx *gorm.DB) error {
+	txErr := s.Store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		if err := s.Store.EnsureLocal(tx, workID); err != nil {
+		if err := tx.EnsureLocal(ctx, workID); err != nil {
 			return err
 		}
-		if err := s.Store.AdjustFavoriteCount(tx, workID, 1); err != nil {
+		if err := tx.AdjustFavoriteCounts(ctx, []int{workID}, 1); err != nil {
 			return err
 		}
 		if ownerID <= 0 || ownerID == userID {
 			return nil
 		}
-		if err := s.Store.CreateFavoriteMessage(ctx, tx, userID, ownerID, preview, workID); err != nil {
+		if err := kernel.NotifyWork(ctx, tx.Conn(), "favorite", userID, ownerID, preview, workID); err != nil {
 			return err
 		}
 		jobs = append(jobs, kernel.PendingAward{
@@ -486,19 +486,19 @@ func (s *Service) firstAddSideEffects(ctx context.Context, userID, workID int) {
 	s.FlushAwards(jobs)
 }
 
-func (s *Service) lastRemoveSideEffects(userID, workID int) {
+func (s *Service) lastRemoveSideEffects(ctx context.Context, userID, workID int) {
 	if s.Store == nil || !s.Store.Ready() {
 		return
 	}
-	ownerID, p := s.LocalCreator(workID)
+	ownerID, p := s.LocalCreator(ctx, workID)
 	if p != nil {
 		slog.Error("collection: membership stored but local bookkeeping failed", "work_id", workID, "user_id", userID, "err", p)
 		return
 	}
 	var jobs []kernel.PendingAward
-	txErr := s.Store.InTx(func(tx *gorm.DB) error {
+	txErr := s.Store.InTx(ctx, func(tx *repository.Tx) error {
 		jobs = jobs[:0]
-		if err := s.Store.AdjustFavoriteCount(tx, workID, -1); err != nil {
+		if err := tx.AdjustFavoriteCounts(ctx, []int{workID}, -1); err != nil {
 			return err
 		}
 		if ownerID <= 0 || ownerID == userID {
@@ -519,12 +519,12 @@ func (s *Service) lastRemoveSideEffects(userID, workID int) {
 	s.FlushAwards(jobs)
 }
 
-func (s *Service) folderDeleteSideEffects(orphaned []int) {
+func (s *Service) folderDeleteSideEffects(ctx context.Context, orphaned []int) {
 	if s.Store == nil || !s.Store.Ready() || len(orphaned) == 0 {
 		return
 	}
-	if err := s.Store.InTx(func(tx *gorm.DB) error {
-		return s.Store.DecrementFavoriteCounts(tx, orphaned)
+	if err := s.Store.InTx(ctx, func(tx *repository.Tx) error {
+		return tx.AdjustFavoriteCounts(ctx, orphaned, -1)
 	}); err != nil {
 		slog.Error("collection: folder deleted but local favourite counts failed", "err", err)
 	}

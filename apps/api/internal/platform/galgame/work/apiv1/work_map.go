@@ -555,7 +555,7 @@ func (s *Service) fillSeriesSamples(ctx context.Context, seriesID int, card *ent
 	if len(rows) == 0 {
 		return
 	}
-	listed := s.lists.ListedWorkIDs()
+	listed := s.lists.ListedWorkIDs(ctx)
 	for i := range rows {
 		if _, ok := listed[int(rows[i].ID)]; !ok {
 			continue

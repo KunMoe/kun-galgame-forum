@@ -12,14 +12,13 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/resource"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/internal/platform/message/notifytype"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/utils"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) createWorkResource(ctx context.Context, in *createWorkResourceInput) (*createWorkResourceOutput, error) {
@@ -41,7 +40,7 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 	if !work.HostsResources() {
 		return nil, resourceHostedElsewhere()
 	}
-	banned, err := s.store.IsPublishBanned(workID)
+	banned, err := s.works.IsPublishBanned(ctx, workID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -79,33 +78,28 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 		Languages: ax.Languages, Platforms: ax.Platforms, Runtimes: ax.Runtimes,
 		Size: size, Code: body.ExtractionCode, Password: body.ArchivePassword,
 		Note: note, WorkID: workID, UserID: user.ID,
+		Provider: utils.DetectProvidersFromURLs(urls), ProviderName: utils.DetectProviderNamesFromURLs(urls),
 	}
 	var flipped bool
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		was, err := s.store.LocalPublished(tx, workID)
+	err = s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
+		was, err := tx.Work.LocalPublished(ctx, workID)
 		if err != nil {
 			return err
 		}
-		if err := s.store.PublishLocal(tx, workID); err != nil {
+		if err := tx.Work.PublishLocal(ctx, workID); err != nil {
 			return err
 		}
 		flipped = !was
-		if err := s.store.Create(tx, &row); err != nil {
+		if err := tx.Create(ctx, &row); err != nil {
 			return err
 		}
-		if err := s.store.ReplaceProviders(tx, row.ID, utils.DetectProvidersFromURLs(urls)); err != nil {
+		if err := tx.CreateLinks(ctx, row.ID, urls); err != nil {
 			return err
 		}
-		if err := s.store.ReplaceProviderNames(tx, row.ID, utils.DetectProviderNamesFromURLs(urls)); err != nil {
+		if err := tx.Work.AdjustResourceCount(ctx, workID, 1); err != nil {
 			return err
 		}
-		if err := s.store.CreateLinks(tx, row.ID, urls); err != nil {
-			return err
-		}
-		if err := s.store.AdjustResourceCount(tx, workID, 1); err != nil {
-			return err
-		}
-		return s.store.TouchResourceUpdate(tx, workID)
+		return tx.Work.TouchResourceUpdate(ctx, workID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -120,7 +114,7 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 	if flipped {
 		s.claimAfterCreate(ctx, workID)
 	}
-	created, err := s.store.Find(row.ID)
+	created, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -167,7 +161,7 @@ func (s *Service) updateGalgameResource(ctx context.Context, in *patchResourceIn
 	if !canEditResource(row.UserID, user) {
 		return nil, permissionRequired()
 	}
-	banned, err := s.store.IsPublishBanned(row.WorkID)
+	banned, err := s.works.IsPublishBanned(ctx, row.WorkID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -314,27 +308,24 @@ func (s *Service) updateGalgameResource(ctx context.Context, in *patchResourceIn
 	}
 
 	fields["edited"] = time.Now()
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.Patch(tx, row.ID, fields); err != nil {
+	err = s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
+		if err := tx.Patch(ctx, row.ID, fields); err != nil {
 			return err
 		}
 		if patch.DownloadURLs != nil {
-			if err := s.store.ReplaceLinks(tx, row.ID, urls); err != nil {
+			if err := tx.ReplaceLinks(ctx, row.ID, urls); err != nil {
 				return err
 			}
-			if err := s.store.ReplaceProviders(tx, row.ID, utils.DetectProvidersFromURLs(urls)); err != nil {
-				return err
-			}
-			if err := s.store.ReplaceProviderNames(tx, row.ID, utils.DetectProviderNamesFromURLs(urls)); err != nil {
+			if err := tx.SetProviders(ctx, row.ID, utils.DetectProvidersFromURLs(urls), utils.DetectProviderNamesFromURLs(urls)); err != nil {
 				return err
 			}
 		}
 		if patch.State != nil {
-			if err := s.store.ClearLinkExpiry(tx, row.ID); err != nil {
+			if err := tx.ClearLinkExpiry(ctx, row.ID); err != nil {
 				return err
 			}
 		}
-		return s.store.TouchResourceUpdate(tx, row.WorkID)
+		return tx.Work.TouchResourceUpdate(ctx, row.WorkID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -345,7 +336,7 @@ func (s *Service) updateGalgameResource(ctx context.Context, in *patchResourceIn
 		}
 		s.scan.ScanBg(gate.SubjectKindGalgameResource, strconv.Itoa(row.ID), moderation, int64(row.UserID), verdict.Skipped)
 	}
-	fresh, err := s.store.Find(row.ID)
+	fresh, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -377,20 +368,20 @@ func (s *Service) deleteGalgameResource(ctx context.Context, in *deleteResourceI
 	if byOther {
 		notice = resource.RemovalNotice(s.workName(ctx, row.WorkID), row.CreatedAt, reason)
 	}
-	err := s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.RecordDeletion(tx, row.ID, user.ID, reason); err != nil {
+	err := s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
+		if err := tx.RecordDeletion(ctx, row.ID, user.ID, reason); err != nil {
 			return err
 		}
-		if err := s.store.Delete(tx, row.ID); err != nil {
+		if err := tx.Delete(ctx, row.ID); err != nil {
 			return err
 		}
-		if err := s.store.AdjustResourceCount(tx, row.WorkID, -1); err != nil {
+		if err := tx.Work.AdjustResourceCount(ctx, row.WorkID, -1); err != nil {
 			return err
 		}
 		if !byOther {
 			return nil
 		}
-		return s.store.CreateResourceMessage(ctx, tx, 0, row.UserID,
+		return resource.Notify(ctx, tx.Conn(), 0, row.UserID,
 			notifytype.ToDB(notifytype.ResourceRemoved), notice, row.WorkID, row.ID)
 	})
 	if err != nil {

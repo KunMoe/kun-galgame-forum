@@ -8,10 +8,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/model"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 type engagementOutput struct {
@@ -45,9 +44,9 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 		return nil, problem.New(problem.CodeSelfLikeForbidden, "Users cannot like their own ratings.")
 	}
 	likeID := 0
-	err := s.Store.DB().Transaction(func(tx *gorm.DB) error {
+	err := s.Store.InTx(ctx, func(tx *ratingRepo.Tx) error {
 		var err error
-		likeID, err = s.Store.SetLike(tx, r.ID, viewer.ID, want)
+		likeID, err = tx.SetLike(ctx, r.ID, viewer.ID, want)
 		if err != nil || likeID == 0 || !want || s.Notify == nil {
 			return err
 		}
@@ -55,7 +54,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 		if utf8.RuneCountInString(preview) > moemoepoint.TextPreviewLength {
 			preview = string([]rune(preview)[:moemoepoint.TextPreviewLength])
 		}
-		return s.Notify(ctx, tx, viewer.ID, r.UserID, preview, r.WorkID, r.ID)
+		return s.Notify(ctx, tx.Conn(), viewer.ID, r.UserID, preview, r.WorkID, r.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -68,7 +67,7 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 		s.Award(r.UserID, delta, moemoepoint.ReasonLiked, moemoepoint.Ref("galgame_rating", r.ID),
 			moemoepoint.Key(event, "galgame_rating_like_"+strconv.Itoa(likeID)))
 	}
-	fresh, err := s.Store.Get(r.ID)
+	fresh, err := s.Store.Get(ctx, r.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

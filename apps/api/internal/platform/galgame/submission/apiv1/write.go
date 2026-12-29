@@ -83,7 +83,7 @@ func (s *Service) createWorkSubmission(ctx context.Context, in *createWorkSubmis
 	workID := int(res.WorkID)
 	sc := submissionContext{axes: submissionAxes{isNSFW: in.Body.IsNSFW, rating: in.Body.ContentRating}}
 	if s.Store.Ready() {
-		if err := s.Store.SubmitLocal(workID, c.user.ID); err != nil {
+		if err := s.Store.SubmitLocal(ctx, workID, c.user.ID); err != nil {
 			slog.Warn("submit: failed to record local creator", "work_id", workID, "err", err)
 		} else {
 			sc.creator = c.user.ID
@@ -388,7 +388,7 @@ func (s *Service) deleteWorkSubmission(ctx context.Context, in *workSubmissionWr
 	// logged for ops, not answered: a 500 sent the user into a retry that
 	// could only 404.
 	if s.Store.Ready() {
-		if err := s.Store.DeleteLocalDraft(workID); err != nil {
+		if err := s.Store.DeleteLocalDraft(ctx, workID); err != nil {
 			slog.Error("delete draft: catalog draft gone, local row not cleaned", "work_id", workID, "err", err)
 		}
 	}
@@ -410,7 +410,7 @@ func (s *Service) readSubmissionContext(ctx context.Context, c *submissionCall, 
 	if err != nil {
 		return submissionContext{}, err
 	}
-	creator, p := s.LocalCreator(int(workID))
+	creator, p := s.LocalCreator(ctx, int(workID))
 	if p != nil {
 		return submissionContext{}, p
 	}

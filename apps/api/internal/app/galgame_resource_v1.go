@@ -1,8 +1,10 @@
 package app
 
 import (
+	"kun-galgame-api/internal/infrastructure/database"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -22,7 +24,8 @@ func (a *App) newGalgameResourceV1() *resourceapiv1.Service {
 		award = moemoepoint.Award
 	}
 	return resourceapiv1.New(
-		galgameRepo.NewResourceV1Store(a.DB),
+		resourceRepo.NewStore(database.PoolOf(a.DB)),
+		galgameRepo.NewWorks(database.PoolOf(a.DB)),
 		a.UserClient,
 		convert,
 		a.TrustCheck,

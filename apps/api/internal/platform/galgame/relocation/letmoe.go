@@ -16,9 +16,9 @@ const BatchSize = 100
 type Receipt struct {
 	ForumID    int    `json:"forum_id"`
 	ResourceID int64  `json:"resource_id"`
-	Result     string `json:"result"`
+	Result     string `json:"result" db:"-"`
 	Public     bool   `json:"public"`
-	Error      string `json:"error"`
+	Error      string `json:"error" db:"-"`
 }
 
 func (r Receipt) Landed() bool {

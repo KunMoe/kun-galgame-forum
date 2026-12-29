@@ -10,7 +10,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/playstate"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -96,8 +96,8 @@ func (s *Service) getWorkRecord(ctx context.Context, in *workRecordInput) (*work
 	// A rating written on another site minutes ago may not have reached the
 	// mirror yet; the form still has to show it.
 	if rec.Rating != nil {
-		if _, err := s.Store.Get(int(rec.Rating.ID)); errors.Is(err, repository.ErrRatingNotFound) {
-			s.mirror(rec.Rating, nil)
+		if _, err := s.Store.Get(ctx, int(rec.Rating.ID)); errors.Is(err, ratingRepo.ErrNotFound) {
+			s.mirror(ctx, rec.Rating, nil)
 		}
 	}
 	out, p := s.recordView(ctx, workID, rec)
@@ -162,8 +162,8 @@ func (s *Service) putWorkRecord(ctx context.Context, in *putWorkRecordInput) (*w
 		if b.RatingInput != nil {
 			types = b.RatingInput.GameTypes
 		}
-		s.mirror(after.Rating, types)
-	} else if err := s.Store.DropUserRating(viewer.ID, workID); err != nil {
+		s.mirror(ctx, after.Rating, types)
+	} else if err := s.Store.DropUserRating(ctx, viewer.ID, workID); err != nil {
 		slog.Error("work record: local rating not dropped; the mirror job will drop it", "work_id", workID, "error", err)
 	}
 	s.reward(viewer.ID, before.Rating, after.Rating)
@@ -194,14 +194,14 @@ func (s *Service) recordView(ctx context.Context, workID int, rec *catalogclient
 	if rec.Rating == nil {
 		return out, nil
 	}
-	row, err := s.Store.Get(int(rec.Rating.ID))
-	if errors.Is(err, repository.ErrRatingNotFound) {
+	row, err := s.Store.Get(ctx, int(rec.Rating.ID))
+	if errors.Is(err, ratingRepo.ErrNotFound) {
 		return out, nil
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := s.summaries(ctx, []repository.RatingRecord{row}, false)
+	items, p := s.summaries(ctx, []ratingRepo.Record{row}, false)
 	if p != nil {
 		return nil, p
 	}

@@ -26,7 +26,9 @@ import (
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
@@ -159,15 +161,16 @@ type App struct {
 
 func New(cfg *config.Config) *App {
 	db := database.MustGorm(cfg.Database)
+	pool := database.PoolOf(db)
 	rdb := cache.NewRedis(cfg.Redis)
-	settings := setting.NewStore(database.PoolOf(db))
+	settings := setting.NewStore(pool)
 	platform := platformsettings.New(cfg.OAuth.ServerURL, cfg.OAuth.ClientID, cfg.OAuth.ClientSecret)
 
 	markdown.SetContentImageCDNBase(cfg.NextMoeAPI.ImageCDNBase)
 
-	userStateRepo := repository.NewStateRepository(database.PoolOf(db))
-	userStatsRepo := repository.NewUserStatsRepository(database.PoolOf(db))
-	messageRepository := msgRepo.NewMessageRepository(database.PoolOf(db))
+	userStateRepo := repository.NewStateRepository(pool)
+	userStatsRepo := repository.NewUserStatsRepository(pool)
+	messageRepository := msgRepo.NewMessageRepository(pool)
 
 	gc := client.New(
 		cfg.NextMoeAPI.BaseURL,
@@ -224,7 +227,7 @@ func New(cfg *config.Config) *App {
 		ImageCDNBase: cfg.NextMoeAPI.ImageCDNBase,
 	})
 
-	moemoepoint.SetDefault(moemoepoint.NewAwarder(uc, database.PoolOf(db)))
+	moemoepoint.SetDefault(moemoepoint.NewAwarder(uc, pool))
 
 	var imgCli *imageclient.Client
 	var imageMeta *imageclient.MetaResolver
@@ -322,7 +325,7 @@ func New(cfg *config.Config) *App {
 	} else {
 		slog.Warn("community comment backend NOT configured; comments degrade (reads empty / writes 503) — set KUN_COMMUNITY_API_BASE + OAuth creds")
 	}
-	anchorResolver := anchor.New(database.PoolOf(db), gc)
+	anchorResolver := anchor.New(pool, gc)
 
 	var storeCli *storeclient.Client
 	if cfg.Dlsite.StoreConfigured() {
@@ -342,7 +345,7 @@ func New(cfg *config.Config) *App {
 		"short_links", storeLinks.Configured(),
 		"template_fallback", settings.String(setting.DlsiteLinkTemplate) != "",
 		"static_coupon", settings.String(setting.DlsiteCouponURL) != "")
-	communityBooster := communitytrust.New(communityCli, rdb, database.PoolOf(db))
+	communityBooster := communitytrust.New(communityCli, rdb, pool)
 
 	var bearerVerifier middleware.AccessTokenVerifier
 	if cfg.Bearer.Enabled() {
@@ -378,8 +381,8 @@ func New(cfg *config.Config) *App {
 		slog.Warn("link-live-checker NOT configured; resource 报告失效 falls back to legacy single-report-expires — set LINK_CHECKER_BASE_URL / LINK_CHECKER_API_KEY")
 	}
 
-	galgameLocalRepo := galgameRepo.NewGalgameRepository(db)
-	galgameMergeRepo := galgameRepo.NewGalgameMergeRepository(db)
+	galgameLocalRepo := galgameRepo.NewWorks(pool)
+	galgameMergeRepo := mergeRepo.NewFolds(pool)
 	galgameUserStatsSvc := galgameService.NewGalgameUserStatsService(catalogCli, gc, galgameLocalRepo)
 
 	authService := authService.NewAuthService(userStateRepo, rdb, oauthClient, uc)
@@ -387,10 +390,10 @@ func New(cfg *config.Config) *App {
 	messageSvc := msgService.NewMessageService(communityCli)
 	notifier := msgService.NewNotifier(messageRepository)
 
-	topicRepository := topicRepo.NewTopicRepository(database.PoolOf(db))
-	replyRepository := topicRepo.NewReplyRepository(database.PoolOf(db))
-	topicCommentRepo := topicRepo.NewCommentRepository(database.PoolOf(db))
-	lotteryRepository := lotteryRepo.NewLotteryRepository(database.PoolOf(db))
+	topicRepository := topicRepo.NewTopicRepository(pool)
+	replyRepository := topicRepo.NewReplyRepository(pool)
+	topicCommentRepo := topicRepo.NewCommentRepository(pool)
+	lotteryRepository := lotteryRepo.NewLotteryRepository(pool)
 	topicRemovals := topicService.NewRemovals(topicRepository, replyRepository, topicCommentRepo)
 	lotteryBox, err := secretbox.New(cfg.Lottery.CodeKey)
 	if err != nil {
@@ -402,14 +405,14 @@ func New(cfg *config.Config) *App {
 	lotterySvc := lotteryService.NewLotteryService(
 		lotteryRepository, userStateRepo, uc, notifier, lotteryBox)
 	lotteryDrawer := lotteryService.NewLotteryDrawer(lotterySvc)
-	pollDeadlines := pollService.NewDeadlines(pollRepo.NewPollRepository(database.PoolOf(db)), notifier)
+	pollDeadlines := pollService.NewDeadlines(pollRepo.NewPollRepository(pool), notifier)
 
-	galgameCommunityPostRepo := galgameRepo.NewCommunityPostRepository(db)
-	creatorSvc := galgameService.NewCreatorService(galgameRepo.NewRatingStore(db), galgameUserStatsSvc, uc)
-	galgameContributorRepo := galgameRepo.NewGalgameContributorRepository(db)
+	galgameCommunityPostRepo := galgameRepo.NewWorks(pool)
+	creatorSvc := galgameService.NewCreatorService(ratingRepo.NewStore(pool), galgameUserStatsSvc, uc)
+	galgameContributorRepo := galgameRepo.NewWorks(pool)
 	galgamePlaytimeSvc := galgameService.NewPlaytimeService(gc, catalogCli)
 	galgameClaimSync := galgameService.NewGalgameClaimEventSync(catalogCli, galgameLocalRepo, rdb)
-	galgameRevisionSync := galgameService.NewGalgameEditRevisionSync(catalogCli, gc, db, rdb)
+	galgameRevisionSync := galgameService.NewGalgameEditRevisionSync(catalogCli, gc, galgameLocalRepo, rdb)
 	galgameContributorSync := galgameService.NewGalgameContributorSync(catalogCli, galgameContributorRepo, rdb)
 	galgameMergeSync := galgameService.NewGalgameMergeSync(gc, galgameMergeRepo, rdb)
 	galgameCatalogMirror := galgameService.NewGalgameCatalogMirror(gc, galgameLocalRepo, rdb, galgameMergeSync)
@@ -419,29 +422,29 @@ func New(cfg *config.Config) *App {
 		case appErr != nil:
 			return "", appErr
 		case absence.Deleted != nil:
-			return galgameRepo.HeldDeleted, nil
+			return ratingRepo.HeldDeleted, nil
 		case absence.MovedTo != 0:
-			return galgameRepo.HeldMerged, nil
+			return ratingRepo.HeldMerged, nil
 		}
 		return "", nil
 	}
-	ratingMirror := galgameService.NewRatingMirror(catalogCli, galgameRepo.NewRatingStore(db), rdb,
+	ratingMirror := galgameService.NewRatingMirror(catalogCli, ratingRepo.NewStore(pool), rdb,
 		append([]string{cfg.OAuth.ClientID}, cfg.Bearer.ClientIDs...)).
 		WithWorkFate(workFate).
 		WithCurrentRating(catalogCli.CurrentRating)
-	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, galgameRepo.NewRatingStore(db)).
+	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, ratingRepo.NewStore(pool)).
 		WithRestoredWorks(workFate, catalogCli.CurrentRating)
 	galgames := galgame.New(galgame.Deps{
 		Works: gc, Votes: catalogCli, Folders: catalogCli, Reader: catalogCli, Claims: catalogCli,
 		Users: uc, Check: trustCheck, Scan: trustScan, StoreLinks: storeLinks, Moyu: moyuCli, Letmoe: letmoeCli,
-		DB: db, Redis: rdb, CDN: cfg.NextMoeAPI.ImageCDNBase,
+		Pool: pool, Redis: rdb, CDN: cfg.NextMoeAPI.ImageCDNBase,
 	})
 
-	adminOverviewRepo := overviewRepo.NewOverviewRepository(database.PoolOf(db))
+	adminOverviewRepo := overviewRepo.NewOverviewRepository(pool)
 	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
 	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
-	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(database.PoolOf(db))
-	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(database.PoolOf(db))
+	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(pool)
+	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(pool)
 	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
 
 	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
@@ -489,15 +492,15 @@ func New(cfg *config.Config) *App {
 			AuthorID: galgameCommentEnforcer.AuthorID,
 		},
 	}
-	trustEnforce := enforce.NewService(database.PoolOf(db), trustRegistry, nil)
+	trustEnforce := enforce.NewService(pool, trustRegistry, nil)
 
 	stickersV1 := stickerapiv1.New(stickerCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase)
-	var stickerPackRefresh func()
+	var stickerPackRefresh func(context.Context)
 	if stickerCli.Configured() {
 		stickerPackRefresh = stickersV1.Refresh
 	}
 
-	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(database.PoolOf(db)))
+	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(pool))
 
 	app := &App{
 		DB: db, Redis: rdb, Config: cfg, OAuthClient: oauthClient,
@@ -514,8 +517,8 @@ func New(cfg *config.Config) *App {
 		Authn:                authn,
 		ImageMeta:            imageMetaResolve(imageMeta),
 		Galgame:              galgames,
-		GalgameEntityV1:      entityapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameCalendarV1:    calendarapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameEntityV1:      entityapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameCalendarV1:    calendarapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
 		GalgameWalkthroughV1: walkthroughapiv1.New(gc),
 		GalgameRatingV1:      newRatingV1(db, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
 		QuizCatalog:          gc,
@@ -554,7 +557,7 @@ func New(cfg *config.Config) *App {
 			HeldRatingSweep:            heldRatingSweep.Run,
 			DlsiteCampaignRefresh:      storeLinks.RefreshCampaign,
 			LotteryDeadlines:           lotteryDrawer.Run,
-			PollDeadlines:              func() { pollDeadlines.Sweep(context.Background()) },
+			PollDeadlines:              func(ctx context.Context) { pollDeadlines.Sweep(ctx) },
 			UserPurgeArchiveExpiry:     expirePurgeArchive(adminPurgeRepo),
 			StickerPackRefresh:         stickerPackRefresh,
 			NotificationRetention:      expireReadNotifications(messageRepository, func() int { return settings.Int(setting.NotificationRetentionDays) }),
@@ -577,11 +580,11 @@ func New(cfg *config.Config) *App {
 
 	app.Fiber = newFiber()
 
-	workHydrator := workrepr.NewHydrator(gc, db, cfg.NextMoeAPI.ImageCDNBase)
-	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(database.PoolOf(db)), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
+	workHydrator := workrepr.NewHydrator(gc, pool, cfg.NextMoeAPI.ImageCDNBase)
+	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(pool), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
 		WithRatedWorks(gc, workHydrator)
 	app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
-		Repo: searchRepo.NewSearchRepository(database.PoolOf(db)), Topics: app.newTopicV1(), Users: uc, Galgame: gc,
+		Repo: searchRepo.NewSearchRepository(pool), Topics: app.newTopicV1(), Users: uc, Galgame: gc,
 		Works:     workHydrator,
 		Community: communityCli, Anchors: anchorResolver, CDN: cfg.NextMoeAPI.ImageCDNBase,
 	})

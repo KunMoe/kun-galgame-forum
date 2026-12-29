@@ -20,13 +20,13 @@ type GalgameUserStats struct {
 type GalgameUserStatsService struct {
 	catalog       *catalogclient.Client
 	galgameClient *client.GalgameClient
-	galgameRepo   *repository.GalgameRepository
+	galgameRepo   *repository.Works
 }
 
 func NewGalgameUserStatsService(
 	catalog *catalogclient.Client,
 	galgameClient *client.GalgameClient,
-	galgameRepo *repository.GalgameRepository,
+	galgameRepo *repository.Works,
 ) *GalgameUserStatsService {
 	return &GalgameUserStatsService{
 		catalog: catalog, galgameClient: galgameClient, galgameRepo: galgameRepo,
@@ -38,12 +38,16 @@ const contributedScan = 200
 func (s *GalgameUserStatsService) Stats(ctx context.Context, uid int64) GalgameUserStats {
 	var out GalgameUserStats
 
-	if _, total, err := s.galgameRepo.PublishedIDsByCreator(int(uid), 1, 1); err != nil {
+	if total, err := s.galgameRepo.CountPublishedBy(ctx, int(uid)); err != nil {
 		slog.Warn("user stats: 读取已发布计数失败", "uid", uid, "error", err)
 	} else {
 		out.Published = total
 	}
-	out.PublishedToday = s.galgameRepo.CountPublishedByCreatorSince(int(uid), startOfToday())
+	if today, err := s.galgameRepo.CountPublishedBySince(ctx, int(uid), startOfToday()); err != nil {
+		slog.Warn("user stats: 读取今日发布计数失败", "uid", uid, "error", err)
+	} else {
+		out.PublishedToday = int(today)
+	}
 
 	if s.catalog == nil || !s.catalog.AppConfigured() {
 		return out

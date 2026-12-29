@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/pkg/problem"
 )
@@ -24,8 +24,8 @@ func (s *Service) getGalgameResource(ctx context.Context, in *resourceIDInput) (
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.IncrementView(row.ID); err != nil {
-		if errors.Is(err, repository.ErrResourceNotFound) {
+	if err := s.store.IncrementView(ctx, row.ID); err != nil {
+		if errors.Is(err, resourceRepo.ErrNotFound) {
 			return nil, notFound()
 		}
 		return nil, problem.Internal(err)
@@ -36,7 +36,7 @@ func (s *Service) getGalgameResource(ctx context.Context, in *resourceIDInput) (
 
 const letmoeOrigin = "https://www.letmoe.com"
 
-func (s *Service) getGalgameResourceRelocation(_ context.Context, in *resourceIDInput) (*relocationOutput, error) {
+func (s *Service) getGalgameResourceRelocation(ctx context.Context, in *resourceIDInput) (*relocationOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -44,7 +44,7 @@ func (s *Service) getGalgameResourceRelocation(_ context.Context, in *resourceID
 	if !ok {
 		return nil, notFound()
 	}
-	moved, found, err := s.store.Relocation(id)
+	moved, found, err := s.store.Relocation(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -68,12 +68,12 @@ func (s *Service) createGalgameResourceDownload(ctx context.Context, in *resourc
 	if p != nil {
 		return nil, p
 	}
-	links, err := s.store.LinkRows(row.ID)
+	links, err := s.store.LinkRows(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	if err := s.store.IncrementDownload(row.ID); err != nil {
-		if errors.Is(err, repository.ErrResourceNotFound) {
+	if err := s.store.IncrementDownload(ctx, row.ID); err != nil {
+		if errors.Is(err, resourceRepo.ErrNotFound) {
 			return nil, notFound()
 		}
 		return nil, problem.Internal(err)
@@ -101,7 +101,7 @@ func (s *Service) getGalgameResourceSource(ctx context.Context, in *resourceIDIn
 	if !canEditResource(row.UserID, user) {
 		return nil, permissionRequired()
 	}
-	links, err := s.store.Links(row.ID)
+	links, err := s.store.Links(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

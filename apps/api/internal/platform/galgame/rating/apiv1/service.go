@@ -6,21 +6,20 @@ import (
 	"errors"
 	"slices"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/playstate"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 var errUnconfigured = errors.New("galgame rating faces are not configured")
@@ -32,7 +31,7 @@ type Users interface {
 type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string)
 
 // NotifyFunc writes the "liked" message to the rating's author.
-type NotifyFunc func(ctx context.Context, tx *gorm.DB, senderID, receiverID int, preview string, workID, ratingID int) error
+type NotifyFunc func(ctx context.Context, conn database.Conn, senderID, receiverID int, preview string, workID, ratingID int) error
 
 type SyncFunc func(ctx context.Context, workID int, accessToken, playStatus string)
 
@@ -46,7 +45,7 @@ type Catalog interface {
 }
 
 type Deps struct {
-	Store         *repository.RatingStore
+	Store         *ratingRepo.Store
 	Rows          workrepr.Rows
 	Works         *workrepr.Hydrator
 	Users         Users
@@ -109,7 +108,7 @@ func scorePtr(v int) *int {
 	return &v
 }
 
-func scoresOf(r repository.RatingRecord) AspectScores {
+func scoresOf(r ratingRepo.Record) AspectScores {
 	return AspectScores{
 		Art: scorePtr(r.Art), Story: scorePtr(r.Story), Music: scorePtr(r.Music),
 		Character: scorePtr(r.Character), Route: scorePtr(r.Route), System: scorePtr(r.System),
@@ -140,11 +139,11 @@ func moderatesRatings(viewer *middleware.UserInfo) bool {
 	})
 }
 
-func canDelete(viewer *middleware.UserInfo, r repository.RatingRecord) bool {
+func canDelete(viewer *middleware.UserInfo, r ratingRepo.Record) bool {
 	return viewer.ID == r.UserID || moderatesRatings(viewer)
 }
 
-func authorStateOf(r repository.RatingRecord) *AuthorPlayStatus {
+func authorStateOf(r ratingRepo.Record) *AuthorPlayStatus {
 	if r.AuthorState == nil {
 		return nil
 	}
@@ -169,7 +168,7 @@ func (s *Service) authorRef(users map[int]userclient.User, id int) (repr.UserRef
 	return repr.NewUserRef(s.CDN, u), true
 }
 
-func (s *Service) summary(ctx context.Context, r repository.RatingRecord, work *client.CatalogWorkListItem, author repr.UserRef, includeNSFW bool) RatingSummary {
+func (s *Service) summary(ctx context.Context, r ratingRepo.Record, work *client.CatalogWorkListItem, author repr.UserRef, includeNSFW bool) RatingSummary {
 	out := RatingSummary{
 		Object:                 "rating",
 		ID:                     repr.ID(r.ID),
@@ -187,8 +186,8 @@ func (s *Service) summary(ctx context.Context, r repository.RatingRecord, work *
 		ViewCount:              max(r.View, 0),
 		LikeCount:              max(r.LikeCount, 0),
 		CommentCount:           max(r.CommentCount, 0),
-		CreatedAt:              repr.Timestamp(r.Created),
-		UpdatedAt:              repr.Timestamp(r.Updated),
+		CreatedAt:              repr.Timestamp(r.CreatedAt),
+		UpdatedAt:              repr.Timestamp(r.UpdatedAt),
 		TopTags:                []workrepr.TagRef{},
 	}
 	if work != nil {
@@ -201,7 +200,7 @@ func (s *Service) summary(ctx context.Context, r repository.RatingRecord, work *
 	return out
 }
 
-func (s *Service) viewerOf(ctx context.Context, r repository.RatingRecord, liked bool) *RatingViewer {
+func (s *Service) viewerOf(ctx context.Context, r ratingRepo.Record, liked bool) *RatingViewer {
 	viewer := httpapi.User(ctx)
 	if viewer == nil {
 		return nil

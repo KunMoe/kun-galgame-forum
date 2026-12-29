@@ -3,10 +3,9 @@ package repository
 import (
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/model"
-
-	"gorm.io/gorm"
 )
 
 // NULL means the content-limit sync has not reached the row yet, and it MUST
@@ -16,15 +15,15 @@ import (
 // hydrate time is what actually hides a work; this predicate only decides which
 // ids get that far, so erring open costs a card, erring closed costs the page.
 func TestListIDsSFWFilter(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	const base = 2_000_100_000
 	unsynced, safe, adult, unlisted := base, base+1, base+2, base+3
 	all := []int{unsynced, safe, adult, unlisted}
 
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE work_id = ANY(?::int[])", intArrayLit(all))
-		db.Exec("DELETE FROM galgame WHERE id = ANY(?::int[])", intArrayLit(all))
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE work_id = ANY($1::int[])", all)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = ANY($1::int[])", all)
 	}
 	cleanup()
 	defer cleanup()
@@ -33,9 +32,9 @@ func TestListIDsSFWFilter(t *testing.T) {
 	seed(t, db, safe, ptr("sfw"))
 	seed(t, db, adult, ptr("nsfw"))
 	seed(t, db, unlisted, ptr("sfw"))
-	db.Exec("UPDATE galgame SET catalog_rendered = false WHERE id = ?", unlisted)
+	testdb.Exec(t, db, "UPDATE galgame SET catalog_rendered = false WHERE id = $1", unlisted)
 
-	repo := NewGalgameListRepository(db)
+	repo := NewLists(db)
 	for name, tc := range map[string]struct {
 		filter model.GalgameListFilter
 		want   []int
@@ -70,18 +69,11 @@ func TestListIDsSFWFilter(t *testing.T) {
 	}
 }
 
-func seed(t *testing.T, db *gorm.DB, id int, contentLimit *string) {
+func seed(t *testing.T, db database.Conn, id int, contentLimit *string) {
 	t.Helper()
-	if err := db.Create(&model.GalgameLocal{
-		ID: id, Published: true, ContentLimit: contentLimit,
-	}).Error; err != nil {
-		t.Fatalf("seed galgame %d: %v", id, err)
-	}
-	if err := db.Create(&model.GalgameResource{
-		WorkID: id, UserID: 1, Platform: "windows", Language: "ja", Type: "game",
-	}).Error; err != nil {
-		t.Fatalf("seed resource for %d: %v", id, err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, updated, published, content_limit) VALUES ($1, now(), true, $2)`, id, contentLimit)
+	testdb.Exec(t, db, `INSERT INTO galgame_resource (work_id, user_id, platform, language, type, updated)
+		VALUES ($1, 1, 'windows', 'ja', 'game', now())`, id)
 }
 
 func ptr(s string) *string { return &s }
@@ -106,7 +98,7 @@ func sameSet(got, want []int) bool {
 // row for, so ranking it by a forum column has to answer two questions at once:
 // order the rows that can be ranked, and keep the rest where catalog put them.
 func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	const base = 2_000_300_000
 	quiet, busy, middling := base, base+1, base+2
@@ -115,21 +107,18 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 	all := []int{absent, quiet, busy, absentToo, middling}
 
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE work_id = ANY(?::int[])", intArrayLit(local))
-		db.Exec("DELETE FROM galgame WHERE id = ANY(?::int[])", intArrayLit(local))
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE work_id = ANY($1::int[])", local)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = ANY($1::int[])", local)
 	}
 	cleanup()
 	defer cleanup()
 
 	for id, views := range map[int]int{quiet: 1, busy: 900, middling: 50} {
 		seed(t, db, id, nil)
-		if err := db.Model(&model.GalgameLocal{}).Where("id = ?", id).
-			Update("view", views).Error; err != nil {
-			t.Fatalf("set view on %d: %v", id, err)
-		}
+		testdb.Exec(t, db, `UPDATE galgame SET view = $1 WHERE id = $2`, views, id)
 	}
 
-	repo := NewGalgameListRepository(db)
+	repo := NewLists(db)
 	got := repo.OrderRestrictIDs(t.Context(), all, model.GalgameListFilter{
 		SortField: "view", SortOrder: "desc",
 	})
@@ -180,18 +169,16 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 // The upper bound is the other half — it arrives as the inclusive 2025-12-31 and
 // only `< date + 1 day` keeps a row stamped late on New Year's Eve.
 func TestListIDsCollectedFilter(t *testing.T) {
-	db := testdb.Gorm(t)
-	if err := db.Exec("SET TIME ZONE 'Asia/Shanghai'").Error; err != nil {
-		t.Fatalf("pin the session zone: %v", err)
-	}
+	db := testdb.Open(t)
+	testdb.Exec(t, db, "SET TIME ZONE 'Asia/Shanghai'")
 
 	const base = 2_000_200_000
 	before, newYear, midYear, lastDay, after := base, base+1, base+2, base+3, base+4
 	all := []int{before, newYear, midYear, lastDay, after}
 
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE work_id = ANY(?::int[])", intArrayLit(all))
-		db.Exec("DELETE FROM galgame WHERE id = ANY(?::int[])", intArrayLit(all))
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE work_id = ANY($1::int[])", all)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = ANY($1::int[])", all)
 	}
 	cleanup()
 	defer cleanup()
@@ -204,12 +191,10 @@ func TestListIDsCollectedFilter(t *testing.T) {
 		after:   "2026-01-01 00:30:00+08",
 	} {
 		seed(t, db, id, nil)
-		if err := db.Exec("UPDATE galgame SET created = ?::timestamptz WHERE id = ?", stamp, id).Error; err != nil {
-			t.Fatalf("stamp %d: %v", id, err)
-		}
+		testdb.Exec(t, db, "UPDATE galgame SET created = $1::timestamptz WHERE id = $2", stamp, id)
 	}
 
-	repo := NewGalgameListRepository(db)
+	repo := NewLists(db)
 	for name, tc := range map[string]struct {
 		filter model.GalgameListFilter
 		want   []int
@@ -249,15 +234,13 @@ func TestListIDsCollectedFilter(t *testing.T) {
 // The dropdown is built from this, so a month it offers a SFW reader must hold
 // something that reader can open — otherwise the option looks broken.
 func TestCollectedCalendarHonoursTheReadersGate(t *testing.T) {
-	db := testdb.Gorm(t)
-	if err := db.Exec("SET TIME ZONE 'Asia/Shanghai'").Error; err != nil {
-		t.Fatalf("pin the session zone: %v", err)
-	}
+	db := testdb.Open(t)
+	testdb.Exec(t, db, "SET TIME ZONE 'Asia/Shanghai'")
 
 	const id = 2_000_200_100
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE work_id = ?", id)
-		db.Exec("DELETE FROM galgame WHERE id = ?", id)
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE work_id = $1", id)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = $1", id)
 	}
 	cleanup()
 	defer cleanup()
@@ -265,11 +248,9 @@ func TestCollectedCalendarHonoursTheReadersGate(t *testing.T) {
 	// 1999-03 is a month no real row occupies, so the assertion reads the seed
 	// rather than whatever else the database happens to hold.
 	seed(t, db, id, ptr("nsfw"))
-	if err := db.Exec("UPDATE galgame SET created = '1999-03-15 12:00:00+08'::timestamptz WHERE id = ?", id).Error; err != nil {
-		t.Fatalf("stamp the seed: %v", err)
-	}
+	testdb.Exec(t, db, "UPDATE galgame SET created = '1999-03-15 12:00:00+08'::timestamptz WHERE id = $1", id)
 
-	repo := NewGalgameListRepository(db)
+	repo := NewLists(db)
 	holds := func(rows []CollectedMonth) bool {
 		for _, r := range rows {
 			if r.Year == 1999 && r.Month == 3 {
@@ -278,14 +259,14 @@ func TestCollectedCalendarHonoursTheReadersGate(t *testing.T) {
 		}
 		return false
 	}
-	adultRows, err := repo.ListCollectedCalendar(false)
+	adultRows, err := repo.ListCollectedCalendar(t.Context(), false)
 	if err != nil {
 		t.Fatalf("ListCollectedCalendar(false): %v", err)
 	}
 	if !holds(adultRows) {
 		t.Error("an adult reader was not offered the only month with an adult entry")
 	}
-	sfwRows, err := repo.ListCollectedCalendar(true)
+	sfwRows, err := repo.ListCollectedCalendar(t.Context(), true)
 	if err != nil {
 		t.Fatalf("ListCollectedCalendar(true): %v", err)
 	}
@@ -293,8 +274,8 @@ func TestCollectedCalendarHonoursTheReadersGate(t *testing.T) {
 		t.Error("a SFW reader was offered a month whose only entry the list will hide")
 	}
 
-	db.Exec("UPDATE galgame SET catalog_rendered = false WHERE id = ?", id)
-	if adultRows, err = repo.ListCollectedCalendar(false); err != nil {
+	testdb.Exec(t, db, "UPDATE galgame SET catalog_rendered = false WHERE id = $1", id)
+	if adultRows, err = repo.ListCollectedCalendar(t.Context(), false); err != nil {
 		t.Fatalf("ListCollectedCalendar(false): %v", err)
 	}
 	if holds(adultRows) {

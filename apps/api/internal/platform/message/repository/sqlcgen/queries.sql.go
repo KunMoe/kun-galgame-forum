@@ -237,6 +237,23 @@ func (q *Queries) GetRoomID(ctx context.Context, name string) (int, error) {
 	return id, err
 }
 
+const hasLink = `-- name: HasLink :one
+SELECT EXISTS (SELECT 1 FROM message WHERE receiver_id = $1 AND type = $2 AND link = $3)
+`
+
+type HasLinkParams struct {
+	ReceiverID int    `db:"receiver_id"`
+	Type       string `db:"type"`
+	Link       string `db:"link"`
+}
+
+func (q *Queries) HasLink(ctx context.Context, arg HasLinkParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasLink, arg.ReceiverID, arg.Type, arg.Link)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insert = `-- name: Insert :exec
 INSERT INTO message (
 	sender_id, receiver_id, type, content, link, status,

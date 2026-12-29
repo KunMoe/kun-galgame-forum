@@ -3,9 +3,10 @@ package app
 import (
 	"context"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/client"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -30,9 +31,9 @@ func newRatingV1(
 ) *ratingapiv1.Service {
 	helpers := galgameService.InteractionHelpers{}
 	return ratingapiv1.New(ratingapiv1.Deps{
-		Store:         galgameRepo.NewRatingStore(db),
+		Store:         ratingRepo.NewStore(database.PoolOf(db)),
 		Rows:          galgame,
-		Works:         workrepr.NewHydrator(galgame, db, cdn),
+		Works:         workrepr.NewHydrator(galgame, database.PoolOf(db), cdn),
 		Users:         users,
 		Check:         check,
 		Scan:          scan,

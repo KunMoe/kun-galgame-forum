@@ -29,9 +29,8 @@ func (a *App) newMessageV1() *messageapiv1.Service {
 	return messageapiv1.New(messages, chats, a.UserClient, convert, cdn, a.Messages, a.Config != nil && a.Config.Chat.Enabled)
 }
 
-func expireReadNotifications(repo *msgRepo.MessageRepository, retentionDays func() int) func() {
-	return func() {
-		ctx := context.Background()
+func expireReadNotifications(repo *msgRepo.MessageRepository, retentionDays func() int) func(context.Context) {
+	return func(ctx context.Context) {
 		days := retentionDays()
 		if days <= 0 {
 			return

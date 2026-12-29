@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/cache"
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
 	"kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
@@ -46,5 +46,5 @@ func main() {
 		slog.Info("已清除合并游标, 本次将重放全部合并历史")
 	}
 
-	service.NewGalgameMergeSync(gc, repository.NewGalgameMergeRepository(db), rdb).Run()
+	service.NewGalgameMergeSync(gc, mergeRepo.NewFolds(database.PoolOf(db)), rdb).Run(context.Background())
 }

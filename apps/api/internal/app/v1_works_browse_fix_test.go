@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
@@ -64,9 +65,9 @@ func newG5Fix(t *testing.T) *g5Fix {
 		Fiber:           newFiber(),
 		Config:          cfg,
 		DB:              db,
-		Galgame:         galgame.New(galgame.Deps{Works: cat, DB: db, CDN: geCDN}),
-		GalgameEntityV1: entityapiv1.New(cat, db, geCDN),
-		GalgameCalendarV1: calendarapiv1.New(cat, db, geCDN).WithClock(func() time.Time {
+		Galgame:         galgame.New(galgame.Deps{Works: cat, Pool: database.PoolOf(db), CDN: geCDN}),
+		GalgameEntityV1: entityapiv1.New(cat, database.PoolOf(db), geCDN),
+		GalgameCalendarV1: calendarapiv1.New(cat, database.PoolOf(db), geCDN).WithClock(func() time.Time {
 			loc, err := time.LoadLocation("Asia/Tokyo")
 			if err != nil {
 				loc = time.UTC

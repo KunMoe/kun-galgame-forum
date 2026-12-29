@@ -42,6 +42,11 @@ sql:
           - { column: kungal_user_state.muted_notification_types, go_type: { type: string, slice: true } }
           - { column: topic_section.mascot_image_hashes, go_type: { type: string, slice: true } }
           - { column: topic_draft.id, go_type: int }
+          - { column: galgame_resource.languages, go_type: { import: kun-galgame-api/internal/platform/galgame/resourcevocab, type: Keys } }
+          - { column: galgame_resource.platforms, go_type: { import: kun-galgame-api/internal/platform/galgame/resourcevocab, type: Keys } }
+          - { column: galgame_resource.runtimes, go_type: { import: kun-galgame-api/internal/platform/galgame/resourcevocab, type: Keys } }
+          - { column: galgame_resource.provider_name, go_type: { type: string, slice: true } }
+          - { column: galgame_collection.id, go_type: int }
           - { column: topic.cover_images, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
           - { column: topic_draft.cover_images, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
           - { column: topic_draft.sections, go_type: { import: kun-galgame-api/internal/platform/topic/tokens, type: List } }
@@ -64,6 +69,22 @@ sql:
     schema: migrations
     queries: internal/platform/friendlink/repository/queries.sql
     gen: { go: { <<: *go, out: internal/platform/friendlink/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/galgame/collection/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/galgame/collection/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/galgame/rating/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/galgame/rating/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/galgame/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/galgame/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/galgame/resource/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/galgame/resource/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/image/repository/queries.sql

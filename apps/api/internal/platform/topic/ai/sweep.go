@@ -18,11 +18,10 @@ const (
 // author's pick because the model did not answer, and summaries that are
 // missing or out of date. A disagreeing verdict becomes a staff request and
 // never moves a topic or its author's moemoepoint by itself.
-func (a *TopicAI) Sweep() {
+func (a *TopicAI) Sweep(ctx context.Context) {
 	if a == nil || a.client == nil {
 		return
 	}
-	ctx := context.Background()
 	if a.settings.Bool(setting.TopicAIClassifyEnabled) {
 		a.recheck(ctx)
 	}

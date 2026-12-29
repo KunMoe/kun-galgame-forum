@@ -20,6 +20,9 @@ INSERT INTO message (
 	NULLIF(@subject_kind::text, ''), NULLIF(@subject_id::bigint, 0),
 	NULLIF(@root_kind::text, ''), NULLIF(@root_id::bigint, 0), now(), now());
 
+-- name: HasLink :one
+SELECT EXISTS (SELECT 1 FROM message WHERE receiver_id = @receiver_id AND type = @type AND link = @link);
+
 -- name: UpsertCommunityMirror :exec
 -- The seq guard makes a replayed page (cursor lost, two replicas) a no-op,
 -- so it cannot flip a read row back to unread.

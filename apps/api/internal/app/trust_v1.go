@@ -10,7 +10,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/community/anchor"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	quizRepo "kun-galgame-api/internal/platform/quiz/repository"
 	toolsetRepo "kun-galgame-api/internal/platform/toolset/repository"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
@@ -66,10 +68,9 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	polls := pollRepo.NewPollRepository(database.PoolOf(a.DB))
 	lotteries := lotteryRepo.NewLotteryRepository(database.PoolOf(a.DB))
 	todos := updateRepo.NewStore(database.PoolOf(a.DB))
-	ratings := galgameRepo.NewRatingStore(a.DB)
-	resources := galgameRepo.NewResourceV1Store(a.DB)
-	galgames := galgameRepo.NewGalgameRepository(a.DB)
-	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
+	ratings := ratingRepo.NewStore(database.PoolOf(a.DB))
+	resources := resourceRepo.NewStore(database.PoolOf(a.DB))
+	works := galgameRepo.NewWorks(database.PoolOf(a.DB))
 	quizzes := quizRepo.NewStore(database.PoolOf(a.DB))
 	toolsets := toolsetRepo.NewStore(database.PoolOf(a.DB))
 	anchors := anchor.New(database.PoolOf(a.DB), nil)
@@ -162,8 +163,11 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 		},
 		"galgame": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			name := workName(ctx, id)
-			local := galgames.FindLocal(id)
-			if name == "" && local.ID == 0 {
+			local, known, err := works.FindLocal(ctx, id)
+			if err != nil {
+				return trustapiv1.Subject{}, err
+			}
+			if name == "" && !known {
 				return trustapiv1.Subject{}, trustapiv1.ErrSubjectGone
 			}
 			sub := trustapiv1.Subject{Title: name, Path: workPath(id), CreatedAt: local.CreatedAt}
@@ -173,22 +177,22 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			return sub, nil
 		},
 		"galgame_rating": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			r, err := ratings.Get(id)
+			r, err := ratings.Get(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, galgameRepo.ErrRatingNotFound)
+				return trustapiv1.Subject{}, gone(err, ratingRepo.ErrNotFound)
 			}
 			return trustapiv1.Subject{
 				Markdown: r.ShortSummary, Path: "/galgame-rating/" + strconv.Itoa(r.ID),
 				ParentTitle: workName(ctx, r.WorkID), ParentPath: workPath(r.WorkID),
-				AuthorID: r.UserID, CreatedAt: r.Created,
+				AuthorID: r.UserID, CreatedAt: r.CreatedAt,
 			}, nil
 		},
 		"galgame_resource": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			r, err := resources.Find(id)
+			r, err := resources.Find(ctx, id)
 			if err != nil {
-				return trustapiv1.Subject{}, gone(err, galgameRepo.ErrResourceNotFound)
+				return trustapiv1.Subject{}, gone(err, resourceRepo.ErrNotFound)
 			}
-			links, err := resources.Links(r.ID)
+			links, err := resources.Links(ctx, r.ID)
 			if err != nil {
 				return trustapiv1.Subject{}, err
 			}
@@ -239,7 +243,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			}, nil
 		},
 		"galgame_comment": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			m, err := commentMap.FindMapByLegacyID(id)
+			m, err := works.FindMapByLegacyID(ctx, id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
 			}
@@ -324,7 +328,7 @@ func (a *App) trustThreads() trustapiv1.Threads {
 	topics := topicRepo.NewTopicRepository(database.PoolOf(a.DB))
 	replies := topicRepo.NewReplyRepository(database.PoolOf(a.DB))
 	comments := topicRepo.NewCommentRepository(database.PoolOf(a.DB))
-	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
+	works := galgameRepo.NewWorks(database.PoolOf(a.DB))
 
 	topicPost := func(ctx context.Context, id int) []trustapiv1.ThreadPost {
 		t, err := topics.FindByID(ctx, id)
@@ -384,7 +388,7 @@ func (a *App) trustThreads() trustapiv1.Threads {
 			return posts, nil
 		},
 		"galgame_comment": func(ctx context.Context, id int) ([]trustapiv1.ThreadPost, error) {
-			m, err := commentMap.FindMapByLegacyID(id)
+			m, err := works.FindMapByLegacyID(ctx, id)
 			if err != nil {
 				return nil, gone(err, nil)
 			}

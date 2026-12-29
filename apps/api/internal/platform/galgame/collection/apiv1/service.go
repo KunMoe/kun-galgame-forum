@@ -3,8 +3,8 @@ package apiv1
 import (
 	"context"
 
+	collectionRepo "kun-galgame-api/internal/platform/galgame/collection/repository"
 	"kun-galgame-api/internal/platform/galgame/kernel"
-	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 
@@ -46,14 +46,14 @@ type Catalog interface {
 
 type Service struct {
 	kernel.Kernel
-	catalog   Catalog
-	aliases   *repository.GalgameCollectionRepository
-	check     *gate.CheckService
-	scan      *gate.ScanService
-	popFlight singleflight.Group
+	catalog     Catalog
+	collections *collectionRepo.Store
+	check       *gate.CheckService
+	scan        *gate.ScanService
+	popFlight   singleflight.Group
 }
 
-func New(k kernel.Kernel, catalog Catalog, aliases *repository.GalgameCollectionRepository,
+func New(k kernel.Kernel, catalog Catalog, collections *collectionRepo.Store,
 	check *gate.CheckService, scan *gate.ScanService) *Service {
-	return &Service{Kernel: k, catalog: catalog, aliases: aliases, check: check, scan: scan}
+	return &Service{Kernel: k, catalog: catalog, collections: collections, check: check, scan: scan}
 }

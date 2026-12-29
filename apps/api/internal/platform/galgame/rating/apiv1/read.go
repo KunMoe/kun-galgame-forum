@@ -10,7 +10,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/playstate"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
@@ -64,7 +64,7 @@ func (s *Service) listRatings(ctx context.Context, in *listRatingsInput) (*listR
 	workID, _ := repr.ParseID(repr.DecimalID(in.WorkID))
 	authorID, _ := repr.ParseID(repr.DecimalID(in.AuthorID))
 	state, completion, _ := playstate.ToCatalog(string(in.PlayStatus))
-	rows, count, err := s.Store.List(repository.RatingQuery{
+	rows, count, err := s.Store.List(ctx, ratingRepo.Query{
 		WorkID:           workID,
 		AuthorID:         authorID,
 		SpoilerLevel:     string(in.SpoilerLevel),
@@ -90,7 +90,7 @@ func (s *Service) listRatings(ctx context.Context, in *listRatingsInput) (*listR
 
 // summaries drops the ratings of banned authors and of works catalog no longer
 // shows. Both are only known upstream, so the page's total still counts them.
-func (s *Service) summaries(ctx context.Context, rows []repository.RatingRecord, includeNSFW bool) ([]RatingSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, rows []ratingRepo.Record, includeNSFW bool) ([]RatingSummary, *problem.Problem) {
 	if len(rows) == 0 {
 		return []RatingSummary{}, nil
 	}
@@ -113,7 +113,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.RatingRecord,
 	viewer := httpapi.User(ctx)
 	liked := map[int]bool{}
 	if viewer != nil {
-		if liked, err = s.Store.LikedSet(viewer.ID, ratingIDs); err != nil {
+		if liked, err = s.Store.LikedSet(ctx, viewer.ID, ratingIDs); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}
@@ -154,7 +154,7 @@ func (s *Service) getRating(ctx context.Context, in *ratingPathInput) (*ratingOu
 	if p != nil {
 		return nil, p
 	}
-	if err := s.Store.IncrementView(id); err != nil {
+	if err := s.Store.IncrementView(ctx, id); err != nil {
 		return nil, problem.Internal(err)
 	}
 	rating.ViewCount++
@@ -164,14 +164,14 @@ func (s *Service) getRating(ctx context.Context, in *ratingPathInput) (*ratingOu
 // detail assembles the full rating. A banned author or a work catalog no longer
 // shows is NOT_FOUND, the same answer as a rating that does not exist.
 func (s *Service) detail(ctx context.Context, id int) (*Rating, *problem.Problem) {
-	r, err := s.Store.Get(id)
-	if errors.Is(err, repository.ErrRatingNotFound) {
+	r, err := s.Store.Get(ctx, id)
+	if errors.Is(err, ratingRepo.ErrNotFound) {
 		return nil, notFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	likerIDs, err := s.Store.RecentLikers(id, likerLimit)
+	likerIDs, err := s.Store.RecentLikers(ctx, id, likerLimit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -204,7 +204,7 @@ func (s *Service) detail(ctx context.Context, id int) (*Rating, *problem.Problem
 	sum := s.summary(ctx, r, &work, author, false)
 	viewer := httpapi.User(ctx)
 	if viewer != nil {
-		liked, err := s.Store.LikedSet(viewer.ID, []int{id})
+		liked, err := s.Store.LikedSet(ctx, viewer.ID, []int{id})
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

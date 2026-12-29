@@ -20,12 +20,12 @@ type Catalog interface {
 type Service struct {
 	kernel.Kernel
 	catalog         Catalog
-	lists           *repository.GalgameListRepository
-	collectedMonths func(bool) ([]repository.CollectedMonth, error)
+	lists           *repository.Lists
+	collectedMonths func(context.Context, bool) ([]repository.CollectedMonth, error)
 	storeLinks      *storelink.Resolver
 }
 
-func New(k kernel.Kernel, catalog Catalog, lists *repository.GalgameListRepository, storeLinks *storelink.Resolver) *Service {
+func New(k kernel.Kernel, catalog Catalog, lists *repository.Lists, storeLinks *storelink.Resolver) *Service {
 	s := &Service{Kernel: k, catalog: catalog, lists: lists, storeLinks: storeLinks}
 	if lists != nil {
 		s.collectedMonths = lists.ListCollectedCalendar
@@ -33,7 +33,7 @@ func New(k kernel.Kernel, catalog Catalog, lists *repository.GalgameListReposito
 	return s
 }
 
-func (s *Service) WithCollectedMonths(fn func(bool) ([]repository.CollectedMonth, error)) *Service {
+func (s *Service) WithCollectedMonths(fn func(context.Context, bool) ([]repository.CollectedMonth, error)) *Service {
 	s.collectedMonths = fn
 	return s
 }

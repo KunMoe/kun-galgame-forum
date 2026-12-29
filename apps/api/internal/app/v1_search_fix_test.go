@@ -187,7 +187,7 @@ func newSearchFix(t *testing.T) *searchFix {
 	}
 	f.app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
 		Repo: searchRepo.NewSearchRepository(database.PoolOf(f.db)), Topics: f.app.newTopicV1(), Users: uc, Galgame: gc,
-		Works:     workrepr.NewHydrator(gc, f.db, "https://image.test.example"),
+		Works:     workrepr.NewHydrator(gc, database.PoolOf(f.db), "https://image.test.example"),
 		Community: cc, Anchors: anchor.New(database.PoolOf(f.db), gc), CDN: "https://image.test.example",
 	})
 	f.app.setupRoutes()

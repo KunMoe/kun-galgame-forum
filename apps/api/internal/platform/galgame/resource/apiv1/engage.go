@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/galgame/resource"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/linkcheck"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func (s *Service) putGalgameResourceLike(ctx context.Context, in *likeInput) (*engagementOutput, error) {
@@ -31,21 +31,21 @@ func (s *Service) putGalgameResourceLike(ctx context.Context, in *likeInput) (*e
 	if user.ID == row.UserID {
 		return nil, selfLikeForbidden()
 	}
-	links, err := s.store.Links(row.ID)
+	links, err := s.store.Links(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	var jobs []pendingAward
-	err = s.store.InTx(func(tx *gorm.DB) error {
+	err = s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
 		jobs = jobs[:0]
-		id, inserted, err := s.store.InsertLike(tx, row.ID, user.ID)
+		id, inserted, err := tx.InsertLike(ctx, row.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
-		if err := s.store.AdjustLikeCount(tx, row.ID, 1); err != nil {
+		if err := tx.AdjustLikeCount(ctx, row.ID, 1); err != nil {
 			return err
 		}
-		if err := s.store.CreateResourceMessage(ctx, tx, user.ID, row.UserID, "liked", previewOf(links), row.WorkID, row.ID); err != nil {
+		if err := resource.Notify(ctx, tx.Conn(), user.ID, row.UserID, "liked", previewOf(links), row.WorkID, row.ID); err != nil {
 			return err
 		}
 		jobs = append(jobs, pendingAward{
@@ -53,14 +53,14 @@ func (s *Service) putGalgameResourceLike(ctx context.Context, in *likeInput) (*e
 			delta:  1,
 			reason: moemoepoint.ReasonLiked,
 			ref:    moemoepoint.Ref("galgame_resource", row.ID),
-			key:    moemoepoint.Key("liked", "galgame_resource_like_"+strconv.FormatInt(id, 10)),
+			key:    moemoepoint.Key("liked", "galgame_resource_like_"+strconv.Itoa(id)),
 		})
 		return nil
 	})
 	if err := s.afterCommit(err, jobs); err != nil {
 		return nil, problem.Internal(err)
 	}
-	return s.engagementOut(row.ID, user.ID)
+	return s.engagementOut(ctx, row.ID, user.ID)
 }
 
 func (s *Service) deleteGalgameResourceLike(ctx context.Context, in *likeInput) (*engagementOutput, error) {
@@ -76,13 +76,13 @@ func (s *Service) deleteGalgameResourceLike(ctx context.Context, in *likeInput) 
 		return nil, p
 	}
 	var jobs []pendingAward
-	err := s.store.InTx(func(tx *gorm.DB) error {
+	err := s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
 		jobs = jobs[:0]
-		id, deleted, err := s.store.DeleteLike(tx, row.ID, user.ID)
+		id, deleted, err := tx.DeleteLike(ctx, row.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
-		if err := s.store.AdjustLikeCount(tx, row.ID, -1); err != nil {
+		if err := tx.AdjustLikeCount(ctx, row.ID, -1); err != nil {
 			return err
 		}
 		if user.ID == row.UserID {
@@ -93,22 +93,22 @@ func (s *Service) deleteGalgameResourceLike(ctx context.Context, in *likeInput) 
 			delta:  -1,
 			reason: moemoepoint.ReasonLiked,
 			ref:    moemoepoint.Ref("galgame_resource", row.ID),
-			key:    moemoepoint.Key("unliked", "galgame_resource_like_"+strconv.FormatInt(id, 10)),
+			key:    moemoepoint.Key("unliked", "galgame_resource_like_"+strconv.Itoa(id)),
 		})
 		return nil
 	})
 	if err := s.afterCommit(err, jobs); err != nil {
 		return nil, problem.Internal(err)
 	}
-	return s.engagementOut(row.ID, user.ID)
+	return s.engagementOut(ctx, row.ID, user.ID)
 }
 
-func (s *Service) engagementOut(resourceID, userID int) (*engagementOutput, error) {
-	n, err := s.store.LikeCount(resourceID)
+func (s *Service) engagementOut(ctx context.Context, resourceID, userID int) (*engagementOutput, error) {
+	n, err := s.store.LikeCount(ctx, resourceID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	liked, err := s.store.HasLiked(resourceID, userID)
+	liked, err := s.store.HasLiked(ctx, resourceID, userID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -130,7 +130,7 @@ func (s *Service) createGalgameResourceExpiryReport(ctx context.Context, in *exp
 	if p != nil {
 		return nil, p
 	}
-	links, err := s.store.LinkRows(row.ID)
+	links, err := s.store.LinkRows(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -188,16 +188,16 @@ func (s *Service) createGalgameResourceExpiryReport(ctx context.Context, in *exp
 		preview = linkURLs(links)
 	}
 	now := time.Now()
-	err = s.store.InTx(func(tx *gorm.DB) error {
-		if err := s.store.MarkLinksExpired(tx, deadLinkIDs, now); err != nil {
+	err = s.store.InTx(ctx, func(tx *resourceRepo.Tx) error {
+		if err := tx.MarkLinksExpired(ctx, deadLinkIDs, now); err != nil {
 			return err
 		}
 		if state == "expired" {
-			if err := s.store.SetStatus(tx, row.ID, 1); err != nil {
+			if err := tx.SetStatus(ctx, row.ID, 1); err != nil {
 				return err
 			}
 		}
-		return s.store.CreateResourceMessage(ctx, tx, user.ID, row.UserID, "expired", previewOf(preview), row.WorkID, row.ID)
+		return resource.Notify(ctx, tx.Conn(), user.ID, row.UserID, "expired", previewOf(preview), row.WorkID, row.ID)
 	})
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -234,7 +234,7 @@ func (s *Service) putWorkResourcePublishBan(ctx context.Context, in *putPublishB
 			reason = &r
 		}
 	}
-	if err := s.store.PutPublishBan(workID, reason); err != nil {
+	if err := s.works.PutPublishBan(ctx, workID, reason); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &publishBanOutput{Body: WorkResourcePublishBan{
@@ -260,10 +260,10 @@ func (s *Service) deleteWorkResourcePublishBan(ctx context.Context, in *workIDIn
 	if _, p := s.lookupWork(ctx, workID, includeRefs); p != nil {
 		return nil, p
 	}
-	if err := s.store.ClearPublishBan(workID); err != nil {
+	if err := s.works.ClearPublishBan(ctx, workID); err != nil {
 		return nil, problem.Internal(err)
 	}
-	banned, err := s.store.IsPublishBanned(workID)
+	banned, err := s.works.IsPublishBanned(ctx, workID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

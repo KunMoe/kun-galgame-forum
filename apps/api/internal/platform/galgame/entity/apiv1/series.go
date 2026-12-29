@@ -148,7 +148,7 @@ func (s *Service) card(ctx context.Context, r seriesRow) SeriesSummary {
 	if len(rows) == 0 {
 		return card
 	}
-	listed := s.lists.ListedWorkIDs()
+	listed := s.lists.ListedWorkIDs(ctx)
 	for i := range rows {
 		if _, ok := listed[int(rows[i].ID)]; !ok {
 			continue

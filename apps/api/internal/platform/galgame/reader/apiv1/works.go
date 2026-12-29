@@ -39,7 +39,7 @@ func (s *Service) listMyWorks(ctx context.Context, in *MyWorkIDsInput) (*listMyW
 	liked := map[int]bool{}
 	if s.Store != nil && s.Store.Ready() {
 		var err error
-		liked, err = s.Store.LikedSet(user.ID, ids)
+		liked, err = s.Store.LikedSet(ctx, user.ID, ids)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

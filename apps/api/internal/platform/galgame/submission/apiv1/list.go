@@ -103,7 +103,7 @@ func (s *Service) listSubmissions(ctx context.Context, in *listWorkSubmissionsIn
 			owned[id] = true
 		}
 	case laneQueue:
-		if owned, p = s.createdBy(workIDs, c.user.ID); p != nil {
+		if owned, p = s.createdBy(ctx, workIDs, c.user.ID); p != nil {
 			return nil, p
 		}
 	}
@@ -131,12 +131,12 @@ func (s *Service) listSubmissions(ctx context.Context, in *listWorkSubmissionsIn
 	return &workSubmissionListOutput{Body: repr.NewCountedList(items, kernel.WrapUpstreamCursor(string(lane), fp, page.NextCursor), total)}, nil
 }
 
-func (s *Service) createdBy(workIDs []int, userID int) (map[int]bool, *problem.Problem) {
+func (s *Service) createdBy(ctx context.Context, workIDs []int, userID int) (map[int]bool, *problem.Problem) {
 	out := make(map[int]bool, len(workIDs))
 	if !s.Store.Ready() {
 		return out, nil
 	}
-	creators, err := s.Store.CreatorsOf(workIDs)
+	creators, err := s.Store.CreatorsOf(ctx, workIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -14,7 +14,7 @@ import (
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -40,10 +40,10 @@ type Service struct {
 	now     func() time.Time
 }
 
-func New(catalog Catalog, db *gorm.DB, cdn string) *Service {
+func New(catalog Catalog, pool *pgxpool.Pool, cdn string) *Service {
 	return &Service{
 		catalog: catalog,
-		works:   workrepr.NewHydrator(catalog, db, cdn),
+		works:   workrepr.NewHydrator(catalog, pool, cdn),
 		now:     time.Now,
 	}
 }

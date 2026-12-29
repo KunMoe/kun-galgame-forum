@@ -7,14 +7,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
-
-	"gorm.io/gorm"
 )
 
 type InteractionHelpers struct{}
 
 func (InteractionHelpers) CreateRatingLikedMessage(ctx context.Context,
-	tx *gorm.DB,
+	tx database.Conn,
 	senderID, receiverID int,
 	content string,
 	workID, ratingID int,
@@ -22,7 +20,7 @@ func (InteractionHelpers) CreateRatingLikedMessage(ctx context.Context,
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(ctx, database.ConnOf(tx), &msgModel.Message{
+	return msgRepo.InsertOnce(ctx, tx, &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: "liked", Content: content, Link: fmt.Sprintf("/galgame/%d", workID), Status: "unread",
 		Ref: msgModel.RatingRef(ratingID, workID),

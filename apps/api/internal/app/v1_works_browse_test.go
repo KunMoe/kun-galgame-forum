@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -209,7 +210,7 @@ func TestV1WorkCollectedMonths(t *testing.T) {
 	if len(items) == 0 {
 		t.Fatal("empty collected months")
 	}
-	f.app.Galgame.Works.WithCollectedMonths(func(bool) ([]repository.CollectedMonth, error) {
+	f.app.Galgame.Works.WithCollectedMonths(func(context.Context, bool) ([]repository.CollectedMonth, error) {
 		return nil, errScanFailed
 	})
 	resp, body = f.get(t, "/api/v1/works/collected-months", "/works/collected-months")

@@ -12,12 +12,11 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/repository"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const verifyBase = 2_000_500_000
@@ -108,14 +107,14 @@ type verifyFix struct {
 	mirror *GalgameCatalogMirror
 	fake   *catalogFake
 	merges *mergeQueueFake
-	db     *gorm.DB
+	db     *pgxpool.Pool
 }
 
 func newVerifyFix(t *testing.T) *verifyFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame WHERE id >= ? AND id < ?", verifyBase, verifyBase+10_000)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id >= $1 AND id < $2", verifyBase, verifyBase+10_000)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -126,7 +125,7 @@ func newVerifyFix(t *testing.T) *verifyFix {
 	merges := &mergeQueueFake{got: map[int]int64{}}
 	mirror := NewGalgameCatalogMirror(
 		client.New(srv.URL, "nmk_test", ""),
-		repository.NewGalgameRepository(db),
+		repository.NewWorks(db),
 		redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()}),
 		merges,
 	)
@@ -136,28 +135,24 @@ func newVerifyFix(t *testing.T) *verifyFix {
 func (f *verifyFix) seed(t *testing.T, limit string, rendered bool, ids ...int) {
 	t.Helper()
 	for _, id := range ids {
-		if err := f.db.Create(&model.GalgameLocal{ID: id, ContentLimit: ptr(limit)}).Error; err != nil {
-			t.Fatalf("seed %d: %v", id, err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO galgame (id, updated, content_limit) VALUES ($1, now(), $2)`, id, limit)
 	}
 	if !rendered {
-		f.db.Exec("UPDATE galgame SET catalog_rendered = false WHERE id IN ?", ids)
+		testdb.Exec(t, f.db, "UPDATE galgame SET catalog_rendered = false WHERE id = ANY($1)", ids)
 	}
 }
 
 type rowState struct {
-	Rendered bool    `gorm:"column:catalog_rendered"`
-	Checked  bool    `gorm:"column:checked"`
-	Limit    *string `gorm:"column:content_limit"`
+	CatalogRendered bool
+	Checked         bool
+	ContentLimit    *string
 }
 
 func (f *verifyFix) state(t *testing.T, id int) rowState {
 	t.Helper()
 	var s rowState
-	if err := f.db.Raw(`SELECT catalog_rendered, catalog_checked_at IS NOT NULL AS checked, content_limit
-		FROM galgame WHERE id = ?`, id).Scan(&s).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &s, `SELECT catalog_rendered, catalog_checked_at IS NOT NULL AS checked, content_limit
+		FROM galgame WHERE id = $1`, id)
 	return s
 }
 
@@ -188,24 +183,24 @@ func TestMirrorVerifySettlesEveryKindOfAnswer(t *testing.T) {
 
 	f.mirror.verify(t.Context(), []int{stale, hidden, gone, merged, mergedHidden, disagree, allExplicit, unanswered, deleted})
 
-	if s := f.state(t, stale); !s.Rendered || !s.Checked || s.Limit == nil || *s.Limit != "nsfw" {
+	if s := f.state(t, stale); !s.CatalogRendered || !s.Checked || s.ContentLimit == nil || *s.ContentLimit != "nsfw" {
 		t.Errorf("an unclaimed r18 row the mirror wrote sfw must now read nsfw: %+v", s)
 	}
-	if s := f.state(t, allExplicit); s.Limit == nil || *s.Limit != "nsfw" {
+	if s := f.state(t, allExplicit); s.ContentLimit == nil || *s.ContentLimit != "nsfw" {
 		t.Errorf("catalog's verdict, not the rating, decides an unclaimed all_ages row: %+v", s)
 	}
-	if s := f.state(t, unanswered); !s.Checked || s.Limit == nil || *s.Limit != "sfw" {
+	if s := f.state(t, unanswered); !s.Checked || s.ContentLimit == nil || *s.ContentLimit != "sfw" {
 		t.Errorf("a row without a verdict keeps the one it had: %+v", s)
 	}
-	if s := f.state(t, hidden); s.Limit == nil || *s.Limit != "nsfw" {
+	if s := f.state(t, hidden); s.ContentLimit == nil || *s.ContentLimit != "nsfw" {
 		t.Errorf("a hidden row still takes catalog's verdict: %+v", s)
 	}
 	for name, id := range map[string]int{"hidden claim": hidden, "not found": gone, "merged": merged, "merged into a hidden survivor": mergedHidden, "deleted": deleted} {
-		if s := f.state(t, id); s.Rendered || !s.Checked {
+		if s := f.state(t, id); s.CatalogRendered || !s.Checked {
 			t.Errorf("%s: want unlisted and checked, got %+v", name, s)
 		}
 	}
-	if s := f.state(t, disagree); !s.Rendered || s.Checked {
+	if s := f.state(t, disagree); !s.CatalogRendered || s.Checked {
 		t.Errorf("a failed detail lookup must leave the row alone: %+v", s)
 	}
 	if got := f.merges.got; len(got) != 1 || got[merged] != int64(survivor) {
@@ -223,7 +218,7 @@ func TestMirrorVerifyTouchesNothingOnAFailedAnswer(t *testing.T) {
 		f.mirror.verify(t.Context(), ids)
 
 		for _, id := range ids {
-			if s := f.state(t, id); !s.Rendered || s.Checked {
+			if s := f.state(t, id); !s.CatalogRendered || s.Checked {
 				t.Errorf("batch face %d: row %d changed: %+v", status, id, s)
 			}
 		}
@@ -241,7 +236,7 @@ func TestMirrorVerifyHoldsAMassUnlisting(t *testing.T) {
 	f.mirror.verify(t.Context(), ids)
 
 	for _, id := range ids {
-		if s := f.state(t, id); !s.Rendered || s.Checked {
+		if s := f.state(t, id); !s.CatalogRendered || s.Checked {
 			t.Fatalf("catalog answered with none of 100 rows and row %d changed: %+v", id, s)
 		}
 	}
@@ -261,7 +256,7 @@ func TestMirrorVerifyUnlistsAtTheBreakerFloor(t *testing.T) {
 	f.mirror.verify(t.Context(), ids)
 
 	for _, id := range ids[:20] {
-		if s := f.state(t, id); s.Rendered || !s.Checked {
+		if s := f.state(t, id); s.CatalogRendered || !s.Checked {
 			t.Fatalf("20 of 100 is at the floor, not over it: row %d = %+v", id, s)
 		}
 	}
@@ -278,7 +273,7 @@ func TestMirrorVerifyAlwaysRelists(t *testing.T) {
 	f.mirror.verify(t.Context(), ids)
 
 	for _, id := range ids {
-		if s := f.state(t, id); !s.Rendered || !s.Checked {
+		if s := f.state(t, id); !s.CatalogRendered || !s.Checked {
 			t.Fatalf("row %d answered by catalog must be listed again: %+v", id, s)
 		}
 	}
@@ -290,9 +285,9 @@ func TestMirrorChannelUnlistsGoneRows(t *testing.T) {
 	f.seed(t, "sfw", true, gone)
 	f.fake.pages[""] = changePage("", fmt.Sprintf("gone:%d", gone), "999999999")
 
-	f.mirror.RunMirror()
+	f.mirror.RunMirror(t.Context())
 
-	if s := f.state(t, gone); s.Rendered || !s.Checked {
+	if s := f.state(t, gone); s.CatalogRendered || !s.Checked {
 		t.Errorf("a local row the feed marks gone must be unlisted: %+v", s)
 	}
 }
@@ -307,10 +302,10 @@ func TestMirrorChannelHoldsAMassUnlisting(t *testing.T) {
 	}
 	f.fake.pages[""] = changePage("", gone...)
 
-	f.mirror.RunMirror()
+	f.mirror.RunMirror(t.Context())
 
 	for _, id := range ids {
-		if s := f.state(t, id); !s.Rendered {
+		if s := f.state(t, id); !s.CatalogRendered {
 			t.Fatalf("30 gone rows on one page are over the breaker and row %d was unlisted", id)
 		}
 	}
@@ -321,7 +316,7 @@ func TestMirrorVerifyMirrorsTheOriginalLanguage(t *testing.T) {
 	fresh, corrected, silent := verifyBase+300, verifyBase+301, verifyBase+302
 	ids := []int{fresh, corrected, silent}
 	f.seed(t, "sfw", true, ids...)
-	f.db.Exec("UPDATE galgame SET original_language = 'en' WHERE id IN ?", []int{corrected, silent})
+	testdb.Exec(t, f.db, "UPDATE galgame SET original_language = 'en' WHERE id = ANY($1)", []int{corrected, silent})
 	for _, id := range ids {
 		f.fake.rated[id], f.fake.limits[id] = "all_ages", "sfw"
 	}
@@ -332,9 +327,7 @@ func TestMirrorVerifyMirrorsTheOriginalLanguage(t *testing.T) {
 	want := map[int]string{fresh: "zh-Hans", corrected: "ja", silent: "en"}
 	for id, lang := range want {
 		var got *string
-		if err := f.db.Raw("SELECT original_language FROM galgame WHERE id = ?", id).Scan(&got).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, f.db, &got, "SELECT original_language FROM galgame WHERE id = $1", id)
 		if got == nil || *got != lang {
 			t.Errorf("work %d original_language = %v, want %q", id, got, lang)
 		}
@@ -355,12 +348,12 @@ func TestMirrorChannelUnlistsDeletionsEvenPastTheFlipLimit(t *testing.T) {
 	}
 
 	for _, id := range deleted {
-		if s := f.state(t, id); s.Rendered || !s.Checked {
+		if s := f.state(t, id); s.CatalogRendered || !s.Checked {
 			t.Errorf("deleted %d: want unlisted though the batch tripped the limit, got %+v", id, s)
 		}
 	}
 	for _, id := range ids[3:] {
-		if s := f.state(t, id); !s.Rendered {
+		if s := f.state(t, id); !s.CatalogRendered {
 			t.Errorf("%d answered only by absence was unlisted past the limit", id)
 		}
 	}
@@ -370,23 +363,21 @@ func TestMirrorChannelHidesADeletedWorkTheForumOnlyNamesInARating(t *testing.T) 
 	f := newVerifyFix(t)
 	named, bare := verifyBase+300, verifyBase+301
 	const rating = 2_000_480_001
-	f.db.Exec(`DELETE FROM galgame_rating WHERE id = ?`, rating)
-	t.Cleanup(func() { f.db.Exec(`DELETE FROM galgame_rating WHERE id = ?`, rating) })
-	if err := f.db.Exec(`INSERT INTO galgame_rating (id, recommend, overall, updated, user_id, work_id) VALUES (?, 'yes', 7, now(), 1, ?)`,
-		rating, named).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM galgame_rating WHERE id = $1`, rating)
+	t.Cleanup(func() { testdb.Exec(t, f.db, `DELETE FROM galgame_rating WHERE id = $1`, rating) })
+	testdb.Exec(t, f.db, `INSERT INTO galgame_rating (id, recommend, overall, updated, user_id, work_id) VALUES ($1, 'yes', 7, now(), 1, $2)`,
+		rating, named)
 	f.fake.fates[named] = "deleted"
 	f.fake.fates[bare] = "deleted"
 
 	if _, err := f.mirror.settle(t.Context(), nil, []int{named, bare}, 2, "信道", true); err != nil {
 		t.Fatal(err)
 	}
-	if s := f.state(t, named); s.Rendered || !s.Checked {
+	if s := f.state(t, named); s.CatalogRendered || !s.Checked {
 		t.Errorf("the rated deleted work has no hidden row: %+v", s)
 	}
 	var n int64
-	f.db.Raw(`SELECT count(*) FROM galgame WHERE id = ?`, bare).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame WHERE id = $1`, bare)
 	if n != 0 {
 		t.Errorf("a deleted work nothing here names got a row")
 	}

@@ -7,8 +7,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/galgame/resource"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -76,7 +76,7 @@ func (s *Service) listGalgameResourceDeletions(ctx context.Context, in *listDele
 	}
 	uploaderID, _ := parseID(in.UploaderID)
 	workID, _ := parseID(in.WorkID)
-	rows, total, err := s.store.ListDeletions(uploaderID, workID, in.Offset(), in.Limit)
+	rows, total, err := s.store.ListDeletions(ctx, uploaderID, workID, in.Offset(), in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -101,7 +101,7 @@ func (s *Service) listGalgameResourceDeletions(ctx context.Context, in *listDele
 	return &listDeletionsOutput{Body: repr.NewPageList(items, int(total), "eq")}, nil
 }
 
-func (s *Service) deletionOf(r repository.ResourceDeletion, users map[int]userclient.User, works map[int]repr.WorkRef) GalgameResourceDeletion {
+func (s *Service) deletionOf(r resourceRepo.Deletion, users map[int]userclient.User, works map[int]repr.WorkRef) GalgameResourceDeletion {
 	ref := func(id int) repr.UserRef {
 		if u, ok := users[id]; ok {
 			return repr.NewUserRef(s.cdn, u)

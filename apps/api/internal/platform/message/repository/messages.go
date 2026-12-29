@@ -47,6 +47,12 @@ func Insert(ctx context.Context, db database.Conn, m *model.Message) error {
 	})
 }
 
+// HasLink says whether anyone already sent the receiver a notice of this type
+// about link.
+func HasLink(ctx context.Context, db database.Conn, receiverID int, msgType, link string) (bool, error) {
+	return sqlcgen.New(db).HasLink(ctx, sqlcgen.HasLinkParams{ReceiverID: receiverID, Type: msgType, Link: link})
+}
+
 func (r *MessageRepository) UpsertCommunityMirror(ctx context.Context, m *model.Message) error {
 	return r.q.UpsertCommunityMirror(ctx, sqlcgen.UpsertCommunityMirrorParams{
 		Content: m.Content, Link: m.Link, Status: m.Status, Type: m.Type, SenderID: m.SenderID, ReceiverID: m.ReceiverID,

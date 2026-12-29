@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"log/slog"
 	"sync"
 	"time"
@@ -22,8 +23,8 @@ type listedWorks struct {
 
 // ListedWorkIDs is the works this forum lists: a published page, a row catalog
 // will render, and at least one resource. Callers only read the map.
-func (r *GalgameListRepository) ListedWorkIDs() map[int]struct{} {
-	if r == nil || r.db == nil {
+func (r *Lists) ListedWorkIDs(ctx context.Context) map[int]struct{} {
+	if r == nil || r.pool == nil {
 		return map[int]struct{}{}
 	}
 	r.listed.mu.Lock()
@@ -35,13 +36,15 @@ func (r *GalgameListRepository) ListedWorkIDs() map[int]struct{} {
 		done := r.listed.loading
 		r.listed.mu.Unlock()
 		<-done
-		return r.ListedWorkIDs()
+		return r.ListedWorkIDs(ctx)
 	}
 	done := make(chan struct{})
 	r.listed.loading = done
 	r.listed.mu.Unlock()
 
-	ids, err := r.loadListedWorkIDs()
+	// Every reader waits for this one load, so the first reader going away must
+	// not end it.
+	ids, err := r.loadListedWorkIDs(context.WithoutCancel(ctx))
 
 	r.listed.mu.Lock()
 	if err != nil {
@@ -77,21 +80,14 @@ func (s *listedWorks) fresh() (map[int]struct{}, bool) {
 	return nil, false
 }
 
-func (r *GalgameListRepository) loadListedWorkIDs() (map[int]struct{}, error) {
-	var rows []struct {
-		ID int `gorm:"column:id"`
-	}
-	err := r.db.Raw(`
-		SELECT g.id FROM galgame g
-		WHERE g.published AND g.catalog_rendered
-		  AND EXISTS (SELECT 1 FROM galgame_resource gr WHERE gr.work_id = g.id)
-	`).Scan(&rows).Error
+func (r *Lists) loadListedWorkIDs(ctx context.Context) (map[int]struct{}, error) {
+	ids, err := r.q.ListListed(ctx)
 	if err != nil {
 		return nil, err
 	}
-	set := make(map[int]struct{}, len(rows))
-	for _, row := range rows {
-		set[row.ID] = struct{}{}
+	set := make(map[int]struct{}, len(ids))
+	for _, id := range ids {
+		set[id] = struct{}{}
 	}
 	return set, nil
 }

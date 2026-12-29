@@ -132,7 +132,7 @@ func (s *Service) assembleWork(
 
 	var creatorID int
 	if s.Store != nil && s.Store.Ready() {
-		local, ok, err := s.Store.FindLocal(workID)
+		local, ok, err := s.Store.FindLocal(ctx, workID)
 		if err != nil {
 			return Work{}, problem.Internal(err)
 		}
@@ -148,7 +148,7 @@ func (s *Service) assembleWork(
 				creatorID = *local.CreatorUserID
 			}
 		}
-		types, err := s.Store.ResourceTypes(workID)
+		types, err := s.Store.ResourceTypes(ctx, workID)
 		if err != nil {
 			return Work{}, problem.Internal(err)
 		}
@@ -157,7 +157,7 @@ func (s *Service) assembleWork(
 
 	contribIDs := []int{}
 	if s.Store != nil && s.Store.Ready() {
-		ids, err := s.Store.ContributorIDs(workID, contributorMax)
+		ids, err := s.Store.ContributorIDs(ctx, workID, contributorMax)
 		if err != nil {
 			return Work{}, problem.Internal(err)
 		}
@@ -192,7 +192,7 @@ func (s *Service) assembleWork(
 	out.Screenshots = screenshotsOf(d, s.Cdn, includeNSFW)
 
 	if user != nil {
-		viewer, p := s.workViewer(user, workID)
+		viewer, p := s.workViewer(ctx, user, workID)
 		if p != nil {
 			return Work{}, p
 		}
@@ -205,10 +205,10 @@ func (s *Service) assembleWork(
 // SSR for every tab a browser restores, and on 2026-09-24 one reader's
 // restored tabs spent catalog's per-uid bucket (100 a minute across every app)
 // at four calls each. The reader's own state is on GET /me/works.
-func (s *Service) workViewer(user *middleware.UserInfo, workID int) (*WorkViewer, *problem.Problem) {
+func (s *Service) workViewer(ctx context.Context, user *middleware.UserInfo, workID int) (*WorkViewer, *problem.Problem) {
 	v := &WorkViewer{CanBanResourcePublish: user.Can(perm.GalgameBanResourcePublish)}
 	if s.Store != nil && s.Store.Ready() {
-		liked, err := s.Store.HasLiked(user.ID, workID)
+		liked, err := s.Store.HasLiked(ctx, user.ID, workID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const announcer = 940_340_003
@@ -48,28 +50,26 @@ func TestNoticeSendsOnlyTheUploaderToAResourceLetMoeHoldsBack(t *testing.T) {
 func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) {
 	db, store := seed(t)
 	clean := func() {
-		db.Exec("DELETE FROM message WHERE receiver_id IN ?", []int{uploader, liker, announcer})
+		testdb.Exec(t, db, "DELETE FROM message WHERE receiver_id = ANY($1)", []int{uploader, liker, announcer})
 	}
 	clean()
 	t.Cleanup(clean)
-	if err := db.Exec(`INSERT INTO galgame_resource_like (galgame_resource_id, user_id, updated) VALUES (?, ?, now())`,
-		resEnglishA, uploader).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame_resource_like (galgame_resource_id, user_id, updated) VALUES ($1, $2, now())`,
+		resEnglishA, uploader)
 
-	if _, err := store.Snapshot(Selection{}); err != nil {
+	if _, err := store.Snapshot(t.Context(), Selection{}); err != nil {
 		t.Fatal(err)
 	}
 	for id, dest := range map[int]int64{resEnglishA: 7001, resEnglishB: 7002} {
-		if err := store.SaveReceipt(id, dest, true); err != nil {
+		if err := store.SaveReceipt(t.Context(), id, dest, true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.Retire(resEnglishA); err != nil {
+	if err := store.Retire(t.Context(), resEnglishA); err != nil {
 		t.Fatal(err)
 	}
 
-	recipients, err := store.Recipients()
+	recipients, err := store.Recipients(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 
 	for round := 1; round <= 2; round++ {
 		for _, r := range mine {
-			created, err := store.Notify(announcer, r, Notice("Doki Doki", r))
+			created, err := store.Notify(t.Context(), announcer, r, Notice("Doki Doki", r))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -102,8 +102,8 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 		Content    string
 		Status     string
 	}
-	db.Raw(`SELECT receiver_id, sender_id, type, link, content, status FROM message
-		WHERE receiver_id IN ? ORDER BY receiver_id`, []int{uploader, liker}).Scan(&rows)
+	testdb.Read(t, db, &rows, `SELECT receiver_id, sender_id, type, link, content, status FROM message
+		WHERE receiver_id = ANY($1) ORDER BY receiver_id`, []int{uploader, liker})
 	if len(rows) != 2 {
 		t.Fatalf("message rows = %d, want one per reader", len(rows))
 	}
@@ -117,8 +117,8 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 		t.Errorf("contents = %q / %q", rows[0].Content, rows[1].Content)
 	}
 	var refs []string
-	db.Raw(`SELECT subject_kind || ':' || subject_id || ' ' || root_kind || ':' || root_id FROM message
-		WHERE receiver_id IN ? ORDER BY receiver_id`, []int{uploader, liker}).Scan(&refs)
+	testdb.Read(t, db, &refs, `SELECT subject_kind || ':' || subject_id || ' ' || root_kind || ':' || root_id FROM message
+		WHERE receiver_id = ANY($1) ORDER BY receiver_id`, []int{uploader, liker})
 	want := fmt.Sprintf("resource:%d work:%d", resEnglishA, workEnglish)
 	if len(refs) != 2 || refs[0] != want || refs[1] != want {
 		t.Errorf("refs = %q, want %q for both readers", refs, want)
@@ -126,7 +126,7 @@ func TestNotifyTellsTheUploaderAndTheLikersOfRetiredResourcesOnce(t *testing.T) 
 
 	self := mine[0]
 	self.ReceiverID = announcer
-	if created, err := store.Notify(announcer, self, "x"); err != nil || created {
+	if created, err := store.Notify(t.Context(), announcer, self, "x"); err != nil || created {
 		t.Errorf("the sender notified itself: created=%v err=%v", created, err)
 	}
 }
@@ -154,29 +154,29 @@ func TestSummariesCoverOneBatchAndNotifyOnce(t *testing.T) {
 	db, store := seed(t)
 	const topicID = 2_000_340_900
 	clean := func() {
-		db.Exec("DELETE FROM message WHERE receiver_id IN ?", []int{uploader, liker, announcer})
+		testdb.Exec(t, db, "DELETE FROM message WHERE receiver_id = ANY($1)", []int{uploader, liker, announcer})
 	}
 	clean()
 	t.Cleanup(clean)
-	if _, err := store.Snapshot(Selection{}); err != nil {
+	if _, err := store.Snapshot(t.Context(), Selection{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveReceipt(resEnglishA, 7001, true); err != nil {
+	if err := store.SaveReceipt(t.Context(), resEnglishA, 7001, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveReceipt(resEnglishB, 7002, false); err != nil {
+	if err := store.SaveReceipt(t.Context(), resEnglishB, 7002, false); err != nil {
 		t.Fatal(err)
 	}
 	before := time.Now().Add(-time.Minute)
 	for _, id := range []int{resEnglishA, resEnglishB} {
-		if err := store.Retire(id); err != nil {
+		if err := store.Retire(t.Context(), id); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	mine := func(since time.Time) map[int]Summary {
 		t.Helper()
-		all, err := store.Summaries(since)
+		all, err := store.Summaries(t.Context(), since)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +201,7 @@ func TestSummariesCoverOneBatchAndNotifyOnce(t *testing.T) {
 
 	for round := 1; round <= 2; round++ {
 		for _, s := range got {
-			created, err := store.NotifySummary(announcer, topicID, s)
+			created, err := store.NotifySummary(t.Context(), announcer, topicID, s)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -211,8 +211,8 @@ func TestSummariesCoverOneBatchAndNotifyOnce(t *testing.T) {
 		}
 	}
 	var refs []string
-	db.Raw(`SELECT link || ' ' || subject_kind || ':' || subject_id FROM message
-		WHERE receiver_id IN ? ORDER BY receiver_id`, []int{uploader, liker}).Scan(&refs)
+	testdb.Read(t, db, &refs, `SELECT link || ' ' || subject_kind || ':' || subject_id FROM message
+		WHERE receiver_id = ANY($1) ORDER BY receiver_id`, []int{uploader, liker})
 	want := fmt.Sprintf("/topic/%d topic:%d", topicID, topicID)
 	if len(refs) != 2 || refs[0] != want || refs[1] != want {
 		t.Errorf("link and ref = %q, want %q for both readers", refs, want)
@@ -222,7 +222,7 @@ func TestSummariesCoverOneBatchAndNotifyOnce(t *testing.T) {
 func TestAnnouncePostsOneTopicInTheForumSection(t *testing.T) {
 	db, store := seed(t)
 	clean := func() {
-		db.Exec("DELETE FROM topic WHERE user_id = ?", announcer)
+		testdb.Exec(t, db, "DELETE FROM topic WHERE user_id = $1", announcer)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -240,15 +240,15 @@ func TestAnnouncePostsOneTopicInTheForumSection(t *testing.T) {
 		AccessScope string
 		Status      int
 	}
-	db.Raw(`SELECT title, content, category, access_scope, status FROM topic WHERE id = ?`, id).Scan(&topic)
+	testdb.Read(t, db, &topic, `SELECT title, content, category, access_scope, status FROM topic WHERE id = $1`, id)
 	if topic.Title != "资源搬迁公告" || topic.Content != "正文\n\n第二段" || topic.Category != "others" || topic.AccessScope != "public" || topic.Status != 0 {
 		t.Errorf("topic = %+v", topic)
 	}
 	if n := count(t, db, `SELECT COUNT(*) FROM topic_section_relation r JOIN topic_section s ON s.id = r.topic_section_id
-		WHERE r.topic_id = ? AND s.name = 'site'`, id); n != 1 {
+		WHERE r.topic_id = $1 AND s.name = 'site'`, id); n != 1 {
 		t.Errorf("site relations = %d, want 1", n)
 	}
-	if n := count(t, db, `SELECT COUNT(*) FROM topic_subscription WHERE topic_id = ? AND user_id = ? AND notification_level = 'watching'`,
+	if n := count(t, db, `SELECT COUNT(*) FROM topic_subscription WHERE topic_id = $1 AND user_id = $2 AND notification_level = 'watching'`,
 		id, announcer); n != 1 {
 		t.Errorf("author watch rows = %d, want 1", n)
 	}
@@ -256,7 +256,7 @@ func TestAnnouncePostsOneTopicInTheForumSection(t *testing.T) {
 	if _, err := store.Announce(t.Context(), announcer, "资源搬迁公告", "again"); !errors.Is(err, ErrAnnounced) {
 		t.Errorf("second announce: err = %v, want ErrAnnounced", err)
 	}
-	if n := count(t, db, `SELECT COUNT(*) FROM topic WHERE user_id = ?`, announcer); n != 1 {
+	if n := count(t, db, `SELECT COUNT(*) FROM topic WHERE user_id = $1`, announcer); n != 1 {
 		t.Errorf("topics by the announcer = %d, want 1", n)
 	}
 }

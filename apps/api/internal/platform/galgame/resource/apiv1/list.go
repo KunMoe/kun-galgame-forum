@@ -8,7 +8,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -20,7 +20,7 @@ func (s *Service) listGalgameResources(ctx context.Context, in *listGalgameResou
 	if p := pg.CheckDepth(); p != nil {
 		return nil, p
 	}
-	filter := repository.ResourceListFilter{
+	filter := resourceRepo.ListFilter{
 		Q: in.Q, IncludeNSFW: in.IncludeNSFW, State: in.State,
 	}
 	sort := in.Sort
@@ -42,7 +42,7 @@ func (s *Service) listGalgameResources(ctx context.Context, in *listGalgameResou
 		return nil, p
 	}
 	filter.AuthorIDs = authorIDs
-	rows, err := s.store.List(filter, sort, pg.Offset(), pg.Limit)
+	rows, err := s.store.List(ctx, filter, sort, pg.Offset(), pg.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -64,12 +64,12 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	if _, p := s.lookupWork(ctx, workID, includeRefs); p != nil {
 		return nil, p
 	}
-	visible, err := s.store.WorkVisible(workID)
+	visible, err := s.works.WorkVisible(ctx, workID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if !visible {
-		hidden, err := s.store.WorkHidden(workID)
+		hidden, err := s.works.WorkHidden(ctx, workID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -82,7 +82,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	if p := pg.CheckDepth(); p != nil {
 		return nil, p
 	}
-	filter := repository.ResourceListFilter{
+	filter := resourceRepo.ListFilter{
 		WorkID: workID, State: in.State, SkipNSFW: true,
 	}
 	authorIDs, n, p := s.countByAuthor(ctx, filter)
@@ -90,7 +90,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 		return nil, p
 	}
 	filter.AuthorIDs = authorIDs
-	rows, err := s.store.List(filter, "work", pg.Offset(), pg.Limit)
+	rows, err := s.store.List(ctx, filter, "work", pg.Offset(), pg.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -101,7 +101,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	return &listGalgameResourcesOutput{Body: repr.NewPageList(items, n, "eq")}, nil
 }
 
-func (s *Service) ListForUser(ctx context.Context, filter repository.ResourceListFilter, page, limit int) (repr.PageList[GalgameResource], *problem.Problem) {
+func (s *Service) ListForUser(ctx context.Context, filter resourceRepo.ListFilter, page, limit int) (repr.PageList[GalgameResource], *problem.Problem) {
 	var none repr.PageList[GalgameResource]
 	if p := s.ready(); p != nil {
 		return none, p
@@ -115,7 +115,7 @@ func (s *Service) ListForUser(ctx context.Context, filter repository.ResourceLis
 		return none, p
 	}
 	filter.AuthorIDs = authorIDs
-	rows, err := s.store.List(filter, "created_desc", pg.Offset(), pg.Limit)
+	rows, err := s.store.List(ctx, filter, "created_desc", pg.Offset(), pg.Limit)
 	if err != nil {
 		return none, problem.Internal(err)
 	}
@@ -128,8 +128,8 @@ func (s *Service) ListForUser(ctx context.Context, filter repository.ResourceLis
 
 // countByAuthor returns the authors whose resources may be shown, and how many
 // resources of the filter are theirs.
-func (s *Service) countByAuthor(ctx context.Context, filter repository.ResourceListFilter) ([]int, int, *problem.Problem) {
-	counts, err := s.store.AuthorCounts(filter)
+func (s *Service) countByAuthor(ctx context.Context, filter resourceRepo.ListFilter) ([]int, int, *problem.Problem) {
+	counts, err := s.store.AuthorCounts(ctx, filter)
 	if err != nil {
 		return nil, 0, problem.Internal(err)
 	}

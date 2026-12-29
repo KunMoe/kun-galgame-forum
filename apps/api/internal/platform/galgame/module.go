@@ -4,6 +4,7 @@ package galgame
 
 import (
 	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
+	collectionRepo "kun-galgame-api/internal/platform/galgame/collection/repository"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	partnerapiv1 "kun-galgame-api/internal/platform/galgame/partner/apiv1"
 	readerapiv1 "kun-galgame-api/internal/platform/galgame/reader/apiv1"
@@ -16,8 +17,8 @@ import (
 	"kun-galgame-api/pkg/moyuclient"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 type Deps struct {
@@ -38,7 +39,7 @@ type Deps struct {
 	Moyu       *moyuclient.Client
 	Letmoe     *letmoeclient.Client
 
-	DB    *gorm.DB
+	Pool  *pgxpool.Pool
 	Redis *redis.Client
 	CDN   string
 }
@@ -52,16 +53,16 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	k := kernel.New(d.Works, d.Users, d.Redis, d.CDN, d.DB, d.Award)
-	var lists *repository.GalgameListRepository
-	var aliases *repository.GalgameCollectionRepository
-	if d.DB != nil {
-		lists = repository.NewGalgameListRepository(d.DB)
-		aliases = repository.NewGalgameCollectionRepository(d.DB)
+	k := kernel.New(d.Works, d.Users, d.Redis, d.CDN, d.Pool, d.Award)
+	var lists *repository.Lists
+	var collections *collectionRepo.Store
+	if d.Pool != nil {
+		lists = repository.NewLists(d.Pool)
+		collections = collectionRepo.NewStore(d.Pool)
 	}
 	return &Module{
 		Works:       workapiv1.New(k, d.Votes, lists, d.StoreLinks),
-		Collections: collectionapiv1.New(k, d.Folders, aliases, d.Check, d.Scan),
+		Collections: collectionapiv1.New(k, d.Folders, collections, d.Check, d.Scan),
 		Reader:      readerapiv1.New(k, d.Reader),
 		Submissions: submissionapiv1.New(k, d.Claims, d.Check, d.Scan),
 		Partners:    partnerapiv1.New(k, d.Moyu, d.Letmoe),

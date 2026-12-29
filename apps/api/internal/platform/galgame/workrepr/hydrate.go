@@ -11,7 +11,7 @@ import (
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // RowInclude is what a WorkSummary reads off a catalog works row.
@@ -22,20 +22,18 @@ type Rows interface {
 }
 
 type Hydrator struct {
-	rows     Rows
-	galgames *repository.GalgameRepository
-	lists    *repository.GalgameListRepository
-	meta     *repository.GalgameResourceMetaRepository
-	cdn      string
+	rows  Rows
+	works *repository.Works
+	lists *repository.Lists
+	cdn   string
 }
 
-func NewHydrator(rows Rows, db *gorm.DB, cdn string) *Hydrator {
+func NewHydrator(rows Rows, pool *pgxpool.Pool, cdn string) *Hydrator {
 	return &Hydrator{
-		rows:     rows,
-		galgames: repository.NewGalgameRepository(db),
-		lists:    repository.NewGalgameListRepository(db),
-		meta:     repository.NewGalgameResourceMetaRepository(db),
-		cdn:      cdn,
+		rows:  rows,
+		works: repository.NewWorks(pool),
+		lists: repository.NewLists(pool),
+		cdn:   cdn,
 	}
 }
 
@@ -81,9 +79,15 @@ func (h *Hydrator) FromRows(ctx context.Context, rows []client.CatalogWorkListIt
 	for i := range rows {
 		ids[i] = int(rows[i].ID)
 	}
-	local := h.galgames.FindLocalBatch(ids)
-	ratings := h.lists.BayesianRatings(ctx, ids)
-	axes, err := h.meta.FindResourceAxesBatch(ids)
+	local, err := h.works.FindLocalBatch(ctx, ids)
+	if err != nil {
+		return nil, problem.Internal(err)
+	}
+	ratings, err := h.lists.BayesianRatings(ctx, ids)
+	if err != nil {
+		return nil, problem.Internal(err)
+	}
+	axes, err := h.lists.FindResourceAxesBatch(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -96,7 +100,7 @@ func (h *Hydrator) FromRows(ctx context.Context, rows []client.CatalogWorkListIt
 func (h *Hydrator) summary(
 	ctx context.Context,
 	it *client.CatalogWorkListItem,
-	local repository.GalgameLocalRow,
+	local repository.LocalRow,
 	rating repository.RatingInfo,
 	axes repository.ResourceAxes,
 ) WorkSummary {

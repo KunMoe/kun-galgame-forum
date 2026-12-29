@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/pkg/catalogclient"
 
@@ -19,17 +18,15 @@ import (
 )
 
 func TestContributorSyncCountsForumOriginOnce(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const work = 945000001
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_contributor WHERE work_id = ?", work)
-		db.Exec("DELETE FROM galgame WHERE id = ?", work)
+		testdb.Exec(t, db, "DELETE FROM galgame_contributor WHERE work_id = $1", work)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = $1", work)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := db.Create(&model.GalgameLocal{ID: work}).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, updated) VALUES ($1, now())`, work)
 
 	rev := func(id int, site string, actor int) string {
 		return fmt.Sprintf(`{"id":"%d","target_object":"work","entity_id":"%d","seq":2,"action":"merged","changed_fields":[],`+
@@ -55,21 +52,17 @@ func TestContributorSyncCountsForumOriginOnce(t *testing.T) {
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	s := NewGalgameContributorSync(catalogclient.New(catalogclient.Config{BaseURL: srv.URL, AppKey: "nmk_test"}),
-		repository.NewGalgameContributorRepository(db), rdb)
+		repository.NewWorks(db), rdb)
 
-	s.Run()
+	s.Run(t.Context())
 
 	if len(asked) == 0 || asked[0].Get("origin_site") != "kungal" || asked[0].Has("site") {
 		t.Fatalf("feed asked with %v, want origin_site=kungal and no site=", asked)
 	}
 	var rows []struct {
-		UserID        int `gorm:"column:user_id"`
-		RevisionCount int `gorm:"column:revision_count"`
+		UserID, RevisionCount int
 	}
-	if err := db.Raw(`SELECT user_id, revision_count FROM galgame_contributor WHERE work_id = ? ORDER BY user_id`, work).
-		Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &rows, `SELECT user_id, revision_count FROM galgame_contributor WHERE work_id = $1 ORDER BY user_id`, work)
 	if fmt.Sprint(rows) != "[{8 1} {9 1}]" {
 		t.Errorf("contributors = %v, want 8 (an editor edit from the forum) and 9 once each; 7 was counted under site=kungal", rows)
 	}

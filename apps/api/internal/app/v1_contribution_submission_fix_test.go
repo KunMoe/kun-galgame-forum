@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -183,7 +184,7 @@ func newG7aFixWith(t *testing.T, checker gate.Checker) *g7aFix {
 
 	f.Galgame = galgame.New(galgame.Deps{
 		Works: works, Votes: user, Folders: user, Claims: user, Users: f.UserClient, Award: f.recordAward,
-		Check: f.TrustCheck, DB: f.db, Redis: f.rdb, CDN: geCDN,
+		Check: f.TrustCheck, Pool: database.PoolOf(f.db), Redis: f.rdb, CDN: geCDN,
 	})
 	f.Fiber = newFiber()
 	f.setupRoutes()

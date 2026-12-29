@@ -73,11 +73,11 @@ func (s *Service) listStickerPacks(ctx context.Context, in *listStickerPacksInpu
 	return out, nil
 }
 
-func (s *Service) Refresh() {
+func (s *Service) Refresh(ctx context.Context) {
 	if s == nil || s.source == nil {
 		return
 	}
-	if _, err := s.current(context.Background()); err != nil {
+	if _, err := s.current(ctx); err != nil {
 		slog.Warn("sticker packs: refresh failed", "error", err)
 	}
 }

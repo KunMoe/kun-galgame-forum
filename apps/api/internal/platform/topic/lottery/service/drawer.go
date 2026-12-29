@@ -23,13 +23,12 @@ func NewLotteryDrawer(svc *LotteryService) *LotteryDrawer {
 	return &LotteryDrawer{svc: svc}
 }
 
-func (d *LotteryDrawer) Run() {
+func (d *LotteryDrawer) Run(ctx context.Context) {
 	if !d.running.TryLock() {
 		return
 	}
 	defer d.running.Unlock()
 
-	ctx := context.Background()
 	drawn := d.svc.sweepDueLotteries(ctx)
 	expired := d.svc.sweepExpiredClaims(ctx)
 	if drawn > 0 || expired > 0 {

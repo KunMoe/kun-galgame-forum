@@ -13,7 +13,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/content"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
@@ -136,13 +136,13 @@ func sameInput(a, b catalogclient.RatingInput) bool {
 // mirror writes NextMoe's answer into the local copy at once, so the caller
 // reads their own write; the mirror job would bring the same row within
 // minutes. A failure here leaves that to the job: the write upstream stands.
-func (s *Service) mirror(r *catalogclient.Rating, types []GameType) {
-	if err := s.Store.MirrorRating(s.Mirror(r)); err != nil {
+func (s *Service) mirror(ctx context.Context, r *catalogclient.Rating, types []GameType) {
+	if err := s.Store.MirrorRating(ctx, s.Mirror(r)); err != nil {
 		slog.Error("rating write-through failed; the mirror job will bring it", "rating_id", r.ID, "error", err)
 		return
 	}
 	if types != nil {
-		if err := s.Store.SetGameTypes(int(r.ID), gameTypesJSON(types)); err != nil {
+		if err := s.Store.SetGameTypes(ctx, int(r.ID), gameTypesJSON(types)); err != nil {
 			slog.Error("rating game types not stored", "rating_id", r.ID, "error", err)
 		}
 	}
@@ -248,7 +248,7 @@ func (s *Service) createRating(ctx context.Context, in *createRatingInput) (*cre
 	if err != nil {
 		return nil, upstream(err)
 	}
-	s.mirror(rating, b.GameTypes)
+	s.mirror(ctx, rating, b.GameTypes)
 	s.reward(viewer.ID, existing, rating)
 	id := int(rating.ID)
 	s.Scan.ScanBg(gate.SubjectKindGalgameRating, strconv.Itoa(id), summary, int64(viewer.ID), verdict.Skipped)
@@ -259,22 +259,22 @@ func (s *Service) createRating(ctx context.Context, in *createRatingInput) (*cre
 	return &createRatingOutput{Location: "/api/v1/ratings/" + strconv.Itoa(id), Body: *out}, nil
 }
 
-func (s *Service) owned(ctx context.Context, rawID string) (repository.RatingRecord, *problem.Problem) {
+func (s *Service) owned(ctx context.Context, rawID string) (ratingRepo.Record, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(rawID))
 	if !ok {
-		return repository.RatingRecord{}, notFound()
+		return ratingRepo.Record{}, notFound()
 	}
-	r, err := s.Store.Get(id)
-	if errors.Is(err, repository.ErrRatingNotFound) {
-		return repository.RatingRecord{}, notFound()
+	r, err := s.Store.Get(ctx, id)
+	if errors.Is(err, ratingRepo.ErrNotFound) {
+		return ratingRepo.Record{}, notFound()
 	}
 	if err != nil {
-		return repository.RatingRecord{}, problem.Internal(err)
+		return ratingRepo.Record{}, problem.Internal(err)
 	}
 	return r, nil
 }
 
-func (s *Service) readable(ctx context.Context, r repository.RatingRecord) *problem.Problem {
+func (s *Service) readable(ctx context.Context, r ratingRepo.Record) *problem.Problem {
 	users, err := s.Users.Users(ctx, []int{r.UserID})
 	if err != nil {
 		return problem.Unavailable(err)
@@ -385,7 +385,7 @@ func (s *Service) updateRating(ctx context.Context, in *updateRatingInput) (*rat
 	if b.GameTypes != nil {
 		types = *b.GameTypes
 	}
-	s.mirror(rating, types)
+	s.mirror(ctx, rating, types)
 	if summaryChanged {
 		s.reward(viewer.ID, current, rating)
 		s.Scan.ScanBg(gate.SubjectKindGalgameRating, strconv.FormatInt(rating.ID, 10), rating.ShortSummary, int64(viewer.ID), verdict.Skipped)
@@ -437,7 +437,7 @@ func (s *Service) deleteRating(ctx context.Context, in *ratingPathInput) (*delet
 	default:
 		return nil, permissionRequired("Only the author or staff holding rating.delete_any may delete a rating.")
 	}
-	if err := s.Store.DropRating(r.ID); err != nil {
+	if err := s.Store.DropRating(ctx, r.ID); err != nil {
 		slog.Error("rating delete: local copy not dropped; the mirror job will drop it", "rating_id", r.ID, "error", err)
 	}
 	if r.WrittenHere && s.Award != nil {

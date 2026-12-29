@@ -6,14 +6,13 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/galgame/model"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestListedWorkIDsUsesTheCachedSet(t *testing.T) {
 	cached := map[int]struct{}{7: {}}
-	repo := &GalgameListRepository{db: &gorm.DB{}}
+	repo := &Lists{pool: &pgxpool.Pool{}}
 	repo.listed.ids = cached
 	repo.listed.ok = true
 	repo.listed.at = time.Now()
@@ -24,7 +23,7 @@ func TestListedWorkIDsUsesTheCachedSet(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			got[i] = repo.ListedWorkIDs()
+			got[i] = repo.ListedWorkIDs(t.Context())
 		}(i)
 	}
 	wg.Wait()
@@ -41,30 +40,28 @@ func TestListedWorkIDsUsesTheCachedSet(t *testing.T) {
 }
 
 func TestListedWorkIDs(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	const base = 2_000_400_000
 	listed, bare, hidden, banned := base, base+1, base+2, base+3
 	all := []int{listed, bare, hidden, banned}
 
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE work_id = ANY(?::int[])", intArrayLit(all))
-		db.Exec("DELETE FROM galgame WHERE id = ANY(?::int[])", intArrayLit(all))
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE work_id = ANY($1::int[])", all)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id = ANY($1::int[])", all)
 	}
 	cleanup()
 	defer cleanup()
 
 	seed(t, db, listed, nil)
-	if err := db.Create(&model.GalgameLocal{ID: bare, Published: true}).Error; err != nil {
-		t.Fatalf("seed bare: %v", err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, updated, published) VALUES ($1, now(), $2)`, bare, true)
 	seed(t, db, hidden, nil)
-	db.Exec("UPDATE galgame SET catalog_rendered = false WHERE id = ?", hidden)
+	testdb.Exec(t, db, "UPDATE galgame SET catalog_rendered = false WHERE id = $1", hidden)
 	seed(t, db, banned, nil)
-	db.Exec("UPDATE galgame SET published = false WHERE id = ?", banned)
+	testdb.Exec(t, db, "UPDATE galgame SET published = false WHERE id = $1", banned)
 
-	repo := NewGalgameListRepository(db)
-	set := repo.ListedWorkIDs()
+	repo := NewLists(db)
+	set := repo.ListedWorkIDs(t.Context())
 	if _, ok := set[listed]; !ok {
 		t.Error("a published, rendered work with a resource is listed")
 	}
@@ -74,24 +71,21 @@ func TestListedWorkIDs(t *testing.T) {
 		}
 	}
 
-	again := repo.ListedWorkIDs()
+	again := repo.ListedWorkIDs(t.Context())
 	if _, ok := again[listed]; !ok {
 		t.Error("cached set lost the listed work")
 	}
 
-	if err := db.Create(&model.GalgameResource{
-		WorkID: bare, UserID: 1, Platform: "windows", Language: "ja", Type: "game",
-	}).Error; err != nil {
-		t.Fatalf("add resource: %v", err)
-	}
-	if _, ok := repo.ListedWorkIDs()[bare]; ok {
+	testdb.Exec(t, db, `INSERT INTO galgame_resource (work_id, user_id, platform, language, type, updated)
+		VALUES ($1, 1, 'windows', 'ja', 'game', now())`, bare)
+	if _, ok := repo.ListedWorkIDs(t.Context())[bare]; ok {
 		t.Error("a resource published inside the ttl showed up immediately")
 	}
 
 	repo.listed.mu.Lock()
 	repo.listed.at = time.Now().Add(-listedWorkTTL - time.Second)
 	repo.listed.mu.Unlock()
-	if _, ok := repo.ListedWorkIDs()[bare]; !ok {
+	if _, ok := repo.ListedWorkIDs(t.Context())[bare]; !ok {
 		t.Error("the set did not reload after the ttl")
 	}
 }

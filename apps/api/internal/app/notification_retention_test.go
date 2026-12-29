@@ -32,11 +32,11 @@ func TestExpireReadNotificationsFollowsRetentionDays(t *testing.T) {
 		db.Raw(`SELECT COUNT(*) FROM message WHERE receiver_id = ?`, receiver).Scan(&n)
 		return n
 	}
-	expireReadNotifications(repo, days(0))()
+	expireReadNotifications(repo, days(0))(t.Context())
 	if got := count(); got != 2 {
 		t.Fatalf("a retention of 0 deleted rows: %d left, want 2", got)
 	}
-	expireReadNotifications(repo, days(30))()
+	expireReadNotifications(repo, days(30))(t.Context())
 	var left []string
 	if err := db.Raw(`SELECT content FROM message WHERE receiver_id = ? ORDER BY id`, receiver).Scan(&left).Error; err != nil {
 		t.Fatal(err)

@@ -238,7 +238,7 @@ func TestRefreshTeachesTheStickerSet(t *testing.T) {
 	if markdown.IsSticker(fresh) {
 		t.Fatal("a sticker the packs never listed is already known")
 	}
-	s.Refresh()
+	s.Refresh(t.Context())
 	if src.calls != 1 || !markdown.IsSticker(fresh) {
 		t.Fatalf("after a refresh: %d upstream reads, IsSticker %v", src.calls, markdown.IsSticker(fresh))
 	}

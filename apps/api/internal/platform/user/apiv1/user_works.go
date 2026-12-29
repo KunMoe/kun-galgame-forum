@@ -8,7 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/problem"
 
@@ -118,7 +118,7 @@ func (s *Users) listUserGalgameResources(ctx context.Context, in *listUserGalgam
 	if prob != nil {
 		return nil, prob
 	}
-	filter := galgameRepo.ResourceListFilter{
+	filter := resourceRepo.ListFilter{
 		IncludeNSFW: in.IncludeNSFW,
 		State:       in.State,
 	}

@@ -6,6 +6,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	collectionRepo "kun-galgame-api/internal/platform/galgame/collection/repository"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -150,12 +151,15 @@ func (s *Service) getCollectionAlias(ctx context.Context, in *collectionAliasInp
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if s.aliases == nil {
+	if s.collections == nil {
 		return nil, problem.Internal(kernel.ErrUnconfigured)
 	}
-	alias, err := s.aliases.AliasByID(aliasID)
-	if err != nil {
+	alias, err := s.collections.AliasByID(ctx, aliasID)
+	if errors.Is(err, collectionRepo.ErrNotFound) {
 		return nil, httpapi.NotFound()
+	}
+	if err != nil {
+		return nil, problem.Internal(err)
 	}
 	if _, _, _, visErr := s.visibleFolder(ctx, string(repr.ID(int(alias.CatalogFolderID)))); visErr != nil {
 		if errors.Is(visErr, catalogclient.ErrNotFound) {

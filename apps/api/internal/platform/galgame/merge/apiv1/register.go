@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -18,10 +18,10 @@ import (
 var errUnconfigured = errors.New("work merge fold v1 is not configured")
 
 type Service struct {
-	repo *repository.GalgameMergeRepository
+	repo *mergeRepo.Folds
 }
 
-func New(repo *repository.GalgameMergeRepository) *Service {
+func New(repo *mergeRepo.Folds) *Service {
 	return &Service{repo: repo}
 }
 
@@ -84,7 +84,7 @@ func (s *Service) listWorkMergeFolds(ctx context.Context, in *listWorkMergeFolds
 	if prob := in.CheckDepth(); prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.repo.ListFolds(in.Offset(), in.Limit)
+	rows, count, err := s.repo.ListFolds(ctx, in.Offset(), in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -96,7 +96,7 @@ func (s *Service) listWorkMergeFolds(ctx context.Context, in *listWorkMergeFolds
 	return &listWorkMergeFoldsOutput{Body: repr.NewPageList(items, total, relation)}, nil
 }
 
-func foldOf(row repository.FoldSummary) WorkMergeFold {
+func foldOf(row mergeRepo.FoldSummary) WorkMergeFold {
 	out := WorkMergeFold{
 		Object: "work_merge_fold", ID: decimal(row.ID),
 		OldWorkID: repr.ID(row.OldWorkID), NewWorkID: repr.ID(row.NewWorkID),

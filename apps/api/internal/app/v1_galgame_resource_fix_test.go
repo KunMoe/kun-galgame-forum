@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -93,7 +94,7 @@ func newResourceFix(t *testing.T, checker gate.Checker) *resourceFix {
 	f.ResourceClaim = claim.call
 	f.ResourceChecker = shares
 	f.Galgame = galgame.New(galgame.Deps{
-		Works: cat, Users: f.UserClient, Award: f.recordAward, DB: f.db, Redis: f.rdb, CDN: geCDN,
+		Works: cat, Users: f.UserClient, Award: f.recordAward, Pool: database.PoolOf(f.db), Redis: f.rdb, CDN: geCDN,
 	})
 	f.Fiber = newFiber()
 	f.setupRoutes()

@@ -88,7 +88,7 @@ func (s *Service) createCollection(ctx context.Context, in *createCollectionInpu
 	if s.scan != nil {
 		s.scan.ScanBg(gate.SubjectKindGalgameCollection, string(repr.ID(int(folder.ID))), gate.ComposeText(title, desc), int64(user.ID), verdict.Skipped)
 	}
-	s.feedCollectionCreated(*folder, user.ID)
+	s.feedCollectionCreated(ctx, *folder, user.ID)
 	col, ok, p := s.collectionOf(ctx, *folder, user, token, viewerState{}, false, 0)
 	if p != nil {
 		return nil, p
@@ -108,7 +108,7 @@ func (s *Service) getCollection(ctx context.Context, in *collectionIDInput) (*co
 		return nil, err
 	}
 	vs := viewerState{following: s.viewerFollows(ctx, user, *folder)}
-	col, ok, p := s.collectionOf(ctx, *folder, user, token, vs, in.IncludeNSFW, s.bumpCollectionView(folder.ID))
+	col, ok, p := s.collectionOf(ctx, *folder, user, token, vs, in.IncludeNSFW, s.bumpCollectionView(ctx, folder.ID))
 	if p != nil {
 		return nil, p
 	}
@@ -169,9 +169,9 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 			s.scan.ScanBg(gate.SubjectKindGalgameCollection, in.CollectionID, moderationText, int64(mine.OwnerUID), verdict.Skipped)
 		}
 		if updated.Visibility != catalogclient.FolderVisibilityPublic {
-			s.feedCollectionWithdrawn(folderID)
+			s.feedCollectionWithdrawn(ctx, folderID)
 		}
-		col, ok, p := s.collectionOf(ctx, *updated, user, token, viewerState{}, false, s.collectionViews([]int64{updated.ID})[updated.ID])
+		col, ok, p := s.collectionOf(ctx, *updated, user, token, viewerState{}, false, s.collectionViews(ctx, []int64{updated.ID})[updated.ID])
 		if p != nil {
 			return nil, p
 		}
@@ -206,9 +206,9 @@ func (s *Service) updateCollection(ctx context.Context, in *updateCollectionInpu
 		s.scan.ScanBg(gate.SubjectKindGalgameCollection, in.CollectionID, moderationText, int64(updated.OwnerUID), verdict.Skipped)
 	}
 	if updated.Visibility != catalogclient.FolderVisibilityPublic {
-		s.feedCollectionWithdrawn(folderID)
+		s.feedCollectionWithdrawn(ctx, folderID)
 	}
-	col, ok, p := s.collectionOf(ctx, *updated, user, token, viewerState{}, false, s.collectionViews([]int64{updated.ID})[updated.ID])
+	col, ok, p := s.collectionOf(ctx, *updated, user, token, viewerState{}, false, s.collectionViews(ctx, []int64{updated.ID})[updated.ID])
 	if p != nil {
 		return nil, p
 	}
@@ -246,8 +246,8 @@ func (s *Service) deleteCollection(ctx context.Context, in *collectionIDInput) (
 		if dErr := s.catalog.DeleteFolder(ctx, token, folderID); dErr != nil {
 			return nil, kernel.UpstreamProblem(dErr, true)
 		}
-		s.folderDeleteSideEffects(orphaned)
-		s.feedCollectionWithdrawn(folderID)
+		s.folderDeleteSideEffects(ctx, orphaned)
+		s.feedCollectionWithdrawn(ctx, folderID)
 		return &kernel.NoContentOutput{}, nil
 	}
 	if !errors.Is(err, catalogclient.ErrNotFound) {
@@ -259,7 +259,7 @@ func (s *Service) deleteCollection(ctx context.Context, in *collectionIDInput) (
 	if dErr := s.catalog.ModerateDeleteFolder(ctx, token, folderID); dErr != nil {
 		return nil, kernel.UpstreamProblem(dErr, false)
 	}
-	s.feedCollectionWithdrawn(folderID)
+	s.feedCollectionWithdrawn(ctx, folderID)
 	return &kernel.NoContentOutput{}, nil
 }
 

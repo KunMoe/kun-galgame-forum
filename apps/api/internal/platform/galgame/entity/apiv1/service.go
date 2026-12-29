@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/errors"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Catalog is the slice of the catalog client these faces read. Everything here
@@ -40,7 +40,7 @@ type Catalog interface {
 type Service struct {
 	catalog Catalog
 	works   *workrepr.Hydrator
-	lists   *repository.GalgameListRepository
+	lists   *repository.Lists
 	cdn     string
 
 	tags        index[TagSummary]
@@ -51,11 +51,11 @@ type Service struct {
 	traits      index[traitVocab]
 }
 
-func New(catalog Catalog, db *gorm.DB, cdn string) *Service {
+func New(catalog Catalog, pool *pgxpool.Pool, cdn string) *Service {
 	return &Service{
 		catalog: catalog,
-		works:   workrepr.NewHydrator(catalog, db, cdn),
-		lists:   repository.NewGalgameListRepository(db),
+		works:   workrepr.NewHydrator(catalog, pool, cdn),
+		lists:   repository.NewLists(pool),
 		cdn:     cdn,
 	}
 }

@@ -223,7 +223,7 @@ func (s *Service) deleteCollectionWork(ctx context.Context, in *collectionWorkIn
 		return nil, kernel.UpstreamProblem(err, true)
 	}
 	if lastRemove {
-		s.lastRemoveSideEffects(user.ID, workID)
+		s.lastRemoveSideEffects(ctx, user.ID, workID)
 	}
 	return &collectionWorkEngagementOutput{Body: CollectionWorkEngagement{
 		Object: "collection_work_engagement", CollectionID: repr.ID(int(folderID)), WorkID: repr.ID(workID),

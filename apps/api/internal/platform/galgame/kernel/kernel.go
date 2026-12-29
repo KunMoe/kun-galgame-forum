@@ -17,8 +17,8 @@ import (
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 // Kernel is what the galgame slices share: the catalog's works, the accounts
@@ -29,19 +29,19 @@ type Kernel struct {
 	Users    UserLookup
 	Rdb      *redis.Client
 	Cdn      string
-	Store    *repository.WorkV1Store
+	Store    *repository.Works
 	Hydrator *workrepr.Hydrator
 	award    AwardFunc
 }
 
-func New(works WorkCatalog, users UserLookup, rdb *redis.Client, cdn string, db *gorm.DB, award AwardFunc) Kernel {
+func New(works WorkCatalog, users UserLookup, rdb *redis.Client, cdn string, pool *pgxpool.Pool, award AwardFunc) Kernel {
 	k := Kernel{Works: works, Users: users, Rdb: rdb, Cdn: cdn, award: award}
 	if k.award == nil {
 		k.award = moemoepoint.Award
 	}
-	if db != nil {
-		k.Store = repository.NewWorkV1Store(db)
-		k.Hydrator = workrepr.NewHydrator(works, db, cdn)
+	if pool != nil {
+		k.Store = repository.NewWorks(pool)
+		k.Hydrator = workrepr.NewHydrator(works, pool, cdn)
 	}
 	return k
 }
@@ -144,11 +144,11 @@ func (s *Kernel) CatalogWork(ctx context.Context, workID int) (*client.CatalogWo
 	return &cp, nil
 }
 
-func (s *Kernel) LocalCreator(workID int) (int, *problem.Problem) {
+func (s *Kernel) LocalCreator(ctx context.Context, workID int) (int, *problem.Problem) {
 	if s.Store == nil || !s.Store.Ready() {
 		return 0, nil
 	}
-	local, ok, err := s.Store.FindLocal(workID)
+	local, ok, err := s.Store.FindLocal(ctx, workID)
 	if err != nil {
 		return 0, problem.Internal(err)
 	}

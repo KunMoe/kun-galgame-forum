@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
@@ -771,7 +772,7 @@ func newGEFix(t *testing.T) *geFix {
 	f.seedLocal(t)
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = geCDN
-	f.app = &App{Fiber: newFiber(), Config: cfg, DB: db, GalgameEntityV1: entityapiv1.New(cat, db, geCDN)}
+	f.app = &App{Fiber: newFiber(), Config: cfg, DB: db, GalgameEntityV1: entityapiv1.New(cat, database.PoolOf(db), geCDN)}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	return f

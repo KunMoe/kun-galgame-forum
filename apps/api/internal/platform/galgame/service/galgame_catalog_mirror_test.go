@@ -96,7 +96,7 @@ func TestMirrorWalksTheFeedAndStopsOnTheLastPage(t *testing.T) {
 		"cur_2": changePage("", "103"),
 	}}
 	s, mr := newMirror(t, stub)
-	s.RunMirror()
+	s.RunMirror(t.Context())
 
 	if want := []string{"", "cur_1", "cur_2"}; !slices.Equal(stub.cursorsSeen, want) {
 		t.Fatalf("cursors sent = %v, want %v", stub.cursorsSeen, want)
@@ -120,7 +120,7 @@ func TestMirrorResumesFromTheLastPageThatLanded(t *testing.T) {
 		failAfter: 1,
 	}
 	s, mr := newMirror(t, stub)
-	s.RunMirror()
+	s.RunMirror(t.Context())
 
 	if got := storedCursor(t, mr); got != "cur_1" {
 		t.Fatalf("stored cursor = %q, want cur_1 — the page that failed must not be skipped", got)
@@ -128,7 +128,7 @@ func TestMirrorResumesFromTheLastPageThatLanded(t *testing.T) {
 
 	stub.failAfter = 0
 	stub.cursorsSeen = nil
-	s.RunMirror()
+	s.RunMirror(t.Context())
 	if len(stub.cursorsSeen) == 0 || stub.cursorsSeen[0] != "cur_1" {
 		t.Errorf("second run started at %v, want it to resume at cur_1", stub.cursorsSeen)
 	}
@@ -140,7 +140,7 @@ func TestMirrorNeverHydratesAGoneID(t *testing.T) {
 		"cur_1": changePage("", "gone:201", "gone:202"),
 	}}
 	s, _ := newMirror(t, stub)
-	s.RunMirror()
+	s.RunMirror(t.Context())
 
 	if len(stub.hydrated) != 1 {
 		t.Fatalf("hydration calls = %v, want one — a page of only gone ids has nothing to ask about", stub.hydrated)
@@ -160,7 +160,7 @@ func TestMirrorStopsAtThePageCap(t *testing.T) {
 	}
 	s, mr := newMirror(t, stub)
 	s.maxPages = 3
-	s.RunMirror()
+	s.RunMirror(t.Context())
 
 	if len(stub.cursorsSeen) != 3 {
 		t.Fatalf("read %d pages, want the cap of 3", len(stub.cursorsSeen))
@@ -183,7 +183,7 @@ func TestMirrorHoldsTheCursorWhenRedisIsDown(t *testing.T) {
 	// Closed, its port went to another package's miniredis on 2026-12-29, which
 	// answered "no cursor".
 	mr.SetError("ERR redis is down")
-	s.RunMirror()
+	s.RunMirror(t.Context())
 
 	if len(stub.cursorsSeen) != 0 {
 		t.Errorf("drained %v with no readable cursor — an unreadable cursor is not an empty one, "+

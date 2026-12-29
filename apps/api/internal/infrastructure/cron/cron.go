@@ -27,21 +27,21 @@ func ScheduleLocation() *time.Location {
 // Every field is a bare func(), so positional arguments would put a job on
 // another job's schedule with nothing to notice it.
 type Jobs struct {
-	GalgameClaimSync           func()
-	GalgameRevisionSync        func()
-	GalgameContributorSync     func()
-	GalgameCatalogMirror       func()
-	GalgameCatalogMirrorVerify func()
-	GalgameMergeSync           func()
-	RatingMirror               func()
-	HeldRatingSweep            func()
-	DlsiteCampaignRefresh      func()
-	LotteryDeadlines           func()
-	PollDeadlines              func()
-	UserPurgeArchiveExpiry     func()
-	StickerPackRefresh         func()
-	NotificationRetention      func()
-	TopicAISweep               func()
+	GalgameClaimSync           func(context.Context)
+	GalgameRevisionSync        func(context.Context)
+	GalgameContributorSync     func(context.Context)
+	GalgameCatalogMirror       func(context.Context)
+	GalgameCatalogMirrorVerify func(context.Context)
+	GalgameMergeSync           func(context.Context)
+	RatingMirror               func(context.Context)
+	HeldRatingSweep            func(context.Context)
+	DlsiteCampaignRefresh      func(context.Context)
+	LotteryDeadlines           func(context.Context)
+	PollDeadlines              func(context.Context)
+	UserPurgeArchiveExpiry     func(context.Context)
+	StickerPackRefresh         func(context.Context)
+	NotificationRetention      func(context.Context)
+	TopicAISweep               func(context.Context)
 }
 
 func Start(
@@ -57,25 +57,25 @@ func Start(
 	}
 	c := cron.New(cron.WithLocation(loc))
 
-	schedule(c, "0 0 * * *", "每日计数重置", func() {
+	schedule(c, "0 0 * * *", "每日计数重置", func(ctx context.Context) {
 		resetDaily(db)
 	})
 
-	schedule(c, "0 0 * * *", "浏览量滚动统计", func() {
-		if err := viewstats.RunRollup(context.Background(), database.PoolOf(db)); err != nil {
+	schedule(c, "0 0 * * *", "浏览量滚动统计", func(ctx context.Context) {
+		if err := viewstats.RunRollup(ctx, database.PoolOf(db)); err != nil {
 			slog.Error("浏览量滚动统计失败", "error", err)
 			return
 		}
 		slog.Info("浏览量滚动统计完成")
 	})
 
-	schedule(c, "0 * * * *", "上传缓存清理", func() {
-		cleanupUploadCache(rdb)
+	schedule(c, "0 * * * *", "上传缓存清理", func(ctx context.Context) {
+		cleanupUploadCache(ctx, rdb)
 	})
 
 	if imgCli != nil {
-		schedule(c, "0 4 * * *", "内容图 reference-ping", func() {
-			distinct, updated, err := RunReferencePing(context.Background(), db, imgCli)
+		schedule(c, "0 4 * * *", "内容图 reference-ping", func(ctx context.Context) {
+			distinct, updated, err := RunReferencePing(ctx, db, imgCli)
 			if err != nil {
 				slog.Error("内容图 reference-ping 失败", "distinct", distinct, "updated", updated, "error", err)
 				return
@@ -161,8 +161,8 @@ func Start(
 // AddFunc returns an error for a malformed spec, and a job that never registers
 // is indistinguishable from one that registers and does nothing — the same
 // shape as the resetDaily incident below.
-func schedule(c *cron.Cron, spec, name string, fn func()) {
-	if _, err := c.AddFunc(spec, fn); err != nil {
+func schedule(c *cron.Cron, spec, name string, fn func(context.Context)) {
+	if _, err := c.AddFunc(spec, func() { fn(context.Background()) }); err != nil {
 		slog.Error("定时任务注册失败, 该任务不会运行", "task", name, "spec", spec, "error", err)
 	}
 }
@@ -190,8 +190,7 @@ func resetDaily(db *gorm.DB) {
 	slog.Info("每日重置完成", "affected", result.RowsAffected)
 }
 
-func cleanupUploadCache(rdb *redis.Client) {
-	ctx := context.Background()
+func cleanupUploadCache(ctx context.Context, rdb *redis.Client) {
 	keys, err := rdb.Keys(ctx, "toolset:upload:*").Result()
 	if err != nil {
 		slog.Error("扫描上传缓存失败", "error", err)

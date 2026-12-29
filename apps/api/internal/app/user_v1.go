@@ -8,6 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/auth/oauth"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -24,7 +25,7 @@ func (a *App) newUserV1() *userapiv1.Users {
 		if state == nil {
 			state = repository.NewStateRepository(database.PoolOf(a.DB))
 		}
-		galgameStats := galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewGalgameRepository(a.DB))
+		galgameStats := galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(database.PoolOf(a.DB)))
 		users = service.NewUserService(
 			state, repository.NewUserStatsRepository(database.PoolOf(a.DB)), a.Redis, nil, galgameStats, a.UserClient, nil,
 		)
@@ -36,8 +37,8 @@ func (a *App) newUserV1() *userapiv1.Users {
 	creators := a.CreatorService
 	if creators == nil && a.DB != nil && a.UserClient != nil {
 		creators = galgameService.NewCreatorService(
-			galgameRepo.NewRatingStore(a.DB),
-			galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewGalgameRepository(a.DB)),
+			ratingRepo.NewStore(database.PoolOf(a.DB)),
+			galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(database.PoolOf(a.DB))),
 			a.UserClient,
 		)
 		a.CreatorService = creators
@@ -62,7 +63,7 @@ func (a *App) newUserV1() *userapiv1.Users {
 	}
 	var works *workrepr.Hydrator
 	if a.DB != nil && a.ResourceCatalog != nil {
-		works = workrepr.NewHydrator(a.ResourceCatalog, a.DB, cdn)
+		works = workrepr.NewHydrator(a.ResourceCatalog, database.PoolOf(a.DB), cdn)
 	}
 	var unviewedRecap func(context.Context, int) (*int, error)
 	if a.DB != nil {
@@ -90,8 +91,8 @@ func (a *App) newUserV1() *userapiv1.Users {
 	})
 }
 
-func expirePurgeArchive(repo *purgeRepo.PurgeRepository) func() {
-	return func() {
+func expirePurgeArchive(repo *purgeRepo.PurgeRepository) func(context.Context) {
+	return func(ctx context.Context) {
 		n, err := repo.ExpireArchive(time.Now().Add(-purgeRepo.ArchiveRetention), 5000)
 		if err != nil {
 			slog.Error("清空存档过期清理失败", "deleted", n, "error", err)

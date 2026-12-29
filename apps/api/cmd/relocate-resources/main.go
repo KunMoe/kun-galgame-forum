@@ -82,7 +82,7 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 	db := database.MustGorm(cfg.Database)
-	store := relocation.NewStore(db)
+	store := relocation.NewStore(database.PoolOf(db))
 	ctx := context.Background()
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 
@@ -90,11 +90,11 @@ func main() {
 	case "classify":
 		err = classify(ctx, store, gc, *out)
 	case "census":
-		if err = settleLanguages(ctx, store, repository.NewGalgameRepository(db), gc); err == nil {
-			err = census(store, sel)
+		if err = settleLanguages(ctx, store, repository.NewWorks(database.PoolOf(db)), gc); err == nil {
+			err = census(ctx, store, sel)
 		}
 	case "snapshot":
-		if err = settleLanguages(ctx, store, repository.NewGalgameRepository(db), gc); err != nil {
+		if err = settleLanguages(ctx, store, repository.NewWorks(database.PoolOf(db)), gc); err != nil {
 			break
 		}
 		uc := userclient.New(userclient.Config{
@@ -108,7 +108,7 @@ func main() {
 	case "verify":
 		err = verify(ctx, store)
 	case "retire":
-		err = retire(store, *dryRun)
+		err = retire(ctx, store, *dryRun)
 	case "notify":
 		if *summarySince == "" {
 			err = notify(ctx, store, gc, *sender, *dryRun)
@@ -116,13 +116,13 @@ func main() {
 		}
 		var since time.Time
 		if since, err = parseSince(*summarySince); err == nil {
-			err = notifySummaries(store, *sender, *topicID, since, *dryRun)
+			err = notifySummaries(ctx, store, *sender, *topicID, since, *dryRun)
 		}
 	case "announce":
 		err = announce(ctx, store, *sender, *title)
 	case "forget":
 		var n int64
-		if n, err = store.Forget(*dryRun); err == nil {
+		if n, err = store.Forget(ctx, *dryRun); err == nil {
 			slog.Info("已清空快照", "snapshots", n, "dry_run", *dryRun)
 		}
 	default:
@@ -154,8 +154,8 @@ func parseIDs(raw string) ([]int, error) {
 // The mirror reaches a hundred works every two minutes, and a work it has not
 // reached reads as one that stays: six hours after migration 204 a production
 // census saw 129 works while 3,994 works with resources still had no language.
-func settleLanguages(ctx context.Context, store *relocation.Store, repo *repository.GalgameRepository, gc *client.GalgameClient) error {
-	unsynced, err := store.UnsyncedWorks()
+func settleLanguages(ctx context.Context, store *relocation.Store, repo *repository.Works, gc *client.GalgameClient) error {
+	unsynced, err := store.UnsyncedWorks(ctx)
 	if err != nil || len(unsynced) == 0 {
 		return err
 	}
@@ -177,7 +177,7 @@ func settleLanguages(ctx context.Context, store *relocation.Store, repo *reposit
 			langs[id] = row.OriginalLanguage
 		}
 	}
-	written, err := repo.SetOriginalLanguages(langs)
+	written, err := repo.SetOriginalLanguages(ctx, langs)
 	if err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func classify(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 	if out == "" {
 		return fmt.Errorf("-out is required")
 	}
-	tallies, err := store.WorksWithResources()
+	tallies, err := store.WorksWithResources(ctx)
 	if err != nil {
 		return err
 	}
@@ -282,8 +282,8 @@ func checkIncluded(ctx context.Context, gc *client.GalgameClient, included []int
 	return nil
 }
 
-func census(store *relocation.Store, sel relocation.Selection) error {
-	c, err := store.Census(sel)
+func census(ctx context.Context, store *relocation.Store, sel relocation.Selection) error {
+	c, err := store.Census(ctx, sel)
 	if err != nil {
 		return err
 	}
@@ -300,7 +300,7 @@ func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 	if err := checkIncluded(ctx, gc, included); err != nil {
 		return err
 	}
-	works, err := store.CandidateWorks(sel)
+	works, err := store.CandidateWorks(ctx, sel)
 	if err != nil {
 		return err
 	}
@@ -326,7 +326,7 @@ func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 	if disagreed > 0 {
 		return fmt.Errorf("%d works disagree with catalog; let the mirror settle or pass them to -exclude-works", disagreed)
 	}
-	n, err := store.Snapshot(sel)
+	n, err := store.Snapshot(ctx, sel)
 	if err != nil {
 		return err
 	}
@@ -337,7 +337,7 @@ func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 	if out == "" {
 		return nil
 	}
-	rows, err := store.All()
+	rows, err := store.All(ctx)
 	if err != nil {
 		return err
 	}
@@ -361,7 +361,7 @@ func snapshot(ctx context.Context, store *relocation.Store, gc *client.GalgameCl
 }
 
 func dropDeletedLikers(ctx context.Context, store *relocation.Store, uc *userclient.Client) error {
-	likers, err := store.UnpushedLikers()
+	likers, err := store.UnpushedLikers(ctx)
 	if err != nil {
 		return err
 	}
@@ -375,7 +375,7 @@ func dropDeletedLikers(ctx context.Context, store *relocation.Store, uc *usercli
 			gone = append(gone, id)
 		}
 	}
-	n, err := store.DropLikes(gone)
+	n, err := store.DropLikes(ctx, gone)
 	if err != nil {
 		return err
 	}
@@ -400,7 +400,7 @@ func verify(ctx context.Context, store *relocation.Store) error {
 	if err != nil {
 		return err
 	}
-	ours, err := store.Receipts()
+	ours, err := store.Receipts(ctx)
 	if err != nil {
 		return err
 	}
@@ -441,7 +441,7 @@ func push(ctx context.Context, store *relocation.Store, dryRun bool, limit int) 
 	if limit <= 0 {
 		limit = 1 << 30
 	}
-	rows, err := store.Unpushed(limit)
+	rows, err := store.Unpushed(ctx, limit)
 	if err != nil {
 		return err
 	}
@@ -462,7 +462,7 @@ func push(ctx context.Context, store *relocation.Store, dryRun bool, limit int) 
 			}
 			switch {
 			case r.Landed():
-				if err := store.SaveReceipt(r.ForumID, r.ResourceID, r.Public); err != nil {
+				if err := store.SaveReceipt(ctx, r.ForumID, r.ResourceID, r.Public); err != nil {
 					return err
 				}
 				landed++
@@ -481,8 +481,8 @@ func push(ctx context.Context, store *relocation.Store, dryRun bool, limit int) 
 	return nil
 }
 
-func retire(store *relocation.Store, dryRun bool) error {
-	ids, err := store.Retirable()
+func retire(ctx context.Context, store *relocation.Store, dryRun bool) error {
+	ids, err := store.Retirable(ctx)
 	if err != nil {
 		return err
 	}
@@ -493,7 +493,7 @@ func retire(store *relocation.Store, dryRun bool) error {
 	var retired, changed int
 	started := time.Now()
 	for _, id := range ids {
-		switch err := store.Retire(id); err {
+		switch err := store.Retire(ctx, id); err {
 		case nil:
 			retired++
 		case relocation.ErrChanged:
@@ -514,7 +514,7 @@ func notify(ctx context.Context, store *relocation.Store, gc *client.GalgameClie
 	if sender <= 0 {
 		return fmt.Errorf("-sender is required")
 	}
-	recipients, err := store.Recipients()
+	recipients, err := store.Recipients(ctx)
 	if err != nil {
 		return err
 	}
@@ -539,7 +539,7 @@ func notify(ctx context.Context, store *relocation.Store, gc *client.GalgameClie
 		if dryRun {
 			continue
 		}
-		created, err := store.Notify(sender, r, relocation.Notice(name, r))
+		created, err := store.Notify(ctx, sender, r, relocation.Notice(name, r))
 		if err != nil {
 			return fmt.Errorf("resource %d to user %d: %w", r.ResourceID, r.ReceiverID, err)
 		}
@@ -558,11 +558,11 @@ func parseSince(raw string) (time.Time, error) {
 	return time.ParseInLocation("2006-01-02", raw, time.FixedZone("CST", 8*60*60))
 }
 
-func notifySummaries(store *relocation.Store, sender, topicID int, since time.Time, dryRun bool) error {
+func notifySummaries(ctx context.Context, store *relocation.Store, sender, topicID int, since time.Time, dryRun bool) error {
 	if sender <= 0 || topicID <= 0 {
 		return fmt.Errorf("-sender and -topic are required")
 	}
-	summaries, err := store.Summaries(since)
+	summaries, err := store.Summaries(ctx, since)
 	if err != nil {
 		return err
 	}
@@ -572,7 +572,7 @@ func notifySummaries(store *relocation.Store, sender, topicID int, since time.Ti
 		if dryRun {
 			continue
 		}
-		created, err := store.NotifySummary(sender, topicID, m)
+		created, err := store.NotifySummary(ctx, sender, topicID, m)
 		if err != nil {
 			return fmt.Errorf("user %d: %w", m.ReceiverID, err)
 		}

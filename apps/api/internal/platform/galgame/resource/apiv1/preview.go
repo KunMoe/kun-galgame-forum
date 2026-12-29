@@ -6,6 +6,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/userclient"
@@ -13,13 +14,13 @@ import (
 
 type PreviewFunc func(ctx context.Context, ids []int) (map[int]content.GalgameResourcePreview, error)
 
-func Previews(store *repository.ResourceV1Store, users *userclient.Client, getCatalog func() Catalog, cdn string) PreviewFunc {
-	s := &Service{store: store, users: users, getCatalog: getCatalog, cdn: cdn}
+func Previews(store *resourceRepo.Store, works *repository.Works, users *userclient.Client, getCatalog func() Catalog, cdn string) PreviewFunc {
+	s := &Service{store: store, works: works, users: users, getCatalog: getCatalog, cdn: cdn}
 	return s.previews
 }
 
 func (s *Service) previews(ctx context.Context, ids []int) (map[int]content.GalgameResourcePreview, error) {
-	rows, err := s.store.FindMany(ids)
+	rows, err := s.store.FindMany(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +34,7 @@ func (s *Service) previews(ctx context.Context, ids []int) (map[int]content.Galg
 		authorIDs = append(authorIDs, r.UserID)
 		workIDs = append(workIDs, r.WorkID)
 	}
-	visible, err := s.store.VisibleWorks(workIDs)
+	visible, err := s.works.VisibleWorks(ctx, workIDs)
 	if err != nil {
 		return nil, err
 	}

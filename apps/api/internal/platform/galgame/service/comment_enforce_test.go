@@ -16,7 +16,7 @@ type fakeCommentMap struct {
 	row *model.GalgameCommentCommunityMap
 }
 
-func (f fakeCommentMap) FindMapByLegacyID(int) (*model.GalgameCommentCommunityMap, error) {
+func (f fakeCommentMap) FindMapByLegacyID(context.Context, int) (*model.GalgameCommentCommunityMap, error) {
 	return f.row, nil
 }
 

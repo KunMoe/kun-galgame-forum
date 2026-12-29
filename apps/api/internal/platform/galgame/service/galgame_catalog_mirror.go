@@ -64,7 +64,7 @@ type mergeQueue interface {
 // and on 2026-09-24 ten verdicts had changed upstream without reaching the forum.
 type GalgameCatalogMirror struct {
 	galgameClient *client.GalgameClient
-	galgameRepo   *repository.GalgameRepository
+	galgameRepo   *repository.Works
 	rdb           *redis.Client
 	merges        mergeQueue
 	maxPages      int
@@ -75,7 +75,7 @@ type GalgameCatalogMirror struct {
 
 func NewGalgameCatalogMirror(
 	galgameClient *client.GalgameClient,
-	galgameRepo *repository.GalgameRepository,
+	galgameRepo *repository.Works,
 	rdb *redis.Client,
 	merges mergeQueue,
 ) *GalgameCatalogMirror {
@@ -101,7 +101,7 @@ func NewGalgameCatalogMirror(
 // page before it and that page is read again next tick. That re-read is the only
 // way to notice rows appended since, and re-applying it is free: both UPDATEs
 // are keyed IS DISTINCT FROM.
-func (s *GalgameCatalogMirror) RunMirror() {
+func (s *GalgameCatalogMirror) RunMirror(ctx context.Context) {
 	if s.galgameClient == nil || s.rdb == nil {
 		return
 	}
@@ -111,7 +111,7 @@ func (s *GalgameCatalogMirror) RunMirror() {
 	}
 	defer s.running.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), mirrorSyncTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mirrorSyncTimeout)
 	defer cancel()
 
 	cursor, err := s.rdb.Get(ctx, mirrorCursorKey).Result()
@@ -150,7 +150,7 @@ func (s *GalgameCatalogMirror) RunMirror() {
 			break
 		}
 		matched += int64(len(rows))
-		n, d, l, err := s.apply(rows, hidden)
+		n, d, l, err := s.apply(ctx, rows, hidden)
 		if err != nil {
 			slog.Warn("catalog 镜像入库失败, 游标保持不动", "pages", pages, "error", err)
 			break
@@ -186,11 +186,15 @@ func (s *GalgameCatalogMirror) RunMirror() {
 // RunVerify re-asks catalog about the local rows it has gone longest without
 // asking about. Only an answer changes a row: a failed request leaves both
 // catalog_rendered and catalog_checked_at alone, so the next tick asks again.
-func (s *GalgameCatalogMirror) RunVerify() {
+func (s *GalgameCatalogMirror) RunVerify(ctx context.Context) {
 	if s.galgameClient == nil || s.galgameRepo == nil {
 		return
 	}
-	ids := s.galgameRepo.MirrorVerifyIDs(s.verifyRows)
+	ids, err := s.galgameRepo.MirrorVerifyIDs(ctx, s.verifyRows)
+	if err != nil {
+		slog.Warn("catalog 镜像核对读取队列失败", "error", err)
+		return
+	}
 	if len(ids) == 0 {
 		return
 	}
@@ -200,7 +204,7 @@ func (s *GalgameCatalogMirror) RunVerify() {
 	}
 	defer s.running.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), mirrorSyncTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mirrorSyncTimeout)
 	defer cancel()
 	s.verify(ctx, ids)
 }
@@ -215,7 +219,7 @@ func (s *GalgameCatalogMirror) verify(ctx context.Context, ids []int) {
 		slog.Warn("catalog 镜像核对拉取失败, 本轮不改任何行", "requested", len(ids), "error", appErr.Message)
 		return
 	}
-	limits, dates, langs, err := s.apply(rows, hidden)
+	limits, dates, langs, err := s.apply(ctx, rows, hidden)
 	if err != nil {
 		slog.Warn("catalog 镜像核对入库失败", "error", err)
 		return
@@ -256,15 +260,15 @@ func (s *GalgameCatalogMirror) settle(ctx context.Context, hidden, absent []int,
 			return 0, err
 		}
 	}
-	absent, err := s.galgameRepo.LocalAmong(absent)
+	absent, err := s.galgameRepo.LocalAmong(ctx, absent)
 	if err != nil {
 		return 0, err
 	}
-	hidden, err = s.galgameRepo.LocalAmong(hidden)
+	hidden, err = s.galgameRepo.LocalAmong(ctx, hidden)
 	if err != nil {
 		return 0, err
 	}
-	flips, err := s.galgameRepo.RenderedAmong(append(slices.Clone(hidden), absent...))
+	flips, err := s.galgameRepo.RenderedAmong(ctx, append(slices.Clone(hidden), absent...))
 	if err != nil {
 		return 0, err
 	}
@@ -309,7 +313,7 @@ func (s *GalgameCatalogMirror) settle(ctx context.Context, hidden, absent []int,
 		}
 		unrendered = append(unrendered, id)
 	}
-	if err := s.galgameRepo.MarkCatalogChecked(unrendered, false); err != nil {
+	if err := s.galgameRepo.MarkCatalogChecked(ctx, unrendered, false); err != nil {
 		return 0, err
 	}
 	return int64(len(unrendered)), nil
@@ -318,7 +322,7 @@ func (s *GalgameCatalogMirror) settle(ctx context.Context, hidden, absent []int,
 // apply writes one hydrated batch. The columns are written separately because
 // they disagree about what an unusable answer is: a verdict outside sfw/nsfw and
 // an empty language are dropped, while "no date" is a date the row has to record.
-func (s *GalgameCatalogMirror) apply(rendered, hidden map[int]client.CatalogMirror) (limitCount, dateCount, langCount int64, err error) {
+func (s *GalgameCatalogMirror) apply(ctx context.Context, rendered, hidden map[int]client.CatalogMirror) (limitCount, dateCount, langCount int64, err error) {
 	if s.galgameRepo == nil || len(rendered)+len(hidden) == 0 {
 		return 0, 0, 0, nil
 	}
@@ -343,16 +347,16 @@ func (s *GalgameCatalogMirror) apply(rendered, hidden map[int]client.CatalogMirr
 		}
 		dates[workID] = date
 	}
-	if limitCount, err = s.galgameRepo.SetContentLimits(groupByContentLimit(limits)); err != nil {
+	if limitCount, err = s.galgameRepo.SetContentLimits(ctx, groupByContentLimit(limits)); err != nil {
 		return
 	}
-	if dateCount, err = s.galgameRepo.SetReleaseDates(dates); err != nil {
+	if dateCount, err = s.galgameRepo.SetReleaseDates(ctx, dates); err != nil {
 		return
 	}
-	if langCount, err = s.galgameRepo.SetOriginalLanguages(langs); err != nil {
+	if langCount, err = s.galgameRepo.SetOriginalLanguages(ctx, langs); err != nil {
 		return
 	}
-	err = s.galgameRepo.MarkCatalogChecked(slices.Collect(maps.Keys(rendered)), true)
+	err = s.galgameRepo.MarkCatalogChecked(ctx, slices.Collect(maps.Keys(rendered)), true)
 	return
 }
 
@@ -372,7 +376,7 @@ func groupByContentLimit(limits map[int]string) map[string][]int {
 // hideStrays gives a deleted work that has no local row one, hidden, when the
 // forum still holds something that names it, and returns the rest of absent.
 func (s *GalgameCatalogMirror) hideStrays(ctx context.Context, absent []int) ([]int, error) {
-	strays, err := s.galgameRepo.ReferencedWithoutRow(absent)
+	strays, err := s.galgameRepo.ReferencedWithoutRow(ctx, absent)
 	if err != nil || len(strays) == 0 {
 		return absent, err
 	}
@@ -383,7 +387,7 @@ func (s *GalgameCatalogMirror) hideStrays(ctx context.Context, absent []int) ([]
 			deleted = append(deleted, id)
 		}
 	}
-	if err := s.galgameRepo.AddHidden(deleted); err != nil {
+	if err := s.galgameRepo.AddHidden(ctx, deleted); err != nil {
 		return absent, err
 	}
 	return slices.DeleteFunc(absent, func(id int) bool { return slices.Contains(deleted, id) }), nil

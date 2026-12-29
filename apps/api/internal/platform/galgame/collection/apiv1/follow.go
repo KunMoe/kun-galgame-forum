@@ -51,11 +51,11 @@ func (s *Service) summaries(ctx context.Context, folders []catalogclient.Folder,
 	}, includeNSFW)
 }
 
-func (s *Service) bumpCollectionView(folderID int64) int {
+func (s *Service) bumpCollectionView(ctx context.Context, folderID int64) int {
 	if s.Store == nil || !s.Store.Ready() {
 		return 0
 	}
-	n, err := s.Store.BumpCollectionView(folderID)
+	n, err := s.collections.BumpView(ctx, folderID)
 	if err != nil {
 		slog.Warn("collection: view count not bumped", "folder_id", folderID, "err", err)
 	}

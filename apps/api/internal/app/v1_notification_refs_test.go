@@ -10,7 +10,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	"kun-galgame-api/internal/platform/galgame/kernel"
+	"kun-galgame-api/internal/platform/galgame/resource"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -88,7 +89,7 @@ func TestNotificationRefsOfLotteryNotices(t *testing.T) {
 		WHERE lottery_id = ? AND code_id <> 0`, lottery).Error; err != nil {
 		t.Fatal(err)
 	}
-	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run(t.Context())
 	want = []string{notifRef("lottery-expired", "lottery", lottery, "topic", w3TopicPub)}
 	wantNotifRefs(t, f.db, want, "receiver_id = ? AND type = 'lottery-expired'", winner)
 }
@@ -143,15 +144,14 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 	clean()
 	t.Cleanup(clean)
 
-	works := galgameRepo.NewWorkV1Store(db)
-	resources := galgameRepo.NewResourceV1Store(db)
+	pool := database.PoolOf(db)
 	var ratings galgameService.InteractionHelpers
 	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db)))
 	for range 2 {
 		for _, err := range []error{
-			works.CreateLikedMessage(t.Context(), db, sender, receiver, "work", work),
-			resources.CreateResourceMessage(t.Context(), db, sender, receiver, "liked", "resource", work, 501),
-			ratings.CreateRatingLikedMessage(t.Context(), db, sender, receiver, "rating", work, 601),
+			kernel.NotifyWork(t.Context(), pool, "liked", sender, receiver, "work", work),
+			resource.Notify(t.Context(), pool, sender, receiver, "liked", "resource", work, 501),
+			ratings.CreateRatingLikedMessage(t.Context(), pool, sender, receiver, "rating", work, 601),
 		} {
 			if err != nil {
 				t.Fatal(err)

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
 	"kun-galgame-api/pkg/errors"
 
 	"github.com/redis/go-redis/v9"
@@ -36,11 +36,11 @@ const (
 // local row still holds resources, ratings and collection entries.
 // /v2/catalog/redirects is the only place the survivor is named after that.
 type galgameMerger interface {
-	ReferencedIDsIn(ids []int) ([]int, error)
-	Fold(oldWorkID, newWorkID int) (repository.MergeCounts, error)
-	ActiveFold(oldWorkID int) (*repository.MergeFold, error)
-	FoldChain(workID int) ([]int, error)
-	Unfold(oldWorkID int) (*repository.UnfoldReport, error)
+	ReferencedIDsIn(ctx context.Context, ids []int) ([]int, error)
+	Fold(ctx context.Context, oldWorkID, newWorkID int) (mergeRepo.MergeCounts, error)
+	ActiveFold(ctx context.Context, oldWorkID int) (*mergeRepo.MergeFold, error)
+	FoldChain(ctx context.Context, workID int) ([]int, error)
+	Unfold(ctx context.Context, oldWorkID int) (*mergeRepo.UnfoldReport, error)
 }
 
 type survivorHydrator interface {
@@ -60,7 +60,7 @@ type GalgameMergeSync struct {
 
 func NewGalgameMergeSync(
 	galgameClient *client.GalgameClient,
-	mergeRepo *repository.GalgameMergeRepository,
+	mergeRepo *mergeRepo.Folds,
 	rdb *redis.Client,
 ) *GalgameMergeSync {
 	s := &GalgameMergeSync{
@@ -77,7 +77,7 @@ func NewGalgameMergeSync(
 	return s
 }
 
-func (s *GalgameMergeSync) Run() {
+func (s *GalgameMergeSync) Run(ctx context.Context) {
 	if s.galgameClient == nil || s.mergeRepo == nil || s.rdb == nil {
 		return
 	}
@@ -87,7 +87,7 @@ func (s *GalgameMergeSync) Run() {
 	}
 	defer s.running.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), mergeSyncTimeout)
+	ctx, cancel := context.WithTimeout(ctx, mergeSyncTimeout)
 	defer cancel()
 
 	cursor, err := s.rdb.Get(ctx, MergeCursorKey).Result()
@@ -146,12 +146,12 @@ func (s *GalgameMergeSync) applyPage(ctx context.Context, items []client.Catalog
 		oldID := int(it.OldID)
 		if it.Revoked {
 			s.unpark(ctx, oldID)
-			if err := s.unfold(oldID); err != nil {
+			if err := s.unfold(ctx, oldID); err != nil {
 				return 0, 0, err
 			}
 			continue
 		}
-		if err := s.followRepoint(oldID, it.CurrentID); err != nil {
+		if err := s.followRepoint(ctx, oldID, it.CurrentID); err != nil {
 			return 0, 0, err
 		}
 		if _, seen := survivorWork[oldID]; !seen {
@@ -166,24 +166,24 @@ func (s *GalgameMergeSync) applyPage(ctx context.Context, items []client.Catalog
 // re-pointed. Once the first survivor's own fold has run, a flattened chain
 // already carries the old work's rows; otherwise they are folded back so the
 // fold that follows moves them to the survivor catalog names now.
-func (s *GalgameMergeSync) followRepoint(oldID int, current int64) error {
-	fold, err := s.mergeRepo.ActiveFold(oldID)
+func (s *GalgameMergeSync) followRepoint(ctx context.Context, oldID int, current int64) error {
+	fold, err := s.mergeRepo.ActiveFold(ctx, oldID)
 	if err != nil || fold == nil || int64(fold.NewWorkID) == current {
 		return err
 	}
-	chain, err := s.mergeRepo.FoldChain(fold.NewWorkID)
+	chain, err := s.mergeRepo.FoldChain(ctx, fold.NewWorkID)
 	if err != nil {
 		return err
 	}
 	if slices.Contains(chain, int(current)) {
 		return nil
 	}
-	return s.unfold(oldID)
+	return s.unfold(ctx, oldID)
 }
 
-func (s *GalgameMergeSync) unfold(oldID int) error {
+func (s *GalgameMergeSync) unfold(ctx context.Context, oldID int) error {
 	for range 16 {
-		report, err := s.mergeRepo.Unfold(oldID)
+		report, err := s.mergeRepo.Unfold(ctx, oldID)
 		if err != nil || report == nil {
 			return err
 		}
@@ -251,7 +251,7 @@ func (s *GalgameMergeSync) fold(ctx context.Context, survivorWork map[int]int64)
 	for id := range survivorWork {
 		olds = append(olds, id)
 	}
-	candidates, err := s.mergeRepo.ReferencedIDsIn(olds)
+	candidates, err := s.mergeRepo.ReferencedIDsIn(ctx, olds)
 	if err != nil {
 		slog.Warn("galgame 合并引用查询失败, 本批全部暂存", "ids", len(olds), "error", err)
 		for oldID, work := range survivorWork {
@@ -327,7 +327,7 @@ func (s *GalgameMergeSync) commitFold(ctx context.Context, oldID, newID int, wor
 		return 0, 0
 	}
 
-	counts, ferr := s.mergeRepo.Fold(oldID, newID)
+	counts, ferr := s.mergeRepo.Fold(ctx, oldID, newID)
 	if ferr != nil {
 		slog.Warn("galgame 合并失败, 已暂存待重试", "old_work_id", oldID, "new_work_id", newID, "error", ferr)
 		s.park(ctx, oldID, work)

@@ -12,6 +12,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/message/notifytype"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	topicModel "kun-galgame-api/internal/platform/topic/model"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
@@ -29,12 +30,12 @@ const (
 var ErrAnnounced = errors.New("relocation: this author already has a topic with that title")
 
 type Recipient struct {
-	ResourceID        int   `gorm:"column:resource_id"`
-	WorkID            int   `gorm:"column:work_id"`
-	DestinationID     int64 `gorm:"column:destination_id"`
-	DestinationPublic bool  `gorm:"column:destination_public"`
-	ReceiverID        int   `gorm:"column:receiver_id"`
-	Liked             bool  `gorm:"column:liked"`
+	ResourceID        int
+	WorkID            int
+	DestinationID     int64
+	DestinationPublic bool
+	ReceiverID        int
+	Liked             bool
 }
 
 // LetMoe shows a held-back resource (its link was reported dead here) to its
@@ -52,9 +53,8 @@ func (m Recipient) Path() string {
 	return "/galgame/resource/" + strconv.Itoa(m.ResourceID)
 }
 
-func (s *Store) Recipients() ([]Recipient, error) {
-	var rows []Recipient
-	err := s.db.Raw(`SELECT m.resource_id, m.work_id, m.destination_id, m.destination_public,
+func (s *Store) Recipients(ctx context.Context) ([]Recipient, error) {
+	return database.Rows[Recipient](ctx, s.pool, `SELECT m.resource_id, m.work_id, m.destination_id, m.destination_public,
 			m.uploader_id AS receiver_id, false AS liked
 		FROM galgame_resource_relocation m
 		WHERE m.retired_at IS NOT NULL AND m.destination_id IS NOT NULL
@@ -64,8 +64,7 @@ func (s *Store) Recipients() ([]Recipient, error) {
 		FROM galgame_resource_relocation m, jsonb_array_elements(m.payload->'likes') k
 		WHERE m.retired_at IS NOT NULL AND m.destination_id IS NOT NULL
 		  AND (k->>'user_id')::int <> m.uploader_id
-		ORDER BY resource_id, liked, receiver_id`).Scan(&rows).Error
-	return rows, err
+		ORDER BY resource_id, liked, receiver_id`)
 }
 
 const noticeReason = "鲲 Galgame 论坛今后只负责 Galgame，3D SLG 等同人游戏的资源改由 一起萌·LetMoe（letmoe.com）负责。"
@@ -94,46 +93,42 @@ func Notice(workName string, m Recipient) string {
 }
 
 // Notify reports whether the notification was new.
-func (s *Store) Notify(senderID int, m Recipient, content string) (bool, error) {
-	return s.notifyOnce(senderID, m.ReceiverID, m.Path(), msgModel.ResourceRef(m.ResourceID, m.WorkID), content)
+func (s *Store) Notify(ctx context.Context, senderID int, m Recipient, content string) (bool, error) {
+	return s.notifyOnce(ctx, senderID, m.ReceiverID, m.Path(), msgModel.ResourceRef(m.ResourceID, m.WorkID), content)
 }
 
-func (s *Store) notifyOnce(senderID, receiverID int, link string, ref msgModel.Ref, content string) (bool, error) {
+func (s *Store) notifyOnce(ctx context.Context, senderID, receiverID int, link string, ref msgModel.Ref, content string) (bool, error) {
 	if receiverID <= 0 || receiverID == senderID {
 		return false, nil
 	}
 	kind := notifytype.ToDB(notifytype.ResourceRelocated)
-	var existing int64
-	err := s.db.Model(&msgModel.Message{}).
-		Where("receiver_id = ? AND type = ? AND link = ?", receiverID, kind, link).
-		Count(&existing).Error
-	if err != nil || existing > 0 {
+	told, err := msgRepo.HasLink(ctx, s.pool, receiverID, kind, link)
+	if err != nil || told {
 		return false, err
 	}
-	return true, s.db.Create(&msgModel.Message{
+	return true, msgRepo.Insert(ctx, s.pool, &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       kind,
 		Content:    content,
 		Link:       link,
 		Ref:        ref,
-	}).Error
+	})
 }
 
 type Summary struct {
-	ReceiverID int `gorm:"column:receiver_id"`
-	Uploaded   int `gorm:"column:uploaded"`
-	Works      int `gorm:"column:works"`
-	HeldBack   int `gorm:"column:held_back"`
-	Liked      int `gorm:"column:liked"`
+	ReceiverID int
+	Uploaded   int
+	Works      int
+	HeldBack   int
+	Liked      int
 }
 
-func (s *Store) Summaries(since time.Time) ([]Summary, error) {
-	var rows []Summary
-	err := s.db.Raw(`WITH moved AS (
+func (s *Store) Summaries(ctx context.Context, since time.Time) ([]Summary, error) {
+	return database.Rows[Summary](ctx, s.pool, `WITH moved AS (
 			SELECT m.work_id, m.uploader_id, m.destination_public, m.payload
 			FROM galgame_resource_relocation m
-			WHERE m.retired_at >= ? AND m.destination_id IS NOT NULL
+			WHERE m.retired_at >= $1 AND m.destination_id IS NOT NULL
 		), shares AS (
 			SELECT uploader_id AS receiver_id, work_id, true AS uploaded, NOT destination_public AS held_back FROM moved
 			UNION ALL
@@ -146,8 +141,7 @@ func (s *Store) Summaries(since time.Time) ([]Summary, error) {
 			COUNT(DISTINCT work_id) FILTER (WHERE uploaded) AS works,
 			COUNT(*) FILTER (WHERE held_back) AS held_back,
 			COUNT(*) FILTER (WHERE NOT uploaded) AS liked
-		FROM shares GROUP BY receiver_id ORDER BY receiver_id`, since).Scan(&rows).Error
-	return rows, err
+		FROM shares GROUP BY receiver_id ORDER BY receiver_id`, since)
 }
 
 func SummaryNotice(m Summary) string {
@@ -167,8 +161,8 @@ func SummaryNotice(m Summary) string {
 	return b.String() + noticeReason
 }
 
-func (s *Store) NotifySummary(senderID, topicID int, m Summary) (bool, error) {
-	return s.notifyOnce(senderID, m.ReceiverID, "/topic/"+strconv.Itoa(topicID), msgModel.TopicRef(topicID), SummaryNotice(m))
+func (s *Store) NotifySummary(ctx context.Context, senderID, topicID int, m Summary) (bool, error) {
+	return s.notifyOnce(ctx, senderID, m.ReceiverID, "/topic/"+strconv.Itoa(topicID), msgModel.TopicRef(topicID), SummaryNotice(m))
 }
 
 // Announce posts the announcement as an ordinary topic of authorID. It goes
@@ -188,7 +182,7 @@ func (s *Store) Announce(ctx context.Context, authorID int, title, body string) 
 		UserID:      authorID,
 		CoverImages: topicModel.ImageTokens{},
 	}
-	err := topicRepo.NewTopicRepository(database.PoolOf(s.db)).InTx(ctx, func(tx *topicRepo.Tx) error {
+	err := topicRepo.NewTopicRepository(s.pool).InTx(ctx, func(tx *topicRepo.Tx) error {
 		existing, err := tx.HasTopicTitled(ctx, authorID, title)
 		if err != nil {
 			return err

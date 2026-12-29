@@ -16,13 +16,14 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/playstate"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -207,9 +208,9 @@ func newGRFix(t *testing.T) *grFix {
 
 	helpers := galgameService.InteractionHelpers{}
 	svc := ratingapiv1.New(ratingapiv1.Deps{
-		Store:  galgameRepo.NewRatingStore(db),
+		Store:  ratingRepo.NewStore(database.PoolOf(db)),
 		Rows:   f.cat,
-		Works:  workrepr.NewHydrator(f.cat, db, geCDN),
+		Works:  workrepr.NewHydrator(f.cat, database.PoolOf(db), geCDN),
 		Users:  uc,
 		Check:  gate.NewCheckService(f.checker),
 		Scan:   gate.NewScanService(f.scanner),

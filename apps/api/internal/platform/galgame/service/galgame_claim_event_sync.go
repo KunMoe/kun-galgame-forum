@@ -14,7 +14,6 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 // Ingests the registry's claim-transition feed. It is NOT a translation of the
@@ -35,14 +34,14 @@ import (
 // rejection is logged and skipped so one poison row cannot wedge the feed.
 type GalgameClaimEventSync struct {
 	catalog     *catalogclient.Client
-	galgameRepo *repository.GalgameRepository
+	galgameRepo *repository.Works
 	rdb         *redis.Client
 	batch       int
 }
 
 func NewGalgameClaimEventSync(
 	catalog *catalogclient.Client,
-	galgameRepo *repository.GalgameRepository,
+	galgameRepo *repository.Works,
 	rdb *redis.Client,
 ) *GalgameClaimEventSync {
 	return &GalgameClaimEventSync{
@@ -64,11 +63,11 @@ const (
 	claimFeedPageWait = 5 * time.Minute
 )
 
-func (s *GalgameClaimEventSync) Run() {
+func (s *GalgameClaimEventSync) Run(ctx context.Context) {
 	if s.catalog == nil || !s.catalog.AppConfigured() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), claimFeedPageWait)
+	ctx, cancel := context.WithTimeout(ctx, claimFeedPageWait)
 	defer cancel()
 
 	since, seeded, err := s.readCursor(ctx)
@@ -206,12 +205,12 @@ func (s *GalgameClaimEventSync) apply(ctx context.Context, ev *catalogclient.Cla
 	case claimEffectSeedStub:
 		workID := int(ev.WorkID)
 		creator := s.claimantOf(ctx, ev, workID)
-		if err := s.galgameRepo.DB().Transaction(func(tx *gorm.DB) error {
-			if err := s.galgameRepo.EnsureLocalStub(tx, workID); err != nil {
+		if err := s.galgameRepo.InTx(ctx, func(tx *repository.Tx) error {
+			if err := tx.EnsureLocal(ctx, workID); err != nil {
 				return err
 			}
 			if creator > 0 {
-				return s.galgameRepo.SetCreatorIfUnset(tx, workID, creator)
+				return tx.SetCreatorIfUnset(ctx, workID, creator)
 			}
 			return nil
 		}); err != nil {
@@ -222,7 +221,7 @@ func (s *GalgameClaimEventSync) apply(ctx context.Context, ev *catalogclient.Cla
 			return s.awardApproval(ctx, ev, workID)
 		}
 	case claimEffectUnpublish:
-		if err := s.galgameRepo.UnpublishLocal(int(ev.WorkID)); err != nil {
+		if err := s.galgameRepo.UnpublishLocal(ctx, int(ev.WorkID)); err != nil {
 			slog.Warn("claim unpublish: 下架本地行失败, 将重试",
 				"event", ev.ID, "work_id", ev.WorkID, "error", err)
 			return true
@@ -276,7 +275,11 @@ func (s *GalgameClaimEventSync) submitterOf(ctx context.Context, catalogWorkID i
 	if workID <= 0 {
 		return 0
 	}
-	return userclient.DerefID(s.galgameRepo.FindLocal(workID).CreatorUserID)
+	local, _, err := s.galgameRepo.FindLocal(ctx, workID)
+	if err != nil {
+		slog.Warn("读取投稿人失败", "work_id", workID, "error", err)
+	}
+	return userclient.DerefID(local.CreatorUserID)
 }
 
 func (s *GalgameClaimEventSync) readCursor(ctx context.Context) (since int64, seeded bool, err error) {

@@ -14,14 +14,14 @@ import (
 
 type GalgameContributorSync struct {
 	catalog *catalogclient.Client
-	repo    *repository.GalgameContributorRepository
+	repo    *repository.Works
 	rdb     *redis.Client
 	batch   int
 }
 
 func NewGalgameContributorSync(
 	catalog *catalogclient.Client,
-	repo *repository.GalgameContributorRepository,
+	repo *repository.Works,
 	rdb *redis.Client,
 ) *GalgameContributorSync {
 	return &GalgameContributorSync{
@@ -44,11 +44,11 @@ const (
 	contributorFeedPageWait = 10 * time.Minute
 )
 
-func (s *GalgameContributorSync) Run() {
+func (s *GalgameContributorSync) Run(ctx context.Context) {
 	if s.catalog == nil || !s.catalog.AppConfigured() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), contributorFeedPageWait)
+	ctx, cancel := context.WithTimeout(ctx, contributorFeedPageWait)
 	defer cancel()
 
 	since, err := s.readCursor(ctx, contributorCursorKey)
@@ -73,11 +73,11 @@ func (s *GalgameContributorSync) Run() {
 			break
 		}
 		touches, workIDs := contributorTouches(uncounted(page.Items, counted))
-		if err := s.repo.UpsertRevisionTouches(touches); err != nil {
+		if err := s.repo.UpsertRevisionTouches(ctx, touches); err != nil {
 			slog.Warn("贡献者入库失败, 持有游标重试", "after", maxSeen, "error", err)
 			break
 		}
-		if err := s.repo.RefreshContributorCounts(workIDs); err != nil {
+		if err := s.repo.RefreshContributorCounts(ctx, workIDs); err != nil {
 			slog.Warn("贡献者计数刷新失败", "galgames", len(workIDs), "error", err)
 		}
 		maxSeen = maxRevisionID(page.Items, maxSeen)
@@ -113,7 +113,7 @@ func contributorTouches(items []catalogclient.WorkRevisionFeedItem) ([]repositor
 			k := key{workID, uid}
 			if at, ok := index[k]; ok {
 				t := &touches[at]
-				t.Count++
+				t.RevisionCount++
 				if it.CreatedAt.Before(t.FirstAt) {
 					t.FirstAt = it.CreatedAt
 				}
@@ -124,7 +124,7 @@ func contributorTouches(items []catalogclient.WorkRevisionFeedItem) ([]repositor
 			}
 			index[k] = len(touches)
 			touches = append(touches, repository.ContributorTouch{
-				WorkID: workID, UserID: uid, Count: 1,
+				WorkID: workID, UserID: uid, RevisionCount: 1,
 				FirstAt: it.CreatedAt, LastAt: it.CreatedAt,
 			})
 		}

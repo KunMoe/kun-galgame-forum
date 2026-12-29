@@ -7,7 +7,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/model"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 )
 
@@ -17,7 +17,7 @@ func (s *Service) Previews(ctx context.Context, ids []int) (map[int]content.Rati
 	if !s.ready() {
 		return nil, errUnconfigured
 	}
-	rows, err := s.Store.GetMany(ids)
+	rows, err := s.Store.GetMany(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -57,13 +57,13 @@ func (s *Service) Previews(ctx context.Context, ids []int) (map[int]content.Rati
 			Overall:      r.Overall,
 			ShortSummary: truncate(previewSummary(r), previewSummaryRunes),
 			HasSpoilers:  r.SpoilerLevel != "none",
-			CreatedAt:    repr.Timestamp(r.Created),
+			CreatedAt:    repr.Timestamp(r.CreatedAt),
 		}
 	}
 	return out, nil
 }
 
-func previewSummary(r repository.RatingRecord) string {
+func previewSummary(r ratingRepo.Record) string {
 	if !model.SummaryShown(r.SpoilerLevel, r.ShortSummaryHasSpoiler) {
 		return ""
 	}

@@ -13,6 +13,7 @@ import (
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/repository"
+	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
 	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -50,7 +51,8 @@ type pendingAward struct {
 type accessTokenCtxKey struct{}
 
 type Service struct {
-	store      *repository.ResourceV1Store
+	store      *resourceRepo.Store
+	works      *repository.Works
 	users      *userclient.Client
 	convert    *content.Converter
 	check      *gate.CheckService
@@ -64,7 +66,8 @@ type Service struct {
 }
 
 func New(
-	store *repository.ResourceV1Store,
+	store *resourceRepo.Store,
+	works *repository.Works,
 	users *userclient.Client,
 	convert *content.Converter,
 	check *gate.CheckService,
@@ -86,7 +89,7 @@ func New(
 		award = moemoepoint.Award
 	}
 	return &Service{
-		store: store, users: users, convert: convert,
+		store: store, works: works, users: users, convert: convert,
 		check: check, scan: scan, award: award,
 		getCatalog: getCatalog, getClaim: getClaim, getCheck: getCheck,
 		storeLinks: storeLinks, cdn: cdn,
@@ -272,14 +275,14 @@ func (s *Service) visibleResource(ctx context.Context, rawID string) (*model.Gal
 	if !ok {
 		return nil, nil, notFound()
 	}
-	row, err := s.store.Find(id)
+	row, err := s.store.Find(ctx, id)
 	if err != nil {
-		if errors.Is(err, repository.ErrResourceNotFound) {
+		if errors.Is(err, resourceRepo.ErrNotFound) {
 			return nil, nil, notFound()
 		}
 		return nil, nil, problem.Internal(err)
 	}
-	visible, err := s.store.WorkVisible(row.WorkID)
+	visible, err := s.works.WorkVisible(ctx, row.WorkID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
@@ -317,13 +320,13 @@ func (s *Service) assemble(ctx context.Context, rows []model.GalgameResource, vi
 		return nil, p
 	}
 	works := s.workRefs(ctx, catRows, workIDs)
-	providers, err := s.store.ProviderNames(ids)
+	providers, err := s.store.ProviderNames(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	var liked map[int]bool
 	if viewer != nil {
-		liked, err = s.store.LikedSet(viewer.ID, ids)
+		liked, err = s.store.LikedSet(ctx, viewer.ID, ids)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

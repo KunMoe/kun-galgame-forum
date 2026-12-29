@@ -179,7 +179,7 @@ func TestV1TopicRecheckFilesARequestWhenTheModelDisagrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	model.set(http.StatusOK, `{"section":"game-running","reason":"运行问题"}`)
-	f.App.TopicAI.Sweep()
+	f.App.TopicAI.Sweep(t.Context())
 	if sec, src := f.classification(t, id); sec != "game-running" || src != "model" {
 		t.Fatalf("after recheck %s %s", sec, src)
 	}

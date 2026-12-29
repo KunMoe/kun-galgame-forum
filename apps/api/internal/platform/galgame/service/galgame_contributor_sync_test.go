@@ -35,8 +35,8 @@ func TestContributorTouchesFoldsAPage(t *testing.T) {
 		t.Fatalf("touches = %d, want the two revisions folded onto one pair", len(touches))
 	}
 	got := touches[0]
-	if got.Count != 2 {
-		t.Errorf("count = %d, want 2", got.Count)
+	if got.RevisionCount != 2 {
+		t.Errorf("count = %d, want 2", got.RevisionCount)
 	}
 	if !got.FirstAt.Equal(t0) {
 		t.Errorf("first_at = %v, want the EARLIER timestamp %v — the feed is ordered by id, not time", got.FirstAt, t0)
@@ -60,7 +60,7 @@ func TestContributorTouchesCreditsBothIdentities(t *testing.T) {
 	self, _ := contributorTouches([]catalogclient.WorkRevisionFeedItem{
 		revision(2, workID, 100, ptr(int64(100)), now),
 	})
-	if len(self) != 1 || self[0].Count != 1 {
+	if len(self) != 1 || self[0].RevisionCount != 1 {
 		t.Fatalf("self-amendment = %+v, want a single contribution", self)
 	}
 }

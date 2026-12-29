@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
@@ -258,7 +259,7 @@ func newWorkFix(t *testing.T) *workFix {
 	}
 	f.Galgame = galgame.New(galgame.Deps{
 		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
-		DB: f.db, Redis: f.rdb, CDN: geCDN,
+		Pool: database.PoolOf(f.db), Redis: f.rdb, CDN: geCDN,
 	})
 	f.Fiber = newFiber()
 	f.setupRoutes()

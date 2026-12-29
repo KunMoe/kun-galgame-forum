@@ -2,21 +2,20 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"time"
 
 	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/pkg/catalogclient"
 
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 type GalgameEditRevisionSync struct {
 	catalog       *catalogclient.Client
 	galgameClient *client.GalgameClient
-	db            *gorm.DB
+	works         *repository.Works
 	rdb           *redis.Client
 	batch         int
 }
@@ -24,12 +23,12 @@ type GalgameEditRevisionSync struct {
 func NewGalgameEditRevisionSync(
 	catalog *catalogclient.Client,
 	galgameClient *client.GalgameClient,
-	db *gorm.DB,
+	works *repository.Works,
 	rdb *redis.Client,
 ) *GalgameEditRevisionSync {
 	return &GalgameEditRevisionSync{
 		catalog: catalog, galgameClient: galgameClient,
-		db: db, rdb: rdb, batch: editRevisionBatch,
+		works: works, rdb: rdb, batch: editRevisionBatch,
 	}
 }
 
@@ -40,11 +39,11 @@ const (
 	editRevisionMaxPages   = 50
 )
 
-func (s *GalgameEditRevisionSync) Run() {
+func (s *GalgameEditRevisionSync) Run(ctx context.Context) {
 	if s.catalog == nil || !s.catalog.AppConfigured() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
 	since, seeded, err := s.readCursor(ctx)
@@ -80,7 +79,7 @@ func (s *GalgameEditRevisionSync) Run() {
 		holding := false
 		for i := range page.Items {
 			rev := &page.Items[i]
-			if err := s.upsert(rev, int(rev.EntityID)); err != nil {
+			if err := s.upsert(ctx, rev, int(rev.EntityID)); err != nil {
 				slog.Warn("catalog 修订入库失败, 持有游标重试", "rev_id", rev.ID, "error", err)
 				holding = true
 				break
@@ -123,7 +122,7 @@ func isTimelineEdit(action int16) bool {
 	return action != catalogclient.EditActionCreated
 }
 
-func (s *GalgameEditRevisionSync) upsert(rev *catalogclient.EditRevisionFeedItem, workID int) error {
+func (s *GalgameEditRevisionSync) upsert(ctx context.Context, rev *catalogclient.EditRevisionFeedItem, workID int) error {
 	if !isTimelineEdit(rev.Action) {
 		return nil
 	}
@@ -134,15 +133,9 @@ func (s *GalgameEditRevisionSync) upsert(rev *catalogclient.EditRevisionFeedItem
 	if fields == nil {
 		fields = []string{}
 	}
-	changed, err := json.Marshal(fields)
-	if err != nil {
-		return err
-	}
-	return s.db.Exec(`
-		INSERT INTO galgame_activity (edit_revision_id, wiki_revision_number, work_id, user_id, type, created, edit_changed_fields)
-		VALUES (?, ?, ?, ?, 'GALGAME_EDIT', ?, ?::jsonb)
-		ON CONFLICT (edit_revision_id) DO NOTHING
-	`, rev.ID, rev.Seq, workID, rev.ActorUID, rev.CreatedAt, string(changed)).Error
+	return s.works.RecordEdit(ctx, repository.Edit{
+		RevisionID: rev.ID, RevisionNumber: rev.Seq, WorkID: workID, UserID: int(rev.ActorUID), CreatedAt: rev.CreatedAt, ChangedFields: fields,
+	})
 }
 
 func (s *GalgameEditRevisionSync) readCursor(ctx context.Context) (int64, bool, error) {

@@ -7,20 +7,21 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/galgame/client"
-	"kun-galgame-api/internal/platform/galgame/repository"
+	collectionRepo "kun-galgame-api/internal/platform/galgame/collection/repository"
 	"kun-galgame-api/pkg/catalogclient"
 )
 
 func (s *Service) feedReady() bool {
-	return s.Store != nil && s.Store.Ready()
+	return s.collections != nil
 }
 
-func (s *Service) feedCollectionCreated(folder catalogclient.Folder, userID int) {
+func (s *Service) feedCollectionCreated(ctx context.Context, folder catalogclient.Folder, userID int) {
 	if !s.feedReady() || folder.Visibility != catalogclient.FolderVisibilityPublic {
 		return
 	}
-	if err := s.Store.UpsertCollectionFeed(repository.FeedCollectionCreation, folder.ID, userID, 0,
-		folder.Name, false, time.Now()); err != nil {
+	if err := s.collections.UpsertFeed(ctx, collectionRepo.FeedEntry{
+		Type: collectionRepo.FeedCollectionCreation, FolderID: folder.ID, UserID: userID, Content: folder.Name, At: time.Now(),
+	}); err != nil {
 		slog.Warn("collection: feed write failed", "folder_id", folder.ID, "err", err)
 	}
 }
@@ -43,17 +44,19 @@ func (s *Service) feedCollectionWorkAdded(ctx context.Context, folderID int64, u
 		return
 	}
 	nsfw := folder.ContentRating == "r18" || workNSFW(work)
-	if err := s.Store.UpsertCollectionFeed(repository.FeedCollectionWorkAddition, folderID, userID, workID,
-		folder.Name, nsfw, time.Now()); err != nil {
+	if err := s.collections.UpsertFeed(ctx, collectionRepo.FeedEntry{
+		Type: collectionRepo.FeedCollectionWorkAddition, FolderID: folderID, UserID: userID, WorkID: workID,
+		Content: folder.Name, NSFW: nsfw, At: time.Now(),
+	}); err != nil {
 		slog.Warn("collection: feed write failed", "folder_id", folderID, "err", err)
 	}
 }
 
-func (s *Service) feedCollectionWithdrawn(folderID int64) {
+func (s *Service) feedCollectionWithdrawn(ctx context.Context, folderID int64) {
 	if !s.feedReady() {
 		return
 	}
-	if err := s.Store.DeleteCollectionFeed(folderID); err != nil {
+	if err := s.collections.DeleteFeed(ctx, folderID); err != nil {
 		slog.Warn("collection: feed withdraw failed", "folder_id", folderID, "err", err)
 	}
 }

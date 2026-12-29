@@ -87,7 +87,7 @@ func TestV1LotteryReturnsAnExpiredCodeToTheAuthor(t *testing.T) {
 		WHERE lottery_id = ? AND code_id <> 0`, asInt(id)).Error; err != nil {
 		t.Fatal(err)
 	}
-	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run(t.Context())
 
 	_, body := f.revealReturned(t, id, "sess-alice")
 	items := returnedItems(t, body)

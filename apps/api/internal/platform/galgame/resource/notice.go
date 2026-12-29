@@ -2,11 +2,15 @@
 package resource
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	msgModel "kun-galgame-api/internal/platform/message/model"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -28,4 +32,16 @@ func RemovalNotice(workName string, publishedAt time.Time, reason *string) strin
 		notice += "原因：" + *reason
 	}
 	return notice
+}
+
+// Notify tells a resource's uploader what happened to it.
+func Notify(ctx context.Context, conn database.Conn, senderID, receiverID int, msgType, content string, workID, resourceID int) error {
+	if senderID == receiverID || receiverID <= 0 {
+		return nil
+	}
+	return msgRepo.InsertOnce(ctx, conn, &msgModel.Message{
+		SenderID: senderID, ReceiverID: receiverID,
+		Type: msgType, Content: content, Link: "/galgame/" + strconv.Itoa(workID),
+		Ref: msgModel.ResourceRef(resourceID, workID),
+	})
 }

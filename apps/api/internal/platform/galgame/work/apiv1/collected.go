@@ -7,29 +7,19 @@ import (
 	"kun-galgame-api/pkg/problem"
 )
 
-func (s *Service) listWorkCollectedMonths(_ context.Context, in *listWorkCollectedMonthsInput) (*collectedMonthsOutput, error) {
-	if s == nil {
-		return nil, problem.Internal(kernel.ErrUnconfigured)
-	}
-	fn := s.collectedMonths
-	if fn == nil && s.lists != nil {
-		fn = s.lists.ListCollectedCalendar
-	}
-	if fn == nil {
+func (s *Service) listWorkCollectedMonths(ctx context.Context, in *listWorkCollectedMonthsInput) (*collectedMonthsOutput, error) {
+	if s == nil || s.collectedMonths == nil {
 		return nil, problem.Internal(kernel.ErrUnconfigured)
 	}
 	// The strip takes the reader's SFW gate: a month that can only answer with
 	// rows this reader may not see is a filter option that looks broken.
-	rows, err := fn(!in.IncludeNSFW)
+	rows, err := s.collectedMonths(ctx, !in.IncludeNSFW)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	items := make([]WorkCollectedMonth, len(rows))
 	for i, r := range rows {
 		items[i] = WorkCollectedMonth{Year: r.Year, Month: r.Month}
-	}
-	if items == nil {
-		items = []WorkCollectedMonth{}
 	}
 	return &collectedMonthsOutput{Body: WorkCollectedMonths{Object: "work_collected_months", Items: items}}, nil
 }
