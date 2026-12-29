@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 
 	"kun-galgame-api/internal/infrastructure/database"
@@ -27,13 +26,12 @@ func (r *StateRepository) Ensure(ctx context.Context, userID int) error {
 	return r.q.EnsureState(ctx, userID)
 }
 
-func stateOf(row sqlcgen.GetStateRow) (*model.KungalUserState, error) {
-	s := &model.KungalUserState{
+func stateOf(row sqlcgen.GetStateRow) *model.KungalUserState {
+	return &model.KungalUserState{
 		UserID: row.UserID, Moemoepoint: row.Moemoepoint, DailyCheckIn: row.DailyCheckIn,
 		DailyImageCount: row.DailyImageCount, DailyToolsetUploadCount: row.DailyToolsetUploadCount,
-		DailyToolsetUploadBytes: row.DailyToolsetUploadBytes, CreatedAt: row.CreatedAt,
+		DailyToolsetUploadBytes: row.DailyToolsetUploadBytes, CreatedAt: row.CreatedAt, MutedNotificationTypes: row.MutedNotificationTypes,
 	}
-	return s, json.Unmarshal(row.MutedNotificationTypes, &s.MutedNotificationTypes)
 }
 
 func (r *StateRepository) FindByID(ctx context.Context, userID int) (*model.KungalUserState, error) {
@@ -41,7 +39,7 @@ func (r *StateRepository) FindByID(ctx context.Context, userID int) (*model.Kung
 	if err != nil {
 		return nil, err
 	}
-	return stateOf(row)
+	return stateOf(row), nil
 }
 
 func (r *StateRepository) LockForUpdate(ctx context.Context, tx database.Conn, userID int) (*model.KungalUserState, error) {
@@ -49,7 +47,7 @@ func (r *StateRepository) LockForUpdate(ctx context.Context, tx database.Conn, u
 	if err != nil {
 		return nil, err
 	}
-	return stateOf(sqlcgen.GetStateRow(row))
+	return stateOf(sqlcgen.GetStateRow(row)), nil
 }
 
 func (r *StateRepository) CheckIn(ctx context.Context, userID int) (bool, error) {
@@ -66,29 +64,17 @@ func (r *StateRepository) SetMoemoepoint(ctx context.Context, userID, balance in
 }
 
 func (r *StateRepository) SetMutedType(ctx context.Context, userID int, key string, muted bool) ([]string, error) {
-	var raw json.RawMessage
-	var err error
 	if muted {
-		raw, err = r.q.MuteType(ctx, sqlcgen.MuteTypeParams{Type: key, UserID: userID})
-	} else {
-		raw, err = r.q.UnmuteType(ctx, sqlcgen.UnmuteTypeParams{Type: key, UserID: userID})
+		return r.q.MuteType(ctx, sqlcgen.MuteTypeParams{Type: key, UserID: userID})
 	}
-	if err != nil {
-		return nil, err
-	}
-	keys := []string{}
-	return keys, json.Unmarshal(raw, &keys)
+	return r.q.UnmuteType(ctx, sqlcgen.UnmuteTypeParams{Type: key, UserID: userID})
 }
 
 func (r *StateRepository) UpdateMutedTypes(ctx context.Context, userID int, keys []string) error {
 	if keys == nil {
 		keys = []string{}
 	}
-	raw, err := json.Marshal(keys)
-	if err != nil {
-		return err
-	}
-	return r.q.SetMutedTypes(ctx, sqlcgen.SetMutedTypesParams{Types: raw, UserID: userID})
+	return r.q.SetMutedTypes(ctx, sqlcgen.SetMutedTypesParams{Types: keys, UserID: userID})
 }
 
 // ProfileSignInRequired is false for an account this site has never seen.

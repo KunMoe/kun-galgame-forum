@@ -20,8 +20,6 @@ import (
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 var errUnconfigured = errors.New("apiv1 docs: service is not configured")
@@ -227,7 +225,7 @@ func decodeDocPos(keys []string, sort repository.DocSort) (*repository.DocPos, *
 	return pos, nil
 }
 
-func (s *Service) listDocs(_ context.Context, in *listDocsInput) (*listDocsOutput, error) {
+func (s *Service) listDocs(ctx context.Context, in *listDocsInput) (*listDocsOutput, error) {
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
@@ -246,7 +244,7 @@ func (s *Service) listDocs(_ context.Context, in *listDocsInput) (*listDocsOutpu
 	if prob != nil {
 		return nil, prob
 	}
-	rows, err := s.repo.FindKeyset(repository.DocKeysetQuery{
+	rows, err := s.repo.FindKeyset(ctx, repository.DocKeysetQuery{
 		Sort: spec.Sort, Category: in.DocCategory, Pinned: pinned, After: pos, Limit: in.Limit,
 	})
 	if err != nil {
@@ -277,14 +275,14 @@ func (s *Service) getDoc(ctx context.Context, in *getDocInput) (*getDocOutput, e
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
-	row, err := s.repo.FindBySlug(in.DocSlug)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+	row, err := s.repo.FindBySlug(ctx, in.DocSlug)
+	if errors.Is(err, repository.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	if view, err := s.repo.CountView(row.ID); err != nil {
+	if view, err := s.repo.CountView(ctx, row.ID); err != nil {
 		slog.Warn("doc view count failed", "doc_id", row.ID, "error", err)
 	} else {
 		row.View = view

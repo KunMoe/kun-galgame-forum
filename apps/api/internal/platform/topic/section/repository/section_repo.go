@@ -1,75 +1,72 @@
 package repository
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
 	"time"
 
-	"kun-galgame-api/internal/platform/topic/model"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/topic/access"
+	"kun-galgame-api/internal/platform/topic/section/repository/sqlcgen"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var ErrNotFound = errors.New("section: not found")
 
 type SectionRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
 }
 
-func NewSectionRepository(db *gorm.DB) *SectionRepository {
-	return &SectionRepository{db: db}
+func NewSectionRepository(pool *pgxpool.Pool) *SectionRepository {
+	return &SectionRepository{pool: pool, q: sqlcgen.New(pool)}
 }
 
 type SectionRow struct {
-	model.TopicSection
-	GroupKey       string `gorm:"column:group_key"`
-	GroupLabel     string `gorm:"column:group_label"`
-	GroupPosition  int    `gorm:"column:group_position"`
-	LegacyCategory string `gorm:"column:legacy_category"`
-	TopicCount     int64  `gorm:"column:topic_count"`
-	ViewCount      int64  `gorm:"column:view_count"`
+	sqlcgen.TopicSection
+	GroupKey       string
+	GroupLabel     string
+	GroupPosition  int
+	LegacyCategory string
+	TopicCount     int64
+	ViewCount      int64
 }
 
 type LatestTopicRow struct {
-	ID      int       `gorm:"column:id"`
-	Title   string    `gorm:"column:title"`
-	Created time.Time `gorm:"column:created"`
-	UserID  int       `gorm:"column:user_id"`
+	ID      int
+	Title   string
+	Created time.Time
+	UserID  int
 }
 
 // List returns every section in display order, counting the published topics
 // an anonymous reader can open. legacyCategory, when set, keeps only the
 // groups that map to it.
-func (r *SectionRepository) List(legacyCategory string) ([]SectionRow, error) {
-	q := r.db.Table("topic_section ts").
-		Select(`ts.*, g.key AS group_key, g.label AS group_label, g.position AS group_position,
-			g.legacy_category, COUNT(t.id) AS topic_count, COALESCE(SUM(t.view), 0) AS view_count`).
-		Joins("JOIN topic_section_group g ON g.id = ts.group_id").
-		Joins("LEFT JOIN topic_section_relation tsr ON tsr.topic_section_id = ts.id").
-		Joins("LEFT JOIN topic t ON t.id = tsr.topic_id AND t.status != 1 AND " + topicRepo.SharedListPredicate("t", false)).
-		Group("ts.id, g.id").
-		Order("ts.position, ts.id")
+func (r *SectionRepository) List(ctx context.Context, legacyCategory string) ([]SectionRow, error) {
+	var w database.Where
 	if legacyCategory != "" {
-		q = q.Where("g.legacy_category = ?", legacyCategory)
+		w.And(`g.legacy_category = ?`, legacyCategory)
 	}
-	var rows []SectionRow
-	err := q.Scan(&rows).Error
-	return rows, err
+	return database.Rows[SectionRow](ctx, r.pool, `SELECT `+database.Columns[sqlcgen.TopicSection](`ts`)+`,
+		g.key AS group_key, g.label AS group_label, g.position AS group_position, g.legacy_category,
+		COUNT(t.id) AS topic_count, COALESCE(SUM(t.view), 0) AS view_count
+		FROM topic_section ts
+		JOIN topic_section_group g ON g.id = ts.group_id
+		LEFT JOIN topic_section_relation tsr ON tsr.topic_section_id = ts.id
+		LEFT JOIN topic t ON t.id = tsr.topic_id AND t.status != 1 AND `+access.SharedListPredicate("t", false)+
+		w.SQL()+` GROUP BY ts.id, g.id ORDER BY ts.position, ts.id`, w.Args()...)
 }
 
-func (r *SectionRepository) LatestTopics(sectionID, limit int) ([]LatestTopicRow, error) {
-	q := `
+func (r *SectionRepository) LatestTopics(ctx context.Context, sectionID, limit int) ([]LatestTopicRow, error) {
+	return database.Rows[LatestTopicRow](ctx, r.pool, `
 		SELECT t.id, t.title, t.created, t.user_id
 		FROM topic t
 		JOIN topic_section_relation tsr ON tsr.topic_id = t.id
-		WHERE tsr.topic_section_id = ? AND t.status != 1
-			AND ` + topicRepo.SharedListPredicate("t", false) + `
+		WHERE tsr.topic_section_id = $1 AND t.status != 1 AND `+access.SharedListPredicate("t", false)+`
 		ORDER BY t.created DESC, t.id DESC
-		LIMIT ?`
-	var rows []LatestTopicRow
-	err := r.db.Raw(q, sectionID, limit).Scan(&rows).Error
-	return rows, err
+		LIMIT $2`, sectionID, limit)
 }
 
 type SectionChange struct {
@@ -82,7 +79,14 @@ type SectionChange struct {
 	Mascots     *[]string
 }
 
-func (r *SectionRepository) UpdateSection(name string, c SectionChange) error {
+func (r *SectionRepository) UpdateSection(ctx context.Context, name string, c SectionChange) error {
+	section, err := r.q.GetSection(ctx, name)
+	if database.NoRows(err) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
 	set := map[string]any{}
 	if c.Label != nil {
 		set["label"] = *c.Label
@@ -103,36 +107,21 @@ func (r *SectionRepository) UpdateSection(name string, c SectionChange) error {
 		set["banner_image_hash"] = *c.Banner
 	}
 	if c.Mascots != nil {
-		raw, err := json.Marshal(*c.Mascots)
-		if err != nil {
-			return err
-		}
-		set["mascot_image_hashes"] = string(raw)
-	}
-	return r.update(&model.TopicSection{}, "name = ?", name, set)
-}
-
-func (r *SectionRepository) update(m any, where, key string, set map[string]any) error {
-	var n int64
-	if err := r.db.Model(m).Where(where, key).Count(&n).Error; err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
+		set["mascot_image_hashes"] = append([]string{}, *c.Mascots...)
 	}
 	if len(set) == 0 {
 		return nil
 	}
-	set["updated"] = time.Now()
-	return r.db.Model(m).Where(where, key).Updates(set).Error
+	set["updated"] = database.Now
+	_, err = database.UpdateColumns(ctx, r.pool, `topic_section`, section.ID, set)
+	return err
 }
 
-func (r *SectionRepository) Reorder(names []string) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		now := time.Now()
+func (r *SectionRepository) Reorder(ctx context.Context, names []string) error {
+	return database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.q.WithTx(tx)
 		for i, name := range names {
-			if err := tx.Model(&model.TopicSection{}).Where("name = ?", name).
-				Updates(map[string]any{"position": i, "updated": now}).Error; err != nil {
+			if err := q.MoveSection(ctx, sqlcgen.MoveSectionParams{Position: i, Name: name}); err != nil {
 				return err
 			}
 		}

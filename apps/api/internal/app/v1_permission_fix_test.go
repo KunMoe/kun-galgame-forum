@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -183,7 +184,7 @@ func (f *permFix) seedOverride(t *testing.T, subject any, p perm.Permission, eff
 
 func (f *permFix) reloadPerm(t *testing.T) {
 	t.Helper()
-	sync := permissionService.NewPermissionOverrideSync(permissionRepo.NewRolePermissionRepository(f.db), permissionRepo.NewUserPermissionRepository(f.db))
+	sync := permissionService.NewPermissionOverrideSync(permissionRepo.NewRolePermissionRepository(database.PoolOf(f.db)), permissionRepo.NewUserPermissionRepository(database.PoolOf(f.db)))
 	if err := sync.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}

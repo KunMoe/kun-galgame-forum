@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/activity/repository"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/access"
 )
 
 type Key struct {
@@ -45,7 +45,7 @@ func (p *Pusher) claim(limit int) ([]Claim, error) {
 // Community shows a pushed activity to everyone on every site, so only what an
 // anonymous reader may see here is sent; a row outside it reads as absent and
 // is tombstoned if it was sent before.
-var communityAudience = topicRepo.SharedListPredicate("fa", false)
+var communityAudience = access.SharedListPredicate("fa", false)
 
 func (p *Pusher) feedByKeys(keys []Key) (map[Key]feedRecord, error) {
 	out := map[Key]feedRecord{}

@@ -255,7 +255,7 @@ func (s *Service) listEnvChanges(ctx context.Context, in *listEnvChangesInput) (
 	for _, r := range rows {
 		change := EnvChange{
 			Object: "env_change", ID: repr.ID(int(r.ID)), Variable: r.Key, ChangeKind: r.Action,
-			ShownBefore: r.OldShown, ShownAfter: r.NewShown, ChangeNote: r.Note, CreatedAt: repr.Timestamp(r.Created),
+			ShownBefore: r.OldShown, ShownAfter: r.NewShown, ChangeNote: r.Note, CreatedAt: repr.Timestamp(r.CreatedAt),
 		}
 		if r.UserID != nil {
 			ref := repr.DeletedUserRef(*r.UserID)

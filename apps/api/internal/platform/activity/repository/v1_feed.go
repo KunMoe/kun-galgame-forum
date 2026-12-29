@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/platform/topic/access"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
 
@@ -95,7 +96,7 @@ const workRendered = `NOT EXISTS (
 	WHERE NOT g.catalog_rendered)`
 
 func feedConds(q FeedQuery) ([]string, []any) {
-	conds := []string{"fa.type IN ?", topicRepo.SharedListPredicate("fa", q.Authenticated), workRendered}
+	conds := []string{"fa.type IN ?", access.SharedListPredicate("fa", q.Authenticated), workRendered}
 	args := []any{q.Types}
 	if !q.IncludeNSFW {
 		conds = append(conds, "NOT fa.is_nsfw")
@@ -125,7 +126,7 @@ func (r *ActivityRepository) FeedPage(q FeedQuery) ([]FeedRow, error) {
 }
 
 func (r *ActivityRepository) TopicFeedPage(q TopicFeedQuery) ([]FeedRow, error) {
-	conds := []string{"t.status = 0", topicRepo.SharedListPredicate("t", q.Authenticated)}
+	conds := []string{"t.status = 0", access.SharedListPredicate("t", q.Authenticated)}
 	args := []any{}
 	if !q.IncludeNSFW {
 		conds = append(conds, "NOT t.is_nsfw")

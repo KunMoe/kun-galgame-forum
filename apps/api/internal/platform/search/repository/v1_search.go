@@ -3,6 +3,7 @@ package repository
 import (
 	"time"
 
+	"kun-galgame-api/internal/platform/topic/access"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/sqllike"
 
@@ -53,7 +54,7 @@ func orderBy(sql string, args []any) clause.OrderBy {
 }
 
 func topicVisible(alias string, q V1Query) string {
-	where := alias + ".status != 1 AND " + topicRepo.SharedListPredicate(alias, q.Authenticated)
+	where := alias + ".status != 1 AND " + access.SharedListPredicate(alias, q.Authenticated)
 	if !q.IncludeNSFW {
 		where += " AND " + alias + ".is_nsfw = false"
 	}

@@ -55,11 +55,11 @@ func blankLabel(label *string) []problem.FieldError {
 	return nil
 }
 
-func (s *Service) slugFree(table string, slug *string, excludeID int) *problem.Problem {
+func (s *Service) slugFree(ctx context.Context, table string, slug *string, excludeID int) *problem.Problem {
 	if slug == nil {
 		return nil
 	}
-	used, err := s.store.SlugTaken(table, *slug, excludeID)
+	used, err := s.store.SlugTaken(ctx, table, *slug, excludeID)
 	if err != nil {
 		return problem.Internal(err)
 	}
@@ -69,7 +69,7 @@ func (s *Service) slugFree(table string, slug *string, excludeID int) *problem.P
 	return nil
 }
 
-func (s *Service) listWebsiteCategories(_ context.Context, in *listVocabularyInput) (*listCategoriesOutput, error) {
+func (s *Service) listWebsiteCategories(ctx context.Context, in *listVocabularyInput) (*listCategoriesOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -83,7 +83,7 @@ func (s *Service) listWebsiteCategories(_ context.Context, in *listVocabularyInp
 		return nil, p
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListCategories(pos, limit+1)
+	rows, err := s.store.ListCategories(ctx, pos, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -99,11 +99,11 @@ func (s *Service) listWebsiteCategories(_ context.Context, in *listVocabularyInp
 	return &listCategoriesOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func (s *Service) getWebsiteCategory(_ context.Context, in *categorySlugInput) (*categoryOutput, error) {
+func (s *Service) getWebsiteCategory(ctx context.Context, in *categorySlugInput) (*categoryOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	row, err := s.store.FindCategoryBySlug(in.WebsiteCategorySlug)
+	row, err := s.store.FindCategoryBySlug(ctx, in.WebsiteCategorySlug)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -118,12 +118,12 @@ func adminCategory(c model.GalgameWebsiteCategory) AdminWebsiteCategory {
 	}
 }
 
-func (s *Service) adminCategoryByID(raw string) (*AdminWebsiteCategory, *problem.Problem) {
+func (s *Service) adminCategoryByID(ctx context.Context, raw string) (*AdminWebsiteCategory, *problem.Problem) {
 	id, ok := repr.ParsePathID(raw)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.store.FindCategory(id)
+	row, err := s.store.FindCategory(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -138,7 +138,7 @@ func (s *Service) getAdminWebsiteCategory(ctx context.Context, in *categoryIDInp
 	if _, p := s.staff(ctx, permEdit); p != nil {
 		return nil, p
 	}
-	out, p := s.adminCategoryByID(in.WebsiteCategoryID)
+	out, p := s.adminCategoryByID(ctx, in.WebsiteCategoryID)
 	if p != nil {
 		return nil, p
 	}
@@ -156,11 +156,11 @@ func (s *Service) createAdminWebsiteCategory(ctx context.Context, in *createCate
 	if errs := blankLabel(&b.Label); errs != nil {
 		return nil, httpapi.ValidationFailed(errs...)
 	}
-	if p := s.slugFree(tableCategory, &b.Slug, 0); p != nil {
+	if p := s.slugFree(ctx, tableCategory, &b.Slug, 0); p != nil {
 		return nil, p
 	}
-	row := model.GalgameWebsiteCategory{Name: b.Slug, Label: b.Label, Description: b.Description, SortOrder: b.SortOrder}
-	if err := s.store.Create(&row); err != nil {
+	row, err := s.store.CreateCategory(ctx, repository.NewCategory{Name: b.Slug, Label: b.Label, Description: b.Description, SortOrder: b.SortOrder})
+	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &createCategoryOutput{
@@ -180,14 +180,14 @@ func (s *Service) updateAdminWebsiteCategory(ctx context.Context, in *patchCateg
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.FindCategory(id); err != nil {
+	if _, err := s.store.FindCategory(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
 	if errs := blankLabel(b.Label); errs != nil {
 		return nil, httpapi.ValidationFailed(errs...)
 	}
-	if p := s.slugFree(tableCategory, b.Slug, id); p != nil {
+	if p := s.slugFree(ctx, tableCategory, b.Slug, id); p != nil {
 		return nil, p
 	}
 	fields := map[string]any{}
@@ -196,11 +196,11 @@ func (s *Service) updateAdminWebsiteCategory(ctx context.Context, in *patchCateg
 	setIf(fields, "description", b.Description)
 	setIf(fields, "sort_order", b.SortOrder)
 	if len(fields) > 0 {
-		if err := s.store.Patch(tableCategory, id, fields); err != nil {
+		if err := s.store.Patch(ctx, tableCategory, id, fields); err != nil {
 			return nil, storeProblem(err)
 		}
 	}
-	out, p := s.adminCategoryByID(in.WebsiteCategoryID)
+	out, p := s.adminCategoryByID(ctx, in.WebsiteCategoryID)
 	if p != nil {
 		return nil, p
 	}
@@ -218,17 +218,17 @@ func (s *Service) deleteAdminWebsiteCategory(ctx context.Context, in *categoryID
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.FindCategory(id); err != nil {
+	if _, err := s.store.FindCategory(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
-	count, err := s.store.CountCategoryWebsites(id)
+	count, err := s.store.CountCategoryWebsites(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if count > 0 {
 		return nil, categoryNotEmpty(count)
 	}
-	if err := s.store.Delete(tableCategory, id); err != nil {
+	if err := s.store.Delete(ctx, tableCategory, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	return &noContentOutput{}, nil
@@ -240,7 +240,7 @@ func setIf[T any](fields map[string]any, column string, v *T) {
 	}
 }
 
-func (s *Service) listWebsiteTags(_ context.Context, in *listVocabularyInput) (*listTagsOutput, error) {
+func (s *Service) listWebsiteTags(ctx context.Context, in *listVocabularyInput) (*listTagsOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -258,7 +258,7 @@ func (s *Service) listWebsiteTags(_ context.Context, in *listVocabularyInput) (*
 		after = n
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListTags(after, limit+1)
+	rows, err := s.store.ListTags(ctx, after, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -275,11 +275,11 @@ func (s *Service) listWebsiteTags(_ context.Context, in *listVocabularyInput) (*
 	return &listTagsOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func (s *Service) getWebsiteTag(_ context.Context, in *tagSlugInput) (*tagOutput, error) {
+func (s *Service) getWebsiteTag(ctx context.Context, in *tagSlugInput) (*tagOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	row, err := s.store.FindTagBySlug(in.WebsiteTagSlug)
+	row, err := s.store.FindTagBySlug(ctx, in.WebsiteTagSlug)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -294,8 +294,8 @@ func adminTag(t model.GalgameWebsiteTag) AdminWebsiteTag {
 	}
 }
 
-func (s *Service) adminTagByID(id int) (*AdminWebsiteTag, *problem.Problem) {
-	row, err := s.store.FindTag(id)
+func (s *Service) adminTagByID(ctx context.Context, id int) (*AdminWebsiteTag, *problem.Problem) {
+	row, err := s.store.FindTag(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -314,7 +314,7 @@ func (s *Service) getAdminWebsiteTag(ctx context.Context, in *tagIDInput) (*admi
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	out, p := s.adminTagByID(id)
+	out, p := s.adminTagByID(ctx, id)
 	if p != nil {
 		return nil, p
 	}
@@ -323,7 +323,7 @@ func (s *Service) getAdminWebsiteTag(ctx context.Context, in *tagIDInput) (*admi
 
 // groupRef resolves a group id from a request body; ok=false means the caller
 // named a group that does not exist.
-func (s *Service) groupRef(raw *repr.DecimalID) (*int, bool, *problem.Problem) {
+func (s *Service) groupRef(ctx context.Context, raw *repr.DecimalID) (*int, bool, *problem.Problem) {
 	if raw == nil {
 		return nil, true, nil
 	}
@@ -331,7 +331,7 @@ func (s *Service) groupRef(raw *repr.DecimalID) (*int, bool, *problem.Problem) {
 	if !ok {
 		return nil, false, nil
 	}
-	if _, err := s.store.FindTagGroup(id); err != nil {
+	if _, err := s.store.FindTagGroup(ctx, id); err != nil {
 		p := storeProblem(err)
 		if p.Code == problem.CodeNotFound {
 			return nil, false, nil
@@ -356,18 +356,18 @@ func (s *Service) createAdminWebsiteTag(ctx context.Context, in *createTagInput)
 	if errs := blankLabel(&b.Label); errs != nil {
 		return nil, httpapi.ValidationFailed(errs...)
 	}
-	group, ok, p := s.groupRef(b.WebsiteTagGroupID.Value)
+	group, ok, p := s.groupRef(ctx, b.WebsiteTagGroupID.Value)
 	if p != nil {
 		return nil, p
 	}
 	if !ok {
 		return nil, unknownGroup()
 	}
-	if p := s.slugFree(tableTag, &b.Slug, 0); p != nil {
+	if p := s.slugFree(ctx, tableTag, &b.Slug, 0); p != nil {
 		return nil, p
 	}
-	row := model.GalgameWebsiteTag{Name: b.Slug, Label: b.Label, Description: b.Description, Level: b.Level, GroupID: group}
-	if err := s.store.Create(&row); err != nil {
+	row, err := s.store.CreateTag(ctx, repository.NewTag{Name: b.Slug, Label: b.Label, Description: b.Description, Level: b.Level, GroupID: group})
+	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &createTagOutput{Location: httpapi.Prefix + "/admin/website-tags/" + strconv.Itoa(row.ID), Body: adminTag(row)}, nil
@@ -384,7 +384,7 @@ func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) 
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.FindTag(id); err != nil {
+	if _, err := s.store.FindTag(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
@@ -393,7 +393,7 @@ func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) 
 	}
 	fields := map[string]any{}
 	if b.WebsiteTagGroupID.Present {
-		group, ok, p := s.groupRef(b.WebsiteTagGroupID.Value)
+		group, ok, p := s.groupRef(ctx, b.WebsiteTagGroupID.Value)
 		if p != nil {
 			return nil, p
 		}
@@ -402,7 +402,7 @@ func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) 
 		}
 		fields["group_id"] = group
 	}
-	if p := s.slugFree(tableTag, b.Slug, id); p != nil {
+	if p := s.slugFree(ctx, tableTag, b.Slug, id); p != nil {
 		return nil, p
 	}
 	setIf(fields, "name", b.Slug)
@@ -410,11 +410,11 @@ func (s *Service) updateAdminWebsiteTag(ctx context.Context, in *patchTagInput) 
 	setIf(fields, "description", b.Description)
 	setIf(fields, "level", b.Level)
 	if len(fields) > 0 {
-		if err := s.store.Patch(tableTag, id, fields); err != nil {
+		if err := s.store.Patch(ctx, tableTag, id, fields); err != nil {
 			return nil, storeProblem(err)
 		}
 	}
-	out, p := s.adminTagByID(id)
+	out, p := s.adminTagByID(ctx, id)
 	if p != nil {
 		return nil, p
 	}
@@ -436,13 +436,13 @@ func (s *Service) deleteVocabulary(ctx context.Context, table, raw string) (*noC
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if err := s.store.Delete(table, id); err != nil {
+	if err := s.store.Delete(ctx, table, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	return &noContentOutput{}, nil
 }
 
-func (s *Service) listWebsiteTagGroups(_ context.Context, in *listVocabularyInput) (*listTagGroupsOutput, error) {
+func (s *Service) listWebsiteTagGroups(ctx context.Context, in *listVocabularyInput) (*listTagGroupsOutput, error) {
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
@@ -456,7 +456,7 @@ func (s *Service) listWebsiteTagGroups(_ context.Context, in *listVocabularyInpu
 		return nil, p
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListTagGroups(pos, limit+1)
+	rows, err := s.store.ListTagGroups(ctx, pos, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -480,8 +480,8 @@ func adminTagGroup(g model.GalgameWebsiteTagGroup) AdminWebsiteTagGroup {
 	}
 }
 
-func (s *Service) adminTagGroupByID(id int) (*AdminWebsiteTagGroup, *problem.Problem) {
-	row, err := s.store.FindTagGroup(id)
+func (s *Service) adminTagGroupByID(ctx context.Context, id int) (*AdminWebsiteTagGroup, *problem.Problem) {
+	row, err := s.store.FindTagGroup(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -500,7 +500,7 @@ func (s *Service) getAdminWebsiteTagGroup(ctx context.Context, in *tagGroupIDInp
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	out, p := s.adminTagGroupByID(id)
+	out, p := s.adminTagGroupByID(ctx, id)
 	if p != nil {
 		return nil, p
 	}
@@ -518,11 +518,11 @@ func (s *Service) createAdminWebsiteTagGroup(ctx context.Context, in *createTagG
 	if errs := blankLabel(&b.Label); errs != nil {
 		return nil, httpapi.ValidationFailed(errs...)
 	}
-	if p := s.slugFree(tableTagGroup, &b.Slug, 0); p != nil {
+	if p := s.slugFree(ctx, tableTagGroup, &b.Slug, 0); p != nil {
 		return nil, p
 	}
-	row := model.GalgameWebsiteTagGroup{Name: b.Slug, Label: b.Label, Description: b.Description, SortOrder: b.SortOrder, MultiSelect: b.IsMultiSelect}
-	if err := s.store.Create(&row); err != nil {
+	row, err := s.store.CreateTagGroup(ctx, repository.NewTagGroup{Name: b.Slug, Label: b.Label, Description: b.Description, SortOrder: b.SortOrder, MultiSelect: b.IsMultiSelect})
+	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &createTagGroupOutput{
@@ -542,14 +542,14 @@ func (s *Service) updateAdminWebsiteTagGroup(ctx context.Context, in *patchTagGr
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.FindTagGroup(id); err != nil {
+	if _, err := s.store.FindTagGroup(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
 	if errs := blankLabel(b.Label); errs != nil {
 		return nil, httpapi.ValidationFailed(errs...)
 	}
-	if p := s.slugFree(tableTagGroup, b.Slug, id); p != nil {
+	if p := s.slugFree(ctx, tableTagGroup, b.Slug, id); p != nil {
 		return nil, p
 	}
 	fields := map[string]any{}
@@ -559,11 +559,11 @@ func (s *Service) updateAdminWebsiteTagGroup(ctx context.Context, in *patchTagGr
 	setIf(fields, "sort_order", b.SortOrder)
 	setIf(fields, "multi_select", b.IsMultiSelect)
 	if len(fields) > 0 {
-		if err := s.store.Patch(tableTagGroup, id, fields); err != nil {
+		if err := s.store.Patch(ctx, tableTagGroup, id, fields); err != nil {
 			return nil, storeProblem(err)
 		}
 	}
-	out, p := s.adminTagGroupByID(id)
+	out, p := s.adminTagGroupByID(ctx, id)
 	if p != nil {
 		return nil, p
 	}

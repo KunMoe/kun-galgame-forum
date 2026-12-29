@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -569,7 +570,7 @@ func newWallFix(t *testing.T) *wallFix {
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(rcVerifier{}, rdb, nil)),
 		WallV1: wallapiv1.New(wallRepo.NewStore(db), community, uc, convert, resolve, exist, f.recordAward, "https://image.test.example").
 			WithFollowing(msgRepo.NewMessageRepository(db).MarkCommunityThreadRead, f.workRefs,
-				websiteapiv1.New(websiteRepo.NewStore(db), uc, nil, "https://image.test.example").SummariesByIDs),
+				websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), uc, nil, "https://image.test.example").SummariesByIDs),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

@@ -1,7 +1,7 @@
 package repository
 
 import (
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/access"
 
 	"gorm.io/gorm"
 )
@@ -31,7 +31,7 @@ func (r *SearchRepository) CountUserPosts(userIDs []int, authenticated bool) (to
 		where string
 		out   map[int]int
 	}{
-		{"topic", "status != 1 AND " + topicRepo.SharedListPredicate("", authenticated), topics},
+		{"topic", "status != 1 AND " + access.SharedListPredicate("", authenticated), topics},
 		{"topic_reply", "status = 0", replies},
 	} {
 		var rows []countRow

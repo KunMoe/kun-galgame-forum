@@ -7,7 +7,6 @@ package sqlcgen
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 )
 
@@ -134,14 +133,14 @@ FROM kungal_user_state WHERE user_id = $1
 `
 
 type GetStateRow struct {
-	UserID                  int             `db:"user_id"`
-	Moemoepoint             int             `db:"moemoepoint"`
-	DailyCheckIn            int             `db:"daily_check_in"`
-	DailyImageCount         int             `db:"daily_image_count"`
-	DailyToolsetUploadCount int             `db:"daily_toolset_upload_count"`
-	DailyToolsetUploadBytes int64           `db:"daily_toolset_upload_bytes"`
-	MutedNotificationTypes  json.RawMessage `db:"muted_notification_types"`
-	CreatedAt               time.Time       `db:"created"`
+	UserID                  int       `db:"user_id"`
+	Moemoepoint             int       `db:"moemoepoint"`
+	DailyCheckIn            int       `db:"daily_check_in"`
+	DailyImageCount         int       `db:"daily_image_count"`
+	DailyToolsetUploadCount int       `db:"daily_toolset_upload_count"`
+	DailyToolsetUploadBytes int64     `db:"daily_toolset_upload_bytes"`
+	MutedNotificationTypes  []string  `db:"muted_notification_types"`
+	CreatedAt               time.Time `db:"created"`
 }
 
 func (q *Queries) GetState(ctx context.Context, userID int) (GetStateRow, error) {
@@ -303,14 +302,14 @@ FROM kungal_user_state WHERE user_id = $1 FOR UPDATE
 `
 
 type LockStateRow struct {
-	UserID                  int             `db:"user_id"`
-	Moemoepoint             int             `db:"moemoepoint"`
-	DailyCheckIn            int             `db:"daily_check_in"`
-	DailyImageCount         int             `db:"daily_image_count"`
-	DailyToolsetUploadCount int             `db:"daily_toolset_upload_count"`
-	DailyToolsetUploadBytes int64           `db:"daily_toolset_upload_bytes"`
-	MutedNotificationTypes  json.RawMessage `db:"muted_notification_types"`
-	CreatedAt               time.Time       `db:"created"`
+	UserID                  int       `db:"user_id"`
+	Moemoepoint             int       `db:"moemoepoint"`
+	DailyCheckIn            int       `db:"daily_check_in"`
+	DailyImageCount         int       `db:"daily_image_count"`
+	DailyToolsetUploadCount int       `db:"daily_toolset_upload_count"`
+	DailyToolsetUploadBytes int64     `db:"daily_toolset_upload_bytes"`
+	MutedNotificationTypes  []string  `db:"muted_notification_types"`
+	CreatedAt               time.Time `db:"created"`
 }
 
 func (q *Queries) LockState(ctx context.Context, userID int) (LockStateRow, error) {
@@ -343,9 +342,9 @@ type MuteTypeParams struct {
 	UserID int    `db:"user_id"`
 }
 
-func (q *Queries) MuteType(ctx context.Context, arg MuteTypeParams) (json.RawMessage, error) {
+func (q *Queries) MuteType(ctx context.Context, arg MuteTypeParams) ([]string, error) {
 	row := q.db.QueryRow(ctx, muteType, arg.Type, arg.UserID)
-	var muted_notification_types json.RawMessage
+	var muted_notification_types []string
 	err := row.Scan(&muted_notification_types)
 	return muted_notification_types, err
 }
@@ -378,8 +377,8 @@ UPDATE kungal_user_state SET muted_notification_types = $1 WHERE user_id = $2
 `
 
 type SetMutedTypesParams struct {
-	Types  json.RawMessage `db:"types"`
-	UserID int             `db:"user_id"`
+	Types  []string `db:"types"`
+	UserID int      `db:"user_id"`
 }
 
 func (q *Queries) SetMutedTypes(ctx context.Context, arg SetMutedTypesParams) error {
@@ -412,9 +411,9 @@ type UnmuteTypeParams struct {
 	UserID int    `db:"user_id"`
 }
 
-func (q *Queries) UnmuteType(ctx context.Context, arg UnmuteTypeParams) (json.RawMessage, error) {
+func (q *Queries) UnmuteType(ctx context.Context, arg UnmuteTypeParams) ([]string, error) {
 	row := q.db.QueryRow(ctx, unmuteType, arg.Type, arg.UserID)
-	var muted_notification_types json.RawMessage
+	var muted_notification_types []string
 	err := row.Scan(&muted_notification_types)
 	return muted_notification_types, err
 }

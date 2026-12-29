@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
@@ -92,5 +93,5 @@ func newWallV1(
 		WithWalkthroughs(walkthrough).
 		WithCollections(collection).
 		WithFollowing(msgRepo.NewMessageRepository(db).MarkCommunityThreadRead, works,
-			websiteapiv1.New(websiteRepo.NewStore(db), users, images, cdn).SummariesByIDs)
+			websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), users, images, cdn).SummariesByIDs)
 }

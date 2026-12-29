@@ -3,62 +3,57 @@ package repository
 import (
 	"context"
 	"strconv"
-	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+	"kun-galgame-api/internal/platform/permission/repository/sqlcgen"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type UserPermissionRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
 }
 
-func NewUserPermissionRepository(db *gorm.DB) *UserPermissionRepository {
-	return &UserPermissionRepository{db: db}
+func NewUserPermissionRepository(pool *pgxpool.Pool) *UserPermissionRepository {
+	return &UserPermissionRepository{pool: pool, q: sqlcgen.New(pool)}
 }
 
 func (r *UserPermissionRepository) ListAll(ctx context.Context) ([]permissionModel.UserPermissionOverride, error) {
-	var rows []permissionModel.UserPermissionOverride
-	err := r.db.WithContext(ctx).Order("user_id ASC, permission ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListAllUserOverrides(ctx)
 }
 
 func (r *UserPermissionRepository) ListForUser(ctx context.Context, userID int) ([]permissionModel.UserPermissionOverride, error) {
-	var rows []permissionModel.UserPermissionOverride
-	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("permission ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListUserOverrides(ctx, userID)
 }
 
 func (r *UserPermissionRepository) Replace(ctx context.Context, userID, operatorUID int, plan func([]permissionModel.UserPermissionOverride) ([]permissionModel.UserPermissionOverride, error)) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('user_permission_override'), ?)", userID).Error; err != nil {
+	return database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.q.WithTx(tx)
+		if err := q.LockUserOverrides(ctx, userID); err != nil {
 			return err
 		}
-		var before []permissionModel.UserPermissionOverride
-		if err := tx.Where("user_id = ?", userID).Order("permission ASC").Find(&before).Error; err != nil {
+		before, err := q.ListUserOverrides(ctx, userID)
+		if err != nil {
 			return err
 		}
 		rows, err := plan(before)
 		if err != nil {
 			return err
 		}
-		if err := tx.Where("user_id = ?", userID).Delete(&permissionModel.UserPermissionOverride{}).Error; err != nil {
+		if err := q.DeleteUserOverrides(ctx, userID); err != nil {
 			return err
 		}
-		now := time.Now()
-		for i := range rows {
-			rows[i].UserID = userID
-			rows[i].UpdatedBy = operatorUID
-			rows[i].UpdatedAt = now
-		}
-		if len(rows) > 0 {
-			if err := tx.Create(&rows).Error; err != nil {
+		for _, row := range rows {
+			if err := q.AddUserOverride(ctx, sqlcgen.AddUserOverrideParams{
+				UserID: userID, Permission: row.Permission, Effect: row.Effect, UpdatedBy: operatorUID,
+			}); err != nil {
 				return err
 			}
 		}
-		return writeAudit(tx, operatorUID, "user", strconv.Itoa(userID),
-			userRowsToDeltas(before), userRowsToDeltas(rows))
+		return writeAudit(ctx, q, operatorUID, "user", strconv.Itoa(userID), userRowsToDeltas(before), userRowsToDeltas(rows))
 	})
 }
 

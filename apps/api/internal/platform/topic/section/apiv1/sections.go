@@ -134,14 +134,14 @@ func (s *Service) allSections(ctx context.Context) ([]Section, *problem.Problem)
 	if s.cached != nil && time.Since(s.cachedAt) < listTTL {
 		return s.cached, nil
 	}
-	rows, err := s.repo.List("")
+	rows, err := s.repo.List(ctx, "")
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	candidates := make(map[int][]repository.LatestTopicRow, len(rows))
 	var uids []int
 	for _, row := range rows {
-		cands, err := s.repo.LatestTopics(row.ID, latestCandidates)
+		cands, err := s.repo.LatestTopics(ctx, row.ID, latestCandidates)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

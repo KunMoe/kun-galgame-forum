@@ -7,10 +7,12 @@ import (
 	"errors"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/envconfig/sqlcgen"
 	"kun-galgame-api/pkg/config"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var ErrStoreOff = errors.New(config.KEKEnv + " is not set, so the config store is off")
@@ -21,27 +23,7 @@ const (
 	ActionImport = "import"
 )
 
-type secretRow struct {
-	Key       string    `gorm:"column:key;primaryKey"`
-	Cipher    []byte    `gorm:"column:cipher"`
-	UpdatedBy *int      `gorm:"column:updated_by"`
-	Updated   time.Time `gorm:"column:updated"`
-}
-
-func (secretRow) TableName() string { return "config_secret" }
-
-type AuditRow struct {
-	ID       int64     `gorm:"column:id;primaryKey"`
-	Key      string    `gorm:"column:key"`
-	Action   string    `gorm:"column:action"`
-	OldShown string    `gorm:"column:old_shown"`
-	NewShown string    `gorm:"column:new_shown"`
-	Note     string    `gorm:"column:note"`
-	UserID   *int      `gorm:"column:user_id"`
-	Created  time.Time `gorm:"column:created"`
-}
-
-func (AuditRow) TableName() string { return "config_secret_audit" }
+type AuditRow = sqlcgen.ConfigSecretAudit
 
 type Stored struct {
 	Key     string
@@ -50,17 +32,18 @@ type Stored struct {
 }
 
 type Store struct {
-	db  *gorm.DB
-	key []byte
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
+	key  []byte
 }
 
 // New seals with key; a nil key leaves the store readable as empty and
 // refuses every write.
-func New(db *gorm.DB, key []byte) *Store {
-	return &Store{db: db, key: key}
+func New(pool *pgxpool.Pool, key []byte) *Store {
+	return &Store{pool: pool, q: sqlcgen.New(pool), key: key}
 }
 
-func (s *Store) Enabled() bool { return s != nil && s.db != nil && s.key != nil }
+func (s *Store) Enabled() bool { return s != nil && s.pool != nil && s.key != nil }
 
 // Shown is how a value appears outside the store: a secret by its
 // fingerprint and last characters, anything else as itself.
@@ -75,8 +58,8 @@ func (s *Store) All(ctx context.Context) ([]Stored, error) {
 	if !s.Enabled() {
 		return nil, nil
 	}
-	var rows []secretRow
-	if err := s.db.WithContext(ctx).Order("key").Find(&rows).Error; err != nil {
+	rows, err := s.q.ListSecrets(ctx)
+	if err != nil {
 		return nil, err
 	}
 	out := make([]Stored, 0, len(rows))
@@ -85,7 +68,7 @@ func (s *Store) All(ctx context.Context) ([]Stored, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Stored{Key: r.Key, Value: plain, Updated: r.Updated})
+		out = append(out, Stored{Key: r.Key, Value: plain, Updated: r.UpdatedAt})
 	}
 	return out, nil
 }
@@ -101,24 +84,23 @@ func (s *Store) Set(ctx context.Context, key, value, note, action string, userID
 		return false, err
 	}
 	changed := false
-	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		old, err := s.current(tx, key)
+	err = database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		old, err := s.current(ctx, q, key)
 		if err != nil {
 			return err
 		}
 		if old != nil && *old == value {
 			return nil
 		}
-		now := time.Now()
-		row := secretRow{Key: key, Cipher: sealed, UpdatedBy: userID, Updated: now}
-		if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row).Error; err != nil {
+		if err := q.PutSecret(ctx, sqlcgen.PutSecretParams{Key: key, Cipher: sealed, UpdatedBy: userID}); err != nil {
 			return err
 		}
 		changed = true
-		return tx.Create(&AuditRow{
+		return q.WriteAudit(ctx, sqlcgen.WriteAuditParams{
 			Key: key, Action: action, OldShown: s.Shown(key, deref(old)), NewShown: s.Shown(key, value),
-			Note: note, UserID: userID, Created: now,
-		}).Error
+			Note: note, UserID: userID,
+		})
 	})
 	return changed, err
 }
@@ -129,43 +111,41 @@ func (s *Store) Delete(ctx context.Context, key, note string, userID *int) (bool
 		return false, ErrStoreOff
 	}
 	deleted := false
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		old, err := s.current(tx, key)
+	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		old, err := s.current(ctx, q, key)
 		if err != nil || old == nil {
 			return err
 		}
-		if err := tx.Where("key = ?", key).Delete(&secretRow{}).Error; err != nil {
+		if err := q.DeleteSecret(ctx, key); err != nil {
 			return err
 		}
 		deleted = true
-		return tx.Create(&AuditRow{
+		return q.WriteAudit(ctx, sqlcgen.WriteAuditParams{
 			Key: key, Action: ActionDelete, OldShown: s.Shown(key, *old), Note: note, UserID: userID,
-			Created: time.Now(),
-		}).Error
+		})
 	})
 	return deleted, err
 }
 
 func (s *Store) Changes(ctx context.Context, offset, limit int) ([]AuditRow, int64, error) {
-	var count int64
-	if err := s.db.WithContext(ctx).Model(&AuditRow{}).Count(&count).Error; err != nil {
+	count, err := s.q.CountAudits(ctx)
+	if err != nil {
 		return nil, 0, err
 	}
-	var rows []AuditRow
-	err := s.db.WithContext(ctx).Order("created DESC, id DESC").Offset(offset).Limit(limit).Find(&rows).Error
+	rows, err := s.q.ListAudits(ctx, sqlcgen.ListAuditsParams{PageLimit: limit, PageOffset: offset})
 	return rows, count, err
 }
 
-func (s *Store) current(tx *gorm.DB, key string) (*string, error) {
-	var row secretRow
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("key = ?", key).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *Store) current(ctx context.Context, q *sqlcgen.Queries, key string) (*string, error) {
+	cipher, err := q.LockSecret(ctx, key)
+	if database.NoRows(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	plain, err := config.Open(s.key, row.Cipher)
+	plain, err := config.Open(s.key, cipher)
 	if err != nil {
 		return nil, err
 	}

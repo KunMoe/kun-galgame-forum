@@ -2,43 +2,44 @@ package repository
 
 import (
 	"context"
-	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+	"kun-galgame-api/internal/platform/permission/repository/sqlcgen"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type RolePermissionRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
 }
 
-func NewRolePermissionRepository(db *gorm.DB) *RolePermissionRepository {
-	return &RolePermissionRepository{db: db}
+func NewRolePermissionRepository(pool *pgxpool.Pool) *RolePermissionRepository {
+	return &RolePermissionRepository{pool: pool, q: sqlcgen.New(pool)}
 }
 
 func (r *RolePermissionRepository) ListAll(ctx context.Context) ([]permissionModel.RolePermissionOverride, error) {
-	var rows []permissionModel.RolePermissionOverride
-	err := r.db.WithContext(ctx).Order("role ASC, permission ASC").Find(&rows).Error
-	return rows, err
+	return r.q.ListRoleOverrides(ctx)
 }
 
 // Validation reads rows of more than one role (moderator ⊆ admin), so the read,
 // the judgement and the write share one lock or two writers can break it.
 func (r *RolePermissionRepository) Replace(ctx context.Context, operatorUID int, plan func([]permissionModel.RolePermissionOverride) ([]permissionModel.RoleReplacement, error)) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext('role_permission_override'))").Error; err != nil {
+	return database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		q := r.q.WithTx(tx)
+		if err := q.LockRoleOverrides(ctx); err != nil {
 			return err
 		}
-		var current []permissionModel.RolePermissionOverride
-		if err := tx.Order("role ASC, permission ASC").Find(&current).Error; err != nil {
+		current, err := q.ListRoleOverrides(ctx)
+		if err != nil {
 			return err
 		}
 		next, err := plan(current)
 		if err != nil {
 			return err
 		}
-		now := time.Now()
 		for _, rep := range next {
 			var before []permissionModel.RolePermissionOverride
 			for _, row := range current {
@@ -46,20 +47,17 @@ func (r *RolePermissionRepository) Replace(ctx context.Context, operatorUID int,
 					before = append(before, row)
 				}
 			}
-			if err := tx.Where("role = ?", rep.Role).Delete(&permissionModel.RolePermissionOverride{}).Error; err != nil {
+			if err := q.DeleteRoleOverrides(ctx, rep.Role); err != nil {
 				return err
 			}
-			for i := range rep.Rows {
-				rep.Rows[i].Role = rep.Role
-				rep.Rows[i].UpdatedBy = operatorUID
-				rep.Rows[i].UpdatedAt = now
-			}
-			if len(rep.Rows) > 0 {
-				if err := tx.Create(&rep.Rows).Error; err != nil {
+			for _, row := range rep.Rows {
+				if err := q.AddRoleOverride(ctx, sqlcgen.AddRoleOverrideParams{
+					Role: rep.Role, Permission: row.Permission, Effect: row.Effect, UpdatedBy: operatorUID,
+				}); err != nil {
 					return err
 				}
 			}
-			if err := writeAudit(tx, operatorUID, "role", rep.Role, roleRowsToDeltas(before), roleRowsToDeltas(rep.Rows)); err != nil {
+			if err := writeAudit(ctx, q, operatorUID, "role", rep.Role, roleRowsToDeltas(before), roleRowsToDeltas(rep.Rows)); err != nil {
 				return err
 			}
 		}

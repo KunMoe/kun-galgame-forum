@@ -13,13 +13,11 @@ import (
 	"kun-galgame-api/internal/platform/doc/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
-func (s *Service) loadAdminDoc(id int) (*AdminDoc, *problem.Problem) {
-	row, err := s.repo.FindByID(id)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *Service) loadAdminDoc(ctx context.Context, id int) (*AdminDoc, *problem.Problem) {
+	row, err := s.repo.FindByID(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -48,7 +46,7 @@ func (s *Service) getAdminDoc(ctx context.Context, in *adminDocInput) (*adminDoc
 	if prob != nil {
 		return nil, prob
 	}
-	doc, prob := s.loadAdminDoc(id)
+	doc, prob := s.loadAdminDoc(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -83,7 +81,7 @@ func (s *Service) createDoc(ctx context.Context, in *createDocInput) (*createDoc
 	if body.Description != nil {
 		description = trimText(*body.Description)
 	}
-	id, err := s.repo.Create(repository.DocWrite{
+	id, err := s.repo.Create(ctx, repository.DocWrite{
 		Slug:            body.Slug,
 		Title:           title,
 		Description:     description,
@@ -99,7 +97,7 @@ func (s *Service) createDoc(ctx context.Context, in *createDocInput) (*createDoc
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	doc, prob := s.loadAdminDoc(id)
+	doc, prob := s.loadAdminDoc(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -149,14 +147,14 @@ func (s *Service) updateDoc(ctx context.Context, in *updateDocInput) (*adminDocO
 		h := string(*p.BannerImageHash)
 		ch.BannerImageHash = &h
 	}
-	err := s.repo.Update(id, ch)
+	err := s.repo.Update(ctx, id, ch)
 	if errors.Is(err, repository.ErrSlugTaken) {
 		return nil, slugTaken()
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	doc, prob := s.loadAdminDoc(id)
+	doc, prob := s.loadAdminDoc(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -171,7 +169,7 @@ func (s *Service) deleteDoc(ctx context.Context, in *adminDocInput) (*struct{}, 
 	if prob != nil {
 		return nil, prob
 	}
-	deleted, err := s.repo.Delete(id)
+	deleted, err := s.repo.Delete(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -193,7 +191,7 @@ func (s *Service) putDocOrder(ctx context.Context, in *putDocOrderInput) (*struc
 		}
 		ids[i] = id
 	}
-	res, applied, err := s.repo.Reorder(ids)
+	res, applied, err := s.repo.Reorder(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

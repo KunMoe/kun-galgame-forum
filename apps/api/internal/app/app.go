@@ -435,11 +435,11 @@ func New(cfg *config.Config) *App {
 		DB: db, Redis: rdb, CDN: cfg.NextMoeAPI.ImageCDNBase,
 	})
 
-	adminOverviewRepo := overviewRepo.NewOverviewRepository(db)
+	adminOverviewRepo := overviewRepo.NewOverviewRepository(database.PoolOf(db))
 	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
 	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
-	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(db)
-	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(db)
+	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(database.PoolOf(db))
+	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(database.PoolOf(db))
 	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
 
 	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)

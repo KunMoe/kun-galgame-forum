@@ -40,7 +40,7 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 		return nil, p
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListTodos(status, pos, limit+1)
+	rows, err := s.store.ListTodos(ctx, status, pos, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -52,7 +52,7 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 	}
 	var total *int
 	if in.IncludeTotal {
-		n, err := s.store.CountTodos(status)
+		n, err := s.store.CountTodos(ctx, status)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -65,12 +65,12 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 	return &listTodosOutput{Body: repr.NewCountedList(items, next, total)}, nil
 }
 
-func (s *Service) findTodo(raw string) (*updateModel.Todo, *problem.Problem) {
+func (s *Service) findTodo(ctx context.Context, raw string) (*updateModel.Todo, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(raw))
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.store.FindTodo(id)
+	row, err := s.store.FindTodo(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -78,7 +78,7 @@ func (s *Service) findTodo(raw string) (*updateModel.Todo, *problem.Problem) {
 }
 
 func (s *Service) respondTodo(ctx context.Context, id int, viewer *middleware.UserInfo) (*todoOutput, error) {
-	row, err := s.store.FindTodo(id)
+	row, err := s.store.FindTodo(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -93,7 +93,7 @@ func (s *Service) getTodo(ctx context.Context, in *todoIDInput) (*todoOutput, er
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	row, p := s.findTodo(in.TodoID)
+	row, p := s.findTodo(ctx, in.TodoID)
 	if p != nil {
 		return nil, p
 	}
@@ -145,7 +145,7 @@ func (s *Service) createTodo(ctx context.Context, in *createTodoInput) (*createT
 		Content: text,
 		UserID:  user.ID,
 	}
-	if err := s.store.CreateTodo(&row); err != nil {
+	if err := s.store.CreateTodo(ctx, &row); err != nil {
 		return nil, problem.Internal(err)
 	}
 	s.afterWrite(verdict, row.ID, user.ID, text)
@@ -167,7 +167,7 @@ func (s *Service) updateTodo(ctx context.Context, in *patchTodoInput) (*todoOutp
 	if p != nil {
 		return nil, p
 	}
-	row, p := s.findTodo(in.TodoID)
+	row, p := s.findTodo(ctx, in.TodoID)
 	if p != nil {
 		return nil, p
 	}
@@ -209,12 +209,12 @@ func (s *Service) moveTodo(ctx context.Context, row *updateModel.Todo, user *mid
 		fields["claimed_user_id"] = nil
 		fields["completed_time"] = nil
 	}
-	moved, err := s.store.TransitionTodo(row.ID, row.Status, to, fields)
+	moved, err := s.store.TransitionTodo(ctx, row.ID, row.Status, to, fields)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if !moved {
-		fresh, err := s.store.FindTodo(row.ID)
+		fresh, err := s.store.FindTodo(ctx, row.ID)
 		if err != nil {
 			return nil, storeProblem(err)
 		}
@@ -251,12 +251,12 @@ func (s *Service) editTodo(ctx context.Context, row *updateModel.Todo, user *mid
 		fields["content"] = text
 	}
 	if len(fields) > 0 {
-		moved, err := s.store.PatchTodo(row.ID, []int{updateModel.TodoStatusPending, updateModel.TodoStatusClaimed}, fields)
+		moved, err := s.store.PatchTodo(ctx, row.ID, []int{updateModel.TodoStatusPending, updateModel.TodoStatusClaimed}, fields)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
 		if !moved {
-			fresh, err := s.store.FindTodo(row.ID)
+			fresh, err := s.store.FindTodo(ctx, row.ID)
 			if err != nil {
 				return nil, storeProblem(err)
 			}
@@ -280,7 +280,7 @@ func (s *Service) deleteTodo(ctx context.Context, in *todoIDInput) (*noContentOu
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if err := s.store.DeleteTodo(id); err != nil {
+	if err := s.store.DeleteTodo(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	return &noContentOutput{}, nil

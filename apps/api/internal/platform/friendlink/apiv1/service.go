@@ -16,8 +16,6 @@ import (
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 var errUnconfigured = errors.New("apiv1 friend links: service is not configured")
@@ -101,7 +99,7 @@ func (s *Service) friendLink(row repository.LinkRow, metas map[string]imageclien
 	}, nil
 }
 
-func (s *Service) listFriendLinks(_ context.Context, in *listFriendLinksInput) (*listFriendLinksOutput, error) {
+func (s *Service) listFriendLinks(ctx context.Context, in *listFriendLinksInput) (*listFriendLinksOutput, error) {
 	if prob := s.ready(); prob != nil {
 		return nil, prob
 	}
@@ -120,7 +118,7 @@ func (s *Service) listFriendLinks(_ context.Context, in *listFriendLinksInput) (
 		}
 		after = pos
 	}
-	rows, err := s.repo.ListKeyset(in.FriendLinkCategory, after, in.Limit)
+	rows, err := s.repo.ListKeyset(ctx, in.FriendLinkCategory, after, in.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -172,9 +170,9 @@ func parseID(raw string) (int, *problem.Problem) {
 	return id, nil
 }
 
-func (s *Service) load(id int) (*FriendLink, *problem.Problem) {
-	row, err := s.repo.FindRow(id)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *Service) load(ctx context.Context, id int) (*FriendLink, *problem.Problem) {
+	row, err := s.repo.FindRow(ctx, id)
+	if errors.Is(err, repository.ErrNotFound) {
 		return nil, httpapi.NotFound()
 	}
 	if err != nil {
@@ -195,7 +193,7 @@ func (s *Service) getFriendLink(ctx context.Context, in *friendLinkInput) (*frie
 	if prob != nil {
 		return nil, prob
 	}
-	link, prob := s.load(id)
+	link, prob := s.load(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -231,11 +229,11 @@ func (s *Service) createFriendLink(ctx context.Context, in *createFriendLinkInpu
 	if b.State != nil {
 		w.Status = *b.State
 	}
-	id, err := s.repo.CreateLink(w)
+	id, err := s.repo.CreateLink(ctx, w)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	link, prob := s.load(id)
+	link, prob := s.load(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -271,10 +269,10 @@ func (s *Service) updateFriendLink(ctx context.Context, in *updateFriendLinkInpu
 		h := string(*p.BannerImageHash)
 		ch.BannerImageHash = &h
 	}
-	if err := s.repo.UpdateLink(id, ch); err != nil {
+	if err := s.repo.UpdateLink(ctx, id, ch); err != nil {
 		return nil, problem.Internal(err)
 	}
-	link, prob := s.load(id)
+	link, prob := s.load(ctx, id)
 	if prob != nil {
 		return nil, prob
 	}
@@ -289,7 +287,7 @@ func (s *Service) deleteFriendLink(ctx context.Context, in *friendLinkInput) (*s
 	if prob != nil {
 		return nil, prob
 	}
-	deleted, err := s.repo.DeleteLink(id)
+	deleted, err := s.repo.DeleteLink(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -314,7 +312,7 @@ func (s *Service) putFriendLinkOrder(ctx context.Context, in *putFriendLinkOrder
 		}
 		ids[i] = id
 	}
-	res, applied, err := s.repo.ReorderShelf(in.Body.FriendLinkCategory, ids)
+	res, applied, err := s.repo.ReorderShelf(ctx, in.Body.FriendLinkCategory, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

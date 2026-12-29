@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"kun-galgame-api/internal/platform/topic/access"
 	"kun-galgame-api/internal/platform/topic/model"
 )
 
@@ -90,7 +91,7 @@ func (r *TopicListRepository) FindKeyset(q KeysetQuery) ([]TopicKeysetRow, error
 	query := r.db.Table("topic").
 		Select(selectList).
 		Where("topic.status != 1").
-		Where(SharedListPredicate("topic", q.Authenticated))
+		Where(access.SharedListPredicate("topic", q.Authenticated))
 
 	if !q.IncludeNSFW {
 		query = query.Where("topic.is_nsfw = false")

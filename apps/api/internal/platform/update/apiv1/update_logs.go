@@ -63,7 +63,7 @@ func (s *Service) listUpdateLogs(ctx context.Context, in *listUpdateLogsInput) (
 		return nil, p
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListUpdateLogs(pos, limit+1)
+	rows, err := s.store.ListUpdateLogs(ctx, pos, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -89,7 +89,7 @@ func (s *Service) getUpdateLog(ctx context.Context, in *updateLogIDInput) (*upda
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	row, err := s.store.FindUpdateLog(id)
+	row, err := s.store.FindUpdateLog(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -129,7 +129,7 @@ func (s *Service) createUpdateLog(ctx context.Context, in *createUpdateLogInput)
 		Content: text,
 		UserID:  user.ID,
 	}
-	if err := s.store.CreateUpdateLog(&row); err != nil {
+	if err := s.store.CreateUpdateLog(ctx, &row); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &createUpdateLogOutput{
@@ -169,11 +169,11 @@ func (s *Service) updateUpdateLog(ctx context.Context, in *patchUpdateLogInput) 
 		fields["content"] = text
 	}
 	if len(fields) > 0 {
-		if err := s.store.PatchUpdateLog(id, fields); err != nil {
+		if err := s.store.PatchUpdateLog(ctx, id, fields); err != nil {
 			return nil, storeProblem(err)
 		}
 	}
-	row, err := s.store.FindUpdateLog(id)
+	row, err := s.store.FindUpdateLog(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -191,7 +191,7 @@ func (s *Service) deleteUpdateLog(ctx context.Context, in *updateLogIDInput) (*n
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if err := s.store.DeleteUpdateLog(id); err != nil {
+	if err := s.store.DeleteUpdateLog(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	return &noContentOutput{}, nil

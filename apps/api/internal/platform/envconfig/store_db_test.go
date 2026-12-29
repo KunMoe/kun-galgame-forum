@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/config"
 )
@@ -21,7 +22,7 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 	t.Cleanup(clean)
 	ctx := context.Background()
 	key := bytes.Repeat([]byte{7}, 32)
-	s := New(db, key)
+	s := New(database.PoolOf(db), key)
 	uid := 42
 
 	if changed, err := s.Set(ctx, "KUN_ENVTEST_API_KEY", "nmk_live_first", "", ActionSet, &uid); err != nil || !changed {
@@ -61,8 +62,10 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 		t.Fatalf("deleting nothing = %v, %v", deleted, err)
 	}
 
-	var rows []AuditRow
-	db.Where("key LIKE 'KUN_ENVTEST_%'").Order("id").Find(&rows)
+	rows, err := database.Rows[AuditRow](ctx, database.PoolOf(db), `SELECT * FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(rows) != 4 {
 		t.Fatalf("audit rows = %d, want 4 (set, set, import, delete): %+v", len(rows), rows)
 	}
@@ -70,8 +73,8 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 		if strings.Contains(r.OldShown+r.NewShown, "nmk_live") {
 			t.Errorf("audit shows a secret in the clear: %+v", r)
 		}
-		if time.Since(r.Created) > time.Minute {
-			t.Errorf("audit row written at %s, not now: %+v", r.Created, r)
+		if time.Since(r.CreatedAt) > time.Minute {
+			t.Errorf("audit row written at %s, not now: %+v", r.CreatedAt, r)
 		}
 	}
 	rotate := rows[1]
@@ -86,7 +89,7 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 		t.Errorf("delete audit %+v", del)
 	}
 
-	if _, err := New(db, nil).Set(ctx, "KUN_ENVTEST_API_KEY", "x", "", ActionSet, &uid); err != ErrStoreOff {
+	if _, err := New(database.PoolOf(db), nil).Set(ctx, "KUN_ENVTEST_API_KEY", "x", "", ActionSet, &uid); err != ErrStoreOff {
 		t.Errorf("a store without a key wrote: %v", err)
 	}
 }

@@ -148,7 +148,7 @@ func (s *Service) updateSection(ctx context.Context, in *updateSectionInput) (*n
 		}
 		change.Mascots = &mascots
 	}
-	if err := s.repo.UpdateSection(string(in.Section), change); err != nil {
+	if err := s.repo.UpdateSection(ctx, string(in.Section), change); err != nil {
 		return nil, writeProblem(err)
 	}
 	s.invalidate()
@@ -159,7 +159,7 @@ func (s *Service) putSectionOrder(ctx context.Context, in *putSectionOrderInput)
 	if _, p := s.admin(ctx); p != nil {
 		return nil, p
 	}
-	rows, err := s.repo.List("")
+	rows, err := s.repo.List(ctx, "")
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -184,7 +184,7 @@ func (s *Service) putSectionOrder(ctx context.Context, in *putSectionOrderInput)
 	if len(fields) > 0 {
 		return nil, problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
 	}
-	if err := s.repo.Reorder(names); err != nil {
+	if err := s.repo.Reorder(ctx, names); err != nil {
 		return nil, problem.Internal(err)
 	}
 	s.invalidate()

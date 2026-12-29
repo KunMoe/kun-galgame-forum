@@ -8,10 +8,10 @@ version: '2'
 sql:
   - engine: postgresql
     schema: migrations
-    queries: internal/platform/image/repository/queries.sql
+    queries: internal/platform/doc/repository/queries.sql
     gen:
       go: &go
-        out: internal/platform/image/repository/sqlcgen
+        out: internal/platform/doc/repository/sqlcgen
         package: sqlcgen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
@@ -19,7 +19,7 @@ sql:
         emit_db_tags: true
         omit_unused_structs: true
         rename: { created: CreatedAt, updated: UpdatedAt }
-        initialisms: [id, uid, uuid, ip, html, url, sql, ai]
+        initialisms: [id, uid, uuid, ip, html, url, sql, ai, nsfw]
         overrides:
           - { db_type: pg_catalog.int2, go_type: int }
           - { db_type: pg_catalog.int2, nullable: true, go_type: { type: int, pointer: true } }
@@ -36,10 +36,28 @@ sql:
           - { db_type: jsonb, nullable: true, go_type: { import: encoding/json, type: RawMessage } }
           - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
           - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { column: kungal_user_state.muted_notification_types, go_type: { type: string, slice: true } }
+          - { column: topic_section.mascot_image_hashes, go_type: { type: string, slice: true } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/envconfig/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/envconfig/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/friendlink/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/friendlink/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/image/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/image/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/moemoepoint/queries.sql
     gen: { go: { <<: *go, out: internal/platform/moemoepoint/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/permission/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/permission/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/setting/queries.sql
@@ -54,5 +72,17 @@ sql:
     gen: { go: { <<: *go, out: internal/platform/topic/miniapp/sqlcgen } }
   - engine: postgresql
     schema: migrations
+    queries: internal/platform/topic/section/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/topic/section/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/update/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/update/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
     queries: internal/platform/user/repository/queries.sql
     gen: { go: { <<: *go, out: internal/platform/user/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/website/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/website/repository/sqlcgen } }

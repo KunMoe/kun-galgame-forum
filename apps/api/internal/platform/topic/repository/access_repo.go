@@ -26,15 +26,3 @@ func (r *TopicRepository) ReplaceAccessGrants(tx *gorm.DB, topicID int, grants [
 	}
 	return tx.Create(&rows).Error
 }
-
-func SharedListPredicate(table string, authenticated bool) string {
-	column := "access_scope"
-	if table != "" {
-		column = table + "." + column
-	}
-	// Role and user grants never make a topic visible in shared lists.
-	if authenticated {
-		return column + " IN ('public','login')"
-	}
-	return column + " = 'public'"
-}

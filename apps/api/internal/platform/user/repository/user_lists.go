@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/access"
 )
 
 type UserListQuery struct {
@@ -124,7 +124,7 @@ func (r *UserContentRepository) ListUserComments(ctx context.Context, q UserList
 // view_restricted must not widen a shared list.
 func sharedVisibleTopic(w *database.Where, authenticated bool) {
 	w.And(`topic.status != 1`)
-	w.And(topicRepo.SharedListPredicate("topic", authenticated))
+	w.And(access.SharedListPredicate("topic", authenticated))
 }
 
 func safeTopic(w *database.Where, includeNSFW bool) {

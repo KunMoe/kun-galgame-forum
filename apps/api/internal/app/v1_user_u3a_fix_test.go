@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/access"
 )
 
 const (
@@ -272,5 +272,5 @@ func (f *meFix) u3aIDs(t *testing.T, q string, args ...any) []string {
 }
 
 func sharedTopicSQL(authenticated bool) string {
-	return "topic.status != 1 AND " + topicRepo.SharedListPredicate("topic", authenticated) + " AND topic.is_nsfw = false"
+	return "topic.status != 1 AND " + access.SharedListPredicate("topic", authenticated) + " AND topic.is_nsfw = false"
 }

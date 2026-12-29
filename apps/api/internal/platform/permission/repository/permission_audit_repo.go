@@ -2,15 +2,28 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 
 	permissionModel "kun-galgame-api/internal/platform/permission/model"
+	"kun-galgame-api/internal/platform/permission/repository/sqlcgen"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func writeAudit(tx *gorm.DB, operatorID int, subjectKind, subject string, before, after []permissionModel.AuditDelta) error {
+func writeAudit(ctx context.Context, q *sqlcgen.Queries, operatorID int, subjectKind, subject string, before, after []permissionModel.AuditDelta) error {
 	row := buildAuditRow(operatorID, subjectKind, subject, before, after)
-	return tx.Create(&row).Error
+	beforeRows, err := json.Marshal(row.BeforeRows)
+	if err != nil {
+		return err
+	}
+	afterRows, err := json.Marshal(row.AfterRows)
+	if err != nil {
+		return err
+	}
+	return q.WriteAudit(ctx, sqlcgen.WriteAuditParams{
+		OperatorID: row.OperatorID, SubjectKind: row.SubjectKind, Subject: row.Subject, Action: row.Action,
+		BeforeRows: beforeRows, AfterRows: afterRows,
+	})
 }
 
 func buildAuditRow(operatorID int, subjectKind, subject string, before, after []permissionModel.AuditDelta) permissionModel.PermissionAuditLog {
@@ -36,19 +49,34 @@ func nonNilDeltas(d []permissionModel.AuditDelta) []permissionModel.AuditDelta {
 }
 
 type PermissionAuditRepository struct {
-	db *gorm.DB
+	q *sqlcgen.Queries
 }
 
-func NewPermissionAuditRepository(db *gorm.DB) *PermissionAuditRepository {
-	return &PermissionAuditRepository{db: db}
+func NewPermissionAuditRepository(pool *pgxpool.Pool) *PermissionAuditRepository {
+	return &PermissionAuditRepository{q: sqlcgen.New(pool)}
 }
 
 func (r *PermissionAuditRepository) List(ctx context.Context, offset, limit int) ([]permissionModel.PermissionAuditLog, int64, error) {
-	var total int64
-	if err := r.db.WithContext(ctx).Model(&permissionModel.PermissionAuditLog{}).Count(&total).Error; err != nil {
+	total, err := r.q.CountAudits(ctx)
+	if err != nil {
 		return nil, 0, err
 	}
-	var rows []permissionModel.PermissionAuditLog
-	err := r.db.WithContext(ctx).Order("created_at DESC, id DESC").Offset(offset).Limit(limit).Find(&rows).Error
-	return rows, total, err
+	rows, err := r.q.ListAudits(ctx, sqlcgen.ListAuditsParams{PageLimit: limit, PageOffset: offset})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]permissionModel.PermissionAuditLog, len(rows))
+	for i, row := range rows {
+		out[i] = permissionModel.PermissionAuditLog{
+			ID: row.ID, OperatorID: row.OperatorID, SubjectKind: row.SubjectKind, Subject: row.Subject,
+			Action: row.Action, CreatedAt: row.CreatedAt,
+		}
+		if err := json.Unmarshal(row.BeforeRows, &out[i].BeforeRows); err != nil {
+			return nil, 0, err
+		}
+		if err := json.Unmarshal(row.AfterRows, &out[i].AfterRows); err != nil {
+			return nil, 0, err
+		}
+	}
+	return out, total, nil
 }

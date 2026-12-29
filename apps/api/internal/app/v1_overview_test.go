@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -73,7 +74,7 @@ func newOverviewFix(t *testing.T) *ovFix {
 		DB:         db,
 		Redis:      rdb,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(ovVerifier{}, rdb, nil)),
-		OverviewV1: overviewapiv1.New(overviewRepo.NewOverviewRepository(db), func() time.Time { return ovNow }),
+		OverviewV1: overviewapiv1.New(overviewRepo.NewOverviewRepository(database.PoolOf(db)), func() time.Time { return ovNow }),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

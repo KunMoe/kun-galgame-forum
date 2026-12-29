@@ -6,15 +6,17 @@ import (
 	"strings"
 	"time"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type OverviewRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
 }
 
-func NewOverviewRepository(db *gorm.DB) *OverviewRepository {
-	return &OverviewRepository{db: db}
+func NewOverviewRepository(pool *pgxpool.Pool) *OverviewRepository {
+	return &OverviewRepository{pool: pool}
 }
 
 type OverviewCounts struct {
@@ -63,9 +65,9 @@ func metricFilter(m overviewMetric, extra string) string {
 }
 
 type metricCount struct {
-	Metric string `gorm:"column:metric"`
-	Day    string `gorm:"column:day"`
-	Count  int64  `gorm:"column:count"`
+	Metric string
+	Day    string
+	Count  int64
 }
 
 func (r *OverviewRepository) Totals(ctx context.Context) (OverviewCounts, error) {
@@ -73,8 +75,8 @@ func (r *OverviewRepository) Totals(ctx context.Context) (OverviewCounts, error)
 	for i, m := range overviewMetrics {
 		parts[i] = fmt.Sprintf("SELECT '%s' AS metric, '' AS day, COUNT(*) AS count FROM %s%s", m.key, m.table, metricFilter(m, ""))
 	}
-	var rows []metricCount
-	if err := r.db.WithContext(ctx).Raw(strings.Join(parts, " UNION ALL ")).Scan(&rows).Error; err != nil {
+	rows, err := database.Rows[metricCount](ctx, r.pool, strings.Join(parts, " UNION ALL "))
+	if err != nil {
 		return OverviewCounts{}, err
 	}
 	var out OverviewCounts
@@ -92,15 +94,13 @@ func (r *OverviewRepository) Totals(ctx context.Context) (OverviewCounts, error)
 // answer does not depend on the connection's session time zone.
 func (r *OverviewRepository) Daily(ctx context.Context, zone string, from, to time.Time) (map[string]OverviewCounts, error) {
 	parts := make([]string, len(overviewMetrics))
-	args := make([]any, 0, 2*len(overviewMetrics))
 	for i, m := range overviewMetrics {
 		parts[i] = fmt.Sprintf(
 			"SELECT '%s' AS metric, (created AT TIME ZONE '%s')::date::text AS day, COUNT(*) AS count FROM %s%s GROUP BY 2",
-			m.key, zone, m.table, metricFilter(m, "created >= ? AND created < ?"))
-		args = append(args, from, to)
+			m.key, zone, m.table, metricFilter(m, "created >= $1 AND created < $2"))
 	}
-	var rows []metricCount
-	if err := r.db.WithContext(ctx).Raw(strings.Join(parts, " UNION ALL "), args...).Scan(&rows).Error; err != nil {
+	rows, err := database.Rows[metricCount](ctx, r.pool, strings.Join(parts, " UNION ALL "), from, to)
+	if err != nil {
 		return nil, err
 	}
 	out := make(map[string]OverviewCounts)

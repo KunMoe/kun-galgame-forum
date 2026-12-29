@@ -43,7 +43,7 @@ func limitOf(n int) int {
 	return n
 }
 
-func (s *Service) summaries(rows []repository.WebsiteRow) ([]WebsiteSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, rows []repository.WebsiteRow) ([]WebsiteSummary, *problem.Problem) {
 	catIDs := make([]int, 0, len(rows))
 	hashes := make([]string, 0, len(rows))
 	for _, r := range rows {
@@ -52,7 +52,7 @@ func (s *Service) summaries(rows []repository.WebsiteRow) ([]WebsiteSummary, *pr
 			hashes = append(hashes, r.IconImageHash)
 		}
 	}
-	cats, err := s.store.CategoriesByIDs(catIDs)
+	cats, err := s.store.CategoriesByIDs(ctx, catIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -93,7 +93,7 @@ func (s *Service) listWebsites(ctx context.Context, in *listWebsitesInput) (*lis
 		return nil, p
 	}
 	limit := limitOf(in.Limit)
-	rows, err := s.store.ListWebsites(filter, pos, limit+1)
+	rows, err := s.store.ListWebsites(ctx, filter, pos, limit+1)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -106,21 +106,21 @@ func (s *Service) listWebsites(ctx context.Context, in *listWebsitesInput) (*lis
 	}
 	var total *int
 	if in.IncludeTotal {
-		n, err := s.store.CountWebsites(filter)
+		n, err := s.store.CountWebsites(ctx, filter)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
 		total = &n
 	}
-	items, p := s.summaries(rows)
+	items, p := s.summaries(ctx, rows)
 	if p != nil {
 		return nil, p
 	}
 	return &listWebsitesOutput{Body: repr.NewCountedList(items, next, total)}, nil
 }
 
-func (s *Service) byHost(host string) (*repository.WebsiteRow, *problem.Problem) {
-	row, err := s.store.FindWebsiteByHost(host)
+func (s *Service) byHost(ctx context.Context, host string) (*repository.WebsiteRow, *problem.Problem) {
+	row, err := s.store.FindWebsiteByHost(ctx, host)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
@@ -131,19 +131,19 @@ func (s *Service) getWebsite(ctx context.Context, in *hostInput) (*websiteOutput
 	if p := s.ready(); p != nil {
 		return nil, p
 	}
-	row, p := s.byHost(in.WebsiteHost)
+	row, p := s.byHost(ctx, in.WebsiteHost)
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.IncrementView(row.ID); err != nil {
+	if err := s.store.IncrementView(ctx, row.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	row.View++
-	summary, p := s.summaries([]repository.WebsiteRow{*row})
+	summary, p := s.summaries(ctx, []repository.WebsiteRow{*row})
 	if p != nil {
 		return nil, p
 	}
-	tags, err := s.store.WebsiteTags(row.ID)
+	tags, err := s.store.WebsiteTags(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -161,7 +161,7 @@ func (s *Service) getWebsite(ctx context.Context, in *hostInput) (*websiteOutput
 		out.WebsiteTags = append(out.WebsiteTags, renderTag(t))
 	}
 	if viewer := httpapi.User(ctx); viewer != nil {
-		e, err := s.store.Engagement(row.ID, viewer.ID)
+		e, err := s.store.Engagement(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -181,14 +181,14 @@ func (s *Service) setSlot(ctx context.Context, host string, slot repository.Slot
 	if p != nil {
 		return nil, p
 	}
-	row, p := s.byHost(host)
+	row, p := s.byHost(ctx, host)
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.SetSlot(slot, row.ID, user.ID, on); err != nil {
+	if err := s.store.SetSlot(ctx, slot, row.ID, user.ID, on); err != nil {
 		return nil, problem.Internal(err)
 	}
-	e, err := s.store.Engagement(row.ID, user.ID)
+	e, err := s.store.Engagement(ctx, row.ID, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -215,12 +215,12 @@ func (s *Service) unfavoriteWebsite(ctx context.Context, in *hostInput) (*engage
 	return s.setSlot(ctx, in.WebsiteHost, repository.SlotFavorite, false)
 }
 
-func (s *Service) adminWebsite(id int) (*AdminWebsite, *problem.Problem) {
-	row, err := s.store.FindWebsite(id)
+func (s *Service) adminWebsite(ctx context.Context, id int) (*AdminWebsite, *problem.Problem) {
+	row, err := s.store.FindWebsite(ctx, id)
 	if err != nil {
 		return nil, storeProblem(err)
 	}
-	tagIDs, err := s.store.WebsiteTagIDs(id)
+	tagIDs, err := s.store.WebsiteTagIDs(ctx, id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -249,7 +249,7 @@ func (s *Service) getAdminWebsite(ctx context.Context, in *websiteIDInput) (*adm
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	out, p := s.adminWebsite(id)
+	out, p := s.adminWebsite(ctx, id)
 	if p != nil {
 		return nil, p
 	}
@@ -267,7 +267,7 @@ type websiteFields struct {
 	tagsSent, urlsSent                                           bool
 }
 
-func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Problem) {
+func (s *Service) validate(ctx context.Context, f websiteFields) (map[string]any, []int, *problem.Problem) {
 	cols := map[string]any{}
 	var errs []problem.FieldError
 	if f.host != nil {
@@ -317,7 +317,7 @@ func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Pro
 		exists := false
 		if ok {
 			var err error
-			if exists, err = s.store.ExistingCategory(id); err != nil {
+			if exists, err = s.store.ExistingCategory(ctx, id); err != nil {
 				return nil, nil, problem.Internal(err)
 			}
 		}
@@ -328,7 +328,7 @@ func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Pro
 	}
 	var tagIDs []int
 	if f.tagsSent {
-		ids, tagErrs, p := s.validateTags(f.tagIDs)
+		ids, tagErrs, p := s.validateTags(ctx, f.tagIDs)
 		if p != nil {
 			return nil, nil, p
 		}
@@ -341,7 +341,7 @@ func (s *Service) validate(f websiteFields) (map[string]any, []int, *problem.Pro
 	return cols, tagIDs, nil
 }
 
-func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldError, *problem.Problem) {
+func (s *Service) validateTags(ctx context.Context, raw []repr.DecimalID) ([]int, []problem.FieldError, *problem.Problem) {
 	var errs []problem.FieldError
 	ids := make([]int, 0, len(raw))
 	seen := map[int]bool{}
@@ -354,7 +354,7 @@ func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldErro
 		seen[id] = true
 		ids = append(ids, id)
 	}
-	tags, err := s.store.TagsByIDs(ids)
+	tags, err := s.store.TagsByIDs(ctx, ids)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
@@ -366,7 +366,7 @@ func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldErro
 			groupIDs = append(groupIDs, *t.GroupID)
 		}
 	}
-	groups, err := s.store.GroupsByIDs(groupIDs)
+	groups, err := s.store.GroupsByIDs(ctx, groupIDs)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
@@ -394,13 +394,13 @@ func (s *Service) validateTags(raw []repr.DecimalID) ([]int, []problem.FieldErro
 	return ids, errs, nil
 }
 
-func (s *Service) checkConflict(cols map[string]any, excludeID int) *problem.Problem {
+func (s *Service) checkConflict(ctx context.Context, cols map[string]any, excludeID int) *problem.Problem {
 	host, _ := cols["url"].(string)
 	title, _ := cols["name"].(string)
 	if host == "" && title == "" {
 		return nil
 	}
-	c, err := s.store.WebsiteConflict(host, title, excludeID)
+	c, err := s.store.WebsiteConflict(ctx, host, title, excludeID)
 	if err != nil {
 		return problem.Internal(err)
 	}
@@ -433,7 +433,7 @@ func (s *Service) createAdminWebsite(ctx context.Context, in *createWebsiteInput
 	if b.IconImageHash != nil {
 		iconHash = *b.IconImageHash
 	}
-	cols, tagIDs, p := s.validate(websiteFields{
+	cols, tagIDs, p := s.validate(ctx, websiteFields{
 		host: &b.Host, title: &b.Title, description: &b.Description, iconHash: &iconHash, state: &state,
 		language: &b.Language, founded: &founded, categoryID: &b.WebsiteCategoryID, tagIDs: b.WebsiteTagIDs,
 		urls: plainURLs(b.URLs), isNSFW: &b.IsNSFW, tagsSent: true, urlsSent: true,
@@ -441,7 +441,7 @@ func (s *Service) createAdminWebsite(ctx context.Context, in *createWebsiteInput
 	if p != nil {
 		return nil, p
 	}
-	if p := s.checkConflict(cols, 0); p != nil {
+	if p := s.checkConflict(ctx, cols, 0); p != nil {
 		return nil, p
 	}
 	row := model.GalgameWebsite{
@@ -450,10 +450,10 @@ func (s *Service) createAdminWebsite(ctx context.Context, in *createWebsiteInput
 		Language: cols["language"].(string), AgeLimit: cols["age_limit"].(string), Status: cols["status"].(string),
 		Domain: json.RawMessage(cols["domain"].(string)), CategoryID: cols["category_id"].(int), UserID: user.ID,
 	}
-	if err := s.store.CreateWebsite(&row, tagIDs); err != nil {
+	if err := s.store.CreateWebsite(ctx, &row, tagIDs); err != nil {
 		return nil, problem.Internal(err)
 	}
-	out, p := s.adminWebsite(row.ID)
+	out, p := s.adminWebsite(ctx, row.ID)
 	if p != nil {
 		return nil, p
 	}
@@ -471,11 +471,11 @@ func (s *Service) updateAdminWebsite(ctx context.Context, in *patchWebsiteInput)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.FindWebsite(id); err != nil {
+	if _, err := s.store.FindWebsite(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	b := in.Body
-	cols, tagIDs, p := s.validate(websiteFields{
+	cols, tagIDs, p := s.validate(ctx, websiteFields{
 		host: b.Host, title: b.Title, description: b.Description, iconHash: b.IconImageHash, state: b.State,
 		language: b.Language, founded: b.Founded, categoryID: b.WebsiteCategoryID, tagIDs: b.WebsiteTagIDs,
 		urls: plainURLs(b.URLs), isNSFW: b.IsNSFW, tagsSent: b.WebsiteTagIDs != nil, urlsSent: b.URLs != nil,
@@ -483,16 +483,16 @@ func (s *Service) updateAdminWebsite(ctx context.Context, in *patchWebsiteInput)
 	if p != nil {
 		return nil, p
 	}
-	if p := s.checkConflict(cols, id); p != nil {
+	if p := s.checkConflict(ctx, cols, id); p != nil {
 		return nil, p
 	}
 	if b.WebsiteTagIDs != nil && tagIDs == nil {
 		tagIDs = []int{}
 	}
-	if err := s.store.PatchWebsite(id, cols, tagIDs); err != nil {
+	if err := s.store.PatchWebsite(ctx, id, cols, tagIDs); err != nil {
 		return nil, storeProblem(err)
 	}
-	out, p := s.adminWebsite(id)
+	out, p := s.adminWebsite(ctx, id)
 	if p != nil {
 		return nil, p
 	}
@@ -510,16 +510,16 @@ func (s *Service) deleteAdminWebsite(ctx context.Context, in *websiteIDInput) (*
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if err := s.store.DeleteWebsite(id); err != nil {
+	if err := s.store.DeleteWebsite(ctx, id); err != nil {
 		return nil, storeProblem(err)
 	}
 	return &noContentOutput{}, nil
 }
 
-func (s *Service) SummariesByIDs(ids []int) (map[int]WebsiteSummary, error) {
+func (s *Service) SummariesByIDs(ctx context.Context, ids []int) (map[int]WebsiteSummary, error) {
 	rows := make([]repository.WebsiteRow, 0, len(ids))
 	for _, id := range ids {
-		row, err := s.store.FindWebsite(id)
+		row, err := s.store.FindWebsite(ctx, id)
 		if errors.Is(err, repository.ErrNotFound) {
 			continue
 		}
@@ -528,7 +528,7 @@ func (s *Service) SummariesByIDs(ids []int) (map[int]WebsiteSummary, error) {
 		}
 		rows = append(rows, *row)
 	}
-	summaries, p := s.summaries(rows)
+	summaries, p := s.summaries(ctx, rows)
 	if p != nil {
 		return nil, p
 	}

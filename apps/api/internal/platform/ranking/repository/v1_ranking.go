@@ -6,6 +6,7 @@ import (
 
 	galgameModel "kun-galgame-api/internal/platform/galgame/model"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	"kun-galgame-api/internal/platform/topic/access"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
 
@@ -15,7 +16,7 @@ type RankedRow struct {
 	Owner int     `gorm:"column:owner_id"`
 }
 
-var listedTopic = "t.status != 1 AND " + topicRepo.SharedListPredicate("t", false)
+var listedTopic = "t.status != 1 AND " + access.SharedListPredicate("t", false)
 
 var topicRankingColumns = map[string]string{
 	"views":     "view",

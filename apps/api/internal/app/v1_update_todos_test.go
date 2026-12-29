@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	updateModel "kun-galgame-api/internal/platform/update/model"
 	updateRepo "kun-galgame-api/internal/platform/update/repository"
 )
@@ -302,8 +303,8 @@ func TestV1TodoTransitions(t *testing.T) {
 
 func TestV1TodoTransitionIsGuarded(t *testing.T) {
 	f := newUpdateFix(t, nil)
-	store := updateRepo.NewStore(f.db)
-	moved, err := store.TransitionTodo(upTodoClaimed, updateModel.TodoStatusPending, updateModel.TodoStatusClaimed,
+	store := updateRepo.NewStore(database.PoolOf(f.db))
+	moved, err := store.TransitionTodo(t.Context(), upTodoClaimed, updateModel.TodoStatusPending, updateModel.TodoStatusClaimed,
 		map[string]any{"claimed_user_id": w3UserGrant})
 	if err != nil || moved {
 		t.Fatalf("a transition from a stale state moved the row: moved=%v err=%v", moved, err)
@@ -329,8 +330,9 @@ func TestV1TodoViewerMatchesTheGates(t *testing.T) {
 		{"can_edit", map[string]any{"text": "edited"}},
 	}
 	f := newUpdateFix(t, nil)
-	var seeded []updateModel.Todo
-	if err := f.db.Where("id BETWEEN ? AND ?", upTodoMin, upTodoMax).Find(&seeded).Error; err != nil {
+	seeded, err := database.Rows[updateModel.Todo](t.Context(), database.PoolOf(f.db),
+		`SELECT * FROM todo WHERE id BETWEEN $1 AND $2`, upTodoMin, upTodoMax)
+	if err != nil {
 		t.Fatal(err)
 	}
 	restore := func(id int) {

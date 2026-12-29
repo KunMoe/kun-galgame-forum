@@ -18,7 +18,7 @@ type ReadSyncFunc func(userID int, threadID int64, lastRead int32) error
 
 type WorkRefsFunc func(ctx context.Context, workIDs []int) (map[int]repr.WorkRef, error)
 
-type WebsitesFunc func(websiteIDs []int) (map[int]websiteapiv1.WebsiteSummary, error)
+type WebsitesFunc func(ctx context.Context, websiteIDs []int) (map[int]websiteapiv1.WebsiteSummary, error)
 
 func (s *Service) WithFollowing(readSync ReadSyncFunc, works WorkRefsFunc, websites WebsitesFunc) *Service {
 	s.readSync, s.works, s.websites = readSync, works, websites
@@ -284,7 +284,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 	}
 	websites := map[int]websiteapiv1.WebsiteSummary{}
 	if len(websiteIDs) > 0 {
-		websites, err = s.websites(websiteIDs)
+		websites, err = s.websites(ctx, websiteIDs)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

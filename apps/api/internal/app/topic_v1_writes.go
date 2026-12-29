@@ -64,5 +64,5 @@ func (a *App) newEnvConfigV1() *envconfigapiv1.Service {
 	if a.Config != nil {
 		cdn = a.Config.NextMoeAPI.ImageCDNBase
 	}
-	return envconfigapiv1.New(envconfig.New(a.DB, config.StoreKey()), a.UserClient, cdn)
+	return envconfigapiv1.New(envconfig.New(database.PoolOf(a.DB), config.StoreKey()), a.UserClient, cdn)
 }

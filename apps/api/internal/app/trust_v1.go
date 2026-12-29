@@ -65,7 +65,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	comments := topicRepo.NewCommentRepository(a.DB)
 	polls := pollRepo.NewPollRepository(a.DB)
 	lotteries := lotteryRepo.NewLotteryRepository(a.DB)
-	todos := updateRepo.NewStore(a.DB)
+	todos := updateRepo.NewStore(database.PoolOf(a.DB))
 	ratings := galgameRepo.NewRatingStore(a.DB)
 	resources := galgameRepo.NewResourceV1Store(a.DB)
 	galgames := galgameRepo.NewGalgameRepository(a.DB)
@@ -154,7 +154,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 			}, nil
 		},
 		"forum_todo": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
-			t, err := todos.FindTodo(id)
+			t, err := todos.FindTodo(ctx, id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, updateRepo.ErrNotFound)
 			}

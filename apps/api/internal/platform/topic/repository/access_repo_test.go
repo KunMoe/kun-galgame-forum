@@ -1,6 +1,10 @@
 package repository
 
-import "testing"
+import (
+	"testing"
+
+	"kun-galgame-api/internal/platform/topic/access"
+)
 
 func TestSharedListPredicate(t *testing.T) {
 	for _, tt := range []struct {
@@ -13,7 +17,7 @@ func TestSharedListPredicate(t *testing.T) {
 		{"topic", true, "topic.access_scope IN ('public','login')"},
 		{"parent", true, "parent.access_scope IN ('public','login')"},
 	} {
-		if got := SharedListPredicate(tt.table, tt.authenticated); got != tt.want {
+		if got := access.SharedListPredicate(tt.table, tt.authenticated); got != tt.want {
 			t.Errorf("got %q, want %q", got, tt.want)
 		}
 	}
