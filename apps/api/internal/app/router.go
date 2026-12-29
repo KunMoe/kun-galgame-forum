@@ -11,7 +11,6 @@ import (
 	appreleaseapiv1 "kun-galgame-api/internal/platform/apprelease/apiv1"
 	authapiv1 "kun-galgame-api/internal/platform/auth/apiv1"
 	"kun-galgame-api/internal/platform/chat"
-	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/content/entitypreview"
 	docapiv1 "kun-galgame-api/internal/platform/doc/apiv1"
 	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
@@ -39,7 +38,6 @@ import (
 	lotteryapiv1 "kun-galgame-api/internal/platform/topic/lottery/apiv1"
 	moderationapiv1 "kun-galgame-api/internal/platform/topic/moderation/apiv1"
 	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	sectionapiv1 "kun-galgame-api/internal/platform/topic/section/apiv1"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
 	updateapiv1 "kun-galgame-api/internal/platform/update/apiv1"
@@ -56,6 +54,7 @@ import (
 const bodyLimit = 10*1024*1024 + 64*1024
 
 func (a *App) setupRoutes() {
+	a.fillDefaults()
 	middleware.SecureCookies = a.Config.Server.Mode == "prod"
 
 	deps := httpapi.Deps{Redis: a.Redis, BodyLimit: bodyLimit}
@@ -72,48 +71,48 @@ func (a *App) setupRoutes() {
 		a.assistant.Mount(mux)
 	}
 	mux := &listingMux{ServeMux: http.NewServeMux()}
-	topicReads := a.newTopicV1()
+	topics, users := a.newTopics(), a.newUsers()
 	a.APIv1 = httpapi.Setup(mux, deps,
-		topicapiv1.Register(topicReads),
-		entitypreview.Register(a.previewConverter()),
-		topicapiv1.RegisterWrites(a.newTopicV1Writes(topicReads)),
-		topicapiv1.RegisterInteractions(a.newTopicV1Interactions(topicReads)),
-		pollapiv1.RegisterPolls(a.newTopicV1Polls(topicReads)),
-		draftapiv1.RegisterDrafts(a.newTopicV1Drafts()),
-		lotteryapiv1.RegisterLotteries(a.newTopicV1Lotteries(topicReads)),
-		moderationapiv1.RegisterAdminTopics(a.newTopicV1Admin(topicReads)),
+		topicapiv1.Register(topics),
+		entitypreview.Register(a.contentConverter()),
+		topicapiv1.RegisterWrites(a.newTopicWrites(topics)),
+		topicapiv1.RegisterInteractions(a.newTopicInteractions(topics)),
+		pollapiv1.RegisterPolls(a.newPolls(topics)),
+		draftapiv1.RegisterDrafts(a.newDrafts()),
+		lotteryapiv1.RegisterLotteries(a.newLotteries(topics)),
+		moderationapiv1.RegisterAdminTopics(a.newTopicModeration(topics)),
 		a.Galgame.Register,
-		resourceapiv1.Register(a.newGalgameResourceV1()),
+		resourceapiv1.Register(a.newResources()),
 		entityapiv1.Register(a.GalgameEntityV1),
 		calendarapiv1.Register(a.GalgameCalendarV1),
 		walkthroughapiv1.Register(a.GalgameWalkthroughV1),
 		ratingapiv1.Register(a.GalgameRatingV1),
 		wallapiv1.Register(a.WallV1),
-		userapiv1.Register(a.newUserV1()),
-		messageapiv1.Register(a.newMessageV1()),
-		websiteapiv1.Register(a.newWebsiteV1()),
-		toolsetapiv1.Register(a.newToolsetV1()),
-		quizapiv1.Register(a.newQuizV1()),
-		updateapiv1.Register(a.newUpdateV1()),
-		trustapiv1.Register(a.newTrustV1(a.newUserV1())),
-		permissionapiv1.Register(a.newPermissionV1()),
-		mergeapiv1.Register(a.newWorkMergeFoldV1()),
-		docapiv1.Register(a.newDocV1()),
-		friendlinkapiv1.Register(a.newFriendLinkV1()),
-		appreleaseapiv1.Register(a.newAppReleaseV1()),
+		userapiv1.Register(users),
+		messageapiv1.Register(a.newMessages()),
+		websiteapiv1.Register(a.newWebsites()),
+		toolsetapiv1.Register(a.newToolsets()),
+		quizapiv1.Register(a.newQuizzes()),
+		updateapiv1.Register(a.newUpdates()),
+		trustapiv1.Register(a.newTrust(users)),
+		permissionapiv1.Register(a.newPermissions()),
+		mergeapiv1.Register(a.newMerges()),
+		docapiv1.Register(a.newDocs()),
+		friendlinkapiv1.Register(a.newFriendLinks()),
+		appreleaseapiv1.Register(a.newAppReleases()),
 		rankingapiv1.Register(a.RankingV1),
 		searchapiv1.Register(a.SearchV1),
 		activityapiv1.Register(a.ActivityV1),
 		overviewapiv1.Register(a.OverviewV1),
-		sectionapiv1.Register(a.newSectionV1()),
-		settingapiv1.Register(a.newSettingV1()),
-		envconfigapiv1.Register(a.newEnvConfigV1()),
-		authapiv1.Register(a.newAuthV1()),
+		sectionapiv1.Register(a.newSections()),
+		settingapiv1.Register(a.newSettings()),
+		envconfigapiv1.Register(a.newEnvConfig()),
+		authapiv1.Register(a.newAccounts()),
 		newsapiv1.Register(a.NewsV1),
 		imageapiv1.Register(a.ImagesV1),
 		stickerapiv1.Register(a.StickersV1),
-		shopapiv1.Register(a.newShopV1()),
-		annualrecapapiv1.Register(a.newAnnualRecapV1()),
+		shopapiv1.Register(a.newShop()),
+		annualrecapapiv1.Register(a.newAnnualRecap()),
 	)
 
 	// Deliberately touches neither DB nor Redis: the container HEALTHCHECK reads
@@ -162,47 +161,5 @@ func refuse(w http.ResponseWriter, r *http.Request, status int) {
 	default:
 		// A browser tab still running an old bundle asks for the retired routes.
 		response.Error(w, errors.New(errors.CodeBiz, "页面版本已过期，请刷新页面后重试", status))
-	}
-}
-
-func (a *App) newTopicV1() *topicapiv1.Service {
-	if a.Pool == nil || a.UserClient == nil {
-		return nil
-	}
-	cdn := ""
-	if a.Config != nil {
-		cdn = a.Config.NextMoeAPI.ImageCDNBase
-	}
-	return topicapiv1.New(
-		topicRepo.NewTopicListRepository(a.Pool),
-		topicRepo.NewTopicRepository(a.Pool),
-		topicRepo.NewTopicTaxonomyRepository(a.Pool),
-		topicRepo.NewReplyRepository(a.Pool),
-		topicRepo.NewCommentRepository(a.Pool),
-		a.UserClient,
-		a.contentConverter(cdn),
-		a.settingsStore(),
-		cdn,
-	)
-}
-
-func (a *App) previewConverter() *content.Converter {
-	if a.Pool == nil || a.UserClient == nil {
-		return &content.Converter{}
-	}
-	cdn := ""
-	if a.Config != nil {
-		cdn = a.Config.NextMoeAPI.ImageCDNBase
-	}
-	return a.contentConverter(cdn)
-}
-
-func (a *App) contentConverter(cdn string) *content.Converter {
-	return &content.Converter{
-		CDNBase:  cdn,
-		SiteBase: httpapi.SiteOrigin,
-		Images:   a.ImageMeta,
-		Users:    a.UserClient.Users,
-		Entities: a.entityResolver(cdn),
 	}
 }

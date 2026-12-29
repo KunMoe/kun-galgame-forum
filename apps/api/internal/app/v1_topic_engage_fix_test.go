@@ -165,7 +165,7 @@ func newEngageFix(t *testing.T) *engageFix {
 		Redis:      rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(engageVerifier{}, rdb, nil)),
-		TopicAward: rec.Award,
+		Award:      rec.Award,
 	}
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)

@@ -202,7 +202,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		Redis:      rdb,
 		UserClient: uc,
 		UserState:  state,
-		TopicAward: f.recordAward,
+		Award:      f.recordAward,
 		TrustCheck: trust,
 		Artifact:   artCli,
 		Community:  communityCli,

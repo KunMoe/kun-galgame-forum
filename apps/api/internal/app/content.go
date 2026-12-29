@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
@@ -87,15 +88,16 @@ func cached(get previewLookup, ttl time.Duration) previewLookup {
 	}
 }
 
-func (a *App) entityResolver(cdn string) content.EntityResolver {
-	a.entityOnce.Do(func() { a.entityResolve = a.buildEntityResolver(cdn) })
+func (a *App) entityResolver() content.EntityResolver {
+	a.entityOnce.Do(func() { a.entityResolve = a.buildEntityResolver() })
 	return a.entityResolve
 }
 
-func (a *App) buildEntityResolver(cdn string) content.EntityResolver {
-	if a.Pool == nil || a.UserClient == nil {
+func (a *App) buildEntityResolver() content.EntityResolver {
+	if !a.serves() {
 		return nil
 	}
+	cdn := a.cdn()
 	catalog := func() resourceapiv1.Catalog { return a.ResourceCatalog }
 	works := func(ctx context.Context, ids []int) (map[int]content.EntityTarget, error) {
 		cat := catalog()
@@ -162,5 +164,15 @@ func (a *App) buildEntityResolver(cdn string) content.EntityResolver {
 			return nil, err
 		}
 		return out, nil
+	}
+}
+
+func (a *App) contentConverter() *content.Converter {
+	return &content.Converter{
+		CDNBase:  a.cdn(),
+		SiteBase: httpapi.SiteOrigin,
+		Images:   a.ImageMeta,
+		Users:    a.UserClient.Users,
+		Entities: a.entityResolver(),
 	}
 }

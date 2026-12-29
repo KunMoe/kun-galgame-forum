@@ -24,15 +24,11 @@ import (
 	"kun-galgame-api/pkg/userclient"
 )
 
-func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {
+func (a *App) newTrust(profiles *userapiv1.Users) *trustapiv1.Service {
 	if a.TrustV1 == nil || a.UserClient == nil {
 		return a.TrustV1
 	}
-	cdn := ""
-	if a.Config != nil {
-		cdn = a.Config.NextMoeAPI.ImageCDNBase
-	}
-	return a.TrustV1.WithSubjects(a.trustSubjects(), profiles, a.contentConverter(cdn)).WithThreads(a.trustThreads())
+	return a.TrustV1.WithSubjects(a.trustSubjects(), profiles, a.contentConverter()).WithThreads(a.trustThreads())
 }
 
 func gone(err error, notFound error) error {

@@ -24,7 +24,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func newWallV1(
+func newWall(
 	pool *pgxpool.Pool,
 	community *communityclient.Client,
 	users *userclient.Client,

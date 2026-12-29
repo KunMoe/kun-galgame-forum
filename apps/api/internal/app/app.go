@@ -1,3 +1,5 @@
+// Package app assembles the server: it is the only package that knows how the
+// modules are made and what each of them gets from the others.
 package app
 
 import (
@@ -24,19 +26,13 @@ import (
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
-	"kun-galgame-api/internal/platform/galgame/catalogsync"
-	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/creator"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
-	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
-	mergeService "kun-galgame-api/internal/platform/galgame/merge/service"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
-	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
-	"kun-galgame-api/internal/platform/galgame/workrepr"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	"kun-galgame-api/internal/platform/message/notify"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -51,48 +47,32 @@ import (
 	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	quizapiv1 "kun-galgame-api/internal/platform/quiz/apiv1"
 	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
-	rankingRepo "kun-galgame-api/internal/platform/ranking/repository"
 	searchapiv1 "kun-galgame-api/internal/platform/search/apiv1"
-	searchRepo "kun-galgame-api/internal/platform/search/repository"
 	"kun-galgame-api/internal/platform/setting"
 	stickerapiv1 "kun-galgame-api/internal/platform/sticker/apiv1"
 	"kun-galgame-api/internal/platform/storelink"
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	pollService "kun-galgame-api/internal/platform/topic/poll/service"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
-	topicService "kun-galgame-api/internal/platform/topic/service"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
-	"kun-galgame-api/internal/platform/trust/enforce"
 	"kun-galgame-api/internal/platform/trust/gate"
 	trustHandler "kun-galgame-api/internal/platform/trust/handler"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
 	"kun-galgame-api/internal/platform/user/state"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
-	wallService "kun-galgame-api/internal/platform/wall/service"
 	"kun-galgame-api/pkg/aiclient"
 	"kun-galgame-api/pkg/artifactclient"
-	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/dlsite"
-	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/imageclient"
-	"kun-galgame-api/pkg/letmoeclient"
-	"kun-galgame-api/pkg/linkcheck"
-	"kun-galgame-api/pkg/moyuclient"
-	"kun-galgame-api/pkg/newsclient"
 	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/platformsettings"
 	"kun-galgame-api/pkg/secretbox"
-	"kun-galgame-api/pkg/stickerclient"
-	"kun-galgame-api/pkg/storeclient"
-	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -101,484 +81,211 @@ import (
 )
 
 type App struct {
-	assistant            *agent.Relay
-	traffic              middleware.Traffic
-	Handler              http.Handler
-	routes               []string
-	Pool                 *pgxpool.Pool
-	Redis                *redis.Client
-	Config               *config.Config
-	OAuthClient          *oauthclient.Client
-	UserState            *state.Store
-	TopicAward           topicapiv1.AwardFunc
-	TrustCheck           *gate.CheckService
-	TrustScan            *gate.ScanService
-	Notifier             notify.Notifier
-	Messages             *msgService.MessageService
-	UserClient           *userclient.Client
-	UserService          *service.UserService
-	CreatorService       *creator.Service
-	Authn                *middleware.Authenticator
-	ImageMeta            func(hashes []string) map[string]imageclient.ImageMeta
+	Handler http.Handler
+	APIv1   huma.API
+	routes  []string
+
+	Config    *config.Config
+	Pool      *pgxpool.Pool
+	Redis     *redis.Client
+	Settings  *setting.Store
+	Authn     *middleware.Authenticator
+	Award     func(userID, delta int, reason, ref, key string)
+	ImageMeta func(hashes []string) map[string]imageclient.ImageMeta
+
+	UserClient  *userclient.Client
+	OAuthClient *oauthclient.Client
+	Community   *communityclient.Client
+	Artifact    *artifactclient.Client
+	Platform    *platformsettings.Client
+
+	TrustCheck *gate.CheckService
+	TrustScan  *gate.ScanService
+	Notifier   notify.Notifier
+	Messages   *msgService.MessageService
+
+	UserState          *state.Store
+	UserService        *service.UserService
+	CreatorService     *creator.Service
+	AdminPurge         *purge.PurgeService
+	OAuthHandler       *authHandler.OAuthHandler
+	AnnualRecapAward   annualrecap.AwardFunc
+	ContributedWorkIDs func(context.Context, int64) ([]int, error)
+
 	Galgame              *galgame.Module
 	GalgameEntityV1      *entityapiv1.Service
 	GalgameCalendarV1    *calendarapiv1.Service
 	GalgameWalkthroughV1 *walkthroughapiv1.Service
 	GalgameRatingV1      *ratingapiv1.Service
 	QuizCatalog          quizapiv1.Catalog
-	AnnualRecapAward     annualrecap.AwardFunc
 	ResourceCatalog      resourceapiv1.Catalog
 	ResourceClaim        resourceapiv1.ClaimFunc
 	ResourceChecker      resourceapiv1.ShareChecker
 	StoreLinks           *storelink.Resolver
-	WallV1               *wallapiv1.Service
-	Community            *communityclient.Client
-	ContributedWorkIDs   func(context.Context, int64) ([]int, error)
-	OverviewV1           *overviewapiv1.Service
-	RankingV1            *rankingapiv1.Service
-	SearchV1             *searchapiv1.Service
-	ActivityV1           *activityapiv1.Service
-	TrustV1              *trustapiv1.Service
 
-	OAuthHandler   *authHandler.OAuthHandler
-	LotteryService *lotteryService.LotteryService
-	AdminPurge     *purge.PurgeService
-	TrustHandler   *trustHandler.TrustHandler
-	NewsV1         *newsapiv1.Service
-	ImagesV1       *imageapiv1.Service
-	StickersV1     *stickerapiv1.Service
-	Artifact       *artifactclient.Client
-	stopJobs       func(context.Context)
-	stops          []func()
-	APIv1          huma.API
-	Settings       *setting.Store
-	Platform       *platformsettings.Client
 	TopicAI        *ai.TopicAI
-	AgentMCP       http.Handler
+	LotteryService *lotteryService.LotteryService
+
+	WallV1       *wallapiv1.Service
+	ActivityV1   *activityapiv1.Service
+	RankingV1    *rankingapiv1.Service
+	SearchV1     *searchapiv1.Service
+	OverviewV1   *overviewapiv1.Service
+	NewsV1       *newsapiv1.Service
+	ImagesV1     *imageapiv1.Service
+	StickersV1   *stickerapiv1.Service
+	TrustV1      *trustapiv1.Service
+	TrustHandler *trustHandler.TrustHandler
+	AgentMCP     http.Handler
 
 	entityOnce    sync.Once
 	entityResolve content.EntityResolver
+
+	assistant *agent.Relay
+	traffic   middleware.Traffic
+	stopJobs  func(context.Context)
+	stops     []func()
 }
 
 func New(cfg *config.Config) *App {
 	pool := database.MustOpen(context.Background(), cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
-	settings := setting.NewStore(pool)
-	platform := platformsettings.New(cfg.OAuth.ServerURL, cfg.OAuth.ClientID, cfg.OAuth.ClientSecret)
+	c := newClients(cfg, rdb)
 
 	markdown.SetContentImageCDNBase(cfg.NextMoeAPI.ImageCDNBase)
+	markdown.SetContentImageMetaResolver(c.lookupImages())
+	moemoepoint.SetDefault(moemoepoint.NewAwarder(c.users, pool))
 
-	userStateRepo := state.New(pool)
-	userStatsRepo := repository.NewUserStatsRepository(pool)
-	messageRepository := msgRepo.NewMessageRepository(pool)
+	a := &App{
+		Config: cfg, Pool: pool, Redis: rdb, Settings: setting.NewStore(pool),
+		Award: moemoepoint.Award, ImageMeta: c.lookupImages(),
+		UserClient: c.users, OAuthClient: c.oauth, Community: c.community, Artifact: c.artifacts, Platform: c.platform,
+		Notifier: notify.NewNotifier(pool), Messages: msgService.NewMessageService(c.community),
+		UserState: state.New(pool), QuizCatalog: c.works, ResourceCatalog: c.works, ResourceClaim: claimOnPublish(c.catalog),
+	}
+	if c.links != nil {
+		a.ResourceChecker = c.links
+	}
+	a.TrustCheck, a.TrustScan = newTrustGates(c.trust, a.Settings)
+	a.StoreLinks = a.newStoreLinks(c)
 
-	gc := client.New(
-		cfg.NextMoeAPI.BaseURL,
-		cfg.NextMoeAPI.APIKey,
-		cfg.NextMoeAPI.ImageCDNBase,
-	).WithRedis(rdb)
+	jobs := jobDeps{
+		pool: pool, settings: a.Settings, images: c.images, users: a.UserState, links: a.StoreLinks,
+		messages: msgRepo.NewMessageRepository(pool), purges: purgeRepo.NewPurgeRepository(pool),
+	}
+	anchors := anchor.New(pool, c.works)
 
-	newsCli := newsclient.New(newsclient.Config{
-		BaseURL: cfg.NewsAPI.BaseURL,
-		APIKey:  cfg.NewsAPI.APIKey,
-	})
-	if newsCli.Configured() {
-		slog.Info("news face client configured", "base_url", cfg.NewsAPI.BaseURL)
-	} else {
-		slog.Warn("news face client NOT configured; /news returns 503 — set KUN_NEWS_API_KEY (scope news:read)")
+	a.addAccounts(c, jobs.purges)
+	a.addGalgame(c, &jobs)
+	a.addTopics(c, &jobs)
+	a.addSite(c, &jobs)
+	jobs.activities, jobs.anchors = a.newActivityPushes(c)
+
+	permissions := permissionService.NewPermissionOverrideSync(
+		permissionRepo.NewRolePermissionRepository(pool), permissionRepo.NewUserPermissionRepository(pool))
+	if err := permissions.Load(context.Background()); err != nil {
+		slog.Warn("加载权限覆盖失败, 暂时沿用编译期基线", "error", err)
 	}
 
-	moyuCli := moyuclient.New(moyuclient.Config{
-		BaseURL: cfg.MoyuAPI.BaseURL,
-		APIKey:  cfg.MoyuAPI.APIKey,
-	})
-	if moyuCli.Configured() {
-		slog.Info("moyu patch face client configured", "base_url", cfg.MoyuAPI.BaseURL)
-	} else {
-		slog.Warn("moyu patch face client NOT configured; the galgame patch tab stays hidden — set KUN_NEXTMOE_API_KEY or KUN_MOYU_API_KEY")
+	a.fillDefaults()
+	topics := a.newTopics()
+	a.RankingV1 = a.newRankings(c, topics)
+	a.SearchV1 = a.newSearch(c, topics, anchors)
+	a.AgentMCP = a.newAgentMCP(topics)
+	a.setupRoutes()
+
+	go registerSubjectKinds(c.trust)
+	a.stops = []func(){
+		a.StoreLinks.Start(), c.platform.Start(), a.traffic.Start(), a.Galgame.Partners.StartLetmoeChanges(),
+		communitynotify.New(c.community, jobs.messages, anchors, rdb).Start(),
+		jobs.activities.Start(), jobs.anchors.Start(), permissions.StartRefresher(60 * time.Second),
 	}
+	a.stopJobs = schedule.Start(recurringJobs(jobs))
+	return a
+}
 
-	letmoeCli := letmoeclient.New(letmoeclient.Config{
-		BaseURL: cfg.LetmoeAPI.BaseURL,
-		APIKey:  cfg.LetmoeAPI.APIKey,
-	})
-	if letmoeCli.Configured() {
-		slog.Info("letmoe face client configured", "base_url", cfg.LetmoeAPI.BaseURL)
-	} else {
-		slog.Warn("letmoe face client NOT configured; the galgame resource tab shows no letmoe downloads — set KUN_NEXTMOE_API_KEY or KUN_LETMOE_API_KEY")
-	}
-
-	stickerCli := stickerclient.New(stickerclient.Config{
-		BaseURL: cfg.StickerAPI.BaseURL,
-		APIKey:  cfg.StickerAPI.APIKey,
-	})
-	if stickerCli.Configured() {
-		slog.Info("sticker face client configured", "base_url", cfg.StickerAPI.BaseURL)
-	} else {
-		slog.Warn("sticker face client NOT configured; /api/v1/sticker-packs returns 503 — set KUN_NEXTMOE_API_KEY or KUN_STICKER_API_KEY")
-	}
-
-	oauthClient := oauthclient.NewClient(cfg.OAuth)
-
-	uc := userclient.New(userclient.Config{
-		BaseURL:      cfg.OAuth.ServerURL,
-		ClientID:     cfg.OAuth.ClientID,
-		ClientSecret: cfg.OAuth.ClientSecret,
-		ImageCDNBase: cfg.NextMoeAPI.ImageCDNBase,
-	})
-
-	moemoepoint.SetDefault(moemoepoint.NewAwarder(uc, pool))
-
-	var imgCli *imageclient.Client
-	var imageMeta *imageclient.MetaResolver
-	if cfg.ImageClient.ClientID != "" && cfg.ImageClient.ClientSecret != "" {
-		imgCli = imageclient.New(imageclient.Config{
-			BaseURL:      cfg.ImageClient.BaseURL,
-			CDNBase:      cfg.NextMoeAPI.ImageCDNBase,
-			ClientID:     cfg.ImageClient.ClientID,
-			ClientSecret: cfg.ImageClient.ClientSecret,
-		})
-		slog.Info("image_service client configured", "base_url", cfg.ImageClient.BaseURL)
-
-		imageMeta = imgCli.NewMetaResolver(0)
-		markdown.SetContentImageMetaResolver(imageMeta.Resolve)
-
-		gc.SetImageMetaResolver(imageMeta.Resolve)
-	} else {
-		slog.Warn("image_service client NOT configured; /image/galgame upload will return 未配置 — set OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET")
-	}
-
-	artCli := artifactclient.New(artifactclient.Config{
-		BaseURL:      cfg.ArtifactClient.BaseURL,
-		ClientID:     cfg.ArtifactClient.ClientID,
-		ClientSecret: cfg.ArtifactClient.ClientSecret,
-	})
-	if artCli.Configured() {
-		slog.Info("artifact service client configured", "base_url", cfg.ArtifactClient.BaseURL)
-	} else {
-		slog.Warn("artifact service client NOT configured; toolset upload will return 未配置 — set KUN_ARTIFACT_CLIENT_BASE_URL + OAuth creds")
-	}
-
-	trustCli := trustclient.New(trustclient.Config{
-		BaseURL:      cfg.Trust.BaseURL,
-		ClientID:     cfg.OAuth.ClientID,
-		ClientSecret: cfg.OAuth.ClientSecret,
-	})
-	if trustCli.Configured() {
-		slog.Info("trust service client configured", "base_url", cfg.Trust.BaseURL)
-	} else {
-		slog.Warn("trust service client NOT configured; reporting returns 未启用 — set KUN_TRUST_BASE_URL + OAuth creds")
-	}
-
-	if trustCli.Configured() {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			results, err := trustCli.EnsureSubjectKinds(ctx, gate.CanonicalSubjectKindItems())
-			if err != nil {
-				slog.Warn("trust subject-kind ensure failed (non-fatal)", "err", err)
-				return
-			}
-			changed := make([]string, 0, len(results))
-			for _, r := range results {
-				if r.Result != "unchanged" {
-					changed = append(changed, r.Key+"="+r.Result)
-				}
-			}
-			if len(changed) > 0 {
-				slog.Info("trust subject-kind ensure applied", "changed", changed, "total", len(results))
-			} else {
-				slog.Info("trust subject-kind ensure: all kinds already registered", "total", len(results))
-			}
-		}()
-	}
-
-	var trustChecker gate.Checker
-	var trustScanner gate.Scanner
-	if trustCli.Configured() {
-		trustChecker, trustScanner = trustCli, trustCli
-	}
-	trustCheck := gate.NewCheckService(trustChecker).Switched(func() bool { return settings.Bool(setting.TrustCheckEnabled) })
-	trustScan := gate.NewScanService(trustScanner).Switched(func() bool { return settings.Bool(setting.TrustScanEnabled) })
-	slog.Info("trust check gate and shadow scan follow the site settings trust.check_enabled / trust.scan_enabled",
-		"trust_configured", trustCli.Configured(),
-		"check_enabled", trustCheck.Enabled(),
-		"scan_enabled", trustScan.Enabled())
-
-	catalogCli := catalogclient.New(catalogclient.Config{
-		BaseURL: cfg.Catalog.BaseURL,
-		AppKey:  cfg.NextMoeAPI.APIKey,
-	})
-	if catalogCli.AppConfigured() {
-		slog.Info("catalog service client configured", "base_url", cfg.Catalog.BaseURL)
-	} else {
-		slog.Warn("catalog service client NOT configured; galgame edit review returns 未启用 — set KUN_CATALOG_API_BASE + KUN_NEXTMOE_API_KEY")
-	}
-
-	communityCli := communityclient.New(communityclient.Config{
-		BaseURL:      cfg.Community.BaseURL,
-		ClientID:     cfg.Community.ClientID,
-		ClientSecret: cfg.Community.ClientSecret,
-	})
-	if communityCli.Configured() {
-		slog.Info("community comment backend configured", "base_url", cfg.Community.BaseURL)
-	} else {
-		slog.Warn("community comment backend NOT configured; comments degrade (reads empty / writes 503) — set KUN_COMMUNITY_API_BASE + OAuth creds")
-	}
-	anchorResolver := anchor.New(pool, gc)
-
-	var storeCli *storeclient.Client
-	if cfg.Dlsite.StoreConfigured() {
-		storeCli = storeclient.New(storeclient.Config{
-			BaseURL: cfg.Dlsite.StoreAPIBase,
-			APIKey:  cfg.Dlsite.StoreAPIKey,
-		})
-	}
-	storeLinks := storelink.New(storelink.Options{
-		Pool:         pool,
-		Client:       storeCli,
-		LinkTemplate: func() string { return settings.String(setting.DlsiteLinkTemplate) },
-		StaticCoupon: func() string { return settings.String(setting.DlsiteCouponURL) },
+func (a *App) newStoreLinks(c *clients) *storelink.Resolver {
+	links := storelink.New(storelink.Options{
+		Pool:         a.Pool,
+		Client:       c.store,
+		LinkTemplate: func() string { return a.Settings.String(setting.DlsiteLinkTemplate) },
+		StaticCoupon: func() string { return a.Settings.String(setting.DlsiteCouponURL) },
 	})
 	slog.Info("dlsite purchase link",
 		"verified_whitelist", dlsite.VerifiedCount(),
-		"short_links", storeLinks.Configured(),
-		"template_fallback", settings.String(setting.DlsiteLinkTemplate) != "",
-		"static_coupon", settings.String(setting.DlsiteCouponURL) != "")
-	communityBooster := communitytrust.New(communityCli, rdb, pool)
+		"short_links", links.Configured(),
+		"template_fallback", a.Settings.String(setting.DlsiteLinkTemplate) != "",
+		"static_coupon", a.Settings.String(setting.DlsiteCouponURL) != "")
+	return links
+}
 
-	var bearerVerifier middleware.AccessTokenVerifier
+// addAccounts is who the readers are: sessions, profiles, creators, purges.
+func (a *App) addAccounts(c *clients, purges *purgeRepo.PurgeRepository) {
+	cfg := a.Config
+	booster := communitytrust.New(c.community, a.Redis, a.Pool)
+
+	var tokens middleware.AccessTokenVerifier
 	if cfg.Bearer.Enabled() {
-		verifier := oauthclient.NewAccessTokenVerifier(
-			oauthclient.NewJWKS(cfg.Bearer.JWKSURL), cfg.Bearer.Issuer, cfg.Bearer.ClientIDs,
-		)
-		bearerVerifier = verifier
+		tokens = oauthclient.NewAccessTokenVerifier(oauthclient.NewJWKS(cfg.Bearer.JWKSURL), cfg.Bearer.Issuer, cfg.Bearer.ClientIDs)
 		slog.Info("Bearer 直连已开启", "issuer", cfg.Bearer.Issuer, "clients", cfg.Bearer.ClientIDs)
 	}
-	authn := middleware.NewAuthenticator(rdb, oauthClient, middleware.NewBearer(
-		bearerVerifier, rdb,
-		func(ctx context.Context, userID int, roles []string) error {
-			if err := userStateRepo.Ensure(ctx, userID); err != nil {
-				return err
-			}
-			communityBooster.Boost(userID, roles)
-			return nil
-		},
-	))
-
-	var linkChecker resourceapiv1.ShareChecker
-	if cfg.LinkChecker.BaseURL != "" && cfg.LinkChecker.APIKey != "" {
-		linkChecker = linkcheck.New(linkcheck.Config{
-			BaseURL:              cfg.LinkChecker.BaseURL,
-			APIKey:               cfg.LinkChecker.APIKey,
-			CFAccessClientID:     cfg.LinkChecker.CFAccessClientID,
-			CFAccessClientSecret: cfg.LinkChecker.CFAccessClientSecret,
-		})
-		slog.Info("link-live-checker gate configured",
-			"base_url", cfg.LinkChecker.BaseURL,
-			"cf_access", cfg.LinkChecker.CFAccessClientID != "")
-	} else {
-		slog.Warn("link-live-checker NOT configured; resource 报告失效 falls back to legacy single-report-expires — set LINK_CHECKER_BASE_URL / LINK_CHECKER_API_KEY")
+	firstSeen := func(ctx context.Context, userID int, roles []string) error {
+		if err := a.UserState.Ensure(ctx, userID); err != nil {
+			return err
+		}
+		booster.Boost(userID, roles)
+		return nil
 	}
+	a.Authn = middleware.NewAuthenticator(a.Redis, c.oauth, middleware.NewBearer(tokens, a.Redis, firstSeen))
+	a.OAuthHandler = authHandler.NewOAuthHandler(
+		authService.NewAuthService(a.UserState, a.Redis, c.oauth, c.users), cfg.Server.Mode == "prod", booster)
 
-	galgameLocalRepo := galgameRepo.NewWorks(pool)
-	galgameMergeRepo := mergeRepo.NewFolds(pool)
-	galgameUserStatsSvc := creator.NewStatsReader(catalogCli, gc, galgameLocalRepo)
+	stats := creator.NewStatsReader(c.catalog, c.works, galgameRepo.NewWorks(a.Pool))
+	a.ContributedWorkIDs = stats.ContributedWorkIDs
+	a.CreatorService = creator.New(ratingRepo.NewStore(a.Pool), stats, c.users)
+	a.UserService = service.NewUserService(
+		a.UserState, repository.NewUserStatsRepository(a.Pool), a.Redis, c.works, stats, c.users, c.community)
+	a.AdminPurge = purge.NewPurgeService(purges, c.users, c.community, c.catalog)
+}
 
-	authService := authService.NewAuthService(userStateRepo, rdb, oauthClient, uc)
-	userService := service.NewUserService(userStateRepo, userStatsRepo, rdb, gc, galgameUserStatsSvc, uc, communityCli)
-	messageSvc := msgService.NewMessageService(communityCli)
-	notifier := notify.NewNotifier(pool)
+func (a *App) addGalgame(c *clients, jobs *jobDeps) {
+	a.Galgame = a.newGalgames(c)
+	a.GalgameEntityV1 = entityapiv1.New(c.works, a.Pool, a.cdn())
+	a.GalgameCalendarV1 = calendarapiv1.New(c.works, a.Pool, a.cdn())
+	a.GalgameWalkthroughV1 = walkthroughapiv1.New(c.works)
+	a.GalgameRatingV1 = a.newRatings(c, a.Galgame.Reader.ForgetMyPlaytimes, jobs)
+	a.newCatalogSyncs(c, jobs)
+}
 
-	topicRepository := topicRepo.NewTopicRepository(pool)
-	replyRepository := topicRepo.NewReplyRepository(pool)
-	topicCommentRepo := topicRepo.NewCommentRepository(pool)
-	lotteryRepository := lotteryRepo.NewLotteryRepository(pool)
-	topicRemovals := topicService.NewRemovals(topicRepository, replyRepository, topicCommentRepo)
-	lotteryBox, err := secretbox.New(cfg.Lottery.CodeKey)
+func (a *App) addTopics(c *clients, jobs *jobDeps) {
+	box, err := secretbox.New(a.Config.Lottery.CodeKey)
 	if err != nil {
 		slog.Error("KUN_LOTTERY_CODE_KEY 无效, 兑换码托管已禁用 (抽奖其余功能不受影响)", "error", err)
 	}
-	if lotteryBox == nil {
+	if box == nil {
 		slog.Warn("KUN_LOTTERY_CODE_KEY 未设置; 抽奖将拒绝「系统托管兑换码」奖项, 而不是明文存码")
 	}
-	lotterySvc := lotteryService.NewLotteryService(
-		lotteryRepository, userStateRepo, uc, notifier, lotteryBox)
-	lotteryDrawer := lotteryService.NewLotteryDrawer(lotterySvc)
-	pollDeadlines := pollService.NewDeadlines(pollRepo.NewPollRepository(pool), notifier)
+	a.LotteryService = lotteryService.NewLotteryService(lotteryRepo.NewLotteryRepository(a.Pool), a.UserState, c.users, a.Notifier, box)
+	a.TopicAI = ai.NewTopicAI(aiclient.New(a.Config.AI.BaseURL, a.Config.AI.Token), a.Settings, aiRepo.NewAIRepository(a.Pool))
 
-	galgameCommunityPostRepo := galgameRepo.NewWorks(pool)
-	creatorSvc := creator.New(ratingRepo.NewStore(pool), galgameUserStatsSvc, uc)
-	galgameContributorRepo := galgameRepo.NewWorks(pool)
-	galgamePlaytimeSvc := ratingService.NewPlaytimeService(gc, catalogCli)
-	galgameClaimSync := catalogsync.NewClaimEventSync(catalogCli, galgameLocalRepo, rdb)
-	galgameRevisionSync := catalogsync.NewEditRevisionSync(catalogCli, gc, galgameLocalRepo, rdb)
-	galgameContributorSync := catalogsync.NewContributorSync(catalogCli, galgameContributorRepo, rdb)
-	galgameMergeSync := mergeService.NewSync(gc, galgameMergeRepo, rdb)
-	galgameCatalogMirror := catalogsync.NewMirror(gc, galgameLocalRepo, rdb, galgameMergeSync)
-	workFate := func(ctx context.Context, workID int64) (string, error) {
-		absence, appErr := gc.WorkAbsence(ctx, workID)
-		switch {
-		case appErr != nil:
-			return "", appErr
-		case absence.Deleted != nil:
-			return ratingRepo.HeldDeleted, nil
-		case absence.MovedTo != 0:
-			return ratingRepo.HeldMerged, nil
-		}
-		return "", nil
-	}
-	ratingMirror := ratingService.NewRatingMirror(catalogCli, ratingRepo.NewStore(pool), rdb,
-		append([]string{cfg.OAuth.ClientID}, cfg.Bearer.ClientIDs...)).
-		WithWorkFate(workFate).
-		WithCurrentRating(catalogCli.CurrentRating)
-	heldRatingSweep := ratingService.NewHeldRatingSweep(uc, ratingRepo.NewStore(pool)).
-		WithRestoredWorks(workFate, catalogCli.CurrentRating)
-	galgames := galgame.New(galgame.Deps{
-		Works: gc, Votes: catalogCli, Folders: catalogCli, Reader: catalogCli, Claims: catalogCli,
-		Users: uc, Check: trustCheck, Scan: trustScan, StoreLinks: storeLinks, Moyu: moyuCli, Letmoe: letmoeCli,
-		Pool: pool, Redis: rdb, CDN: cfg.NextMoeAPI.ImageCDNBase,
-	})
-
-	adminOverviewRepo := overviewRepo.NewOverviewRepository(pool)
-	adminPurgeRepo := purgeRepo.NewPurgeRepository(pool)
-	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
-	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(pool)
-	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(pool)
-	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
-
-	galgameCommentEnforcer := wallService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
-	trustRegistry := enforce.Registry{
-		"forum_topic": {
-			Hide: func(ctx context.Context, id int) error {
-				return topicRepository.UpdateFields(ctx, id, map[string]any{"status": 1, "hidden_by": "trust"})
-			},
-			Remove: func(ctx context.Context, id int) error {
-				return topicRepository.UpdateFields(ctx, id, map[string]any{"status": 1, "hidden_by": "trust"})
-			},
-			AuthorID: func(ctx context.Context, id int) (int, error) {
-				t, err := topicRepository.FindByID(ctx, id)
-				if err != nil {
-					return 0, nil
-				}
-				return t.UserID, nil
-			},
-		},
-		"forum_reply": {
-			Hide:   func(ctx context.Context, id int) error { return replyRepository.SetStatus(ctx, id, 1) },
-			Remove: topicRemovals.Reply,
-			AuthorID: func(ctx context.Context, id int) (int, error) {
-				r, err := replyRepository.FindByID(ctx, id)
-				if err != nil {
-					return 0, nil
-				}
-				return r.UserID, nil
-			},
-		},
-		"forum_comment": {
-			Hide:   func(ctx context.Context, id int) error { return topicCommentRepo.SetStatus(ctx, id, 1) },
-			Remove: topicRemovals.Comment,
-			AuthorID: func(ctx context.Context, id int) (int, error) {
-				c, err := topicCommentRepo.FindCommentByID(ctx, id)
-				if err != nil {
-					return 0, nil
-				}
-				return c.UserID, nil
-			},
-		},
-		"galgame_comment": {
-			Hide:     galgameCommentEnforcer.Tombstone,
-			Remove:   galgameCommentEnforcer.Tombstone,
-			AuthorID: galgameCommentEnforcer.AuthorID,
-		},
-	}
-	trustEnforce := enforce.NewService(pool, trustRegistry, nil)
-
-	stickersV1 := stickerapiv1.New(stickerCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase)
-
-	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(pool))
-
-	app := &App{
-		Pool: pool, Redis: rdb, Config: cfg, OAuthClient: oauthClient,
-		Settings:             settings,
-		TopicAI:              topicAI,
-		UserState:            userStateRepo,
-		TrustCheck:           trustCheck,
-		TrustScan:            trustScan,
-		Notifier:             notifier,
-		Messages:             messageSvc,
-		UserClient:           uc,
-		UserService:          userService,
-		CreatorService:       creatorSvc,
-		Authn:                authn,
-		ImageMeta:            imageMetaResolve(imageMeta),
-		Galgame:              galgames,
-		GalgameEntityV1:      entityapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameCalendarV1:    calendarapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameWalkthroughV1: walkthroughapiv1.New(gc),
-		GalgameRatingV1:      newRatingV1(pool, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
-		QuizCatalog:          gc,
-		ResourceCatalog:      gc,
-		ResourceClaim: func(ctx context.Context, token string, workID int64) *errors.AppError {
-			if catalogCli == nil || !catalogCli.Configured() {
-				return nil
-			}
-			_, err := catalogsync.AdoptAndPublish(ctx, catalogCli, token, workID)
-			return err
-		},
-		ResourceChecker:    linkChecker,
-		StoreLinks:         storeLinks,
-		TrustV1:            trustapiv1.New(trustCli, uc, cfg.Trust.Site, cfg.NextMoeAPI.ImageCDNBase),
-		WallV1:             newWallV1(pool, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
-		Community:          communityCli,
-		ContributedWorkIDs: galgameUserStatsSvc.ContributedWorkIDs,
-		ActivityV1:         newActivityV1(pool, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
-		OAuthHandler:       authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
-		LotteryService:     lotterySvc,
-		OverviewV1:         overviewapiv1.New(adminOverviewRepo, nil),
-		AdminPurge:         adminPurgeSvc,
-		TrustHandler:       trustHandler.NewTrustHandler(trustEnforce, cfg.Trust.CallbackSecret),
-		NewsV1:             newsapiv1.New(newsCli, uc, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithContent(&content.Converter{CDNBase: cfg.NextMoeAPI.ImageCDNBase, SiteBase: httpapi.SiteOrigin, Images: imageMetaResolve(imageMeta)}).WithSubmissions(catalogCli, trustCheck),
-		ImagesV1:           imageapiv1.New(imgCli, catalogCli, pool, cfg.NextMoeAPI.ImageCDNBase),
-		StickersV1:         stickersV1,
-		Artifact:           artCli,
-		Platform:           platform,
-	}
-	app.background(storeLinks.Start(), platform.Start(), app.traffic.Start(), galgames.Partners.StartLetmoeChanges(), communitynotify.New(communityCli, messageRepository, anchorResolver, rdb).Start())
-	app.ActivityV1.WithEntities(app.entityResolver(cfg.NextMoeAPI.ImageCDNBase))
-	activityPush := newActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
-	anchorPush := newAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)
-	app.background(activityPush.Start(), anchorPush.Start())
-
-	if err := adminPermSync.Load(context.Background()); err != nil {
-		slog.Warn("加载权限覆盖失败, 暂时沿用编译期基线", "error", err)
-	}
-	app.background(adminPermSync.StartRefresher(60 * time.Second))
-
-	app.stopJobs = schedule.Start(recurringJobs(jobDeps{
-		pool: pool, settings: settings, images: imgCli,
-		users: userStateRepo, messages: messageRepository, purges: adminPurgeRepo, links: storeLinks,
-		stickers: stickersV1, topicAI: topicAI, lotteries: lotteryDrawer, polls: pollDeadlines,
-		claims: galgameClaimSync, revisions: galgameRevisionSync, contributors: galgameContributorSync,
-		mirror: galgameCatalogMirror, merges: galgameMergeSync, ratings: ratingMirror, heldRatings: heldRatingSweep,
-		activities: activityPush, anchors: anchorPush,
-	}))
-
-	workHydrator := workrepr.NewHydrator(gc, pool, cfg.NextMoeAPI.ImageCDNBase)
-	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(pool, galgameRepo.NewLists(pool).RatingPriorMean), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
-		WithRatedWorks(gc, workHydrator)
-	app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
-		Repo: searchRepo.NewSearchRepository(pool), Topics: app.newTopicV1(), Users: uc, Galgame: gc,
-		Works:     workHydrator,
-		Community: communityCli, Anchors: anchorResolver, CDN: cfg.NextMoeAPI.ImageCDNBase,
-	})
-	app.AgentMCP = app.newAgentMCP()
-	app.setupRoutes()
-	return app
+	jobs.lotteries = lotteryService.NewLotteryDrawer(a.LotteryService)
+	jobs.polls = pollService.NewDeadlines(pollRepo.NewPollRepository(a.Pool), a.Notifier)
+	jobs.topicAI = a.TopicAI
 }
 
-// background keeps what ends the work New started.
-func (a *App) background(stops ...func()) { a.stops = append(a.stops, stops...) }
+func (a *App) addSite(c *clients, jobs *jobDeps) {
+	a.WallV1 = newWall(a.Pool, c.community, c.users, c.works, c.catalog, a.ImageMeta, a.cdn())
+	a.ActivityV1 = a.newActivities(c).WithEntities(a.entityResolver())
+	a.OverviewV1 = overviewapiv1.New(overviewRepo.NewOverviewRepository(a.Pool), nil)
+	a.NewsV1 = newsapiv1.New(c.news, c.users, a.ImageMeta, a.cdn()).
+		WithContent(&content.Converter{CDNBase: a.cdn(), SiteBase: httpapi.SiteOrigin, Images: a.ImageMeta}).
+		WithSubmissions(c.catalog, a.TrustCheck)
+	a.ImagesV1 = imageapiv1.New(c.images, c.catalog, a.Pool, a.cdn())
+	a.StickersV1 = stickerapiv1.New(c.stickers, a.ImageMeta, a.cdn())
+	jobs.stickers = a.StickersV1
+	a.TrustV1 = trustapiv1.New(c.trust, c.users, a.Config.Trust.Site, a.cdn())
+	a.TrustHandler = trustHandler.NewTrustHandler(newEnforcement(a.Pool, c.community), a.Config.Trust.CallbackSecret)
+}
 
 // CloseStreams ends the responses that would otherwise hold a shutdown until
 // their run is over.
@@ -593,11 +300,4 @@ func (a *App) Close(ctx context.Context) {
 	}
 	a.Pool.Close()
 	_ = a.Redis.Close()
-}
-
-func imageMetaResolve(r *imageclient.MetaResolver) func([]string) map[string]imageclient.ImageMeta {
-	if r == nil {
-		return nil
-	}
-	return r.Resolve
 }

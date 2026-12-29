@@ -145,7 +145,8 @@ func newRankingFix(t *testing.T) *rkFix {
 		Redis:      rdb,
 		UserClient: uc,
 	}
-	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(db, galgameRepo.NewLists(db).RatingPriorMean), uc, f.works, f.app.newTopicV1(), "https://image.test.example")
+	f.app.fillDefaults()
+	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(db, galgameRepo.NewLists(db).RatingPriorMean), uc, f.works, f.app.newTopics(), "https://image.test.example")
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	f.seed(t)

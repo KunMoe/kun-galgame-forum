@@ -13,7 +13,7 @@ import (
 
 func TestEntityPreviewsShowOnlyWhatAnyReaderMaySee(t *testing.T) {
 	f := newDetailFix(t)
-	resolve := f.entityResolver(f.Config.NextMoeAPI.ImageCDNBase)
+	resolve := f.entityResolver()
 	ids := []int{d1TopicPublic, d1TopicHidden, d1TopicLogin, d1TopicRole, d1TopicUsers, d1TopicBanned, d1TopicGone, d1TopicMax}
 	refs := make([]content.EntityRef, len(ids))
 	for i, id := range ids {
