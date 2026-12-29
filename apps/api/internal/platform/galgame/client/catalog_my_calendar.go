@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -67,8 +66,7 @@ func (c *GalgameClient) doV2UserGET(ctx context.Context, accessToken, v2Path str
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		slog.Error("Galgame 服务请求失败 (传输层)",
-			"method", req.Method, "url", req.URL.String(), "error", err)
+		logTransport(req, err)
 		return 0, nil, fmt.Errorf("%w: %v", catalogclient.ErrUpstream, err)
 	}
 	defer resp.Body.Close()

@@ -326,3 +326,20 @@ func TestAReaderWhoLeftIsNotAnError(t *testing.T) {
 		t.Errorf("a cancellation the reader did not cause was not logged: %s", logs.String())
 	}
 }
+
+type sqlError string
+
+func (e sqlError) Error() string    { return "ERROR: invalid byte sequence (SQLSTATE " + string(e) + ")" }
+func (e sqlError) SQLState() string { return string(e) }
+
+func TestTextTheDatabaseRefusesIsTheCallersFault(t *testing.T) {
+	for state, want := range map[string]int{
+		"22021": http.StatusBadRequest,
+		"22P05": http.StatusBadRequest,
+		"22001": http.StatusInternalServerError,
+	} {
+		if p := From(fmt.Errorf("search: %w", sqlError(state))); p.Status != want {
+			t.Errorf("SQLSTATE %s answered %d, want %d", state, p.Status, want)
+		}
+	}
+}

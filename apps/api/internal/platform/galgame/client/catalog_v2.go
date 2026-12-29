@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -111,8 +110,7 @@ func (c *GalgameClient) doV2HTTP(ctx context.Context, method, v2Path string, q u
 	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		slog.Error("Galgame 服务请求失败 (传输层)",
-			"method", req.Method, "url", req.URL.String(), "error", err)
+		logTransport(req, err)
 		return 0, nil, errors.ErrInternal(fmt.Sprintf("Galgame 服务不可达: %v", err))
 	}
 	defer resp.Body.Close()
