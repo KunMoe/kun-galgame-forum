@@ -1,6 +1,8 @@
 package problem
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -288,13 +290,13 @@ func TestLogCauseLevelFollowsThrottled(t *testing.T) {
 
 	p := Unavailable(fmt.Errorf("wrapped: %w", throttledErr{throttled: true}))
 	p.RequestID = "req_throttled"
-	LogCause(p)
+	LogCause(t.Context(), p)
 	if !strings.Contains(logs.String(), "level=WARN") || strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "req_throttled") {
 		t.Fatalf("a throttled cause must log one WARN with the request id: %q", logs.String())
 	}
 
 	logs.Reset()
-	LogCause(Unavailable(throttledErr{throttled: false}))
+	LogCause(t.Context(), Unavailable(throttledErr{throttled: false}))
 	if !strings.Contains(logs.String(), "level=ERROR") {
 		t.Fatalf("an unthrottled cause must still log ERROR: %q", logs.String())
 	}
@@ -304,4 +306,23 @@ func written(req *http.Request, p *Problem) *http.Response {
 	rec := httptest.NewRecorder()
 	Write(rec, req.WithContext(WithRequestID(req.Context(), req.Header.Get(HeaderRequestID))), p)
 	return rec.Result()
+}
+
+func TestAReaderWhoLeftIsNotAnError(t *testing.T) {
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(prev)
+
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	LogCause(left, Internal(context.Canceled))
+	if logs.Len() > 0 {
+		t.Errorf("logged %s", logs.String())
+	}
+	// Ours was cancelled, not theirs: a deadline or a bug, and worth a line.
+	LogCause(t.Context(), Internal(context.Canceled))
+	if !strings.Contains(logs.String(), "level=ERROR") {
+		t.Errorf("a cancellation the reader did not cause was not logged: %s", logs.String())
+	}
 }

@@ -1,6 +1,7 @@
 package problem
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -125,8 +126,12 @@ func Unavailable(err error) *Problem {
 // An upstream 429 is an expected quota state (g-plan ②), but it logged ERROR
 // until 2026-09-24. A cause marks itself with Throttled, so this package does
 // not import the clients.
-func LogCause(p *Problem) {
-	if p == nil || p.cause == nil {
+//
+// A reader who left cancelled the work themselves, so there is nothing to log:
+// after the first deploy that stopped reads with their reader, closed tabs were
+// the only ERROR lines of the day.
+func LogCause(ctx context.Context, p *Problem) {
+	if p == nil || p.cause == nil || errors.Is(ctx.Err(), context.Canceled) {
 		return
 	}
 	var t interface{ Throttled() bool }
