@@ -10,7 +10,9 @@
     "migrate:status": "go run ./cmd/migrate status",
     "format": "gofmt -w -s .",
     "vet": "go vet ./...",
+    "generate": "make generate",
     "test": "go test ./...",
+    "test:all": "scripts/test.sh",
     "tidy": "go mod tidy",
     "upgo": "go get -u ./... && go mod tidy && go mod verify"
   }

@@ -179,7 +179,11 @@ func TestNothingNewIsServedOutsideV1(t *testing.T) {
 	want := []string{"/", "GET /healthz", "POST /api/auth/logout", "POST /api/auth/oauth/callback", "POST /api/trust/callback"}
 	var got []string
 	for _, pattern := range boot(t).routes {
-		if !strings.Contains(pattern, httpapi.Prefix+"/") {
+		_, path, found := strings.Cut(pattern, " ")
+		if !found {
+			path = pattern
+		}
+		if !httpapi.IsV1Path(path) {
 			got = append(got, pattern)
 		}
 	}

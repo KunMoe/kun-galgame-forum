@@ -1,4 +1,4 @@
-.PHONY: dev build run lint migrate migrate-down migrate-status clean tools openapi generate
+.PHONY: dev build run lint test migrate migrate-down migrate-status clean tools openapi generate
 
 # Development with hot reload (requires air: go install github.com/air-verse/air@latest)
 dev:
@@ -12,11 +12,18 @@ build:
 run: build
 	./build/server
 
-# Same gate CI runs: vet plus errcheck (a discarded gorm error is a silent
-# no-op write, which vet does not see). Exclusions live in .errcheck-exclude.
+# Same gate CI runs. errcheck is there because a discarded database error is a
+# silent no-op write, which vet does not see; its exclusions live in
+# .errcheck-exclude.
 lint:
 	go vet ./...
-	go run github.com/kisielk/errcheck@v1.9.0 -exclude .errcheck-exclude ./...
+	go run github.com/kisielk/errcheck@v1.30.0 -exclude .errcheck-exclude ./...
+	go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks 'inherit,-SA1019,-SA4006' ./...
+
+# Every test, the database-backed ones included. TEST_DATABASE_DSN names a
+# database made for this run
+test:
+	scripts/test.sh
 
 openapi:
 	go run ./cmd/openapi

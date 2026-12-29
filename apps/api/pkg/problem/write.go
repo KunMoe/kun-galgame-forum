@@ -36,8 +36,9 @@ func Write(w http.ResponseWriter, r *http.Request, p *Problem) {
 }
 
 func Instance(u url.URL) string {
+	path := u.EscapedPath()
 	if u.RawQuery != "" {
-		return u.Path + "?" + u.RawQuery
+		return path + "?" + u.RawQuery
 	}
-	return u.Path
+	return path
 }

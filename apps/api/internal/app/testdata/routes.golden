@@ -1,4 +1,5 @@
        /                                                            mounted
+       /api/v1                                                      mounted
        /api/v1/                                                     mounted
        /api/v1/agent                                                mounted
        /api/v1/chat                                                 mounted

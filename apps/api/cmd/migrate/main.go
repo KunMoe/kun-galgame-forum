@@ -38,15 +38,15 @@ func main() {
 		usage()
 	}
 
-	cfg, err := config.Load()
+	db, err := config.LoadDatabase()
 	if err != nil {
 		slog.Error("load configuration", "error", err)
 		os.Exit(1)
 	}
-	logger.Init(cfg.Server.Mode)
+	logger.Init(config.Env("SERVER_MODE", "dev"))
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, cfg.Database, command); err != nil {
+	if err := run(ctx, db, command); err != nil {
 		slog.Error("migrate failed", "command", command, "error", err)
 		os.Exit(1)
 	}

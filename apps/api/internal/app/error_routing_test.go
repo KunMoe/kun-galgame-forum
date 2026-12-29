@@ -54,6 +54,7 @@ func TestV1ErrorsAreProblems(t *testing.T) {
 		{http.MethodGet, "/api/v1/nope", http.StatusNotFound, problem.CodeNotFound},
 		{http.MethodPost, "/api/v1/problems", http.StatusMethodNotAllowed, problem.CodeMethodNotAllowed},
 		{http.MethodGet, "/api/v1/topics/../problems", http.StatusNotFound, problem.CodeNotFound},
+		{http.MethodGet, "/api/v1", http.StatusNotFound, problem.CodeNotFound},
 		{http.MethodPost, "/api/v1/problems/", http.StatusMethodNotAllowed, problem.CodeMethodNotAllowed},
 	} {
 		resp, body := get(t, a, tc.method, tc.path)

@@ -1,7 +1,7 @@
-// Mirrored by hand from apps/api/internal/constants/moemoepoint.go, which is the
+// Mirrored by hand from apps/api/internal/platform/moemoepoint/moemoepoint.go, which is the
 // only place the server reads. The /point page quotes every one of these numbers
 // at users, and a page that quotes the wrong price is worse than no page —
-// apps/api/internal/constants/frontend_mirror_test.go fails the moment the two
+// apps/api/internal/platform/moemoepoint/frontend_mirror_test.go fails the moment the two
 // copies disagree.
 export const KUN_MOEMOEPOINT = {
   createTopic: 3,

@@ -184,7 +184,7 @@ func TestInternalDetailHidesCause(t *testing.T) {
 
 func TestWriteHeadersAndInstance(t *testing.T) {
 	answer := New(CodeNotFound, "missing")
-	req := httptest.NewRequest(http.MethodGet, "/x?q=1", nil)
+	req := httptest.NewRequest(http.MethodGet, "/a%20b/%2B1?q=1", nil)
 	resp := written(req, answer)
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusNotFound {
@@ -204,7 +204,7 @@ func TestWriteHeadersAndInstance(t *testing.T) {
 	if err := json.Unmarshal(raw, &body); err != nil {
 		t.Fatalf("%s: %s", err, raw)
 	}
-	if body["instance"] != "/x?q=1" {
+	if body["instance"] != "/a%20b/%2B1?q=1" {
 		t.Fatalf("instance %v", body["instance"])
 	}
 	if resp.Header.Get(HeaderRequestID) != body["request_id"] {

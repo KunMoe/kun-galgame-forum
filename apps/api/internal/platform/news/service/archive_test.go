@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,10 +27,10 @@ var fixture = []time.Time{
 	cst(2023, time.November, 11, 20),
 }
 
-func newFakeNews(t *testing.T, calls *int) *newsclient.Client {
+func newFakeNews(t *testing.T, calls *atomic.Int64) *newsclient.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		*calls++
+		calls.Add(1)
 		upper := time.Now().Add(time.Hour)
 		if raw := r.URL.Query().Get("published_before"); raw != "" {
 			parsed, err := time.Parse(time.RFC3339, raw)
@@ -72,7 +73,7 @@ func newFakeNews(t *testing.T, calls *int) *newsclient.Client {
 }
 
 func TestYearsWalksBackAndStops(t *testing.T) {
-	calls := 0
+	var calls atomic.Int64
 	svc := NewArchiveService(newFakeNews(t, &calls))
 
 	years, err := svc.Years(context.Background(), ArchiveFilter{})
@@ -95,21 +96,21 @@ func TestYearsWalksBackAndStops(t *testing.T) {
 
 	// One head read plus one boundary per year listed; 2022 is never probed
 	// because 2023 leaves nothing older.
-	if calls != 1+len(want) {
-		t.Errorf("made %d upstream calls, want %d", calls, 1+len(want))
+	if calls.Load() != int64(1+len(want)) {
+		t.Errorf("made %d upstream calls, want %d", calls.Load(), 1+len(want))
 	}
 
-	before := calls
+	before := calls.Load()
 	if _, err := svc.Years(context.Background(), ArchiveFilter{}); err != nil {
 		t.Fatalf("Years (cached): %v", err)
 	}
-	if calls != before {
-		t.Errorf("cached read made %d more calls", calls-before)
+	if calls.Load() != before {
+		t.Errorf("cached read made %d more calls", calls.Load()-before)
 	}
 }
 
 func TestMonthsBucketsOneYear(t *testing.T) {
-	calls := 0
+	var calls atomic.Int64
 	svc := NewArchiveService(newFakeNews(t, &calls))
 
 	months, err := svc.Months(context.Background(), ArchiveFilter{}, 2025)

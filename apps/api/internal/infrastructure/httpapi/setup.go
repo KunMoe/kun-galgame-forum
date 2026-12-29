@@ -89,6 +89,8 @@ func Setup(mux Mux, deps Deps, registrars ...func(huma.API)) huma.API {
 	if deps.Mount != nil {
 		deps.Mount(mux)
 	}
+	// Without the bare path ServeMux redirects it to the subtree.
+	mux.Handle(Prefix, unmatched(api.OpenAPI()))
 	mux.Handle(Prefix+"/", unmatched(api.OpenAPI()))
 	return api
 }
@@ -116,11 +118,11 @@ func limitBodies(doc *huma.OpenAPI, uploadLimit int64) {
 // what to do next. Other paths go straight to mux.
 func Serve(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = withoutTrailingSlash(r)
 		if !IsV1Path(r.URL.Path) {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		r = withoutTrailingSlash(r)
 		r = r.WithContext(problem.WithRequestID(r.Context(), problem.RequestID(r.Context())))
 		w.Header().Set(problem.HeaderRequestID, problem.RequestID(r.Context()))
 		w.Header().Set("Cache-Control", "no-store")
@@ -136,7 +138,7 @@ func Serve(mux http.Handler) http.Handler {
 
 // /topics/ and /topics have always been one route.
 func withoutTrailingSlash(r *http.Request) *http.Request {
-	if !strings.HasSuffix(r.URL.Path, "/") {
+	if r.URL.Path == "/" || !strings.HasSuffix(r.URL.Path, "/") {
 		return r
 	}
 	trimmed := *r.URL
