@@ -3,6 +3,8 @@ package client
 import (
 	"context"
 	"encoding/json"
+	stderrors "errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +14,14 @@ import (
 
 	"github.com/redis/go-redis/v9"
 )
+
+// A reader who leaves ends the call, which says nothing about catalog.
+func logTransport(req *http.Request, err error) {
+	if stderrors.Is(req.Context().Err(), context.Canceled) {
+		return
+	}
+	slog.Error("Galgame 服务请求失败 (传输层)", "method", req.Method, "url", req.URL.String(), "error", err)
+}
 
 type GalgameClient struct {
 	origin       string

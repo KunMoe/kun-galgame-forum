@@ -102,9 +102,19 @@ func New(code, detail string, fields ...FieldError) *Problem {
 // Internal builds INTERNAL_ERROR. The wrapped text must not appear in detail;
 // Write logs the cause with request_id.
 func Internal(err error) *Problem {
+	if notText(err) {
+		return New(CodeInvalidParameter, "The request holds text with a character that cannot be stored, such as NUL.")
+	}
 	p := New(CodeInternalError, internalDetail)
 	p.cause = err
 	return p
+}
+
+// notText recognises PostgreSQL refusing bytes that are no text, a NUL or broken
+// UTF-8: 22021, or 22P05 inside jsonb. What was sent is at fault, not the server.
+func notText(err error) bool {
+	var pg interface{ SQLState() string }
+	return errors.As(err, &pg) && (pg.SQLState() == "22021" || pg.SQLState() == "22P05")
 }
 
 // From is the problem err carries, or INTERNAL_ERROR for any other error. err

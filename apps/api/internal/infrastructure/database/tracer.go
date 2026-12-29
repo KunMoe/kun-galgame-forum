@@ -52,7 +52,9 @@ func expected(err error) bool {
 		return true
 	}
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation
+	return errors.As(err, &pgErr) &&
+		(pgErr.Code == pgerrcode.UniqueViolation ||
+			pgErr.Code == pgerrcode.CharacterNotInRepertoire || pgErr.Code == pgerrcode.UntranslatableCharacter)
 }
 
 // queryName reads the `-- name: GetPatch :one` line sqlc leads every statement

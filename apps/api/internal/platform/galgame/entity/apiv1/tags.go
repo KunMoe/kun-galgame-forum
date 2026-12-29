@@ -206,7 +206,10 @@ func (s *Service) searchTags(ctx context.Context, q string, index []TagSummary, 
 			if !tagKinds[h.Kind] {
 				continue
 			}
-			f := facts[int(h.ID)]
+			f, known := facts[int(h.ID)]
+			if !known && !includeNSFW {
+				continue
+			}
 			row = TagSummary{
 				Object:          "tag",
 				ID:              repr.ID(int(h.ID)),

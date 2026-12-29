@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"kun-galgame-api/internal/infrastructure/database"
@@ -105,6 +106,9 @@ func (r *Lists) OrderRestrictIDs(ctx context.Context, ids []int, f model.Galgame
 		orderClause = "(rt.rcnt IS NULL), " + r.bayesianExpr(ctx) + " " + order
 	}
 	out, err := database.Column[int](ctx, r.pool, "SELECT m.id "+from+" ORDER BY (g.id IS NULL), "+orderClause+", m.ord", ids)
+	if errors.Is(err, context.Canceled) {
+		return ids
+	}
 	if err != nil || len(out) != len(ids) {
 		// Catalog's order is the correct page either way, so the fallback costs
 		// the ranking and nothing else - but it is invisible from the page, and
