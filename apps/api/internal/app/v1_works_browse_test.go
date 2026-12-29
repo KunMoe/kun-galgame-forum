@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/galgame/repository"
+	"kun-galgame-api/internal/platform/galgame/repository"
 )
 
 func TestV1WorksDefaultSFWGateFailsClosedOnNULL(t *testing.T) {

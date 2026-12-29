@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/apiv1/repr"
-	"kun-galgame-api/internal/testdb"
-	trustapiv1 "kun-galgame-api/internal/trust/apiv1"
-	userapiv1 "kun-galgame-api/internal/user/apiv1"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/content"
+	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
+	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -49,7 +49,7 @@ func TestV1ReviewItemSubject(t *testing.T) {
 			}
 			return trustapiv1.Subject{}, errors.New("database down")
 		},
-	}, tsProfiles{}, &content.Converter{SiteBase: apiv1.SiteOrigin})
+	}, tsProfiles{}, &content.Converter{SiteBase: httpapi.SiteOrigin})
 
 	resp, body := f.reviewItem(t, "sess-mod", "9001")
 	if resp.StatusCode != http.StatusOK {
@@ -142,7 +142,7 @@ func TestV1ReviewItemThread(t *testing.T) {
 		"forum_topic": func(_ context.Context, id int) (trustapiv1.Subject, error) {
 			return trustapiv1.Subject{Markdown: "the reported comment", AuthorID: tsUserBanned}, nil
 		},
-	}, tsProfiles{}, &content.Converter{SiteBase: apiv1.SiteOrigin}).WithThreads(trustapiv1.Threads{
+	}, tsProfiles{}, &content.Converter{SiteBase: httpapi.SiteOrigin}).WithThreads(trustapiv1.Threads{
 		"forum_topic": func(_ context.Context, id int) ([]trustapiv1.ThreadPost, error) {
 			if id != 9001 {
 				return nil, trustapiv1.ErrSubjectGone
@@ -298,7 +298,7 @@ func TestV1ReviewAuthorHistory(t *testing.T) {
 			}
 			return trustapiv1.Subject{}, trustapiv1.ErrSubjectGone
 		},
-	}, tsProfiles{}, &content.Converter{SiteBase: apiv1.SiteOrigin})
+	}, tsProfiles{}, &content.Converter{SiteBase: httpapi.SiteOrigin})
 	banned := int64(tsUserBanned)
 	f.trust.mu.Lock()
 	// 9010 is actioned, 9011 and 9012 dismissed, 9014 dismissed on another site.

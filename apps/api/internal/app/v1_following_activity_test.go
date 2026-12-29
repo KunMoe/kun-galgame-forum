@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/collect"
+	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/imageclient"
 )

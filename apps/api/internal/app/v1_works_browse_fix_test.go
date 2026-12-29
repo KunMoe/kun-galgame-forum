@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	calendarapiv1 "kun-galgame-api/internal/galgame/calendarapiv1"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/entityapiv1"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/entityapiv1"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"

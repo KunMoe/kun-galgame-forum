@@ -17,9 +17,9 @@ import (
 	"os"
 	"time"
 
-	"kun-galgame-api/internal/admin/repository"
-	"kun-galgame-api/internal/admin/service"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/admin/repository"
+	"kun-galgame-api/internal/platform/admin/service"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"

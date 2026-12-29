@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/relocation"
-	"kun-galgame-api/internal/galgame/repository"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/relocation"
+	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 	"kun-galgame-api/pkg/userclient"

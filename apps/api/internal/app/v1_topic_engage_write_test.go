@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
-	"kun-galgame-api/internal/setting"
-	"kun-galgame-api/internal/topic/model"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/setting"
+	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/problem"
 )
 

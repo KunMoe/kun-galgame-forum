@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/client"
-	rankingapiv1 "kun-galgame-api/internal/ranking/apiv1"
-	rankingRepo "kun-galgame-api/internal/ranking/repository"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame/client"
+	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
+	rankingRepo "kun-galgame-api/internal/platform/ranking/repository"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/userclient"
 

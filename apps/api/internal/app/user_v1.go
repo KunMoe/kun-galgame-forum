@@ -5,15 +5,15 @@ import (
 	"log/slog"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/admin/repository"
-	"kun-galgame-api/internal/annualrecap"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	galgameService "kun-galgame-api/internal/galgame/service"
-	"kun-galgame-api/internal/galgame/workrepr"
-	userapiv1 "kun-galgame-api/internal/user/apiv1"
-	"kun-galgame-api/internal/user/oauth"
-	"kun-galgame-api/internal/user/repository"
-	"kun-galgame-api/internal/user/service"
+	adminRepo "kun-galgame-api/internal/platform/admin/repository"
+	"kun-galgame-api/internal/platform/annualrecap"
+	"kun-galgame-api/internal/platform/auth/oauth"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
+	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	"kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/service"
 )
 
 func (a *App) newUserV1() *userapiv1.Users {

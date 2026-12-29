@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	msgRepo "kun-galgame-api/internal/message/repository"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
 )
 
 func TestExpireReadNotificationsFollowsRetentionDays(t *testing.T) {

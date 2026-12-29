@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/client"
 )
 
 const (

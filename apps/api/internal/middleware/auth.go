@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/response"

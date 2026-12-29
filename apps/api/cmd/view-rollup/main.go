@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/infrastructure/viewstats"
+	"kun-galgame-api/internal/platform/viewstats"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 

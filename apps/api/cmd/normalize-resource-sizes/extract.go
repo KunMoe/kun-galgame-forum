@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/galgame/filesize"
+	"kun-galgame-api/internal/platform/galgame/filesize"
 )
 
 var (

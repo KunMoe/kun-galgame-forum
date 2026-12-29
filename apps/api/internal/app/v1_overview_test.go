@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/admin/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	overviewapiv1 "kun-galgame-api/internal/overview/apiv1"
-	"kun-galgame-api/internal/testdb"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/admin/repository"
+	"kun-galgame-api/internal/platform/auth/oauth"
+	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
 	"kun-galgame-api/pkg/perm"
 
 	"github.com/alicebob/miniredis/v2"

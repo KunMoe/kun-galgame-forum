@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/setting"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/internal/platform/setting"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/aiclient"
 )
 

@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 )
 

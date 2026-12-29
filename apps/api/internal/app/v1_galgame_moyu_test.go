@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/moyuclient"
 	"kun-galgame-api/pkg/userclient"

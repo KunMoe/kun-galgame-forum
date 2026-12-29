@@ -6,13 +6,13 @@ import (
 	"sync"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/galgame/client"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	resourceapiv1 "kun-galgame-api/internal/galgame/resourceapiv1"
-	"kun-galgame-api/internal/galgame/workrepr"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/galgame/client"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 
 	"golang.org/x/sync/errgroup"
 )

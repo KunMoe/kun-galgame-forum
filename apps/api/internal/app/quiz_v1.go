@@ -1,9 +1,9 @@
 package app
 
 import (
-	"kun-galgame-api/internal/moemoepoint"
-	quizapiv1 "kun-galgame-api/internal/quiz/apiv1"
-	quizRepo "kun-galgame-api/internal/quiz/repository"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	quizapiv1 "kun-galgame-api/internal/platform/quiz/apiv1"
+	quizRepo "kun-galgame-api/internal/platform/quiz/repository"
 )
 
 func (a *App) newQuizV1() *quizapiv1.Service {

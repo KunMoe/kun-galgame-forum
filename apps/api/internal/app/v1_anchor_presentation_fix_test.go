@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	activitypush "kun-galgame-api/internal/activity/push"
-	"kun-galgame-api/internal/galgame/client"
+	activitypush "kun-galgame-api/internal/platform/activity/push"
+	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/communityclient"
 )
 

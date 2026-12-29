@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	"kun-galgame-api/internal/agentmcp"
 	"kun-galgame-api/internal/app"
+	"kun-galgame-api/internal/platform/agentmcp"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/health"
 	"kun-galgame-api/pkg/logger"

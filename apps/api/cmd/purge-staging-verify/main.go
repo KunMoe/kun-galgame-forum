@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"kun-galgame-api/internal/admin/repository"
+	"kun-galgame-api/internal/platform/admin/repository"
 	"kun-galgame-api/pkg/communityclient"
 
 	"gorm.io/driver/postgres"

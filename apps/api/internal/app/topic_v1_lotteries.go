@@ -1,9 +1,9 @@
 package app
 
 import (
-	"kun-galgame-api/internal/moemoepoint"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicService "kun-galgame-api/internal/topic/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicService "kun-galgame-api/internal/platform/topic/service"
 )
 
 func (a *App) newTopicV1Lotteries(reads *topicapiv1.Service) *topicapiv1.Lotteries {

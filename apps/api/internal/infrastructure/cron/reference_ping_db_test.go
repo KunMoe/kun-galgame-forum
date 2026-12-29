@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestCollectContentImageHashesCoversLotteryPrizeImages(t *testing.T) {

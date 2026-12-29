@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
-	newsapiv1 "kun-galgame-api/internal/news/apiv1"
+	"kun-galgame-api/internal/platform/content"
+	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/newsclient"
 )

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	topicService "kun-galgame-api/internal/topic/service"
+	topicService "kun-galgame-api/internal/platform/topic/service"
 )
 
 func (f *writeFix) revealReturned(t *testing.T, id, session string) (*http.Response, map[string]any) {

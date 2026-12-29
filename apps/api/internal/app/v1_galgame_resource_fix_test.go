@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/trust/gate"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/trust/gate"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/linkcheck"
 )

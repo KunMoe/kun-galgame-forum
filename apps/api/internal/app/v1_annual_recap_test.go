@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/annualrecap"
+	"kun-galgame-api/internal/platform/annualrecap"
 )
 
 const (

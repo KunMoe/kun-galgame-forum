@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
 

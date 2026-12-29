@@ -1,9 +1,9 @@
 package app
 
 import (
-	adminRepo "kun-galgame-api/internal/admin/repository"
-	adminService "kun-galgame-api/internal/admin/service"
-	permissionapiv1 "kun-galgame-api/internal/permission/apiv1"
+	adminRepo "kun-galgame-api/internal/platform/admin/repository"
+	adminService "kun-galgame-api/internal/platform/admin/service"
+	permissionapiv1 "kun-galgame-api/internal/platform/permission/apiv1"
 )
 
 func (a *App) newPermissionV1() *permissionapiv1.Service {

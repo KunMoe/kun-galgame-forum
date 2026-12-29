@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/pkg/config"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -261,10 +261,10 @@ var mountedWrites = map[string]string{
 	"DELETE /api/v1/agent/*": agentRelayAuth,
 }
 
-const agentRelayAuth = "the relay resolves the caller with apiv1.RequireIdentity before it forwards anything " +
+const agentRelayAuth = "the relay resolves the caller with httpapi.RequireIdentity before it forwards anything " +
 	"(TestAgentRelayRefusesAnonymousBeforeUpstream)"
 
-const chatRelayAuth = "the relay resolves the caller with apiv1.RequireIdentity before it forwards anything " +
+const chatRelayAuth = "the relay resolves the caller with httpapi.RequireIdentity before it forwards anything " +
 	"(TestChatRelayRefusesAnonymousBeforeUpstream)"
 
 // Checked against the RESOLVED table, not against where the line happens to sit
@@ -279,7 +279,7 @@ func TestEveryWriteIsAuthenticated(t *testing.T) {
 
 func TestAnOptionalV1WriteFailsTheAuthCheck(t *testing.T) {
 	a := boot(t)
-	huma.Register(a.APIv1, apiv1.Optional(huma.Operation{
+	huma.Register(a.APIv1, httpapi.Optional(huma.Operation{
 		OperationID: "testOptionalWrite",
 		Method:      http.MethodPost,
 		Path:        "/_test/optional-write",
@@ -303,14 +303,14 @@ func unauthenticatedWrites(t *testing.T, a *App) []string {
 		if r.Method == fiber.MethodGet || r.Method == fiber.MethodOptions {
 			continue
 		}
-		if apiv1.IsV1Path(r.Path) {
+		if httpapi.IsV1Path(r.Path) {
 			if _, ok := publicWrites[r.Method+" "+r.Path]; ok {
 				continue
 			}
 			if _, ok := mountedWrites[r.Method+" "+r.Path]; ok {
 				continue
 			}
-			if apiv1.TierOf(a.APIv1, r.Method, r.Path) != apiv1.TierRequired {
+			if httpapi.TierOf(a.APIv1, r.Method, r.Path) != httpapi.TierRequired {
 				bad = append(bad, fmt.Sprintf("%s %s mutates without the required v1 tier", r.Method, r.Path))
 			}
 			continue

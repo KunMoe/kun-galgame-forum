@@ -14,8 +14,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/moemoepoint"
-	userRepo "kun-galgame-api/internal/user/repository"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	userRepo "kun-galgame-api/internal/platform/user/repository"
 )
 
 const (

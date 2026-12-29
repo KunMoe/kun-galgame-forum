@@ -1,10 +1,10 @@
 package app
 
 import (
-	msgRepo "kun-galgame-api/internal/message/repository"
-	msgService "kun-galgame-api/internal/message/service"
-	"kun-galgame-api/internal/moemoepoint"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 
 	"gorm.io/gorm"
 )

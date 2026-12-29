@@ -5,8 +5,8 @@ import (
 	"log/slog"
 	"os"
 
-	"kun-galgame-api/internal/galgame/resourcevocab"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 

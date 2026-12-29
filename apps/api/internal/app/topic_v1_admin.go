@@ -1,9 +1,9 @@
 package app
 
 import (
-	"kun-galgame-api/internal/moemoepoint"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
 
 func (a *App) newTopicV1Admin(reads *topicapiv1.Service) *topicapiv1.AdminTopics {

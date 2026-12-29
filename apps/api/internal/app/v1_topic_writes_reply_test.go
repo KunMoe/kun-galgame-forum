@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func replyBody(t *testing.T, body []byte) map[string]any {

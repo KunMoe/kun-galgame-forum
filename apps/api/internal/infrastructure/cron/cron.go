@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/viewstats"
+	"kun-galgame-api/internal/platform/viewstats"
 	"kun-galgame-api/pkg/imageclient"
 
 	"github.com/redis/go-redis/v9"

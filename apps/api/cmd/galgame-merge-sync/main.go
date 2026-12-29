@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"os"
 
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/repository"
-	"kun-galgame-api/internal/galgame/service"
 	"kun-galgame-api/internal/infrastructure/cache"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/repository"
+	"kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 

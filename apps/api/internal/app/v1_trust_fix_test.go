@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/middleware"
-	trustapiv1 "kun-galgame-api/internal/trust/apiv1"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/auth/oauth"
+	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 

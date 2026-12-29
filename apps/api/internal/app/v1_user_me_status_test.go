@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func TestV1GetMeRoundTrip(t *testing.T) {

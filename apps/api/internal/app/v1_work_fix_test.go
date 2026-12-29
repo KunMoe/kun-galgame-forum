@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
 )
 

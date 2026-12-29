@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/content"
+	"kun-galgame-api/internal/platform/content"
 )
 
 func TestEntityPreviewsShowOnlyWhatAnyReaderMaySee(t *testing.T) {

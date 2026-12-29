@@ -1,9 +1,9 @@
 package app
 
 import (
-	"kun-galgame-api/internal/moemoepoint"
-	toolsetapiv1 "kun-galgame-api/internal/toolset/apiv1"
-	toolsetRepo "kun-galgame-api/internal/toolset/repository"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	toolsetapiv1 "kun-galgame-api/internal/platform/toolset/apiv1"
+	toolsetRepo "kun-galgame-api/internal/platform/toolset/repository"
 )
 
 func (a *App) newToolsetV1() *toolsetapiv1.Service {

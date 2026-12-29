@@ -1,8 +1,8 @@
 package app
 
 import (
-	updateapiv1 "kun-galgame-api/internal/update/apiv1"
-	updateRepo "kun-galgame-api/internal/update/repository"
+	updateapiv1 "kun-galgame-api/internal/platform/update/apiv1"
+	updateRepo "kun-galgame-api/internal/platform/update/repository"
 )
 
 func (a *App) newUpdateV1() *updateapiv1.Service {

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/message/notifytype"
+	"kun-galgame-api/internal/platform/message/notifytype"
 )
 
 func TestV1GetNotificationPreferencesEmpty(t *testing.T) {

@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
-	activityRepo "kun-galgame-api/internal/activity/repository"
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
+	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	activityRepo "kun-galgame-api/internal/platform/activity/repository"
+	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/galgame/client"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/userclient"
@@ -150,7 +150,7 @@ func newActivityFix(t *testing.T) *activityFix {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	images := func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }
-	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: apiv1.SiteOrigin, Images: images, Users: uc.Users}
+	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin, Images: images, Users: uc.Users}
 	f.app = &App{
 		Fiber:      newFiber(),
 		Config:     testConfig(),

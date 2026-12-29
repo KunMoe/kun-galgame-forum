@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/admin/repository"
-	adminService "kun-galgame-api/internal/admin/service"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
-	"kun-galgame-api/internal/user/oauth"
+	adminRepo "kun-galgame-api/internal/platform/admin/repository"
+	adminService "kun-galgame-api/internal/platform/admin/service"
+	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
 

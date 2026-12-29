@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/trustclient"
 )
 

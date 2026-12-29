@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	galgameService "kun-galgame-api/internal/galgame/service"
-	msgModel "kun-galgame-api/internal/message/model"
-	msgRepo "kun-galgame-api/internal/message/repository"
-	msgService "kun-galgame-api/internal/message/service"
-	"kun-galgame-api/internal/testdb"
-	topicService "kun-galgame-api/internal/topic/service"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	msgModel "kun-galgame-api/internal/platform/message/model"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	msgService "kun-galgame-api/internal/platform/message/service"
+	topicService "kun-galgame-api/internal/platform/topic/service"
 
 	"gorm.io/gorm"
 )

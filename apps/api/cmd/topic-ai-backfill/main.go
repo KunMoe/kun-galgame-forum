@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/topic/ai"
+	"kun-galgame-api/internal/platform/topic/ai"
 	"kun-galgame-api/pkg/aiclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"

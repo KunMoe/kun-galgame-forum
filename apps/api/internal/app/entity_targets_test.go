@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
+	"kun-galgame-api/internal/platform/content"
 )
 
 func TestCachedPreviewsAskOnlyForMisses(t *testing.T) {

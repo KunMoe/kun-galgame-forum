@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/galgame/model"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	galgameService "kun-galgame-api/internal/galgame/service"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/galgame/model"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/userclient"
 )

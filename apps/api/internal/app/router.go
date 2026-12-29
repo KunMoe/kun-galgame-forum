@@ -1,47 +1,47 @@
 package app
 
 import (
-	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
-	"kun-galgame-api/internal/agent"
-	annualrecapapiv1 "kun-galgame-api/internal/annualrecap/apiv1"
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/apiv1/entitypreview"
-	appreleaseapiv1 "kun-galgame-api/internal/apprelease/apiv1"
-	authapiv1 "kun-galgame-api/internal/auth/apiv1"
-	"kun-galgame-api/internal/chat"
-	docapiv1 "kun-galgame-api/internal/doc/apiv1"
-	envconfigapiv1 "kun-galgame-api/internal/envconfig/apiv1"
-	friendlinkapiv1 "kun-galgame-api/internal/friendlink/apiv1"
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	calendarapiv1 "kun-galgame-api/internal/galgame/calendarapiv1"
-	galgameentityv1 "kun-galgame-api/internal/galgame/entityapiv1"
-	"kun-galgame-api/internal/galgame/foldapiv1"
-	ratingapiv1 "kun-galgame-api/internal/galgame/ratingapiv1"
-	resourceapiv1 "kun-galgame-api/internal/galgame/resourceapiv1"
-	walkthroughapiv1 "kun-galgame-api/internal/galgame/walkthroughapiv1"
-	imageapiv1 "kun-galgame-api/internal/image/apiv1"
-	messageapiv1 "kun-galgame-api/internal/message/apiv1"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-	newsapiv1 "kun-galgame-api/internal/news/apiv1"
-	overviewapiv1 "kun-galgame-api/internal/overview/apiv1"
-	permissionapiv1 "kun-galgame-api/internal/permission/apiv1"
-	quizapiv1 "kun-galgame-api/internal/quiz/apiv1"
-	rankingapiv1 "kun-galgame-api/internal/ranking/apiv1"
-	searchapiv1 "kun-galgame-api/internal/search/apiv1"
-	sectionapiv1 "kun-galgame-api/internal/section/apiv1"
-	settingapiv1 "kun-galgame-api/internal/setting/apiv1"
-	shopapiv1 "kun-galgame-api/internal/shop/apiv1"
-	stickerapiv1 "kun-galgame-api/internal/sticker/apiv1"
-	toolsetapiv1 "kun-galgame-api/internal/toolset/apiv1"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
-	trustapiv1 "kun-galgame-api/internal/trust/apiv1"
-	updateapiv1 "kun-galgame-api/internal/update/apiv1"
-	userapiv1 "kun-galgame-api/internal/user/apiv1"
-	userRepo "kun-galgame-api/internal/user/repository"
-	wallapiv1 "kun-galgame-api/internal/wall/apiv1"
-	websiteapiv1 "kun-galgame-api/internal/website/apiv1"
+	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	"kun-galgame-api/internal/platform/agent"
+	annualrecapapiv1 "kun-galgame-api/internal/platform/annualrecap/apiv1"
+	appreleaseapiv1 "kun-galgame-api/internal/platform/apprelease/apiv1"
+	authapiv1 "kun-galgame-api/internal/platform/auth/apiv1"
+	"kun-galgame-api/internal/platform/chat"
+	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/content/entitypreview"
+	docapiv1 "kun-galgame-api/internal/platform/doc/apiv1"
+	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
+	friendlinkapiv1 "kun-galgame-api/internal/platform/friendlink/apiv1"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	galgameentityv1 "kun-galgame-api/internal/platform/galgame/entityapiv1"
+	"kun-galgame-api/internal/platform/galgame/foldapiv1"
+	ratingapiv1 "kun-galgame-api/internal/platform/galgame/ratingapiv1"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthroughapiv1"
+	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
+	messageapiv1 "kun-galgame-api/internal/platform/message/apiv1"
+	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
+	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
+	permissionapiv1 "kun-galgame-api/internal/platform/permission/apiv1"
+	quizapiv1 "kun-galgame-api/internal/platform/quiz/apiv1"
+	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
+	searchapiv1 "kun-galgame-api/internal/platform/search/apiv1"
+	settingapiv1 "kun-galgame-api/internal/platform/setting/apiv1"
+	shopapiv1 "kun-galgame-api/internal/platform/shop/apiv1"
+	stickerapiv1 "kun-galgame-api/internal/platform/sticker/apiv1"
+	toolsetapiv1 "kun-galgame-api/internal/platform/toolset/apiv1"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	sectionapiv1 "kun-galgame-api/internal/platform/topic/section/apiv1"
+	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
+	updateapiv1 "kun-galgame-api/internal/platform/update/apiv1"
+	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	userRepo "kun-galgame-api/internal/platform/user/repository"
+	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
 
 	"github.com/gofiber/fiber/v3"
 	fiberCors "github.com/gofiber/fiber/v3/middleware/cors"
@@ -56,7 +56,7 @@ func (a *App) setupRoutes() {
 
 	a.Fiber.Use(fiberCors.New(middleware.CORS(a.Config.CORS.AllowOrigins)))
 
-	deps := apiv1.Deps{Redis: a.Redis}
+	deps := httpapi.Deps{Redis: a.Redis}
 	if a.Authn != nil {
 		deps.Resolver = a.Authn
 	}
@@ -70,7 +70,7 @@ func (a *App) setupRoutes() {
 		agentRelay.Mount(v1)
 	}
 	topicReads := a.newTopicV1()
-	a.APIv1 = apiv1.Setup(a.Fiber, deps,
+	a.APIv1 = httpapi.Setup(a.Fiber, deps,
 		topicapiv1.Register(topicReads),
 		entitypreview.Register(a.previewConverter()),
 		topicapiv1.RegisterWrites(a.newTopicV1Writes(topicReads)),
@@ -170,7 +170,7 @@ func (a *App) previewConverter() *content.Converter {
 func (a *App) contentConverter(cdn string) *content.Converter {
 	return &content.Converter{
 		CDNBase:  cdn,
-		SiteBase: apiv1.SiteOrigin,
+		SiteBase: httpapi.SiteOrigin,
 		Images:   a.ImageMeta,
 		Users:    a.UserClient.Users,
 		Entities: a.entityResolver(cdn),

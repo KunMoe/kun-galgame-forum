@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 )
 
 // Publishing may only rename: undo it and the spec must be exactly what huma
@@ -19,7 +19,7 @@ func TestPublishedSpecMeansWhatHumaWrote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	published, err := apiv1.MarshalOpenAPI(api)
+	published, err := httpapi.MarshalOpenAPI(api)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestPublishedSpecMeansWhatHumaWrote(t *testing.T) {
 	}
 	schemas := got["components"].(map[string]any)["schemas"].(map[string]any)
 	vocab := map[string][]any{}
-	for _, name := range apiv1.PublishedVocabularies() {
+	for _, name := range httpapi.PublishedVocabularies() {
 		c, ok := schemas[name].(map[string]any)
 		if !ok {
 			t.Errorf("vocabulary %s is not in the published spec; delete it from publish_vocabularies.go", name)

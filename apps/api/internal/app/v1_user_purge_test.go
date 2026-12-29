@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/admin/repository"
-	adminService "kun-galgame-api/internal/admin/service"
+	adminRepo "kun-galgame-api/internal/platform/admin/repository"
+	adminService "kun-galgame-api/internal/platform/admin/service"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 )

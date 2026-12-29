@@ -1,8 +1,8 @@
 package app
 
 import (
-	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
-	activitypush "kun-galgame-api/internal/activity/push"
+	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	activitypush "kun-galgame-api/internal/platform/activity/push"
 	"kun-galgame-api/pkg/communityclient"
 
 	"gorm.io/gorm"

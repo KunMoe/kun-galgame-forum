@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/collect"
+	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 )
 
 func TestV1MoemoepointWalksPages(t *testing.T) {

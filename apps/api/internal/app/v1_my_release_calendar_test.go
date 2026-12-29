@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	calendarapiv1 "kun-galgame-api/internal/galgame/calendarapiv1"
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/alicebob/miniredis/v2"

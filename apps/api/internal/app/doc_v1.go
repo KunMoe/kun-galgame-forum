@@ -1,8 +1,8 @@
 package app
 
 import (
-	docapiv1 "kun-galgame-api/internal/doc/apiv1"
-	docRepo "kun-galgame-api/internal/doc/repository"
+	docapiv1 "kun-galgame-api/internal/platform/doc/apiv1"
+	docRepo "kun-galgame-api/internal/platform/doc/repository"
 )
 
 func (a *App) newDocV1() *docapiv1.Service {

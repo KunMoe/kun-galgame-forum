@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
 
 const (

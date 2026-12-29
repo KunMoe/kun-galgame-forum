@@ -1,6 +1,6 @@
 package app
 
-import authapiv1 "kun-galgame-api/internal/auth/apiv1"
+import authapiv1 "kun-galgame-api/internal/platform/auth/apiv1"
 
 func (a *App) newAuthV1() *authapiv1.Service {
 	cdn := ""

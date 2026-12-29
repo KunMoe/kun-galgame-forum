@@ -1,9 +1,9 @@
 package app
 
 import (
-	appreleaseapiv1 "kun-galgame-api/internal/apprelease/apiv1"
-	friendlinkapiv1 "kun-galgame-api/internal/friendlink/apiv1"
-	friendRepo "kun-galgame-api/internal/friendlink/repository"
+	appreleaseapiv1 "kun-galgame-api/internal/platform/apprelease/apiv1"
+	friendlinkapiv1 "kun-galgame-api/internal/platform/friendlink/apiv1"
+	friendRepo "kun-galgame-api/internal/platform/friendlink/repository"
 )
 
 func (a *App) newFriendLinkV1() *friendlinkapiv1.Service {

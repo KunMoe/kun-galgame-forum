@@ -16,9 +16,9 @@ import (
 	"sync"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/content"
-	newsapiv1 "kun-galgame-api/internal/news/apiv1"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/platform/content"
+	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/newsclient"
 	"kun-galgame-api/pkg/problem"

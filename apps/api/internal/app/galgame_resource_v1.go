@@ -1,9 +1,9 @@
 package app
 
 import (
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	resourceapiv1 "kun-galgame-api/internal/galgame/resourceapiv1"
-	"kun-galgame-api/internal/moemoepoint"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func (a *App) newGalgameResourceV1() *resourceapiv1.Service {

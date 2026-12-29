@@ -5,17 +5,17 @@ import (
 	"errors"
 	"strconv"
 
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/apiv1/repr"
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
-	msgRepo "kun-galgame-api/internal/message/repository"
-	"kun-galgame-api/internal/moemoepoint"
-	wallapiv1 "kun-galgame-api/internal/wall/apiv1"
-	wallRepo "kun-galgame-api/internal/wall/repository"
-	websiteapiv1 "kun-galgame-api/internal/website/apiv1"
-	websiteRepo "kun-galgame-api/internal/website/repository"
+	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/content"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	wallRepo "kun-galgame-api/internal/platform/wall/repository"
+	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
+	websiteRepo "kun-galgame-api/internal/platform/website/repository"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/imageclient"
@@ -33,7 +33,7 @@ func newWallV1(
 	images func(hashes []string) map[string]imageclient.ImageMeta,
 	cdn string,
 ) *wallapiv1.Service {
-	convert := &content.Converter{CDNBase: cdn, SiteBase: apiv1.SiteOrigin, Images: images, Users: users.Users}
+	convert := &content.Converter{CDNBase: cdn, SiteBase: httpapi.SiteOrigin, Images: images, Users: users.Users}
 	resolve := func(ctx context.Context, workID int) (bool, error) {
 		_, found, _, appErr := galgame.CatalogWorkDetail(ctx, workID)
 		if appErr != nil {

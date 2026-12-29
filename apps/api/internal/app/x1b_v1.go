@@ -1,8 +1,8 @@
 package app
 
 import (
-	sectionapiv1 "kun-galgame-api/internal/section/apiv1"
-	sectionRepo "kun-galgame-api/internal/section/repository"
+	sectionapiv1 "kun-galgame-api/internal/platform/topic/section/apiv1"
+	sectionRepo "kun-galgame-api/internal/platform/topic/section/repository"
 )
 
 func (a *App) newSectionV1() *sectionapiv1.Service {

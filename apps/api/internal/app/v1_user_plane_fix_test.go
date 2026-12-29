@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/trust/gate"
+	galgameapiv1 "kun-galgame-api/internal/platform/galgame/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 )
 

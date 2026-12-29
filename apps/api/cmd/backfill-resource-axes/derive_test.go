@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"kun-galgame-api/internal/galgame/resourcevocab"
+	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 )
 
 func TestPlanAxesFillsAndroidFromKirikiroid2(t *testing.T) {

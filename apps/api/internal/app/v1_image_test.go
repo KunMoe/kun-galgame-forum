@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	imageapiv1 "kun-galgame-api/internal/image/apiv1"
 	"kun-galgame-api/internal/middleware"
+	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"
 

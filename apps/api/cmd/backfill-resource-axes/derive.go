@@ -1,6 +1,6 @@
 package main
 
-import "kun-galgame-api/internal/galgame/resourcevocab"
+import "kun-galgame-api/internal/platform/galgame/resourcevocab"
 
 type axesRow struct {
 	Type      string

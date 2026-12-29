@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/calendarapiv1"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/entityapiv1"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame/calendarapiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/entityapiv1"
 	legacyErrors "kun-galgame-api/pkg/errors"
 
 	"github.com/gofiber/fiber/v3"

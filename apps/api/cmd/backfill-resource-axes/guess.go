@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"kun-galgame-api/internal/galgame/resourcevocab"
+	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 )
 
 type guess struct {

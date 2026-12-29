@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/collect"
+	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 )
 
 func (f *wallFix) userWall(t *testing.T, session, query string) (*http.Response, map[string]any) {

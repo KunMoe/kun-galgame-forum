@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
-	messageapiv1 "kun-galgame-api/internal/message/apiv1"
-	msgRepo "kun-galgame-api/internal/message/repository"
+	"kun-galgame-api/internal/platform/content"
+	messageapiv1 "kun-galgame-api/internal/platform/message/apiv1"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
 )
 
 func (a *App) newMessageV1() *messageapiv1.Service {

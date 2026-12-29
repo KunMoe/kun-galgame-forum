@@ -1,16 +1,16 @@
 package app
 
 import (
-	"kun-galgame-api/internal/envconfig"
-	envconfigapiv1 "kun-galgame-api/internal/envconfig/apiv1"
-	msgRepo "kun-galgame-api/internal/message/repository"
-	msgService "kun-galgame-api/internal/message/service"
-	"kun-galgame-api/internal/setting"
-	settingapiv1 "kun-galgame-api/internal/setting/apiv1"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
-	"kun-galgame-api/internal/trust/gate"
-	userRepo "kun-galgame-api/internal/user/repository"
+	"kun-galgame-api/internal/platform/envconfig"
+	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/setting"
+	settingapiv1 "kun-galgame-api/internal/platform/setting/apiv1"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/trust/gate"
+	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/config"
 )
 

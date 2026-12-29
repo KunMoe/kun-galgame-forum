@@ -1,8 +1,8 @@
 package app
 
 import (
-	shopapiv1 "kun-galgame-api/internal/shop/apiv1"
-	"kun-galgame-api/internal/user/repository"
+	shopapiv1 "kun-galgame-api/internal/platform/shop/apiv1"
+	"kun-galgame-api/internal/platform/user/repository"
 )
 
 func (a *App) newShopV1() *shopapiv1.Service {

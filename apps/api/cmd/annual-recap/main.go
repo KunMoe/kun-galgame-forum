@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/annualrecap"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 

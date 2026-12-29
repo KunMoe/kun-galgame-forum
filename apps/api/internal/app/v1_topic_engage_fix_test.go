@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"

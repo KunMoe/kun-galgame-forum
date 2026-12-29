@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/trust/gate"
 )
 
 const (

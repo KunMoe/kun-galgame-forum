@@ -15,20 +15,20 @@ import (
 	"testing"
 	"time"
 
-	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
-	activityRepo "kun-galgame-api/internal/activity/repository"
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/galgame/client"
-	msgRepo "kun-galgame-api/internal/message/repository"
-	msgService "kun-galgame-api/internal/message/service"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
-	topicRepo "kun-galgame-api/internal/topic/repository"
-	topicService "kun-galgame-api/internal/topic/service"
-	"kun-galgame-api/internal/trust/gate"
-	"kun-galgame-api/internal/user/oauth"
-	userRepo "kun-galgame-api/internal/user/repository"
+	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	activityRepo "kun-galgame-api/internal/platform/activity/repository"
+	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/galgame/client"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	msgService "kun-galgame-api/internal/platform/message/service"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	topicService "kun-galgame-api/internal/platform/topic/service"
+	"kun-galgame-api/internal/platform/trust/gate"
+	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/artifactclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/imageclient"
@@ -196,7 +196,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 	}
 	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
 	f.catalog = &fakeActivityCatalog{items: map[int]client.CatalogWorkListItem{}, adult: map[int]bool{}}
-	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: apiv1.SiteOrigin,
+	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin,
 		Images: func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }, Users: uc.Users}
 	f.App = &App{
 		Fiber:      newFiber(),

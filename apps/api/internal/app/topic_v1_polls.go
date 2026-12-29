@@ -1,11 +1,11 @@
 package app
 
 import (
-	msgRepo "kun-galgame-api/internal/message/repository"
-	msgService "kun-galgame-api/internal/message/service"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
-	"kun-galgame-api/internal/trust/gate"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	msgService "kun-galgame-api/internal/platform/message/service"
+	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/trust/gate"
 )
 
 func (a *App) newTopicV1Polls(reads *topicapiv1.Service) *topicapiv1.Polls {

@@ -1,9 +1,9 @@
 package app
 
 import (
-	"kun-galgame-api/internal/annualrecap"
-	annualrecapapiv1 "kun-galgame-api/internal/annualrecap/apiv1"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/annualrecap"
+	annualrecapapiv1 "kun-galgame-api/internal/platform/annualrecap/apiv1"
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func (a *App) newAnnualRecapV1() *annualrecapapiv1.Service {

@@ -10,7 +10,7 @@ import (
 	"slices"
 	"testing"
 
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/perm"
 

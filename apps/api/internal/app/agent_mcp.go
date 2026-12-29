@@ -3,10 +3,10 @@ package app
 import (
 	"net/http"
 
-	"kun-galgame-api/internal/agentmcp"
-	searchRepo "kun-galgame-api/internal/search/repository"
-	topicRepo "kun-galgame-api/internal/topic/repository"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/platform/agentmcp"
+	"kun-galgame-api/internal/platform/auth/oauth"
+	searchRepo "kun-galgame-api/internal/platform/search/repository"
+	topicRepo "kun-galgame-api/internal/platform/topic/repository"
 )
 
 func (a *App) newAgentMCP() http.Handler {

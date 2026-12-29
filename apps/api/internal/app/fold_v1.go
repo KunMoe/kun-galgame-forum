@@ -1,8 +1,8 @@
 package app
 
 import (
-	"kun-galgame-api/internal/galgame/foldapiv1"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
+	"kun-galgame-api/internal/platform/galgame/foldapiv1"
+	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 )
 
 func (a *App) newWorkMergeFoldV1() *foldapiv1.Service {
