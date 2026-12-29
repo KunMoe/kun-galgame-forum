@@ -30,8 +30,8 @@ type listTopicStatesOutput struct {
 }
 
 func (s *Service) listTopicStates(ctx context.Context, in *listTopicStatesInput) (*listTopicStatesOutput, error) {
-	if s == nil || s.topics == nil {
-		return nil, problem.Internal(errUnconfigured)
+	if s == nil || s.Topics == nil {
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	user := httpapi.User(ctx)
 	if user == nil {
@@ -56,11 +56,11 @@ func (s *Service) listTopicStates(ctx context.Context, in *listTopicStatesInput)
 	if prob != nil {
 		return nil, prob
 	}
-	favorited, err := s.topics.UserFavoritedTopicIDs(user.ID, unique)
+	favorited, err := s.Topics.UserFavoritedTopicIDs(user.ID, unique)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	reactions, err := s.topics.UserTopicReactions(user.ID, unique)
+	reactions, err := s.Topics.UserTopicReactions(user.ID, unique)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -121,7 +121,7 @@ func (s *Service) readableTopics(ctx context.Context, ids []int, user *middlewar
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.topics.FindByIDs(ids)
+	rows, err := s.Topics.FindByIDs(ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -133,7 +133,7 @@ func (s *Service) readableTopics(ctx context.Context, ids []int, user *middlewar
 	}
 	grants := map[int][]model.TopicAccessGrant{}
 	if len(needGrants) > 0 {
-		grants, err = s.topics.FindAccessGrantsForTopics(needGrants)
+		grants, err = s.Topics.FindAccessGrantsForTopics(needGrants)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -142,7 +142,7 @@ func (s *Service) readableTopics(ctx context.Context, ids []int, user *middlewar
 	for i := range rows {
 		authors = append(authors, rows[i].UserID)
 	}
-	users, prob := s.lookupUsers(ctx, authors)
+	users, prob := s.LookupUsers(ctx, authors)
 	if prob != nil {
 		return nil, prob
 	}

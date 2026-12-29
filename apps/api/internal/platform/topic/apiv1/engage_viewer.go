@@ -44,19 +44,19 @@ func (s *Service) loadTopicViewer(topic *model.Topic, viewer *middleware.UserInf
 	if viewer == nil {
 		return nil, nil, nil
 	}
-	if s.topics == nil {
-		return nil, nil, problem.Internal(errUnconfigured)
+	if s.Topics == nil {
+		return nil, nil, problem.Internal(ErrUnconfigured)
 	}
-	toks, err := s.topics.GetUserTopicReactions(topic.ID, viewer.ID)
+	toks, err := s.Topics.GetUserTopicReactions(topic.ID, viewer.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
 	mine := tokenSet(toks)
-	fav, err := s.topics.HasUserFavorited(viewer.ID, topic.ID)
+	fav, err := s.Topics.HasUserFavorited(viewer.ID, topic.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}
-	up, err := s.topics.HasUserUpvoted(viewer.ID, topic.ID)
+	up, err := s.Topics.HasUserUpvoted(viewer.ID, topic.ID)
 	if err != nil {
 		return nil, nil, problem.Internal(err)
 	}

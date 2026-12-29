@@ -59,7 +59,7 @@ func topicState(status int) (string, error) {
 	}
 }
 
-func topicLifecycle(status int, hiddenBy string) (string, *string, error) {
+func TopicLifecycle(status int, hiddenBy string) (string, *string, error) {
 	state, err := topicState(status)
 	if err != nil {
 		return "", nil, err

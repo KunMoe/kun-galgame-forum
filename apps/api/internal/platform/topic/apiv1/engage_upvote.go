@@ -44,21 +44,21 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 	)
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		balance, err := x.reads.topics.LockMoemoepoint(tx, user.ID)
+		balance, err := x.reads.Topics.LockMoemoepoint(tx, user.ID)
 		if err != nil {
 			return err
 		}
 		if balance < moemoepoint.CostUpvoteSender {
 			p := problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance is below what the operation costs.")
 			p.SetExtension("required", moemoepoint.CostUpvoteSender)
-			return engageError{p: p}
+			return EngageError{P: p}
 		}
-		id, at, err := x.reads.topics.InsertTopicUpvote(tx, topic.ID, user.ID, note)
+		id, at, err := x.reads.Topics.InsertTopicUpvote(tx, topic.ID, user.ID, note)
 		if err != nil {
 			return err
 		}
 		rowID, created = id, at
-		if err := x.reads.topics.ApplyUpvoteCountAndTime(tx, topic.ID, time.Now(), x.reads.bumpCutoff()); err != nil {
+		if err := x.reads.Topics.ApplyUpvoteCountAndTime(tx, topic.ID, time.Now(), x.reads.BumpCutoff()); err != nil {
 			return err
 		}
 		ref := moemoepoint.Ref("topic_upvote", id)
@@ -81,15 +81,15 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 		return notifyTopicLink(tx, user.ID, topic.UserID, "upvoted", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
-	users, p := x.reads.lookupUsers(ctx, []int{user.ID})
+	users, p := x.reads.LookupUsers(ctx, []int{user.ID})
 	if p != nil {
 		return nil, p
 	}
 	upvoter := repr.DeletedUserRef(user.ID)
 	if u, ok := users[user.ID]; ok {
-		upvoter = repr.NewUserRef(x.reads.cdn, u)
+		upvoter = repr.NewUserRef(x.reads.Cdn, u)
 	}
 	return &upvoteTopicOutput{Body: TopicUpvote{
 		Object:    "topic_upvote",

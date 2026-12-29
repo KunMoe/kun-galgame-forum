@@ -101,7 +101,7 @@ func (x *Interactions) getTopicSubscription(ctx context.Context, in *topicSubscr
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	topic, user, p := x.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := x.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -116,7 +116,7 @@ func (x *Interactions) setTopicSubscription(ctx context.Context, in *setTopicSub
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	topic, user, p := x.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := x.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -136,7 +136,7 @@ func (x *Interactions) markTopicRead(ctx context.Context, in *markTopicReadInput
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	topic, user, p := x.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := x.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -179,8 +179,8 @@ func (x *Interactions) listTopicSubscriptions(ctx context.Context, in *listTopic
 	hasMore := false
 	var last repository.SubscribedTopicRow
 windows:
-	for range maxWindows {
-		rows, err := x.reads.topics.ListSubscribed(query)
+	for range MaxWindows {
+		rows, err := x.reads.Topics.ListSubscribed(query)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -246,7 +246,7 @@ func (x *Interactions) readableSubscriptions(rows []repository.SubscribedTopicRo
 	grants := map[int][]model.TopicAccessGrant{}
 	if len(restricted) > 0 {
 		var err error
-		grants, err = x.reads.topics.FindAccessGrantsForTopics(restricted)
+		grants, err = x.reads.Topics.FindAccessGrantsForTopics(restricted)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

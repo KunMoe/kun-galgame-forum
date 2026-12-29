@@ -18,11 +18,11 @@ func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		id, inserted, err := x.reads.topics.InsertTopicFavorite(tx, topic.ID, user.ID)
+		id, inserted, err := x.reads.Topics.InsertTopicFavorite(tx, topic.ID, user.ID)
 		if err != nil || !inserted {
 			return err
 		}
-		if err := x.reads.topics.AdjustTopicCount(tx, topic.ID, "favorite_count", 1); err != nil {
+		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "favorite_count", 1); err != nil {
 			return err
 		}
 		if user.ID == topic.UserID {
@@ -38,7 +38,7 @@ func (x *Interactions) favoriteTopic(ctx context.Context, in *topicFavoriteInput
 		return notifyTopicLink(tx, user.ID, topic.UserID, "favorite", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }
@@ -51,11 +51,11 @@ func (x *Interactions) unfavoriteTopic(ctx context.Context, in *topicFavoriteInp
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		id, deleted, err := x.reads.topics.DeleteTopicFavoriteRow(tx, topic.ID, user.ID)
+		id, deleted, err := x.reads.Topics.DeleteTopicFavoriteRow(tx, topic.ID, user.ID)
 		if err != nil || !deleted {
 			return err
 		}
-		if err := x.reads.topics.AdjustTopicCount(tx, topic.ID, "favorite_count", -1); err != nil {
+		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "favorite_count", -1); err != nil {
 			return err
 		}
 		if user.ID == topic.UserID {
@@ -71,7 +71,7 @@ func (x *Interactions) unfavoriteTopic(ctx context.Context, in *topicFavoriteInp
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }

@@ -68,11 +68,11 @@ func TestDeriveCovers(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("derived %+v", got)
 	}
-	empty := coversFromHashes(nil)
+	empty := CoversFromHashes(nil)
 	if empty == nil || len(empty) != 0 {
 		t.Fatalf("empty hashes %+v", empty)
 	}
-	exact := coversFromHashes([]ImageHash{ImageHash(h2)})
+	exact := CoversFromHashes([]ImageHash{ImageHash(h2)})
 	if !reflect.DeepEqual(exact, model.ImageTokens{"/image/" + h2}) {
 		t.Fatalf("exact %+v", exact)
 	}

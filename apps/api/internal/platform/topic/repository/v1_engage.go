@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func returningID(tx *gorm.DB, q string, args ...any) (int, bool, error) {
+func ReturningID(tx *gorm.DB, q string, args ...any) (int, bool, error) {
 	rows, err := tx.Raw(q, args...).Rows()
 	if err != nil {
 		return 0, false, err
@@ -24,7 +24,7 @@ func returningID(tx *gorm.DB, q string, args ...any) (int, bool, error) {
 }
 
 func (r *TopicRepository) InsertTopicReaction(tx *gorm.DB, topicID, userID int, reaction string) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		INSERT INTO topic_reaction (topic_id, user_id, reaction)
 		VALUES (?, ?, ?)
 		ON CONFLICT (topic_id, user_id, reaction) DO NOTHING
@@ -32,7 +32,7 @@ func (r *TopicRepository) InsertTopicReaction(tx *gorm.DB, topicID, userID int, 
 }
 
 func (r *TopicRepository) DeleteTopicReaction(tx *gorm.DB, topicID, userID int, reaction string) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		DELETE FROM topic_reaction
 		WHERE topic_id = ? AND user_id = ? AND reaction = ?
 		RETURNING id`, topicID, userID, reaction)
@@ -42,7 +42,7 @@ func (r *TopicRepository) InsertTopicFavorite(tx *gorm.DB, topicID, userID int) 
 	// topic_favorite.updated and topic_upvote.updated are NOT NULL with no
 	// default, unlike topic_reaction which has no such column: omitting them
 	// made every v1 favorite and upvote answer 500 with SQLSTATE 23502.
-	return returningID(tx, `
+	return ReturningID(tx, `
 		INSERT INTO topic_favorite (topic_id, user_id, updated)
 		VALUES (?, ?, now())
 		ON CONFLICT (topic_id, user_id) DO NOTHING
@@ -50,7 +50,7 @@ func (r *TopicRepository) InsertTopicFavorite(tx *gorm.DB, topicID, userID int) 
 }
 
 func (r *TopicRepository) DeleteTopicFavoriteRow(tx *gorm.DB, topicID, userID int) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		DELETE FROM topic_favorite
 		WHERE topic_id = ? AND user_id = ?
 		RETURNING id`, topicID, userID)
@@ -121,7 +121,7 @@ func (r *TopicRepository) SetPinnedReplyID(tx *gorm.DB, topicID int, replyID *in
 }
 
 func (r *ReplyRepository) InsertReplyReaction(tx *gorm.DB, replyID, userID int, reaction string) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction)
 		VALUES (?, ?, ?)
 		ON CONFLICT (topic_reply_id, user_id, reaction) DO NOTHING
@@ -129,7 +129,7 @@ func (r *ReplyRepository) InsertReplyReaction(tx *gorm.DB, replyID, userID int, 
 }
 
 func (r *ReplyRepository) DeleteReplyReaction(tx *gorm.DB, replyID, userID int, reaction string) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		DELETE FROM topic_reply_reaction
 		WHERE topic_reply_id = ? AND user_id = ? AND reaction = ?
 		RETURNING id`, replyID, userID, reaction)

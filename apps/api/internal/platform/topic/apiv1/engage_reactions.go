@@ -26,7 +26,7 @@ func (x *Interactions) setTopicReaction(ctx context.Context, in *topicReactionIn
 		return x.applyTopicReactionSet(tx, topic, user.ID, tok, &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }
@@ -42,7 +42,7 @@ func (x *Interactions) removeTopicReaction(ctx context.Context, in *topicReactio
 		return x.applyTopicReactionRemove(tx, topic, user.ID, string(in.Reaction), &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicEngagementOut(ctx, topic.ID, user)
 }
@@ -58,13 +58,13 @@ func (x *Interactions) applyTopicReactionSet(tx *gorm.DB, topic *model.Topic, us
 			return err
 		}
 	}
-	id, inserted, err := x.reads.topics.InsertTopicReaction(tx, topic.ID, userID, tok)
+	id, inserted, err := x.reads.Topics.InsertTopicReaction(tx, topic.ID, userID, tok)
 	if err != nil || !inserted {
 		return err
 	}
 	switch tok {
 	case "like":
-		if err := x.reads.topics.AdjustTopicCount(tx, topic.ID, "like_count", 1); err != nil {
+		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "like_count", 1); err != nil {
 			return err
 		}
 		*jobs = append(*jobs, pendingAward{
@@ -76,19 +76,19 @@ func (x *Interactions) applyTopicReactionSet(tx *gorm.DB, topic *model.Topic, us
 		})
 		return notifyTopicLink(tx, userID, topic.UserID, "liked", topicPreview(topic.Title), topic.ID, 0, msgModel.TopicRef(topic.ID))
 	case "dislike":
-		return x.reads.topics.AdjustTopicCount(tx, topic.ID, "dislike_count", 1)
+		return x.reads.Topics.AdjustTopicCount(tx, topic.ID, "dislike_count", 1)
 	}
 	return nil
 }
 
 func (x *Interactions) applyTopicReactionRemove(tx *gorm.DB, topic *model.Topic, userID int, tok string, jobs *[]pendingAward) error {
-	id, deleted, err := x.reads.topics.DeleteTopicReaction(tx, topic.ID, userID, tok)
+	id, deleted, err := x.reads.Topics.DeleteTopicReaction(tx, topic.ID, userID, tok)
 	if err != nil || !deleted {
 		return err
 	}
 	switch tok {
 	case "like":
-		if err := x.reads.topics.AdjustTopicCount(tx, topic.ID, "like_count", -1); err != nil {
+		if err := x.reads.Topics.AdjustTopicCount(tx, topic.ID, "like_count", -1); err != nil {
 			return err
 		}
 		*jobs = append(*jobs, pendingAward{
@@ -99,7 +99,7 @@ func (x *Interactions) applyTopicReactionRemove(tx *gorm.DB, topic *model.Topic,
 			key:    moemoepoint.Key("unliked", "topic_reaction_"+strconv.Itoa(id)),
 		})
 	case "dislike":
-		return x.reads.topics.AdjustTopicCount(tx, topic.ID, "dislike_count", -1)
+		return x.reads.Topics.AdjustTopicCount(tx, topic.ID, "dislike_count", -1)
 	}
 	return nil
 }
@@ -119,7 +119,7 @@ func (x *Interactions) setReplyReaction(ctx context.Context, in *replyReactionIn
 		return x.applyReplyReactionSet(tx, topic, reply, user.ID, tok, &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.replyEngagementOut(ctx, topic, reply.ID, user)
 }
@@ -135,7 +135,7 @@ func (x *Interactions) removeReplyReaction(ctx context.Context, in *replyReactio
 		return x.applyReplyReactionRemove(tx, reply, user.ID, string(in.Reaction), &jobs)
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.replyEngagementOut(ctx, topic, reply.ID, user)
 }

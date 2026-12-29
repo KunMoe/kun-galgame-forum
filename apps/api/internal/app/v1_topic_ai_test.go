@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/setting"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+
 	"kun-galgame-api/pkg/aiclient"
+
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 // fakeModel answers chat completions with whatever the test last set.
@@ -58,7 +60,7 @@ func newTopicAIFix(t *testing.T, classify bool) (*writeFix, *fakeModel) {
 		}
 		t.Cleanup(func() { _ = a.DB.Exec(`DELETE FROM site_setting`).Error })
 		a.Settings = store
-		a.TopicAI = topicapiv1.NewTopicAI(aiclient.New(srv.URL, "test"), store, topicRepo.NewAIRepository(a.DB))
+		a.TopicAI = ai.NewTopicAI(aiclient.New(srv.URL, "test"), store, aiRepo.NewAIRepository(a.DB))
 	})
 	f.alice(t)
 	f.putSession(t, "sess-admin", w3UserGrant, "user", "admin")

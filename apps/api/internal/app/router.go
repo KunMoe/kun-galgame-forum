@@ -45,6 +45,11 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 	fiberCors "github.com/gofiber/fiber/v3/middleware/cors"
+
+	draftapiv1 "kun-galgame-api/internal/platform/topic/draft/apiv1"
+	lotteryapiv1 "kun-galgame-api/internal/platform/topic/lottery/apiv1"
+	moderationapiv1 "kun-galgame-api/internal/platform/topic/moderation/apiv1"
+	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
 )
 
 // Fiber matches routes in REGISTRATION ORDER, and an empty-prefix Group
@@ -75,10 +80,10 @@ func (a *App) setupRoutes() {
 		entitypreview.Register(a.previewConverter()),
 		topicapiv1.RegisterWrites(a.newTopicV1Writes(topicReads)),
 		topicapiv1.RegisterInteractions(a.newTopicV1Interactions(topicReads)),
-		topicapiv1.RegisterPolls(a.newTopicV1Polls(topicReads)),
-		topicapiv1.RegisterDrafts(a.newTopicV1Drafts()),
-		topicapiv1.RegisterLotteries(a.newTopicV1Lotteries(topicReads)),
-		topicapiv1.RegisterAdminTopics(a.newTopicV1Admin(topicReads)),
+		pollapiv1.RegisterPolls(a.newTopicV1Polls(topicReads)),
+		draftapiv1.RegisterDrafts(a.newTopicV1Drafts()),
+		lotteryapiv1.RegisterLotteries(a.newTopicV1Lotteries(topicReads)),
+		moderationapiv1.RegisterAdminTopics(a.newTopicV1Admin(topicReads)),
 		galgameapiv1.Register(a.GalgameV1),
 		resourceapiv1.Register(a.newGalgameResourceV1()),
 		galgameentityv1.Register(a.GalgameEntityV1),

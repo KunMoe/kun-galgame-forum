@@ -36,7 +36,7 @@ func (x *Interactions) choiceReply(ctx context.Context, topicID int, raw repr.De
 	if row.TopicID != topicID || row.Status != 0 {
 		return nil, unknownReply()
 	}
-	users, p := x.reads.lookupUsers(ctx, []int{row.UserID})
+	users, p := x.reads.LookupUsers(ctx, []int{row.UserID})
 	if p != nil {
 		return nil, p
 	}
@@ -76,7 +76,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 	err = x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
 		id := reply.ID
-		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, &id, true, time.Now(), x.reads.bumpCutoff()); err != nil {
+		if err := x.reads.Topics.SetBestAnswerID(tx, topic.ID, &id, true, time.Now(), x.reads.BumpCutoff()); err != nil {
 			return err
 		}
 		if reply.UserID != topic.UserID {
@@ -103,7 +103,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicOut(ctx, topic.ID, user)
 }
@@ -126,7 +126,7 @@ func (x *Interactions) clearBestAnswer(ctx context.Context, in *clearTopicReplyI
 	var jobs []pendingAward
 	err := x.db.Transaction(func(tx *gorm.DB) error {
 		jobs = jobs[:0]
-		if err := x.reads.topics.SetBestAnswerID(tx, topic.ID, nil, false, time.Time{}, time.Time{}); err != nil {
+		if err := x.reads.Topics.SetBestAnswerID(tx, topic.ID, nil, false, time.Time{}, time.Time{}); err != nil {
 			return err
 		}
 		if prev != nil && prev.UserID != topic.UserID {
@@ -141,7 +141,7 @@ func (x *Interactions) clearBestAnswer(ctx context.Context, in *clearTopicReplyI
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicOut(ctx, topic.ID, user)
 }
@@ -163,7 +163,7 @@ func (x *Interactions) pinReply(ctx context.Context, in *setTopicReplyInput) (*t
 	}
 	err = x.db.Transaction(func(tx *gorm.DB) error {
 		id := reply.ID
-		if err := x.reads.topics.SetPinnedReplyID(tx, topic.ID, &id); err != nil {
+		if err := x.reads.Topics.SetPinnedReplyID(tx, topic.ID, &id); err != nil {
 			return err
 		}
 		if user.ID == reply.UserID {
@@ -172,7 +172,7 @@ func (x *Interactions) pinReply(ctx context.Context, in *setTopicReplyInput) (*t
 		return notifyTopicLink(tx, user.ID, reply.UserID, "pin-reply", replyPlainPreview(*reply), topic.ID, reply.Floor, msgModel.ReplyRef(reply.ID, topic.ID))
 	})
 	if err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.topicOut(ctx, topic.ID, user)
 }
@@ -188,7 +188,7 @@ func (x *Interactions) unpinReply(ctx context.Context, in *clearTopicReplyInput)
 	if topic.PinnedReplyID == nil {
 		return x.topicOut(ctx, topic.ID, user)
 	}
-	if err := x.reads.topics.SetPinnedReplyID(x.db, topic.ID, nil); err != nil {
+	if err := x.reads.Topics.SetPinnedReplyID(x.db, topic.ID, nil); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return x.topicOut(ctx, topic.ID, user)

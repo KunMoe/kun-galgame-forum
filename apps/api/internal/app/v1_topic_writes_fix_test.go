@@ -25,8 +25,7 @@ import (
 	"kun-galgame-api/internal/platform/galgame/client"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
-	topicService "kun-galgame-api/internal/platform/topic/service"
+
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/artifactclient"
@@ -40,6 +39,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 const (
@@ -223,8 +225,8 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 			}
 			return out
 		},
-		LotteryService: topicService.NewLotteryService(
-			topicRepo.NewLotteryRepository(db), state, uc,
+		LotteryService: lotteryService.NewLotteryService(
+			lotteryRepo.NewLotteryRepository(db), state, uc,
 			msgService.NewNotifier(msgRepo.NewMessageRepository(db)), testLotteryBox(t),
 		),
 	}

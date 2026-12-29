@@ -22,7 +22,7 @@ type replyExtras struct {
 
 func (s *Service) loadReplyExtras(ctx context.Context, replies []model.TopicReply, viewer *middleware.UserInfo) (*replyExtras, *problem.Problem) {
 	if s.comments == nil || s.replies == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	ids := make([]int, len(replies))
 	for i, r := range replies {
@@ -101,9 +101,9 @@ func collectReplyUserIDs(replies []model.TopicReply, extra *replyExtras) []int {
 	return ids
 }
 
-func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclient.User, *problem.Problem) {
+func (s *Service) LookupUsers(ctx context.Context, ids []int) (map[int]userclient.User, *problem.Problem) {
 	if s.users == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	users, err := s.users.Users(ctx, ids)
 	if err != nil {
@@ -117,7 +117,7 @@ func (s *Service) lookupUsers(ctx context.Context, ids []int) (map[int]userclien
 
 func (s *Service) convertBodies(ctx context.Context, sources []string) ([]content.ContentDocument, *problem.Problem) {
 	if s.convert == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	docs, err := s.convert.Convert(ctx, sources)
 	if err != nil {
@@ -135,7 +135,7 @@ func (s *Service) mapReplies(
 	moe map[int]int,
 	viewer *middleware.UserInfo,
 ) []*Reply {
-	react := groupReactionSummaries(extra.samples, users, s.cdn, extra.mine, viewer)
+	react := groupReactionSummaries(extra.samples, users, s.Cdn, extra.mine, viewer)
 	pack := &replyPack{
 		comments: extra.comments,
 		docs:     extra.docs,
@@ -151,7 +151,7 @@ func (s *Service) mapReplies(
 		if i < len(docs) {
 			doc = docs[i]
 		}
-		out[i] = pack.mapOne(s.cdn, topic, row, doc, viewer)
+		out[i] = pack.mapOne(s.Cdn, topic, row, doc, viewer)
 	}
 	return out
 }

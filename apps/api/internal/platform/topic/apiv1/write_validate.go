@@ -19,7 +19,7 @@ func trimTitle(s string) string {
 	return strings.TrimFunc(s, unicode.IsSpace)
 }
 
-func tooShort(pointer string) problem.FieldError {
+func TooShort(pointer string) problem.FieldError {
 	min := 1
 	return problem.AtPointer(pointer, problem.ReasonTooShort, "must contain at least 1 character after trimming whitespace", &problem.FieldParams{MinLength: &min})
 }
@@ -30,7 +30,7 @@ func dailyLimitReached(limit int) *problem.Problem {
 	return p
 }
 
-func moemoepointInsufficient(required int) *problem.Problem {
+func MoemoepointInsufficient(required int) *problem.Problem {
 	p := problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance, as this forum last cached it, is below what the operation costs.")
 	p.SetExtension("required", required)
 	return p
@@ -40,7 +40,7 @@ func sectionArchived(pointer string) problem.FieldError {
 	return problem.AtPointer(pointer, problem.ReasonNotAllowedValue, "the section is archived and takes no new topics", nil)
 }
 
-func coversFromHashes(hashes []ImageHash) model.ImageTokens {
+func CoversFromHashes(hashes []ImageHash) model.ImageTokens {
 	if len(hashes) == 0 {
 		return model.ImageTokens{}
 	}

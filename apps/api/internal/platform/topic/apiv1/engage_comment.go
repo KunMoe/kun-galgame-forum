@@ -41,7 +41,7 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 			msgService.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.reads.commentOut(ctx, topic, comment.ID, user)
 }
@@ -71,7 +71,7 @@ func (x *Interactions) unlikeComment(ctx context.Context, in *commentInput) (*co
 		return nil
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
-		return nil, mapEngageErr(err)
+		return nil, MapEngageErr(err)
 	}
 	return x.reads.commentOut(ctx, topic, comment.ID, user)
 }

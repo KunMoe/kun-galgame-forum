@@ -13,13 +13,15 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
+
+	"kun-galgame-api/internal/platform/topic/ai"
 )
 
 func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*updateTopicOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
-	topic, user, p := w.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -45,7 +47,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	storedGrants, err := w.reads.topics.FindAccessGrants(topic.ID)
+	storedGrants, err := w.reads.Topics.FindAccessGrants(topic.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -84,16 +86,16 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 	}
 	covers := topic.CoverImages
 	if patch.CoverImageHashes != nil {
-		covers = coversFromHashes(*patch.CoverImageHashes)
+		covers = CoversFromHashes(*patch.CoverImageHashes)
 	}
 	access := mergeAccess(topic.AccessScope, storedGrants, patch)
 
 	var fields []problem.FieldError
 	if patch.Title != nil && title == "" {
-		fields = append(fields, tooShort("/title"))
+		fields = append(fields, TooShort("/title"))
 	}
 	if patch.ContentMarkdown != nil && stringsTrimEmpty(*patch.ContentMarkdown) {
-		fields = append(fields, tooShort("/content_markdown"))
+		fields = append(fields, TooShort("/content_markdown"))
 	}
 	if section != storedSection && w.ai.ClassifyEnabled() && !user.Can(perm.TopicEditAny) {
 		fields = append(fields, problem.AtPointer("/sections", problem.ReasonNotPermitted, "the model decides the section; ask staff to move the topic", nil))
@@ -150,7 +152,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 
 	drift := 0
 	if bodyChanged {
-		drift = editDrift(topic.Content, body)
+		drift = ai.EditDrift(topic.Content, body)
 	}
 	var awards []pendingAward
 	err = w.db().Transaction(func(tx *gorm.DB) error {
@@ -193,17 +195,17 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 			updates["hidden_by"] = ""
 		}
 		if len(updates) > 0 {
-			if err := w.reads.topics.UpdateTopicFields(tx, topic.ID, updates); err != nil {
+			if err := w.reads.Topics.UpdateTopicFields(tx, topic.ID, updates); err != nil {
 				return err
 			}
 		}
 		if textChanged {
-			if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
+			if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 				return err
 			}
 		}
 		if grantsTouched {
-			if err := w.reads.topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
+			if err := w.reads.Topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
 				return err
 			}
 		}
@@ -213,7 +215,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 			}
 		}
 		if drift > 0 && w.ai != nil {
-			if err := w.ai.repo.AddSummaryDrift(tx, topic.ID, drift); err != nil {
+			if err := w.ai.Repo.AddSummaryDrift(tx, topic.ID, drift); err != nil {
 				return err
 			}
 		}
@@ -227,7 +229,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 		}
 		return nil
 	})
-	if p := txProblem(err); p != nil {
+	if p := TxProblem(err); p != nil {
 		return nil, p
 	}
 	if err != nil {

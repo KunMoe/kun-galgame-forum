@@ -31,7 +31,7 @@ func (s *Service) commentOut(ctx context.Context, topic *model.Topic, commentID 
 
 func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, commentID int, viewer *middleware.UserInfo) (*Comment, *problem.Problem) {
 	if s == nil || s.comments == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	row, err := s.comments.FindVisibleCommentRow(commentID)
 	if err != nil {
@@ -44,7 +44,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	if p != nil {
 		return nil, p
 	}
-	users, p := s.lookupUsers(ctx, []int{row.UserID, row.TargetUserID})
+	users, p := s.LookupUsers(ctx, []int{row.UserID, row.TargetUserID})
 	if p != nil {
 		return nil, p
 	}
@@ -64,7 +64,7 @@ func (s *Service) buildOneComment(ctx context.Context, topic *model.Topic, comme
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	mapped, ok := pack.mapComment(s.cdn, topic, *row, floor, viewer)
+	mapped, ok := pack.mapComment(s.Cdn, topic, *row, floor, viewer)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}

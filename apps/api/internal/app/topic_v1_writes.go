@@ -8,10 +8,13 @@ import (
 	"kun-galgame-api/internal/platform/setting"
 	settingapiv1 "kun-galgame-api/internal/platform/setting/apiv1"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/config"
+
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
@@ -34,7 +37,7 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 	w := topicapiv1.NewWrites(reads, state, check, scan, a.TopicAward, notify)
 	topicAI := a.TopicAI
 	if topicAI == nil && a.DB != nil {
-		topicAI = topicapiv1.NewTopicAI(nil, a.settingsStore(), topicRepo.NewAIRepository(a.DB))
+		topicAI = ai.NewTopicAI(nil, a.settingsStore(), aiRepo.NewAIRepository(a.DB))
 	}
 	w.SetAI(topicAI)
 	return w

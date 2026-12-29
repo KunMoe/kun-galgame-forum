@@ -74,7 +74,7 @@ func (w *Writes) scanComment(verdict gate.Verdict, commentID, authorID int, text
 
 func storeCommentText(text string) (string, *problem.Problem) {
 	if strings.TrimSpace(text) == "" {
-		return "", httpapi.ValidationFailed(tooShort("/text"))
+		return "", httpapi.ValidationFailed(TooShort("/text"))
 	}
 	body := markdown.NormalizeStoredContent(text)
 	if utf8.RuneCountInString(body) > commentStoredLimit {
@@ -85,7 +85,7 @@ func storeCommentText(text string) (string, *problem.Problem) {
 
 func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*createCommentOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, reply, user, p := w.reads.visibleReply(ctx, in.ReplyID)
 	if p != nil {
@@ -119,7 +119,7 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 			return err
 		}
 		commentID = id
-		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
+		if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 			return err
 		}
 		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {
@@ -176,7 +176,7 @@ func (s *Service) parentComment(reply *model.TopicReply, raw *repr.DecimalID) (*
 
 func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*commentOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
 	if p != nil {
@@ -210,7 +210,7 @@ func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*co
 
 func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}, error) {
 	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
 	if p != nil {
@@ -260,7 +260,7 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 
 func (w *Writes) getCommentSource(ctx context.Context, in *commentInput) (*getCommentSourceOutput, error) {
 	if w == nil || w.reads == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
 	if p != nil {

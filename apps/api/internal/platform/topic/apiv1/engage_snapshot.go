@@ -10,10 +10,10 @@ import (
 )
 
 func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, viewer *middleware.UserInfo) (*TopicEngagement, *problem.Problem) {
-	if s.topics == nil {
-		return nil, problem.Internal(errUnconfigured)
+	if s.Topics == nil {
+		return nil, problem.Internal(ErrUnconfigured)
 	}
-	samples, err := s.topics.SampleTopicReactions([]int{topic.ID})
+	samples, err := s.Topics.SampleTopicReactions([]int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -21,7 +21,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 	for _, row := range samples {
 		userIDs = append(userIDs, row.UserID)
 	}
-	users, p := s.lookupUsers(ctx, userIDs)
+	users, p := s.LookupUsers(ctx, userIDs)
 	if p != nil {
 		return nil, p
 	}
@@ -32,7 +32,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 	if tv == nil {
 		tv = &TopicViewer{}
 	}
-	react := reactionSummaries(samples, users, s.cdn, mine, viewer)
+	react := reactionSummaries(samples, users, s.Cdn, mine, viewer)
 	if react == nil {
 		react = []ReactionSummary{}
 	}
@@ -51,7 +51,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 
 func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, row *model.TopicReply, viewer *middleware.UserInfo) (*ReplyEngagement, *problem.Problem) {
 	if s.replies == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	samples, err := s.replies.SampleReplyReactions([]int{row.ID})
 	if err != nil {
@@ -61,7 +61,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 	for _, sample := range samples {
 		userIDs = append(userIDs, sample.UserID)
 	}
-	users, p := s.lookupUsers(ctx, userIDs)
+	users, p := s.LookupUsers(ctx, userIDs)
 	if p != nil {
 		return nil, p
 	}
@@ -77,7 +77,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 	if rv == nil {
 		rv = &ReplyViewer{}
 	}
-	react := reactionSummaries(samples, users, s.cdn, mine, viewer)
+	react := reactionSummaries(samples, users, s.Cdn, mine, viewer)
 	if react == nil {
 		react = []ReactionSummary{}
 	}
@@ -92,7 +92,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 }
 
 func (x *Interactions) topicEngagementOut(ctx context.Context, topicID int, viewer *middleware.UserInfo) (*topicEngagementOutput, error) {
-	topic, err := x.reads.topics.FindByID(topicID)
+	topic, err := x.reads.Topics.FindByID(topicID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -116,7 +116,7 @@ func (x *Interactions) replyEngagementOut(ctx context.Context, topic *model.Topi
 }
 
 func (x *Interactions) topicOut(ctx context.Context, topicID int, viewer *middleware.UserInfo) (*topicOutput, error) {
-	topic, err := x.reads.topics.FindByID(topicID)
+	topic, err := x.reads.Topics.FindByID(topicID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

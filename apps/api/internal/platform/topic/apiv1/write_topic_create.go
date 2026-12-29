@@ -15,21 +15,23 @@ import (
 	"gorm.io/gorm"
 
 	"kun-galgame-api/internal/platform/moemoepoint"
+
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*createTopicOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	user := w.caller(ctx)
 	title := trimTitle(in.Body.Title)
 	body := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	var fields []problem.FieldError
 	if title == "" {
-		fields = append(fields, tooShort("/title"))
+		fields = append(fields, TooShort("/title"))
 	}
 	if strings.TrimSpace(in.Body.ContentMarkdown) == "" {
-		fields = append(fields, tooShort("/content_markdown"))
+		fields = append(fields, TooShort("/content_markdown"))
 	}
 	requested, _ := NormalizeSectionKey(string(in.Body.Sections[0]))
 	access := accessFields{scope: in.Body.AccessScope, roles: in.Body.AccessRoles, users: in.Body.AccessUserIDs}
@@ -42,7 +44,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	if in.Body.CoverImageHashes == nil {
 		covers = deriveCovers(body)
 	} else {
-		covers = coversFromHashes(*in.Body.CoverImageHashes)
+		covers = CoversFromHashes(*in.Body.CoverImageHashes)
 	}
 	grants := grantsFromAccess(access, user.ID)
 	moderation := topicModerationText(title, body)
@@ -76,16 +78,16 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		if err != nil {
 			return err
 		}
-		todayCount, err := w.reads.topics.CountTodayTopicsByUser(tx, user.ID)
+		todayCount, err := w.reads.Topics.CountTodayTopicsByUser(tx, user.ID)
 		if err != nil {
 			return err
 		}
 		limit := state.Moemoepoint/moemoepoint.DailyTopicPerMoemoepoint + 1
 		if todayCount >= int64(limit) {
-			return txFail{p: dailyLimitReached(limit)}
+			return TxFail{P: dailyLimitReached(limit)}
 		}
 		if consume && state.Moemoepoint < moemoepoint.CostConsumeSection {
-			return txFail{p: moemoepointInsufficient(moemoepoint.CostConsumeSection)}
+			return TxFail{P: MoemoepointInsufficient(moemoepoint.CostConsumeSection)}
 		}
 		topic := &model.Topic{
 			AccessScope:          in.Body.AccessScope,
@@ -97,19 +99,19 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 			UserID:               user.ID,
 			CoverImages:          covers,
 		}
-		if err := w.reads.topics.CreateTopic(tx, topic); err != nil {
+		if err := w.reads.Topics.CreateTopic(tx, topic); err != nil {
 			return err
 		}
-		if err := w.reads.topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
+		if err := w.reads.Topics.ReplaceAccessGrants(tx, topic.ID, grants); err != nil {
 			return err
 		}
 		if err := w.reads.taxonomy.ReplaceSectionRelations(tx, topic.ID, []int{rule.ID}); err != nil {
 			return err
 		}
 		if decision.source != "" {
-			if err := w.ai.repo.SaveClassification(tx, repository.TopicClassification{
+			if err := w.ai.Repo.SaveClassification(tx, aiRepo.TopicClassification{
 				TopicID: topic.ID, Section: decision.section, Source: decision.source,
-				Model: w.ai.classifyModel(), Reason: decision.reason,
+				Model: w.ai.ClassifyModel(), Reason: decision.reason,
 			}); err != nil {
 				return err
 			}
@@ -124,7 +126,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		awards = append(awards, topicCreatedAward(user.ID, topic.ID, consume))
 		return nil
 	})
-	if p := txProblem(err); p != nil {
+	if p := TxProblem(err); p != nil {
 		return nil, p
 	}
 	if err != nil {

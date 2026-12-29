@@ -104,21 +104,21 @@ func TestAfterCommitSkipsAwardsOnError(t *testing.T) {
 }
 
 func TestHistoryCursorBoundToTargetAndList(t *testing.T) {
-	fp := historyFingerprint("topic_upvotes", 7)
-	cur := collect.EncodeCursor(historySort, fp, time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339Nano), "12")
-	if _, p := decodeHistoryCursor(cur, fp); p != nil {
+	fp := HistoryFingerprint("topic_upvotes", 7)
+	cur := collect.EncodeCursor(HistorySort, fp, time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339Nano), "12")
+	if _, p := DecodeHistoryCursor(cur, fp); p != nil {
 		t.Fatalf("same list: %v", p)
 	}
-	if _, p := decodeHistoryCursor(cur, historyFingerprint("topic_reactions", 7)); p == nil {
+	if _, p := DecodeHistoryCursor(cur, HistoryFingerprint("topic_reactions", 7)); p == nil {
 		t.Fatal("cursor from another list must be INVALID_CURSOR")
 	}
-	if _, p := decodeHistoryCursor(cur, historyFingerprint("topic_upvotes", 8)); p == nil {
+	if _, p := DecodeHistoryCursor(cur, HistoryFingerprint("topic_upvotes", 8)); p == nil {
 		t.Fatal("cursor from another topic must be INVALID_CURSOR")
 	}
-	if _, p := decodeHistoryCursor(cur, fp); p != nil {
+	if _, p := DecodeHistoryCursor(cur, fp); p != nil {
 		t.Fatal("round trip")
 	}
-	if got := historyLimit(0); got != collect.DefaultLimit {
+	if got := HistoryLimit(0); got != collect.DefaultLimit {
 		t.Fatalf("limit 0 -> %d", got)
 	}
 	if strconv.Itoa(12) != "12" {

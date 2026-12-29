@@ -11,6 +11,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/pkg/problem"
+
+	"kun-galgame-api/internal/platform/topic/ai"
 )
 
 type TopicClassifyRequest struct {
@@ -82,7 +84,7 @@ func (w *Writes) classifyTopic(ctx context.Context, in *classifyTopicInput) (*cl
 	title := trimTitle(in.Body.Title)
 	body := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	if title == "" || strings.TrimSpace(body) == "" {
-		return nil, httpapi.ValidationFailed(tooShort("/title"))
+		return nil, httpapi.ValidationFailed(TooShort("/title"))
 	}
 	if !w.classifyLimit.allow(user.ID, time.Now()) {
 		return nil, problem.New(problem.CodeRateLimited, "Too many classifications in ten minutes. Pick a section by hand or try again later.")
@@ -92,7 +94,7 @@ func (w *Writes) classifyTopic(ctx context.Context, in *classifyTopicInput) (*cl
 		slog.Warn("topic classify: model failed", "user_id", user.ID, "error", err)
 		return nil, classificationUnavailable()
 	}
-	expires := time.Now().Add(classificationTTL)
+	expires := time.Now().Add(ai.ClassificationTTL)
 	return &classifyTopicOutput{Body: TopicClassification{
 		Object:              "topic_classification",
 		Section:             TopicSectionKey(verdict.Section),

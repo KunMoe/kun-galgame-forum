@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Service) listTopicReplies(ctx context.Context, in *listTopicRepliesInput) (*listTopicRepliesOutput, error) {
-	topic, user, p := s.visibleTopic(ctx, in.TopicID)
+	topic, user, p := s.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -50,7 +50,7 @@ func (s *Service) listTopicReplies(ctx context.Context, in *listTopicRepliesInpu
 	if p != nil {
 		return nil, p
 	}
-	users, p := s.lookupUsers(ctx, collectReplyUserIDs(selected, extra))
+	users, p := s.LookupUsers(ctx, collectReplyUserIDs(selected, extra))
 	if p != nil {
 		return nil, p
 	}
@@ -58,7 +58,7 @@ func (s *Service) listTopicReplies(ctx context.Context, in *listTopicRepliesInpu
 	for i, r := range selected {
 		moeIDs[i] = r.UserID
 	}
-	moe, err := s.topics.LookupMoemoepoints(moeIDs)
+	moe, err := s.Topics.LookupMoemoepoints(moeIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -94,7 +94,7 @@ type replyPage struct {
 func (s *Service) gatherReplyPage(ctx context.Context, query repository.ReplyKeysetQuery, limit int) (replyPage, *problem.Problem) {
 	var pg replyPage
 	q := query
-	for range maxWindows {
+	for range MaxWindows {
 		q.Limit = limit
 		rows, err := s.replies.FindKeyset(q)
 		if err != nil {
@@ -107,7 +107,7 @@ func (s *Service) gatherReplyPage(ctx context.Context, query repository.ReplyKey
 		if len(rows) == 0 {
 			return pg, nil
 		}
-		authors, p := s.lookupUsers(ctx, replyAuthorIDs(rows))
+		authors, p := s.LookupUsers(ctx, replyAuthorIDs(rows))
 		if p != nil {
 			return pg, p
 		}
@@ -156,14 +156,14 @@ func (s *Service) buildOneReply(ctx context.Context, topic *model.Topic, row mod
 	if p != nil {
 		return nil, p
 	}
-	users, p := s.lookupUsers(ctx, collectReplyUserIDs(replies, extra))
+	users, p := s.LookupUsers(ctx, collectReplyUserIDs(replies, extra))
 	if p != nil {
 		return nil, p
 	}
 	if u, ok := users[row.UserID]; ok && !userclient.IsRenderable(u) {
 		return nil, httpapi.NotFound()
 	}
-	moe, err := s.topics.LookupMoemoepoints([]int{row.UserID})
+	moe, err := s.Topics.LookupMoemoepoints([]int{row.UserID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

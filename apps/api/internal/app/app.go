@@ -89,6 +89,11 @@ import (
 	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/internal/platform/purge"
 	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
+
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 type App struct {
@@ -129,7 +134,7 @@ type App struct {
 	TrustV1              *trustapiv1.Service
 
 	OAuthHandler           *authHandler.OAuthHandler
-	LotteryService         *topicService.LotteryService
+	LotteryService         *lotteryService.LotteryService
 	AdminPurge             *purge.PurgeService
 	TrustHandler           *trustHandler.TrustHandler
 	NewsV1                 *newsapiv1.Service
@@ -147,7 +152,7 @@ type App struct {
 	Settings               *setting.Store
 	Platform               *platformsettings.Client
 	PlatformStop           func()
-	TopicAI                *topicapiv1.TopicAI
+	TopicAI                *ai.TopicAI
 	AgentMCP               http.Handler
 
 	entityOnce    sync.Once
@@ -387,7 +392,7 @@ func New(cfg *config.Config) *App {
 	topicRepository := topicRepo.NewTopicRepository(db)
 	replyRepository := topicRepo.NewReplyRepository(db)
 	topicCommentRepo := topicRepo.NewCommentRepository(db)
-	lotteryRepository := topicRepo.NewLotteryRepository(db)
+	lotteryRepository := lotteryRepo.NewLotteryRepository(db)
 	replySvc := topicService.NewReplyService(replyRepository)
 	commentSvc := topicService.NewCommentService(replyRepository, topicCommentRepo)
 	lotteryBox, err := secretbox.New(cfg.Lottery.CodeKey)
@@ -397,9 +402,9 @@ func New(cfg *config.Config) *App {
 	if lotteryBox == nil {
 		slog.Warn("KUN_LOTTERY_CODE_KEY 未设置; 抽奖将拒绝「系统托管兑换码」奖项, 而不是明文存码")
 	}
-	lotterySvc := topicService.NewLotteryService(
+	lotterySvc := lotteryService.NewLotteryService(
 		lotteryRepository, userStateRepo, uc, notifier, lotteryBox)
-	lotteryDrawer := topicService.NewLotteryDrawer(lotterySvc)
+	lotteryDrawer := lotteryService.NewLotteryDrawer(lotterySvc)
 
 	galgameCommunityPostRepo := galgameRepo.NewCommunityPostRepository(db)
 	creatorSvc := galgameService.NewCreatorService(galgameRepo.NewRatingStore(db), galgameUserStatsSvc, uc)
@@ -491,7 +496,7 @@ func New(cfg *config.Config) *App {
 		stickerPackRefresh = stickersV1.Refresh
 	}
 
-	topicAI := topicapiv1.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, topicRepo.NewAIRepository(db))
+	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(db))
 
 	app := &App{
 		DB: db, Redis: rdb, Config: cfg, OAuthClient: oauthClient,

@@ -3,21 +3,21 @@ package apiv1
 import "testing"
 
 func TestTopicLifecycle(t *testing.T) {
-	state, by, err := topicLifecycle(0, "author")
+	state, by, err := TopicLifecycle(0, "author")
 	if err != nil || state != "published" || by != nil {
 		t.Fatalf("published: %q %v %v", state, by, err)
 	}
-	state, by, err = topicLifecycle(1, "moderator")
+	state, by, err = TopicLifecycle(1, "moderator")
 	if err != nil || state != "hidden" || by == nil || *by != "moderator" {
 		t.Fatalf("hidden: %q %v %v", state, by, err)
 	}
-	if _, _, err := topicLifecycle(1, ""); err == nil {
+	if _, _, err := TopicLifecycle(1, ""); err == nil {
 		t.Fatal("hidden with empty hidden_by must be a defect")
 	}
-	if _, _, err := topicLifecycle(1, "spam"); err == nil {
+	if _, _, err := TopicLifecycle(1, "spam"); err == nil {
 		t.Fatal("hidden with unknown hidden_by must be a defect")
 	}
-	if _, _, err := topicLifecycle(2, "author"); err == nil {
+	if _, _, err := TopicLifecycle(2, "author"); err == nil {
 		t.Fatal("status 2 must be a defect")
 	}
 }

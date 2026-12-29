@@ -39,7 +39,7 @@ func (r *CommentRepository) DeleteComment(tx *gorm.DB, commentID int) error {
 }
 
 func (r *CommentRepository) InsertCommentLike(tx *gorm.DB, commentID, userID int) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		INSERT INTO topic_comment_like (topic_comment_id, user_id, created, updated)
 		VALUES (?, ?, now(), now())
 		ON CONFLICT (topic_comment_id, user_id) DO NOTHING
@@ -47,7 +47,7 @@ func (r *CommentRepository) InsertCommentLike(tx *gorm.DB, commentID, userID int
 }
 
 func (r *CommentRepository) DeleteCommentLikeRow(tx *gorm.DB, commentID, userID int) (int, bool, error) {
-	return returningID(tx, `
+	return ReturningID(tx, `
 		DELETE FROM topic_comment_like
 		WHERE topic_comment_id = ? AND user_id = ?
 		RETURNING id`, commentID, userID)

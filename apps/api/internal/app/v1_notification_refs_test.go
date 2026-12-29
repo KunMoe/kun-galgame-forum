@@ -14,9 +14,10 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
-	topicService "kun-galgame-api/internal/platform/topic/service"
 
 	"gorm.io/gorm"
+
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 func notifRef(typ, kind string, id int, rootKind string, rootID int) string {
@@ -85,7 +86,7 @@ func TestNotificationRefsOfLotteryNotices(t *testing.T) {
 		WHERE lottery_id = ? AND code_id <> 0`, lottery).Error; err != nil {
 		t.Fatal(err)
 	}
-	topicService.NewLotteryDrawer(f.LotteryService).Run()
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
 	want = []string{notifRef("lottery-expired", "lottery", lottery, "topic", w3TopicPub)}
 	wantNotifRefs(t, f.db, want, "receiver_id = ? AND type = 'lottery-expired'", winner)
 }
@@ -103,7 +104,7 @@ func TestNotificationRefsOfClosedPolls(t *testing.T) {
 		WHERE v.user_id = ? AND p.deadline <= now() AND p.user_id <> v.user_id`, w3UserBob).Scan(&closed).Error; err != nil {
 		t.Fatal(err)
 	}
-	topicService.NewLotteryDrawer(f.LotteryService).Run()
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
 
 	want := make([]string, 0, len(closed))
 	for _, p := range closed {

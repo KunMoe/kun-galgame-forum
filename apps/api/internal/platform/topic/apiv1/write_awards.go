@@ -28,10 +28,10 @@ type pendingAward struct {
 }
 
 func (w *Writes) db() *gorm.DB {
-	if w == nil || w.reads == nil || w.reads.topics == nil {
+	if w == nil || w.reads == nil || w.reads.Topics == nil {
 		return nil
 	}
-	return w.reads.topics.DB()
+	return w.reads.Topics.DB()
 }
 
 func (w *Writes) caller(ctx context.Context) *middleware.UserInfo {
@@ -151,7 +151,7 @@ func (w *Writes) scanReply(verdict gate.Verdict, replyID, authorID int, text str
 }
 
 func (w *Writes) loadTopic(id int) (*model.Topic, *problem.Problem) {
-	topic, err := w.reads.topics.FindByID(id)
+	topic, err := w.reads.Topics.FindByID(id)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -166,30 +166,30 @@ func (w *Writes) loadReply(id int) (*model.TopicReply, *problem.Problem) {
 	return row, nil
 }
 
-type txFail struct {
-	p *problem.Problem
+type TxFail struct {
+	P *problem.Problem
 }
 
-func (e txFail) Error() string {
-	if e.p == nil {
+func (e TxFail) Error() string {
+	if e.P == nil {
 		return "tx fail"
 	}
-	return e.p.Error()
+	return e.P.Error()
 }
 
-func txProblem(err error) *problem.Problem {
-	var f txFail
+func TxProblem(err error) *problem.Problem {
+	var f TxFail
 	if asTxFail(err, &f) {
-		return f.p
+		return f.P
 	}
 	return nil
 }
 
-func asTxFail(err error, dest *txFail) bool {
+func asTxFail(err error, dest *TxFail) bool {
 	if err == nil {
 		return false
 	}
-	f, ok := err.(txFail)
+	f, ok := err.(TxFail)
 	if !ok {
 		return false
 	}

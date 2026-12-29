@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	topicService "kun-galgame-api/internal/platform/topic/service"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 func (f *writeFix) revealReturned(t *testing.T, id, session string) (*http.Response, map[string]any) {
@@ -87,7 +87,7 @@ func TestV1LotteryReturnsAnExpiredCodeToTheAuthor(t *testing.T) {
 		WHERE lottery_id = ? AND code_id <> 0`, asInt(id)).Error; err != nil {
 		t.Fatal(err)
 	}
-	topicService.NewLotteryDrawer(f.LotteryService).Run()
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run()
 
 	_, body := f.revealReturned(t, id, "sess-alice")
 	items := returnedItems(t, body)

@@ -19,17 +19,17 @@ import (
 
 type Service struct {
 	list     *repository.TopicListRepository
-	topics   *repository.TopicRepository
+	Topics   *repository.TopicRepository
 	taxonomy *repository.TopicTaxonomyRepository
 	replies  *repository.ReplyRepository
 	comments *repository.CommentRepository
 	users    *userclient.Client
 	convert  *content.Converter
 	settings *setting.Store
-	cdn      string
+	Cdn      string
 }
 
-func (s *Service) bumpCutoff() time.Time {
+func (s *Service) BumpCutoff() time.Time {
 	return model.BumpCutoff(time.Now(), s.settings.Int(setting.TopicBumpWindowMonths))
 }
 
@@ -45,9 +45,9 @@ func New(
 	cdn string,
 ) *Service {
 	return &Service{
-		list: list, topics: topics, taxonomy: taxonomy,
+		list: list, Topics: topics, taxonomy: taxonomy,
 		replies: replies, comments: comments, users: users,
-		convert: convert, settings: settings, cdn: cdn,
+		convert: convert, settings: settings, Cdn: cdn,
 	}
 }
 
@@ -66,7 +66,7 @@ type listTopicsOutput struct {
 
 func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTopicsOutput, error) {
 	if s == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	token := string(in.Sort)
 	spec, ok := lookupSort(token)
@@ -110,7 +110,7 @@ func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTop
 	// returned an empty page with a cursor on dev (views_30d_desc), which stalls
 	// an infinite-scroll client, so read on until the page is full.
 windows:
-	for range maxWindows {
+	for range MaxWindows {
 		query.Limit = in.Limit
 		rows, err := s.list.FindKeyset(query)
 		if err != nil {
@@ -161,7 +161,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 			return nil, problem.Internal(err)
 		}
 	}
-	miniApps, err := s.topics.LookupMiniApps(ids)
+	miniApps, err := s.Topics.LookupMiniApps(ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -177,9 +177,9 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 			if !userclient.IsRenderable(u) {
 				continue
 			}
-			author = repr.NewUserRef(s.cdn, u)
+			author = repr.NewUserRef(s.Cdn, u)
 		}
-		item, err := mapSummary(s.cdn, row, author, sectionMap[row.ID], miniApps[row.ID])
+		item, err := mapSummary(s.Cdn, row, author, sectionMap[row.ID], miniApps[row.ID])
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -192,9 +192,9 @@ func positionAfter(row repository.TopicKeysetRow, spec sortSpec) *repository.Key
 	return &repository.KeysetPos{ID: row.ID, SortInt: row.SortInt, SortTime: row.SortTime, TimeSort: spec.Kind == sortKindTime}
 }
 
-const maxWindows = 5
+const MaxWindows = 5
 
-var errUnconfigured = errors.New("apiv1 topics: service is not configured")
+var ErrUnconfigured = errors.New("apiv1 topics: service is not configured")
 
 func parseKeysetPos(keys []string, spec sortSpec) (*repository.KeysetPos, *problem.Problem) {
 	if keys == nil {

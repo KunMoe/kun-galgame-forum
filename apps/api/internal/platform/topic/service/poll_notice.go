@@ -6,12 +6,13 @@ import (
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
-	"kun-galgame-api/internal/platform/topic/repository"
+
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 // DroppedVoteNotices takes dropped sorted by user, so each voter's options are one run.
 func DroppedVoteNotices(editorID, topicID int, title string, open bool, labels map[int]string,
-	dropped []repository.DroppedVote) []msgService.Spec {
+	dropped []pollRepo.DroppedVote) []msgService.Spec {
 	var specs []msgService.Spec
 	for start := 0; start < len(dropped); {
 		end := start

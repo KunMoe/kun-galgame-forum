@@ -22,14 +22,14 @@ import (
 
 func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*createReplyOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
-	topic, user, p := w.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
 	if strings.TrimSpace(in.Body.ContentMarkdown) == "" {
-		return nil, httpapi.ValidationFailed(tooShort("/content_markdown"))
+		return nil, httpapi.ValidationFailed(TooShort("/content_markdown"))
 	}
 	body := markdown.NormalizeStoredContent(in.Body.ContentMarkdown)
 	verdict, p := w.rejectContent(ctx, body, user.ID)
@@ -53,7 +53,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		if err := w.reads.replies.CreateReply(tx, row); err != nil {
 			return err
 		}
-		if err := w.reads.topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.bumpCutoff()); err != nil {
+		if err := w.reads.Topics.TouchStatusUpdateTime(tx, topic.ID, time.Now(), w.reads.BumpCutoff()); err != nil {
 			return err
 		}
 		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {
@@ -93,7 +93,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		replyID = row.ID
 		return nil
 	})
-	if p := txProblem(err); p != nil {
+	if p := TxProblem(err); p != nil {
 		return nil, p
 	}
 	if err != nil {
@@ -121,7 +121,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 
 func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*updateReplyOutput, error) {
 	if w == nil || w.reads == nil || w.db() == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
 	if p != nil {
@@ -141,7 +141,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 		return &updateReplyOutput{Body: *mapped}, nil
 	}
 	if strings.TrimSpace(*in.Body.ContentMarkdown) == "" {
-		return nil, httpapi.ValidationFailed(tooShort("/content_markdown"))
+		return nil, httpapi.ValidationFailed(TooShort("/content_markdown"))
 	}
 	body := markdown.NormalizeStoredContent(*in.Body.ContentMarkdown)
 	if body == row.Content {
@@ -189,7 +189,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 
 func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct{}, error) {
 	if w == nil || w.reads == nil || w.db() == nil || w.state == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
 	if p != nil {
@@ -215,7 +215,7 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 				return err
 			}
 			if state.Moemoepoint < penalty {
-				return txFail{p: moemoepointInsufficient(penalty)}
+				return TxFail{P: MoemoepointInsufficient(penalty)}
 			}
 		}
 		if err := w.reads.replies.DeleteRepliesByIDs(tx, []int{row.ID}); err != nil {
@@ -227,7 +227,7 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 		awards = append(awards, replyDeletedAward(row.UserID, row.ID, penalty))
 		return nil
 	})
-	if p := txProblem(err); p != nil {
+	if p := TxProblem(err); p != nil {
 		return nil, p
 	}
 	if err != nil {

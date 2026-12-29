@@ -13,14 +13,14 @@ import (
 	"kun-galgame-api/pkg/userclient"
 )
 
-const historySort = "created_desc"
+const HistorySort = "created_desc"
 
-func historyFingerprint(kind string, id int) string {
+func HistoryFingerprint(kind string, id int) string {
 	return collect.Fingerprint(kind, strconv.Itoa(id))
 }
 
-func decodeHistoryCursor(cursor, fingerprint string) (*repository.EngageHistoryPos, *problem.Problem) {
-	keys, err := collect.DecodeCursor(cursor, historySort, fingerprint)
+func DecodeHistoryCursor(cursor, fingerprint string) (*repository.EngageHistoryPos, *problem.Problem) {
+	keys, err := collect.DecodeCursor(cursor, HistorySort, fingerprint)
 	if err != nil {
 		return nil, err
 	}
@@ -39,10 +39,10 @@ func decodeHistoryCursor(cursor, fingerprint string) (*repository.EngageHistoryP
 }
 
 func encodeHistoryCursor(fingerprint string, row repository.EngageHistoryRow) string {
-	return collect.EncodeCursor(historySort, fingerprint, row.Created.UTC().Format(time.RFC3339Nano), strconv.Itoa(row.ID))
+	return collect.EncodeCursor(HistorySort, fingerprint, row.Created.UTC().Format(time.RFC3339Nano), strconv.Itoa(row.ID))
 }
 
-func historyLimit(n int) int {
+func HistoryLimit(n int) int {
 	if n <= 0 {
 		return collect.DefaultLimit
 	}
@@ -62,7 +62,7 @@ func (x *Interactions) gatherHistory(
 ) (historyPage, *problem.Problem) {
 	var pg historyPage
 	var pos *repository.EngageHistoryPos
-	for range maxWindows {
+	for range MaxWindows {
 		rows, err := fetch(limit, pos)
 		if err != nil {
 			return pg, problem.Internal(err)
@@ -74,7 +74,7 @@ func (x *Interactions) gatherHistory(
 		if len(rows) == 0 {
 			return pg, nil
 		}
-		authors, p := x.reads.lookupUsers(ctx, historyUserIDs(rows))
+		authors, p := x.reads.LookupUsers(ctx, historyUserIDs(rows))
 		if p != nil {
 			return pg, p
 		}
@@ -103,12 +103,12 @@ func historyUserIDs(rows []repository.EngageHistoryRow) []int {
 }
 
 func (x *Interactions) historyUserMap(ctx context.Context, rows []repository.EngageHistoryRow) (map[int]userclient.User, *problem.Problem) {
-	return x.reads.lookupUsers(ctx, historyUserIDs(rows))
+	return x.reads.LookupUsers(ctx, historyUserIDs(rows))
 }
 
 func (x *Interactions) userRefOf(users map[int]userclient.User, id int) repr.UserRef {
 	if u, ok := users[id]; ok {
-		return repr.NewUserRef(x.reads.cdn, u)
+		return repr.NewUserRef(x.reads.Cdn, u)
 	}
 	return repr.DeletedUserRef(id)
 }
@@ -117,22 +117,22 @@ func (x *Interactions) listTopicUpvotes(ctx context.Context, in *listTopicUpvote
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	topic, _, p := x.reads.visibleTopic(ctx, in.TopicID)
+	topic, _, p := x.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
-	fp := historyFingerprint("topic_upvotes", topic.ID)
-	pos, p := decodeHistoryCursor(in.Cursor, fp)
+	fp := HistoryFingerprint("topic_upvotes", topic.ID)
+	pos, p := DecodeHistoryCursor(in.Cursor, fp)
 	if p != nil {
 		return nil, p
 	}
-	limit := historyLimit(in.Limit)
+	limit := HistoryLimit(in.Limit)
 	pg, p := x.gatherHistory(ctx, limit, func(limit int, window *repository.EngageHistoryPos) ([]repository.EngageHistoryRow, error) {
 		start := pos
 		if window != nil {
 			start = window
 		}
-		return x.reads.topics.ListTopicUpvotesKeyset(topic.ID, limit, start)
+		return x.reads.Topics.ListTopicUpvotesKeyset(topic.ID, limit, start)
 	})
 	if p != nil {
 		return nil, p
@@ -164,22 +164,22 @@ func (x *Interactions) listTopicReactions(ctx context.Context, in *listTopicReac
 	if p := x.ready(); p != nil {
 		return nil, p
 	}
-	topic, _, p := x.reads.visibleTopic(ctx, in.TopicID)
+	topic, _, p := x.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
-	fp := historyFingerprint("topic_reactions", topic.ID)
-	pos, p := decodeHistoryCursor(in.Cursor, fp)
+	fp := HistoryFingerprint("topic_reactions", topic.ID)
+	pos, p := DecodeHistoryCursor(in.Cursor, fp)
 	if p != nil {
 		return nil, p
 	}
-	limit := historyLimit(in.Limit)
+	limit := HistoryLimit(in.Limit)
 	pg, p := x.gatherHistory(ctx, limit, func(limit int, window *repository.EngageHistoryPos) ([]repository.EngageHistoryRow, error) {
 		start := pos
 		if window != nil {
 			start = window
 		}
-		return x.reads.topics.ListTopicReactionsKeyset(topic.ID, limit, start)
+		return x.reads.Topics.ListTopicReactionsKeyset(topic.ID, limit, start)
 	})
 	if p != nil {
 		return nil, p
@@ -195,12 +195,12 @@ func (x *Interactions) listReplyReactions(ctx context.Context, in *listReplyReac
 	if p != nil {
 		return nil, p
 	}
-	fp := historyFingerprint("reply_reactions", reply.ID)
-	pos, p := decodeHistoryCursor(in.Cursor, fp)
+	fp := HistoryFingerprint("reply_reactions", reply.ID)
+	pos, p := DecodeHistoryCursor(in.Cursor, fp)
 	if p != nil {
 		return nil, p
 	}
-	limit := historyLimit(in.Limit)
+	limit := HistoryLimit(in.Limit)
 	pg, p := x.gatherHistory(ctx, limit, func(limit int, window *repository.EngageHistoryPos) ([]repository.EngageHistoryRow, error) {
 		start := pos
 		if window != nil {

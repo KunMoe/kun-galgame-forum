@@ -62,12 +62,12 @@ func (s *Service) convertCommentBodies(ctx context.Context, sources []string) ([
 		}
 	}
 
-	b := &commentDocBuilder{cdn: s.cdn}
+	b := &commentDocBuilder{cdn: s.Cdn}
 	if len(hashes) > 0 && s.convert != nil && s.convert.Images != nil {
 		b.images = s.convert.Images(hashes)
 	}
 	if len(userIDs) > 0 {
-		users, p := s.lookupUsers(ctx, userIDs)
+		users, p := s.LookupUsers(ctx, userIDs)
 		if p != nil {
 			return nil, p
 		}

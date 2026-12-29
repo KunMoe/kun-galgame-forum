@@ -24,8 +24,8 @@ type Interactions struct {
 }
 
 func NewInteractions(reads *Service, db *gorm.DB, notify msgService.Notifier, award AwardFunc) *Interactions {
-	if db == nil && reads != nil && reads.topics != nil {
-		db = reads.topics.DB()
+	if db == nil && reads != nil && reads.Topics != nil {
+		db = reads.Topics.DB()
 	}
 	if award == nil {
 		award = moemoepoint.Award
@@ -100,20 +100,20 @@ type listReplyReactionsInput struct {
 	collect.Page
 }
 
-type engageError struct {
-	p *problem.Problem
+type EngageError struct {
+	P *problem.Problem
 }
 
-func (e engageError) Error() string {
-	if e.p == nil {
+func (e EngageError) Error() string {
+	if e.P == nil {
 		return ""
 	}
-	return e.p.Error()
+	return e.P.Error()
 }
 
 func (x *Interactions) ready() *problem.Problem {
 	if x == nil || x.reads == nil || x.db == nil {
-		return problem.Internal(errUnconfigured)
+		return problem.Internal(ErrUnconfigured)
 	}
 	return nil
 }
@@ -122,7 +122,7 @@ func (x *Interactions) visiblePublishedTopic(ctx context.Context, idStr string) 
 	if p := x.ready(); p != nil {
 		return nil, nil, p
 	}
-	topic, user, p := x.reads.visibleTopic(ctx, idStr)
+	topic, user, p := x.reads.VisibleTopic(ctx, idStr)
 	if p != nil {
 		return nil, nil, p
 	}
@@ -156,13 +156,13 @@ func (x *Interactions) afterCommit(err error, jobs []pendingAward) error {
 	return nil
 }
 
-func mapEngageErr(err error) error {
+func MapEngageErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	var ee engageError
-	if errors.As(err, &ee) && ee.p != nil {
-		return ee.p
+	var ee EngageError
+	if errors.As(err, &ee) && ee.P != nil {
+		return ee.P
 	}
 	return problem.Internal(err)
 }

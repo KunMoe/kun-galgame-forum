@@ -6,6 +6,8 @@ import (
 	"kun-galgame-api/internal/platform/trust/gate"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/imageclient"
+
+	"kun-galgame-api/internal/platform/topic/ai"
 )
 
 type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string)
@@ -18,13 +20,13 @@ type Writes struct {
 	award  AwardFunc
 	notify msgService.Notifier
 
-	ai            *TopicAI
+	ai            *ai.TopicAI
 	classifyLimit classifyLimiter
 	images        func(hashes []string) map[string]imageclient.ImageMeta
 }
 
 // SetAI turns on model classification and summaries; without it both are off.
-func (w *Writes) SetAI(a *TopicAI) {
+func (w *Writes) SetAI(a *ai.TopicAI) {
 	w.ai = a
 }
 
@@ -45,8 +47,8 @@ func NewWrites(
 	if award == nil {
 		award = moemoepoint.Award
 	}
-	if state == nil && reads != nil && reads.topics != nil {
-		state = userRepo.NewStateRepository(reads.topics.DB())
+	if state == nil && reads != nil && reads.Topics != nil {
+		state = userRepo.NewStateRepository(reads.Topics.DB())
 	}
 	return &Writes{reads: reads, state: state, check: check, scan: scan, award: award, notify: notify}
 }

@@ -12,12 +12,14 @@ import (
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/topic/ai"
-	"kun-galgame-api/internal/platform/topic/repository"
+
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
 	"gorm.io/gorm"
+
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 )
 
 type TopicSectionRequest struct {
@@ -79,13 +81,13 @@ const (
 )
 
 func (w *Writes) sectionRequestsReady() *problem.Problem {
-	if w == nil || w.reads == nil || w.db() == nil || w.ai == nil || w.ai.repo == nil {
-		return problem.Internal(errUnconfigured)
+	if w == nil || w.reads == nil || w.db() == nil || w.ai == nil || w.ai.Repo == nil {
+		return problem.Internal(ErrUnconfigured)
 	}
 	return nil
 }
 
-func (w *Writes) mapRequests(ctx context.Context, rows []repository.TopicSectionRequest) ([]TopicSectionRequest, *problem.Problem) {
+func (w *Writes) mapRequests(ctx context.Context, rows []aiRepo.TopicSectionRequest) ([]TopicSectionRequest, *problem.Problem) {
 	var uids, tids []int
 	for _, r := range rows {
 		if r.RequestedBy != nil {
@@ -93,7 +95,7 @@ func (w *Writes) mapRequests(ctx context.Context, rows []repository.TopicSection
 		}
 		tids = append(tids, r.TopicID)
 	}
-	users, p := w.reads.lookupUsers(ctx, uids)
+	users, p := w.reads.LookupUsers(ctx, uids)
 	if p != nil {
 		return nil, p
 	}
@@ -127,7 +129,7 @@ func (w *Writes) mapRequests(ctx context.Context, rows []repository.TopicSection
 		if r.RequestedBy != nil {
 			ref := repr.DeletedUserRef(*r.RequestedBy)
 			if u, ok := users[*r.RequestedBy]; ok {
-				ref = repr.NewUserRef(w.reads.cdn, u)
+				ref = repr.NewUserRef(w.reads.Cdn, u)
 			}
 			item.Requester = &ref
 		}
@@ -140,7 +142,7 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	if p := w.sectionRequestsReady(); p != nil {
 		return nil, p
 	}
-	topic, user, p := w.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -149,7 +151,7 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 	}
 	reason := strings.TrimSpace(in.Body.Reason)
 	if reason == "" {
-		return nil, httpapi.ValidationFailed(tooShort("/reason"))
+		return nil, httpapi.ValidationFailed(TooShort("/reason"))
 	}
 	stored, err := w.reads.taxonomy.FindSectionNamesByTopicID(topic.ID)
 	if err != nil {
@@ -171,24 +173,24 @@ func (w *Writes) createSectionRequest(ctx context.Context, in *createSectionRequ
 		return nil, httpapi.ValidationFailed(sectionArchived("/section"))
 	}
 	uid := user.ID
-	req := repository.TopicSectionRequest{TopicID: topic.ID, RequestedBy: &uid, FromSection: from, ToSection: to, Reason: reason}
+	req := aiRepo.TopicSectionRequest{TopicID: topic.ID, RequestedBy: &uid, FromSection: from, ToSection: to, Reason: reason}
 	err = w.db().Transaction(func(tx *gorm.DB) error {
-		pending, err := w.ai.repo.HasPendingRequest(tx, topic.ID)
+		pending, err := w.ai.Repo.HasPendingRequest(tx, topic.ID)
 		if err != nil {
 			return err
 		}
 		if pending {
-			return txFail{p: problem.New(problem.CodeAlreadyExists, "This topic already has a request waiting for staff.")}
+			return TxFail{P: problem.New(problem.CodeAlreadyExists, "This topic already has a request waiting for staff.")}
 		}
-		return w.ai.repo.CreateRequest(tx, &req)
+		return w.ai.Repo.CreateRequest(tx, &req)
 	})
-	if p := txProblem(err); p != nil {
+	if p := TxProblem(err); p != nil {
 		return nil, p
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := w.mapRequests(ctx, []repository.TopicSectionRequest{req})
+	items, p := w.mapRequests(ctx, []aiRepo.TopicSectionRequest{req})
 	if p != nil {
 		return nil, p
 	}
@@ -199,14 +201,14 @@ func (w *Writes) listTopicSectionRequests(ctx context.Context, in *topicSectionR
 	if p := w.sectionRequestsReady(); p != nil {
 		return nil, p
 	}
-	topic, user, p := w.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
 	if user == nil || (user.ID != topic.UserID && !user.Can(perm.TopicEditAny)) {
 		return nil, httpapi.PermissionRequired()
 	}
-	rows, err := w.ai.repo.TopicRequests(topic.ID, topicRequestLimit)
+	rows, err := w.ai.Repo.TopicRequests(topic.ID, topicRequestLimit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -228,14 +230,14 @@ func (w *Writes) getAdminSectionRequest(ctx context.Context, in *sectionRequestP
 	if !ok {
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	}
-	req, err := w.ai.repo.FindRequest(id)
-	if errors.Is(err, repository.ErrRequestNotFound) {
+	req, err := w.ai.Repo.FindRequest(id)
+	if errors.Is(err, aiRepo.ErrRequestNotFound) {
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := w.mapRequests(ctx, []repository.TopicSectionRequest{*req})
+	items, p := w.mapRequests(ctx, []aiRepo.TopicSectionRequest{*req})
 	if p != nil {
 		return nil, p
 	}
@@ -260,7 +262,7 @@ func (w *Writes) listAdminSectionRequests(ctx context.Context, in *adminSectionR
 	if _, p := w.staff(ctx); p != nil {
 		return nil, p
 	}
-	rows, err := w.ai.repo.Requests(in.State, 0, adminRequestLimit)
+	rows, err := w.ai.Repo.Requests(in.State, 0, adminRequestLimit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -286,9 +288,9 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	}
 	var awards []pendingAward
-	var decided repository.TopicSectionRequest
+	var decided aiRepo.TopicSectionRequest
 	err := w.db().Transaction(func(tx *gorm.DB) error {
-		req, err := w.ai.repo.LockRequest(tx, id)
+		req, err := w.ai.Repo.LockRequest(tx, id)
 		if err != nil {
 			return err
 		}
@@ -308,7 +310,7 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 				awards = append(awards, topicCostChangedAward(authorID, req.TopicID, delta))
 			}
 		}
-		if err := w.ai.repo.DecideRequest(tx, req.ID, in.Body.State, staffID); err != nil {
+		if err := w.ai.Repo.DecideRequest(tx, req.ID, in.Body.State, staffID); err != nil {
 			return err
 		}
 		if err := w.notifyRequestDecision(tx, staffID, authorID, req, in.Body.State); err != nil {
@@ -319,7 +321,7 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 		return nil
 	})
 	switch {
-	case errors.Is(err, repository.ErrRequestNotFound):
+	case errors.Is(err, aiRepo.ErrRequestNotFound):
 		return nil, problem.New(problem.CodeNotFound, "Nothing visible exists at this URL.")
 	case errors.Is(err, errRequestDecided):
 		return nil, problem.New(problem.CodeInvalidStateTransition, "The request was already decided.")
@@ -327,11 +329,11 @@ func (w *Writes) decideSectionRequest(ctx context.Context, in *decideSectionRequ
 		return nil, problem.Internal(err)
 	}
 	w.flushAwards(awards)
-	fresh, err := w.ai.repo.FindRequest(decided.ID)
+	fresh, err := w.ai.Repo.FindRequest(decided.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := w.mapRequests(ctx, []repository.TopicSectionRequest{*fresh})
+	items, p := w.mapRequests(ctx, []aiRepo.TopicSectionRequest{*fresh})
 	if p != nil {
 		return nil, p
 	}
@@ -366,7 +368,7 @@ func (w *Writes) moveTopicSection(tx *gorm.DB, topicID int, from, to string) (in
 	return topicSectionFootprint(rule.CostsMoemoepoint) - topicSectionFootprint(rules[from].CostsMoemoepoint), nil
 }
 
-func (w *Writes) notifyRequestDecision(tx *gorm.DB, staffID, authorID int, req *repository.TopicSectionRequest, state string) error {
+func (w *Writes) notifyRequestDecision(tx *gorm.DB, staffID, authorID int, req *aiRepo.TopicSectionRequest, state string) error {
 	if w.notify == nil || req.RequestedBy == nil {
 		return nil
 	}

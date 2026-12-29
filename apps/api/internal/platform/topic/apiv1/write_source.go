@@ -13,9 +13,9 @@ import (
 
 func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*getTopicSourceOutput, error) {
 	if w == nil || w.reads == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
-	topic, user, p := w.reads.visibleTopic(ctx, in.TopicID)
+	topic, user, p := w.reads.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -45,14 +45,14 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 				ids = append(ids, id)
 			}
 		}
-		users, p := w.reads.lookupUsers(ctx, ids)
+		users, p := w.reads.LookupUsers(ctx, ids)
 		if p != nil {
 			return nil, p
 		}
 		refs := make([]repr.UserRef, 0, len(ids))
 		for _, id := range ids {
 			if u, ok := users[id]; ok && userclient.IsRenderable(u) {
-				refs = append(refs, repr.NewUserRef(w.reads.cdn, u))
+				refs = append(refs, repr.NewUserRef(w.reads.Cdn, u))
 				continue
 			}
 			refs = append(refs, repr.DeletedUserRef(id))
@@ -78,7 +78,7 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 		Sections:             toSectionSlugs(sections),
 		IsNSFW:               topic.IsNSFW,
 		IsEntityCoverBlurred: topic.IsEntityCoverBlurred,
-		CoverImages:          coverImagesWithMeta(w.reads.cdn, topic.CoverImages, coverMeta),
+		CoverImages:          coverImagesWithMeta(w.reads.Cdn, topic.CoverImages, coverMeta),
 		AccessScope:          topic.AccessScope,
 		AccessGrants:         access,
 	}}, nil
@@ -86,7 +86,7 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 
 func (w *Writes) getReplySource(ctx context.Context, in *getReplySourceInput) (*getReplySourceOutput, error) {
 	if w == nil || w.reads == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
 	if p != nil {

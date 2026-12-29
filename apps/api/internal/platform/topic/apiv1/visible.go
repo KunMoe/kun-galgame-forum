@@ -16,9 +16,9 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *Service) visibleTopic(ctx context.Context, idStr string) (*model.Topic, *middleware.UserInfo, *problem.Problem) {
+func (s *Service) VisibleTopic(ctx context.Context, idStr string) (*model.Topic, *middleware.UserInfo, *problem.Problem) {
 	if s == nil {
-		return nil, nil, problem.Internal(errUnconfigured)
+		return nil, nil, problem.Internal(ErrUnconfigured)
 	}
 	id, ok := repr.ParsePathID(idStr)
 	if !ok {
@@ -33,7 +33,7 @@ func (s *Service) visibleTopic(ctx context.Context, idStr string) (*model.Topic,
 }
 
 func (s *Service) ReadableTopic(ctx context.Context, id int, viewer *middleware.UserInfo) (*model.Topic, *problem.Problem) {
-	topic, err := s.topics.FindByID(id)
+	topic, err := s.Topics.FindByID(id)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, httpapi.NotFound()
@@ -42,7 +42,7 @@ func (s *Service) ReadableTopic(ctx context.Context, id int, viewer *middleware.
 	}
 	var grants []model.TopicAccessGrant
 	if access.NeedsGrants(topic) {
-		grants, err = s.topics.FindAccessGrants(topic.ID)
+		grants, err = s.Topics.FindAccessGrants(topic.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -50,7 +50,7 @@ func (s *Service) ReadableTopic(ctx context.Context, id int, viewer *middleware.
 	if !access.CanRead(topic, viewer, grants) {
 		return nil, httpapi.NotFound()
 	}
-	if p := s.rejectUnrenderableAuthor(ctx, topic.UserID); p != nil {
+	if p := s.RejectUnrenderableAuthor(ctx, topic.UserID); p != nil {
 		return nil, p
 	}
 	return topic, nil
@@ -58,7 +58,7 @@ func (s *Service) ReadableTopic(ctx context.Context, id int, viewer *middleware.
 
 func (s *Service) visibleReply(ctx context.Context, idStr string) (*model.Topic, *model.TopicReply, *middleware.UserInfo, *problem.Problem) {
 	if s == nil {
-		return nil, nil, nil, problem.Internal(errUnconfigured)
+		return nil, nil, nil, problem.Internal(ErrUnconfigured)
 	}
 	id, ok := repr.ParsePathID(idStr)
 	if !ok {
@@ -74,11 +74,11 @@ func (s *Service) visibleReply(ctx context.Context, idStr string) (*model.Topic,
 	if row.Status != 0 {
 		return nil, nil, nil, httpapi.NotFound()
 	}
-	topic, user, p := s.visibleTopic(ctx, strconv.Itoa(row.TopicID))
+	topic, user, p := s.VisibleTopic(ctx, strconv.Itoa(row.TopicID))
 	if p != nil {
 		return nil, nil, nil, p
 	}
-	if p := s.rejectUnrenderableAuthor(ctx, row.UserID); p != nil {
+	if p := s.RejectUnrenderableAuthor(ctx, row.UserID); p != nil {
 		return nil, nil, nil, p
 	}
 	return topic, row, user, nil
@@ -86,7 +86,7 @@ func (s *Service) visibleReply(ctx context.Context, idStr string) (*model.Topic,
 
 func (s *Service) visibleComment(ctx context.Context, idStr string) (*model.Topic, *model.TopicReply, *model.TopicComment, *middleware.UserInfo, *problem.Problem) {
 	if s == nil || s.comments == nil {
-		return nil, nil, nil, nil, problem.Internal(errUnconfigured)
+		return nil, nil, nil, nil, problem.Internal(ErrUnconfigured)
 	}
 	id, ok := repr.ParsePathID(idStr)
 	if !ok {
@@ -106,14 +106,14 @@ func (s *Service) visibleComment(ctx context.Context, idStr string) (*model.Topi
 	if p != nil {
 		return nil, nil, nil, nil, p
 	}
-	if p := s.rejectUnrenderableAuthor(ctx, comment.UserID); p != nil {
+	if p := s.RejectUnrenderableAuthor(ctx, comment.UserID); p != nil {
 		return nil, nil, nil, nil, p
 	}
 	return topic, reply, comment, user, nil
 }
 
-func (s *Service) rejectUnrenderableAuthor(ctx context.Context, userID int) *problem.Problem {
-	users, p := s.lookupUsers(ctx, []int{userID})
+func (s *Service) RejectUnrenderableAuthor(ctx context.Context, userID int) *problem.Problem {
+	users, p := s.LookupUsers(ctx, []int{userID})
 	if p != nil {
 		return p
 	}

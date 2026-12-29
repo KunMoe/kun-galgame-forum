@@ -12,7 +12,7 @@ import (
 )
 
 func (s *Service) getTopic(ctx context.Context, in *getTopicInput) (*getTopicOutput, error) {
-	topic, user, p := s.visibleTopic(ctx, in.TopicID)
+	topic, user, p := s.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
@@ -24,21 +24,21 @@ func (s *Service) getTopic(ctx context.Context, in *getTopicInput) (*getTopicOut
 }
 
 func (s *Service) recordTopicView(ctx context.Context, in *recordTopicViewInput) (*struct{}, error) {
-	topic, _, p := s.visibleTopic(ctx, in.TopicID)
+	topic, _, p := s.VisibleTopic(ctx, in.TopicID)
 	if p != nil {
 		return nil, p
 	}
-	if err := s.topics.IncrementView(topic.ID); err != nil {
+	if err := s.Topics.IncrementView(topic.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return nil, nil
 }
 
 func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *middleware.UserInfo) (*Topic, *problem.Problem) {
-	if s.taxonomy == nil || s.topics == nil || s.convert == nil {
-		return nil, problem.Internal(errUnconfigured)
+	if s.taxonomy == nil || s.Topics == nil || s.convert == nil {
+		return nil, problem.Internal(ErrUnconfigured)
 	}
-	state, hiddenBy, err := topicLifecycle(topic.Status, topic.HiddenBy)
+	state, hiddenBy, err := TopicLifecycle(topic.Status, topic.HiddenBy)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -46,7 +46,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	miniApps, err := s.topics.LookupMiniApps([]int{topic.ID})
+	miniApps, err := s.Topics.LookupMiniApps([]int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -58,7 +58,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if p != nil {
 		return nil, p
 	}
-	samples, err := s.topics.SampleTopicReactions([]int{topic.ID})
+	samples, err := s.Topics.SampleTopicReactions([]int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -67,13 +67,13 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	for _, row := range samples {
 		userIDs = append(userIDs, row.UserID)
 	}
-	users, p := s.lookupUsers(ctx, userIDs)
+	users, p := s.LookupUsers(ctx, userIDs)
 	if p != nil {
 		return nil, p
 	}
 	author := repr.DeletedUserRef(topic.UserID)
 	if u, ok := users[topic.UserID]; ok {
-		author = repr.NewUserRef(s.cdn, u)
+		author = repr.NewUserRef(s.Cdn, u)
 	}
 
 	sources := append([]string{topic.Content}, replyBodies(specials)...)
@@ -86,7 +86,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	for _, r := range specials {
 		moeIDs = append(moeIDs, r.UserID)
 	}
-	moe, err := s.topics.LookupMoemoepoints(moeIDs)
+	moe, err := s.Topics.LookupMoemoepoints(moeIDs)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -117,7 +117,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 		Section:              firstSection(sectionMap[topic.ID]),
 		Sections:             toSectionSlugs(sectionMap[topic.ID]),
 		AISummary:            topic.AISummary,
-		CoverImages:          coverImagesWithMeta(s.cdn, topic.CoverImages, coverMeta),
+		CoverImages:          coverImagesWithMeta(s.Cdn, topic.CoverImages, coverMeta),
 		IsNSFW:               topic.IsNSFW,
 		IsEntityCoverBlurred: topic.IsEntityCoverBlurred,
 		Author:               author,
@@ -130,7 +130,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 		UpvoteCount:          topic.UpvoteCount,
 		ReplyCount:           topic.ReplyCount,
 		CommentCount:         topic.CommentCount,
-		Reactions:            reactionSummaries(samples, users, s.cdn, mine, viewer),
+		Reactions:            reactionSummaries(samples, users, s.Cdn, mine, viewer),
 		MiniApps:             toMiniAppKinds(miniApps[topic.ID]),
 		PinnedReply:          pinned,
 		BestAnswer:           best,
@@ -154,7 +154,7 @@ func (s *Service) loadSpecialReplies(topic *model.Topic) ([]model.TopicReply, *p
 		return nil, nil
 	}
 	if s.replies == nil {
-		return nil, problem.Internal(errUnconfigured)
+		return nil, problem.Internal(ErrUnconfigured)
 	}
 	rows, err := s.replies.FindRepliesByIDs(ids)
 	if err != nil {

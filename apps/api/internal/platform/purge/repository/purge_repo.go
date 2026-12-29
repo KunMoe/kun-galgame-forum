@@ -6,10 +6,10 @@ import (
 	"slices"
 	"time"
 
-	topicModel "kun-galgame-api/internal/platform/topic/model"
-
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
 type PurgeRepository struct {
@@ -128,7 +128,7 @@ func (r *PurgeRepository) PurgeUserContent(userID, operatorID int) (PurgeReceipt
 			FOR UPDATE`, userID, userID).Scan(&lotteryStates).Error; err != nil {
 			return err
 		}
-		if slices.Contains(lotteryStates, topicModel.LotteryStatusDrawing) {
+		if slices.Contains(lotteryStates, lotteryModel.LotteryStatusDrawing) {
 			return ErrLotteryDrawing
 		}
 

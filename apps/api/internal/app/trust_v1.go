@@ -20,6 +20,9 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"gorm.io/gorm"
+
+	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
+	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
 func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {
@@ -60,8 +63,8 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	topics := topicRepo.NewTopicRepository(a.DB)
 	replies := topicRepo.NewReplyRepository(a.DB)
 	comments := topicRepo.NewCommentRepository(a.DB)
-	polls := topicRepo.NewPollRepository(a.DB)
-	lotteries := topicRepo.NewLotteryRepository(a.DB)
+	polls := pollRepo.NewPollRepository(a.DB)
+	lotteries := lotteryRepo.NewLotteryRepository(a.DB)
 	todos := updateRepo.NewStore(a.DB)
 	ratings := galgameRepo.NewRatingStore(a.DB)
 	resources := galgameRepo.NewResourceV1Store(a.DB)

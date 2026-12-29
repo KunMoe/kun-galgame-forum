@@ -1,14 +1,14 @@
 package app
 
 import (
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	draftapiv1 "kun-galgame-api/internal/platform/topic/draft/apiv1"
+	draftRepo "kun-galgame-api/internal/platform/topic/draft/repository"
 )
 
-func (a *App) newTopicV1Drafts() *topicapiv1.Drafts {
-	var drafts *topicRepo.TopicDraftRepository
+func (a *App) newTopicV1Drafts() *draftapiv1.Drafts {
+	var drafts *draftRepo.TopicDraftRepository
 	if a.DB != nil {
-		drafts = topicRepo.NewTopicDraftRepository(a.DB)
+		drafts = draftRepo.NewTopicDraftRepository(a.DB)
 	}
-	return topicapiv1.NewDrafts(drafts)
+	return draftapiv1.NewDrafts(drafts)
 }
