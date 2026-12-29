@@ -11,7 +11,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -92,7 +91,7 @@ func TestV1CreateReplyValuesAndSideEffects(t *testing.T) {
 
 	aw := f.snapshotAwards()
 	replyID := asInt(out["id"])
-	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != constants.RewardReply ||
+	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != moemoepoint.RewardReply ||
 		aw[0].reason != moemoepoint.ReasonContentApproved ||
 		aw[0].ref != moemoepoint.Ref("topic_reply", replyID) ||
 		aw[0].key != moemoepoint.Key("replied", fmt.Sprintf("topic_reply_%d", replyID)) {

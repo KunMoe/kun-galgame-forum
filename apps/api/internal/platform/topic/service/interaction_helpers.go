@@ -1,13 +1,14 @@
 package service
 
 import (
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 
 	"gorm.io/gorm"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 type InteractionHelpers struct{}
@@ -68,7 +69,7 @@ func RecomputeTopicCounts(tx *gorm.DB, topicID int) error {
 }
 
 func (h InteractionHelpers) NotifyMentionsLimited(tx *gorm.DB, senderID, topicID, replyFloor, commentID int, ref msgModel.Ref, content string, limit int, muted map[int]bool) error {
-	preview := truncate(markdown.StripReferenceTokens(content), constants.TextPreviewLength)
+	preview := truncate(markdown.StripReferenceTokens(content), moemoepoint.TextPreviewLength)
 	for _, uid := range MentionedIDs(content, limit) {
 		if muted[uid] {
 			continue

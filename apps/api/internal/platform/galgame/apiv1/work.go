@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -15,6 +14,8 @@ import (
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 type getWorkInput struct {
@@ -221,8 +222,8 @@ func workNamePreview(ctx context.Context, it *client.CatalogWorkListItem) string
 	brief := client.CatalogItemToBrief(ctx, it)
 	name := client.BriefName(&brief)
 	runes := []rune(name)
-	if len(runes) <= constants.TextPreviewLength {
+	if len(runes) <= moemoepoint.TextPreviewLength {
 		return name
 	}
-	return string(runes[:constants.TextPreviewLength])
+	return string(runes[:moemoepoint.TextPreviewLength])
 }

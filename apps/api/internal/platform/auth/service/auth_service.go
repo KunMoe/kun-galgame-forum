@@ -10,7 +10,7 @@ import (
 
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
-	"kun-galgame-api/internal/platform/user/dto"
+
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/role"
@@ -42,8 +42,8 @@ func NewAuthService(
 
 func (s *AuthService) OAuthCallback(
 	ctx context.Context,
-	req *dto.OAuthCallbackRequest,
-) (*dto.SessionResponse, *errors.AppError) {
+	req *OAuthCallbackRequest,
+) (*SessionResponse, *errors.AppError) {
 	tokenResp, err := s.oauthClient.ExchangeCode(req.Code, req.CodeVerifier)
 	if err != nil {
 		if oauth.IsBanned(err) {
@@ -85,7 +85,7 @@ func (s *AuthService) OAuthCallback(
 		return nil, errors.ErrInternal("生成会话令牌失败")
 	}
 
-	respUser := newLoginUserProfile(oauthUser, avatar, moe)
+	respUser := NewLoginUserProfile(oauthUser, avatar, moe)
 
 	sessionData := middleware.SessionData{
 		UserInfo: middleware.UserInfo{
@@ -108,14 +108,14 @@ func (s *AuthService) OAuthCallback(
 	}
 	s.rdb.Set(ctx, middleware.SessionKey(sessionToken), data, middleware.SessionTTL)
 
-	return &dto.SessionResponse{
+	return &SessionResponse{
 		Token: sessionToken,
 		User:  respUser,
 	}, nil
 }
 
-func newLoginUserProfile(u *oauth.UserInfo, avatar string, moe int) *dto.UserProfile {
-	return &dto.UserProfile{
+func NewLoginUserProfile(u *oauth.UserInfo, avatar string, moe int) *UserProfile {
+	return &UserProfile{
 		ID:             u.ID,
 		Sub:            u.Sub,
 		Name:           u.Name,

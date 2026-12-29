@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/platform/galgame/dto"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/namepref"
 )
@@ -173,8 +172,8 @@ func canonicalIntroLang(lang string) string {
 // OrderIntros drops blanks, keeps the first row per language and sorts the rest
 // into introLangOrder. Rendering is the caller's job — IntroText needs the raw
 // markdown, the reader needs it rendered.
-func OrderIntros(rows []CatalogIntro) []dto.GalgameIntro {
-	out := make([]dto.GalgameIntro, 0, len(rows))
+func OrderIntros(rows []CatalogIntro) []GalgameIntro {
+	out := make([]GalgameIntro, 0, len(rows))
 	seen := make(map[string]bool, len(rows))
 	for _, r := range rows {
 		lang := canonicalIntroLang(r.Lang)
@@ -182,7 +181,7 @@ func OrderIntros(rows []CatalogIntro) []dto.GalgameIntro {
 			continue
 		}
 		seen[lang] = true
-		out = append(out, dto.GalgameIntro{Lang: lang, Intro: r.Intro, Machine: r.Machine})
+		out = append(out, GalgameIntro{Lang: lang, Intro: r.Intro, Machine: r.Machine})
 	}
 	rank := func(lang string) int {
 		for i, l := range introLangOrder {

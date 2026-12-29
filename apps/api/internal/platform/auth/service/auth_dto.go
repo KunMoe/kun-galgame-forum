@@ -1,4 +1,4 @@
-package dto
+package service
 
 type OAuthCallbackRequest struct {
 	Code         string `json:"code" validate:"required,max=2048"`

@@ -10,7 +10,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
@@ -48,7 +47,7 @@ func unknownParentComment() problem.FieldError {
 func commentedAward(authorID, commentID int) pendingAward {
 	return pendingAward{
 		userID: authorID,
-		delta:  constants.RewardReply,
+		delta:  moemoepoint.RewardReply,
 		reason: moemoepoint.ReasonContentApproved,
 		ref:    moemoepoint.Ref("topic_comment", commentID),
 		key:    moemoepoint.Key("commented", fmt.Sprintf("topic_comment_%d", commentID)),
@@ -134,7 +133,7 @@ func (w *Writes) createComment(ctx context.Context, in *createCommentInput) (*cr
 			return err
 		}
 		var h service.InteractionHelpers
-		preview := truncatePreview(strings.TrimSpace(body), constants.TextPreviewLength)
+		preview := truncatePreview(strings.TrimSpace(body), moemoepoint.TextPreviewLength)
 		return h.CreateReplyMessage(tx, user.ID, inReplyTo, "commented", preview, topic.ID, 0, id, msgModel.TopicCommentRef(id, topic.ID))
 	})
 	if err != nil {

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -236,10 +235,10 @@ func TestV1TopicUpvoteCreatesRowAwardsAndMessage(t *testing.T) {
 	ref := moemoepoint.Ref("topic_upvote", rowID)
 	sent := moemoepoint.Key("upvote_sent", "topic_upvote_"+strID(rowID))
 	recv := moemoepoint.Key("upvote_received", "topic_upvote_"+strID(rowID))
-	if calls[0] != (engageAward{e1UserBob, -constants.CostUpvoteSender, moemoepoint.ReasonContentRemoved, ref, sent}) {
+	if calls[0] != (engageAward{e1UserBob, -moemoepoint.CostUpvoteSender, moemoepoint.ReasonContentRemoved, ref, sent}) {
 		t.Fatalf("sent %+v", calls[0])
 	}
-	if calls[1] != (engageAward{e1UserAlice, constants.RewardUpvoteOwner, moemoepoint.ReasonContentApproved, ref, recv}) {
+	if calls[1] != (engageAward{e1UserAlice, moemoepoint.RewardUpvoteOwner, moemoepoint.ReasonContentApproved, ref, recv}) {
 		t.Fatalf("received %+v", calls[1])
 	}
 	msgs := f.messages(t, e1UserAlice, "upvoted")
@@ -455,7 +454,7 @@ func TestV1BestAnswerSetRepeatReplaceClear(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("set awards %+v", calls)
 	}
-	if calls[0].UserID != e1UserDave || calls[0].Delta != constants.RewardBestAnswer ||
+	if calls[0].UserID != e1UserDave || calls[0].Delta != moemoepoint.RewardBestAnswer ||
 		calls[0].Reason != moemoepoint.ReasonContentApproved ||
 		calls[0].Ref != moemoepoint.Ref("topic_reply", e1ReplyDave) ||
 		!strings.HasPrefix(calls[0].Key, moemoepoint.Key("best_answer_set", "topic_reply_"+strID(e1ReplyDave))+":") {
@@ -488,11 +487,11 @@ func TestV1BestAnswerSetRepeatReplaceClear(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatalf("replace awards %+v", calls)
 	}
-	if calls[1].UserID != e1UserCarol || calls[1].Delta != constants.RewardBestAnswer ||
+	if calls[1].UserID != e1UserCarol || calls[1].Delta != moemoepoint.RewardBestAnswer ||
 		!strings.HasPrefix(calls[1].Key, moemoepoint.Key("best_answer_set", "topic_reply_"+strID(e1ReplyCarol))+":") {
 		t.Fatalf("new +7 %+v", calls[1])
 	}
-	if calls[2].UserID != e1UserDave || calls[2].Delta != -constants.RewardBestAnswer ||
+	if calls[2].UserID != e1UserDave || calls[2].Delta != -moemoepoint.RewardBestAnswer ||
 		calls[2].Reason != moemoepoint.ReasonContentRemoved ||
 		!strings.HasPrefix(calls[2].Key, moemoepoint.Key("best_answer_cleared", "topic_reply_"+strID(e1ReplyDave))+":") {
 		t.Fatalf("prev -7 %+v", calls[2])
@@ -512,7 +511,7 @@ func TestV1BestAnswerSetRepeatReplaceClear(t *testing.T) {
 	if len(calls) != 4 {
 		t.Fatalf("clear awards %+v", calls)
 	}
-	if calls[3].UserID != e1UserCarol || calls[3].Delta != -constants.RewardBestAnswer ||
+	if calls[3].UserID != e1UserCarol || calls[3].Delta != -moemoepoint.RewardBestAnswer ||
 		!strings.HasPrefix(calls[3].Key, moemoepoint.Key("best_answer_cleared", "topic_reply_"+strID(e1ReplyCarol))+":") {
 		t.Fatalf("clear -7 %+v", calls[3])
 	}

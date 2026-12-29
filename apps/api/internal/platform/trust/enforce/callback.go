@@ -1,4 +1,4 @@
-package dto
+package enforce
 
 type TrustCallback struct {
 	DispositionID int64  `json:"disposition_id"`

@@ -1,4 +1,4 @@
-package service
+package purge
 
 import (
 	"context"
@@ -13,11 +13,13 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/admin/repository"
+
 	"kun-galgame-api/pkg/communityclient"
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 const (
@@ -87,7 +89,7 @@ func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore
 		}
 	}
 
-	repo := repository.NewPurgeRepository(db)
+	repo := purgeRepo.NewPurgeRepository(db)
 	receipt, err := repo.PurgeUserContent(prTarget, prOperator)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +181,7 @@ func TestPurgeRestoreCommunityFailure(t *testing.T) {
 
 func TestPurgeRestoreUnknownPurge(t *testing.T) {
 	_, svc, fake, _ := newRestoreFix(t)
-	if _, err := svc.Restore(context.Background(), uuid.New(), true); !errors.Is(err, repository.ErrPurgeNotArchived) {
+	if _, err := svc.Restore(context.Background(), uuid.New(), true); !errors.Is(err, purgeRepo.ErrPurgeNotArchived) {
 		t.Errorf("unknown purge id: %v", err)
 	}
 	if fake.calls.Load() != 0 {

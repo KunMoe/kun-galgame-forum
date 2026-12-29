@@ -1,7 +1,6 @@
 package apiv1
 
 import (
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/content"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -9,6 +8,8 @@ import (
 	"kun-galgame-api/internal/platform/topic/model"
 
 	"gorm.io/gorm"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func truncateRunes(s string, maxLen int) string {
@@ -20,11 +21,11 @@ func truncateRunes(s string, maxLen int) string {
 }
 
 func topicPreview(title string) string {
-	return truncateRunes(title, constants.TextPreviewLength)
+	return truncateRunes(title, moemoepoint.TextPreviewLength)
 }
 
 func replyContentPreview(content string) string {
-	return truncateRunes(content, constants.TextPreviewLength)
+	return truncateRunes(content, moemoepoint.TextPreviewLength)
 }
 
 func replyPlainPreview(reply model.TopicReply) string {

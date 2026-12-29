@@ -1,4 +1,4 @@
-package service
+package purge
 
 import (
 	"context"
@@ -7,30 +7,31 @@ import (
 	"log/slog"
 	"net/http"
 
-	"kun-galgame-api/internal/platform/admin/repository"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/role"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/google/uuid"
+
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 type PurgeService struct {
-	repo       *repository.PurgeRepository
+	repo       *purgeRepo.PurgeRepository
 	userClient *userclient.Client
 	community  *communityclient.Client
 	catalog    *catalogclient.Client
 }
 
-func NewPurgeService(repo *repository.PurgeRepository, userClient *userclient.Client,
+func NewPurgeService(repo *purgeRepo.PurgeRepository, userClient *userclient.Client,
 	community *communityclient.Client, catalog *catalogclient.Client) *PurgeService {
 	return &PurgeService{repo: repo, userClient: userClient, community: community, catalog: catalog}
 }
 
 var (
 	ErrPurgeTargetProtected      = errors.New("purge: the target holds the moderation capability")
-	ErrPurgeLotteryDrawing       = repository.ErrLotteryDrawing
+	ErrPurgeLotteryDrawing       = purgeRepo.ErrLotteryDrawing
 	ErrCatalogModerationRequired = errors.New("purge: the operator lacks NextMoe catalog moderation standing")
 )
 
@@ -43,7 +44,7 @@ func (e *UnavailableError) Error() string { return "purge " + e.Stage + ": " + e
 func (e *UnavailableError) Unwrap() error { return e.Err }
 
 type UserContentPreview struct {
-	Counts         repository.UserContentCounts
+	Counts         purgeRepo.UserContentCounts
 	CommunityPosts *int64
 	Protected      bool
 	AccountActive  bool
@@ -201,7 +202,7 @@ func communityRetryable(err error) bool {
 }
 
 type PurgeRestoreReport struct {
-	Local             repository.LocalRestore
+	Local             purgeRepo.LocalRestore
 	Community         *communityclient.RestoreResult
 	CommunityNothing  bool
 	CommunityResponse string

@@ -1,4 +1,4 @@
-package constants
+package moemoepoint
 
 import (
 	"os"
@@ -12,7 +12,7 @@ import (
 // by. A tier rewritten here and forgotten there leaves the site advertising a
 // price it does not charge, which is how "改名需要 17 个萌萌点" got written down
 // while no code anywhere deducted 17.
-const mirrorPath = "../../../web/app/constants/moemoepoint.ts"
+const mirrorPath = "../../../../web/app/constants/moemoepoint.ts"
 
 func TestWebMirrorsTheMoemoepointRules(t *testing.T) {
 	want := map[string]int{

@@ -1,4 +1,4 @@
-package constants
+package model
 
 const (
 	// A lottery hands out scarce goods, so the entry bar is higher than the

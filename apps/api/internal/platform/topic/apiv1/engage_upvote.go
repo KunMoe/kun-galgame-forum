@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -49,9 +48,9 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 		if err != nil {
 			return err
 		}
-		if balance < constants.CostUpvoteSender {
+		if balance < moemoepoint.CostUpvoteSender {
 			p := problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance is below what the operation costs.")
-			p.SetExtension("required", constants.CostUpvoteSender)
+			p.SetExtension("required", moemoepoint.CostUpvoteSender)
 			return engageError{p: p}
 		}
 		id, at, err := x.reads.topics.InsertTopicUpvote(tx, topic.ID, user.ID, note)
@@ -66,14 +65,14 @@ func (x *Interactions) upvoteTopic(ctx context.Context, in *upvoteTopicInput) (*
 		jobs = append(jobs,
 			pendingAward{
 				userID: user.ID,
-				delta:  -constants.CostUpvoteSender,
+				delta:  -moemoepoint.CostUpvoteSender,
 				reason: moemoepoint.ReasonContentRemoved,
 				ref:    ref,
 				key:    moemoepoint.Key("upvote_sent", "topic_upvote_"+strconv.Itoa(id)),
 			},
 			pendingAward{
 				userID: topic.UserID,
-				delta:  constants.RewardUpvoteOwner,
+				delta:  moemoepoint.RewardUpvoteOwner,
 				reason: moemoepoint.ReasonContentApproved,
 				ref:    ref,
 				key:    moemoepoint.Key("upvote_received", "topic_upvote_"+strconv.Itoa(id)),

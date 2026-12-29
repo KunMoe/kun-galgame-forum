@@ -7,12 +7,13 @@ import (
 	"os"
 	"strconv"
 
-	"kun-galgame-api/internal/platform/admin/repository"
 	"kun-galgame-api/pkg/communityclient"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 const stagingDBName = "kungalgame_purge_staging"
@@ -26,10 +27,10 @@ type colCheck struct {
 // Derived from the purge's own coverage list, so a column added there is
 // checked here without a second edit.
 func colChecks() []colCheck {
-	out := make([]colCheck, 0, len(repository.UserColumns))
-	for _, c := range repository.UserColumns {
+	out := make([]colCheck, 0, len(purgeRepo.UserColumns))
+	for _, c := range purgeRepo.UserColumns {
 		mode := "keep"
-		if c.Handling == repository.HandlingDelete || c.Handling == repository.HandlingTransfer {
+		if c.Handling == purgeRepo.HandlingDelete || c.Handling == purgeRepo.HandlingTransfer {
 			mode = "zero"
 		}
 		out = append(out, colCheck{table: c.Table, col: c.Column, mode: mode, why: c.Why})
@@ -144,7 +145,7 @@ func main() {
 	preStale := staleLastMsg()
 
 	fmt.Println("\n[2] running PurgeRepository.PurgeUserContent ...")
-	repo := repository.NewPurgeRepository(db)
+	repo := purgeRepo.NewPurgeRepository(db)
 	preview, cerr := repo.CountUserContent(userID)
 	if cerr != nil {
 		fail("preview count errored: %v", cerr)
@@ -237,7 +238,7 @@ func main() {
 	}
 }
 
-func sumArchived(r repository.PurgeReceipt) int64 {
+func sumArchived(r purgeRepo.PurgeReceipt) int64 {
 	var n int64
 	for _, v := range r.Archived {
 		n += v
@@ -245,7 +246,7 @@ func sumArchived(r repository.PurgeReceipt) int64 {
 	return n
 }
 
-func verifyRestore(db *gorm.DB, fail func(string, ...any), receipt repository.PurgeReceipt, userID int, pre map[string]int64) {
+func verifyRestore(db *gorm.DB, fail func(string, ...any), receipt purgeRepo.PurgeReceipt, userID int, pre map[string]int64) {
 	errRollback := errors.New("rollback")
 	err := db.Transaction(func(tx *gorm.DB) error {
 		var report []struct {

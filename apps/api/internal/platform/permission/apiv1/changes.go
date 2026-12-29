@@ -6,8 +6,10 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/admin/model"
+
 	"kun-galgame-api/pkg/problem"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type listPermissionChangesInput struct {
@@ -72,7 +74,7 @@ func (s *Service) listPermissionChanges(ctx context.Context, in *listPermissionC
 	return &listPermissionChangesOutput{Body: repr.NewPageList(items, total, relation)}, nil
 }
 
-func targetUserID(row model.PermissionAuditLog) (int, bool) {
+func targetUserID(row permissionModel.PermissionAuditLog) (int, bool) {
 	if row.SubjectKind != "user" {
 		return 0, false
 	}
@@ -80,7 +82,7 @@ func targetUserID(row model.PermissionAuditLog) (int, bool) {
 	return uid, err == nil
 }
 
-func auditOverrides(deltas []model.AuditDelta) []PermissionOverride {
+func auditOverrides(deltas []permissionModel.AuditDelta) []PermissionOverride {
 	out := make([]PermissionOverride, len(deltas))
 	for i, d := range deltas {
 		out[i] = PermissionOverride{Permission: Permission(d.Permission), Effect: d.Effect}

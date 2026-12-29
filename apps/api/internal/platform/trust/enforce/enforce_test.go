@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/trust/dto"
 )
 
 func TestApplyIdempotentAndRoutes(t *testing.T) {
@@ -25,7 +24,7 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 	}
 	svc := NewService(db, reg, nil)
 
-	cb := dto.TrustCallback{DispositionID: dispID, SubjectKind: "forum_reply", SubjectID: "123", Action: ActionHide}
+	cb := TrustCallback{DispositionID: dispID, SubjectKind: "forum_reply", SubjectID: "123", Action: ActionHide}
 
 	if err := svc.Apply(context.Background(), cb); err != nil {
 		t.Fatalf("first apply: %v", err)
@@ -49,7 +48,7 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 	const dispID2 int64 = 2_000_000_778
 	db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID2)
 	defer db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID2)
-	if err := svc.Apply(context.Background(), dto.TrustCallback{DispositionID: dispID2, SubjectKind: "user", SubjectID: "5", Action: ActionRemove}); err != nil {
+	if err := svc.Apply(context.Background(), TrustCallback{DispositionID: dispID2, SubjectKind: "user", SubjectID: "5", Action: ActionRemove}); err != nil {
 		t.Fatalf("no-adapter apply: %v", err)
 	}
 	if removeCalls != 0 {

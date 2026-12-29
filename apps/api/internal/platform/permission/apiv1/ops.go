@@ -6,9 +6,11 @@ import (
 
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 func permissionRequired() *problem.Problem {
@@ -29,12 +31,12 @@ func requireAdmin(ctx context.Context) (*middleware.UserInfo, *problem.Problem) 
 	return u, nil
 }
 
-func operator(u *middleware.UserInfo) service.Operator {
-	return service.Operator{ID: u.ID, Rank: perm.Rank(u.Roles), Holds: u.Can}
+func operator(u *middleware.UserInfo) permissionService.Operator {
+	return permissionService.Operator{ID: u.ID, Rank: perm.Rank(u.Roles), Holds: u.Can}
 }
 
 func mapErr(err error) *problem.Problem {
-	var ve *service.ValidationError
+	var ve *permissionService.ValidationError
 	switch {
 	case errors.As(err, &ve):
 		fields := make([]problem.FieldError, len(ve.Violations))
@@ -46,9 +48,9 @@ func mapErr(err error) *problem.Problem {
 			}
 		}
 		return problem.New(problem.CodeValidationFailed, "The request is syntactically valid but semantically not.", fields...)
-	case errors.Is(err, service.ErrUserNotFound):
+	case errors.Is(err, permissionService.ErrUserNotFound):
 		return notFound()
-	case errors.Is(err, service.ErrUserLookup):
+	case errors.Is(err, permissionService.ErrUserLookup):
 		return problem.Unavailable(err)
 	}
 	return problem.Internal(err)

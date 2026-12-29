@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -82,7 +81,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 		if reply.UserID != topic.UserID {
 			jobs = append(jobs, pendingAward{
 				userID: reply.UserID,
-				delta:  constants.RewardBestAnswer,
+				delta:  moemoepoint.RewardBestAnswer,
 				reason: moemoepoint.ReasonContentApproved,
 				ref:    moemoepoint.Ref("topic_reply", reply.ID),
 				key:    moemoepoint.KeyNonce("best_answer_set", "topic_reply_"+strconv.Itoa(reply.ID)),
@@ -94,7 +93,7 @@ func (x *Interactions) setBestAnswer(ctx context.Context, in *setTopicReplyInput
 		if prev != nil && prev.UserID != topic.UserID {
 			jobs = append(jobs, pendingAward{
 				userID: prev.UserID,
-				delta:  -constants.RewardBestAnswer,
+				delta:  -moemoepoint.RewardBestAnswer,
 				reason: moemoepoint.ReasonContentRemoved,
 				ref:    moemoepoint.Ref("topic_reply", prev.ID),
 				key:    moemoepoint.KeyNonce("best_answer_cleared", "topic_reply_"+strconv.Itoa(prev.ID)),
@@ -132,7 +131,7 @@ func (x *Interactions) clearBestAnswer(ctx context.Context, in *clearTopicReplyI
 		if prev != nil && prev.UserID != topic.UserID {
 			jobs = append(jobs, pendingAward{
 				userID: prev.UserID,
-				delta:  -constants.RewardBestAnswer,
+				delta:  -moemoepoint.RewardBestAnswer,
 				reason: moemoepoint.ReasonContentRemoved,
 				ref:    moemoepoint.Ref("topic_reply", prev.ID),
 				key:    moemoepoint.KeyNonce("best_answer_cleared", "topic_reply_"+strconv.Itoa(prev.ID)),

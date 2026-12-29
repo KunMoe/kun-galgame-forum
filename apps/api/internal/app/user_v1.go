@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/platform/admin/repository"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
@@ -14,6 +13,8 @@ import (
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
+
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 func (a *App) newUserV1() *userapiv1.Users {
@@ -89,9 +90,9 @@ func (a *App) newUserV1() *userapiv1.Users {
 	})
 }
 
-func expirePurgeArchive(repo *adminRepo.PurgeRepository) func() {
+func expirePurgeArchive(repo *purgeRepo.PurgeRepository) func() {
 	return func() {
-		n, err := repo.ExpireArchive(time.Now().Add(-adminRepo.ArchiveRetention), 5000)
+		n, err := repo.ExpireArchive(time.Now().Add(-purgeRepo.ArchiveRetention), 5000)
 		if err != nil {
 			slog.Error("清空存档过期清理失败", "deleted", n, "error", err)
 			return

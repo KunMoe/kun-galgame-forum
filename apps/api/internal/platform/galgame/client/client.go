@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"kun-galgame-api/internal/platform/galgame/dto"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/namepref"
 
@@ -227,6 +226,6 @@ func (b GalgameBrief) DlsiteWorkno() string { return b.Refs["dlsite"] }
 
 type GalgameDetailBrief struct {
 	GalgameBrief
-	Intros    []dto.GalgameIntro `json:"intros"`
-	Officials []string           `json:"officials"`
+	Intros    []GalgameIntro `json:"intros"`
+	Officials []string       `json:"officials"`
 }

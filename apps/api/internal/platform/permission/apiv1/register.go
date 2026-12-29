@@ -6,26 +6,28 @@ import (
 	"strconv"
 
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/platform/admin/repository"
-	"kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 var errUnconfigured = errors.New("permission v1 is not configured")
 
 type Service struct {
-	roles  *service.RolePermissionService
-	users  *service.UserPermissionService
-	audit  *repository.PermissionAuditRepository
+	roles  *permissionService.RolePermissionService
+	users  *permissionService.UserPermissionService
+	audit  *permissionRepo.PermissionAuditRepository
 	people *userclient.Client
 	cdn    string
 }
 
-func New(roles *service.RolePermissionService, users *service.UserPermissionService,
-	audit *repository.PermissionAuditRepository, people *userclient.Client, cdn string) *Service {
+func New(roles *permissionService.RolePermissionService, users *permissionService.UserPermissionService,
+	audit *permissionRepo.PermissionAuditRepository, people *userclient.Client, cdn string) *Service {
 	return &Service{roles: roles, users: users, audit: audit, people: people, cdn: cdn}
 }
 

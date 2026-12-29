@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/service"
@@ -184,8 +183,8 @@ func storedPrizePlans(rows []model.TopicLotteryPrize) []prizePlan {
 // were left out, so a lottery could be turned into one that is never drawn.
 func validateShape(s lotteryShape) []problem.FieldError {
 	var fields []problem.FieldError
-	if n := s.slots(); n > constants.MaxSlotsPerPrize {
-		max := float64(constants.MaxSlotsPerPrize)
+	if n := s.slots(); n > model.MaxSlotsPerPrize {
+		max := float64(model.MaxSlotsPerPrize)
 		fields = append(fields, problem.AtPointer("/prizes", problem.ReasonOutOfRange,
 			"at most 500 slots across all prizes", &problem.FieldParams{Maximum: &max}))
 	}
@@ -264,8 +263,8 @@ func lotteryModerationText(title, description string, prizes []prizePlan) string
 
 func lotteryCreatorIneligible() *problem.Problem {
 	p := problem.New(problem.CodeLotteryCreatorIneligible, "Starting a lottery needs an older account or more moemoepoint.")
-	p.SetExtension("min_account_age_days", constants.LotteryMinAccountAgeDays)
-	p.SetExtension("min_moemoepoint", constants.LotteryMinMoemoepoint)
+	p.SetExtension("min_account_age_days", model.LotteryMinAccountAgeDays)
+	p.SetExtension("min_moemoepoint", model.LotteryMinMoemoepoint)
 	return p
 }
 
@@ -346,8 +345,8 @@ func (l *Lotteries) createLottery(ctx context.Context, in *createLotteryInput) (
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	if count >= int64(constants.MaxLotteriesPerTopic) {
-		max := constants.MaxLotteriesPerTopic
+	if count >= int64(model.MaxLotteriesPerTopic) {
+		max := model.MaxLotteriesPerTopic
 		return nil, validationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
 			"this topic already holds as many lotteries as it may", &problem.FieldParams{MaxItems: &max}))
 	}

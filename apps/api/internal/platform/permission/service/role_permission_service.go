@@ -4,13 +4,14 @@ import (
 	"context"
 	"log/slog"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type overrideStore interface {
-	ListAll(ctx context.Context) ([]model.RolePermissionOverride, error)
-	Replace(ctx context.Context, operatorUID int, plan func([]model.RolePermissionOverride) ([]model.RoleReplacement, error)) error
+	ListAll(ctx context.Context) ([]permissionModel.RolePermissionOverride, error)
+	Replace(ctx context.Context, operatorUID int, plan func([]permissionModel.RolePermissionOverride) ([]permissionModel.RoleReplacement, error)) error
 }
 
 type reloader interface {
@@ -38,17 +39,17 @@ func (s *RolePermissionService) Matrix(ctx context.Context) (Matrix, error) {
 // admin spans two roles, so each change is judged against the others' new
 // state, never against what is stored for them.
 func (s *RolePermissionService) Apply(ctx context.Context, op Operator, changes []RoleChange) (Matrix, error) {
-	err := s.repo.Replace(ctx, op.ID, func(current []model.RolePermissionOverride) ([]model.RoleReplacement, error) {
+	err := s.repo.Replace(ctx, op.ID, func(current []permissionModel.RolePermissionOverride) ([]permissionModel.RoleReplacement, error) {
 		if vs := validateRoleChanges(op, current, changes); len(vs) > 0 {
 			return nil, &ValidationError{Violations: vs}
 		}
-		out := make([]model.RoleReplacement, len(changes))
+		out := make([]permissionModel.RoleReplacement, len(changes))
 		for i, ch := range changes {
-			rows := make([]model.RolePermissionOverride, len(ch.Overrides))
+			rows := make([]permissionModel.RolePermissionOverride, len(ch.Overrides))
 			for j, ov := range ch.Overrides {
-				rows[j] = model.RolePermissionOverride{Role: ch.Role, Permission: string(ov.Permission), Effect: ov.Effect}
+				rows[j] = permissionModel.RolePermissionOverride{Role: ch.Role, Permission: string(ov.Permission), Effect: ov.Effect}
 			}
-			out[i] = model.RoleReplacement{Role: ch.Role, Rows: rows}
+			out[i] = permissionModel.RoleReplacement{Role: ch.Role, Rows: rows}
 		}
 		return out, nil
 	})
@@ -61,7 +62,7 @@ func (s *RolePermissionService) Apply(ctx context.Context, op Operator, changes 
 	return s.Matrix(ctx)
 }
 
-func buildMatrix(rows []model.RolePermissionOverride) Matrix {
+func buildMatrix(rows []permissionModel.RolePermissionOverride) Matrix {
 	byRole := make(map[string][]perm.Override)
 	for _, r := range rows {
 		byRole[r.Role] = append(byRole[r.Role], perm.Override{Permission: perm.Permission(r.Permission), Effect: r.Effect})

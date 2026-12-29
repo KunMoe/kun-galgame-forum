@@ -4,9 +4,11 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 type userPermissionsInput struct {
@@ -67,7 +69,7 @@ func (s *Service) replaceUserPermissions(ctx context.Context, in *replaceUserPer
 	return &userPermissionsOutput{Body: toUserPermissions(layer, perm.Rank(u.Roles))}, nil
 }
 
-func toUserPermissions(l service.UserLayer, viewerRank int) UserPermissions {
+func toUserPermissions(l permissionService.UserLayer, viewerRank int) UserPermissions {
 	roles := make([]RankedRole, len(l.Roles))
 	for i, r := range l.Roles {
 		roles[i] = RankedRole(r)

@@ -5,11 +5,12 @@ import (
 	"strings"
 	"unicode"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/problem"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const mentionCap = 10
@@ -72,9 +73,9 @@ func deriveCovers(body string) model.ImageTokens {
 
 func topicSectionFootprint(consume bool) int {
 	if consume {
-		return -constants.CostConsumeSection
+		return -moemoepoint.CostConsumeSection
 	}
-	return constants.RewardCreateTopic
+	return moemoepoint.RewardCreateTopic
 }
 
 func topicModerationText(title, content string) string {

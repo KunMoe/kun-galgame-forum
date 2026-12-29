@@ -18,14 +18,16 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/platform/admin/repository"
-	"kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
+
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 func main() {
@@ -54,7 +56,7 @@ func main() {
 		BaseURL: cfg.Community.BaseURL, ClientID: cfg.Community.ClientID, ClientSecret: cfg.Community.ClientSecret,
 	})
 
-	svc := service.NewPurgeService(repository.NewPurgeRepository(db), nil, community, nil)
+	svc := purge.NewPurgeService(purgeRepo.NewPurgeRepository(db), nil, community, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	report, err := svc.Restore(ctx, purgeID, *commit)
@@ -65,7 +67,7 @@ func main() {
 	}
 }
 
-func printReport(purgeID uuid.UUID, commit bool, r service.PurgeRestoreReport) {
+func printReport(purgeID uuid.UUID, commit bool, r purge.PurgeRestoreReport) {
 	if r.Local.TargetUserID == 0 {
 		return
 	}

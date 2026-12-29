@@ -6,14 +6,15 @@ import (
 	"log/slog"
 	"slices"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type userOverrideStore interface {
-	ListForUser(ctx context.Context, userID int) ([]model.UserPermissionOverride, error)
-	Replace(ctx context.Context, userID, operatorUID int, plan func([]model.UserPermissionOverride) ([]model.UserPermissionOverride, error)) error
+	ListForUser(ctx context.Context, userID int) ([]permissionModel.UserPermissionOverride, error)
+	Replace(ctx context.Context, userID, operatorUID int, plan func([]permissionModel.UserPermissionOverride) ([]permissionModel.UserPermissionOverride, error)) error
 }
 
 type userLookup interface {
@@ -47,13 +48,13 @@ func (s *UserPermissionService) Replace(ctx context.Context, op Operator, uid in
 	if err != nil {
 		return UserLayer{}, err
 	}
-	err = s.repo.Replace(ctx, uid, op.ID, func(current []model.UserPermissionOverride) ([]model.UserPermissionOverride, error) {
+	err = s.repo.Replace(ctx, uid, op.ID, func(current []permissionModel.UserPermissionOverride) ([]permissionModel.UserPermissionOverride, error) {
 		if vs := validateUserReplace(op, roles, current, overrides); len(vs) > 0 {
 			return nil, &ValidationError{Violations: vs}
 		}
-		rows := make([]model.UserPermissionOverride, len(overrides))
+		rows := make([]permissionModel.UserPermissionOverride, len(overrides))
 		for i, ov := range overrides {
-			rows[i] = model.UserPermissionOverride{Permission: string(ov.Permission), Effect: ov.Effect}
+			rows[i] = permissionModel.UserPermissionOverride{Permission: string(ov.Permission), Effect: ov.Effect}
 		}
 		return rows, nil
 	})
@@ -85,7 +86,7 @@ func (s *UserPermissionService) targetRoles(ctx context.Context, uid int) ([]str
 
 // Computed from the rows just read rather than perm.CanUser, whose in-process
 // table can be 60 seconds stale on another instance.
-func buildUserLayer(uid int, roles []string, rows []model.UserPermissionOverride) UserLayer {
+func buildUserLayer(uid int, roles []string, rows []permissionModel.UserPermissionOverride) UserLayer {
 	locked := slices.Contains(roles, roleRen)
 	effects := make(map[perm.Permission]string, len(rows))
 	overrides := make([]perm.Override, 0, len(rows))

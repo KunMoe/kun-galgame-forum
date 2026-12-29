@@ -4,14 +4,15 @@ import (
 	"fmt"
 	"slices"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 // Checks run in three stages, structure, possession, hierarchy, and only the
 // first stage that finds anything is reported.
-func validateRoleChanges(op Operator, current []model.RolePermissionOverride, changes []RoleChange) []Violation {
+func validateRoleChanges(op Operator, current []permissionModel.RolePermissionOverride, changes []RoleChange) []Violation {
 	var vs []Violation
 	seen := make(map[string]bool, len(changes))
 	for i, ch := range changes {
@@ -62,7 +63,7 @@ func validateRoleChanges(op Operator, current []model.RolePermissionOverride, ch
 	return vs
 }
 
-func validateUserReplace(op Operator, targetRoles []string, current []model.UserPermissionOverride, overrides []perm.Override) []Violation {
+func validateUserReplace(op Operator, targetRoles []string, current []permissionModel.UserPermissionOverride, overrides []perm.Override) []Violation {
 	if slices.Contains(targetRoles, roleRen) {
 		return []Violation{{Parameter: "user_id", Reason: problem.ReasonNotAllowedValue,
 			Detail: "a ren holder always holds every permission and cannot be changed"}}
@@ -129,7 +130,7 @@ func possessionViolations(at string, stored map[string]string, overrides []perm.
 	return vs
 }
 
-func roleEffects(rows []model.RolePermissionOverride, role string) map[string]string {
+func roleEffects(rows []permissionModel.RolePermissionOverride, role string) map[string]string {
 	m := make(map[string]string)
 	for _, r := range rows {
 		if r.Role == role {

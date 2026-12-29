@@ -3,26 +3,27 @@ package handler
 import (
 	"kun-galgame-api/internal/middleware"
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
-	"kun-galgame-api/internal/platform/user/dto"
-	"kun-galgame-api/internal/platform/user/service"
+
 	"kun-galgame-api/pkg/response"
 	"kun-galgame-api/pkg/utils"
 
 	"github.com/gofiber/fiber/v3"
+
+	authService "kun-galgame-api/internal/platform/auth/service"
 )
 
 type OAuthHandler struct {
-	authService *service.AuthService
+	authService *authService.AuthService
 	secure      bool
 	booster     *communitytrust.Reporter
 }
 
-func NewOAuthHandler(authService *service.AuthService, isProd bool, booster *communitytrust.Reporter) *OAuthHandler {
+func NewOAuthHandler(authService *authService.AuthService, isProd bool, booster *communitytrust.Reporter) *OAuthHandler {
 	return &OAuthHandler{authService: authService, secure: isProd, booster: booster}
 }
 
 func (h *OAuthHandler) Callback(c fiber.Ctx) error {
-	var req dto.OAuthCallbackRequest
+	var req authService.OAuthCallbackRequest
 	if err := utils.ParseAndValidate(c, &req); err != nil {
 		return response.Error(c, err)
 	}

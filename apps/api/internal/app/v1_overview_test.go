@@ -13,7 +13,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/admin/repository"
+
 	"kun-galgame-api/internal/platform/auth/oauth"
 	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
 	"kun-galgame-api/pkg/perm"
@@ -22,6 +22,8 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 )
 
 const (
@@ -73,7 +75,7 @@ func newOverviewFix(t *testing.T) *ovFix {
 		DB:         db,
 		Redis:      rdb,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(ovVerifier{}, rdb, nil)),
-		OverviewV1: overviewapiv1.New(repository.NewOverviewRepository(db), func() time.Time { return ovNow }),
+		OverviewV1: overviewapiv1.New(overviewRepo.NewOverviewRepository(db), func() time.Time { return ovNow }),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)

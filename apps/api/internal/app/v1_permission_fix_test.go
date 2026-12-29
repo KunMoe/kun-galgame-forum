@@ -16,8 +16,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	adminRepo "kun-galgame-api/internal/platform/admin/repository"
-	adminService "kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
@@ -26,6 +25,9 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 const (
@@ -183,7 +185,7 @@ func (f *permFix) seedOverride(t *testing.T, subject any, p perm.Permission, eff
 
 func (f *permFix) reloadPerm(t *testing.T) {
 	t.Helper()
-	sync := adminService.NewPermissionOverrideSync(adminRepo.NewRolePermissionRepository(f.db), adminRepo.NewUserPermissionRepository(f.db))
+	sync := permissionService.NewPermissionOverrideSync(permissionRepo.NewRolePermissionRepository(f.db), permissionRepo.NewUserPermissionRepository(f.db))
 	if err := sync.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}

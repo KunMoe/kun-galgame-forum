@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -29,7 +28,7 @@ func pollUnknownOption(pointer string) problem.FieldError {
 }
 
 func pollTooManyPolls() *problem.Problem {
-	max := constants.MaxPollsPerTopic
+	max := model.MaxPollsPerTopic
 	return validationFailed(problem.AtParameter("topic_id", problem.ReasonTooManyItems,
 		"this topic already holds as many polls as it may", &problem.FieldParams{MaxItems: &max}))
 }
@@ -126,7 +125,7 @@ func (p *Polls) createPoll(ctx context.Context, in *createPollInput) (*createPol
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	if count >= int64(constants.MaxPollsPerTopic) {
+	if count >= int64(model.MaxPollsPerTopic) {
 		return nil, pollTooManyPolls()
 	}
 

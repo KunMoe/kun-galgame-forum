@@ -7,7 +7,7 @@ import (
 	"time"
 
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
-	adminService "kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/internal/platform/auth/oauth"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resourceapiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
@@ -21,6 +21,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/redis/go-redis/v9"
+
+	"kun-galgame-api/internal/platform/purge"
 )
 
 type Users struct {
@@ -38,7 +40,7 @@ type Users struct {
 	unviewedRecap func(context.Context, int) (*int, error)
 	redis         *redis.Client
 	state         *repository.StateRepository
-	purge         *adminService.PurgeService
+	purge         *purge.PurgeService
 	cdn           string
 
 	directMessagesMoved bool
@@ -63,7 +65,7 @@ type Deps struct {
 	UnviewedRecap func(context.Context, int) (*int, error)
 	Redis         *redis.Client
 	State         *repository.StateRepository
-	Purge         *adminService.PurgeService
+	Purge         *purge.PurgeService
 	CDN           string
 
 	DirectMessagesMoved bool

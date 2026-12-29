@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
@@ -73,7 +72,7 @@ func TestV1CreateTopicSuccess(t *testing.T) {
 		t.Fatalf("section rels %d", nRel)
 	}
 	aw := f.snapshotAwards()
-	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != constants.RewardCreateTopic ||
+	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != moemoepoint.RewardCreateTopic ||
 		aw[0].reason != moemoepoint.ReasonContentApproved || aw[0].ref != moemoepoint.Ref("topic", asInt(out["id"])) ||
 		aw[0].key != moemoepoint.Key("topic_created", "topic_"+id) {
 		t.Fatalf("award %+v", aw)
@@ -127,7 +126,7 @@ func TestV1CreateTopicPaidAward(t *testing.T) {
 	_ = json.Unmarshal(raw, &out)
 	id := strID(out["id"])
 	aw := f.snapshotAwards()
-	if len(aw) != 1 || aw[0].delta != -constants.CostConsumeSection ||
+	if len(aw) != 1 || aw[0].delta != -moemoepoint.CostConsumeSection ||
 		aw[0].reason != moemoepoint.ReasonContentRemoved ||
 		aw[0].key != moemoepoint.Key("topic_created", "topic_"+id) {
 		t.Fatalf("paid award %+v", aw)

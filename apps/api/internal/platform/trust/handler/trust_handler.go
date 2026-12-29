@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"time"
 
-	"kun-galgame-api/internal/platform/trust/dto"
 	"kun-galgame-api/internal/platform/trust/enforce"
 	"kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/response"
@@ -34,7 +33,7 @@ func (h *TrustHandler) Callback(c fiber.Ctx) error {
 		return response.Error(c, errors.ErrUnauthorized("回调签名校验失败"))
 	}
 
-	var cb dto.TrustCallback
+	var cb enforce.TrustCallback
 	if err := json.Unmarshal(body, &cb); err != nil {
 		return response.Error(c, errors.ErrBadRequest("回调内容无效"))
 	}

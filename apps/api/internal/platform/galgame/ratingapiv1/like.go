@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/model"
@@ -53,8 +52,8 @@ func (s *Service) setLike(ctx context.Context, rawID string, want bool) (*engage
 			return err
 		}
 		preview := model.SummaryExcerpt(r.ShortSummaryText)
-		if utf8.RuneCountInString(preview) > constants.TextPreviewLength {
-			preview = string([]rune(preview)[:constants.TextPreviewLength])
+		if utf8.RuneCountInString(preview) > moemoepoint.TextPreviewLength {
+			preview = string([]rune(preview)[:moemoepoint.TextPreviewLength])
 		}
 		return s.Notify(tx, viewer.ID, r.UserID, preview, r.WorkID, r.ID)
 	})

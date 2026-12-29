@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -49,12 +48,12 @@ func requireToken(ctx context.Context) (string, *problem.Problem) {
 func ratingReward(summary string) int {
 	n := len(content.PlainTextRevealed(summary, len(summary)))
 	switch {
-	case n >= constants.RatingLenThresholdHigh:
-		return constants.RatingRewardHigh
-	case n >= constants.RatingLenThresholdMedium:
-		return constants.RatingRewardMedium
+	case n >= moemoepoint.RatingLenThresholdHigh:
+		return moemoepoint.RatingRewardHigh
+	case n >= moemoepoint.RatingLenThresholdMedium:
+		return moemoepoint.RatingRewardMedium
 	default:
-		return constants.RatingRewardLow
+		return moemoepoint.RatingRewardLow
 	}
 }
 

@@ -9,11 +9,13 @@ import (
 	"kun-galgame-api/internal/infrastructure/cron"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/platform/admin/repository"
+
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 )
 
 var errUnconfigured = errors.New("overview v1 is not configured")
@@ -42,11 +44,11 @@ type OverviewDay struct {
 }
 
 type Service struct {
-	repo *repository.OverviewRepository
+	repo *overviewRepo.OverviewRepository
 	now  func() time.Time
 }
 
-func New(repo *repository.OverviewRepository, now func() time.Time) *Service {
+func New(repo *overviewRepo.OverviewRepository, now func() time.Time) *Service {
 	if now == nil {
 		now = time.Now
 	}
@@ -75,7 +77,7 @@ func (s *Service) require(ctx context.Context) *problem.Problem {
 	return nil
 }
 
-func countsOf(c repository.OverviewCounts) OverviewCounts {
+func countsOf(c overviewRepo.OverviewCounts) OverviewCounts {
 	return OverviewCounts{
 		TopicCount:           c.Topic,
 		ReplyCount:           c.Reply,

@@ -6,26 +6,27 @@ import (
 	"slices"
 	"testing"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type fakeStore struct {
-	rows []model.RolePermissionOverride
+	rows []permissionModel.RolePermissionOverride
 }
 
-func (f *fakeStore) ListAll(_ context.Context) ([]model.RolePermissionOverride, error) {
-	return append([]model.RolePermissionOverride{}, f.rows...), nil
+func (f *fakeStore) ListAll(_ context.Context) ([]permissionModel.RolePermissionOverride, error) {
+	return append([]permissionModel.RolePermissionOverride{}, f.rows...), nil
 }
 
-func (f *fakeStore) Replace(_ context.Context, operatorUID int, plan func([]model.RolePermissionOverride) ([]model.RoleReplacement, error)) error {
-	next, err := plan(append([]model.RolePermissionOverride{}, f.rows...))
+func (f *fakeStore) Replace(_ context.Context, operatorUID int, plan func([]permissionModel.RolePermissionOverride) ([]permissionModel.RoleReplacement, error)) error {
+	next, err := plan(append([]permissionModel.RolePermissionOverride{}, f.rows...))
 	if err != nil {
 		return err
 	}
 	for _, rep := range next {
-		kept := make([]model.RolePermissionOverride, 0, len(f.rows))
+		kept := make([]permissionModel.RolePermissionOverride, 0, len(f.rows))
 		for _, r := range f.rows {
 			if r.Role != rep.Role {
 				kept = append(kept, r)
@@ -51,7 +52,7 @@ func resetPerm(t *testing.T) {
 
 type emptyUserStore struct{}
 
-func (emptyUserStore) ListAll(_ context.Context) ([]model.UserPermissionOverride, error) {
+func (emptyUserStore) ListAll(_ context.Context) ([]permissionModel.UserPermissionOverride, error) {
 	return nil, nil
 }
 
@@ -139,7 +140,7 @@ func TestApplyRejectsDuplicateKey(t *testing.T) {
 
 func TestApplyContainmentViolation(t *testing.T) {
 	resetPerm(t)
-	store := &fakeStore{rows: []model.RolePermissionOverride{
+	store := &fakeStore{rows: []permissionModel.RolePermissionOverride{
 		{Role: "admin", Permission: string(perm.UserPurgeContent), Effect: perm.EffectRevoke},
 	}}
 	_, err := apply(newSvc(store), renOp, RoleChange{Role: "moderator", Overrides: []perm.Override{grant(perm.UserPurgeContent)}})
@@ -148,7 +149,7 @@ func TestApplyContainmentViolation(t *testing.T) {
 
 func TestApplyJudgesTheCombinedState(t *testing.T) {
 	resetPerm(t)
-	store := &fakeStore{rows: []model.RolePermissionOverride{
+	store := &fakeStore{rows: []permissionModel.RolePermissionOverride{
 		{Role: "admin", Permission: string(perm.DocEdit), Effect: perm.EffectRevoke},
 		{Role: "moderator", Permission: string(perm.DocEdit), Effect: perm.EffectRevoke},
 	}}
@@ -191,7 +192,7 @@ func TestApplyHappyPath(t *testing.T) {
 
 func TestApplyResetRestoresBaseline(t *testing.T) {
 	resetPerm(t)
-	store := &fakeStore{rows: []model.RolePermissionOverride{
+	store := &fakeStore{rows: []permissionModel.RolePermissionOverride{
 		{Role: "creator", Permission: string(perm.TopicHide), Effect: perm.EffectGrant},
 	}}
 	if _, err := apply(newSvc(store), renOp, RoleChange{Role: "creator"}); err != nil {
@@ -225,7 +226,7 @@ func TestApplyPossessionAddedRow(t *testing.T) {
 func TestApplyPossessionCarriedOverPasses(t *testing.T) {
 	resetPerm(t)
 	perm.SetUserOverrides(map[int][]perm.Override{100: {revoke(perm.TopicHide)}})
-	store := &fakeStore{rows: []model.RolePermissionOverride{
+	store := &fakeStore{rows: []permissionModel.RolePermissionOverride{
 		{Role: "creator", Permission: string(perm.TopicHide), Effect: perm.EffectGrant},
 	}}
 	m, err := apply(newSvc(store), opFor(100, "admin"), RoleChange{Role: "creator", Overrides: []perm.Override{grant(perm.TopicHide), grant(perm.DocEdit)}})
@@ -241,7 +242,7 @@ func TestApplyPossessionCarriedOverPasses(t *testing.T) {
 func TestApplyPossessionRemovalChecked(t *testing.T) {
 	resetPerm(t)
 	perm.SetUserOverrides(map[int][]perm.Override{100: {revoke(perm.TopicHide)}})
-	store := &fakeStore{rows: []model.RolePermissionOverride{
+	store := &fakeStore{rows: []permissionModel.RolePermissionOverride{
 		{Role: "creator", Permission: string(perm.TopicHide), Effect: perm.EffectGrant},
 	}}
 	_, err := apply(newSvc(store), opFor(100, "admin"), RoleChange{Role: "creator", Overrides: []perm.Override{}})

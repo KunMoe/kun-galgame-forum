@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
@@ -69,7 +68,7 @@ func TestV1RatingsCreate(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM galgame WHERE id = ?`, grWorkFresh); n != 0 {
 		t.Errorf("rating a work created its local row: %d", n)
 	}
-	wantAward := awardCall{grAlice, constants.RatingRewardLow, moemoepoint.ReasonContentApproved, grRatingRef(id), ""}
+	wantAward := awardCall{grAlice, moemoepoint.RatingRewardLow, moemoepoint.ReasonContentApproved, grRatingRef(id), ""}
 	if got := f.takeAwards(); len(got) != 1 || got[0].userID != wantAward.userID || got[0].delta != wantAward.delta ||
 		got[0].reason != wantAward.reason || got[0].ref != wantAward.ref {
 		t.Errorf("awards %v, want %v", got, wantAward)
@@ -173,7 +172,7 @@ func TestV1RatingsUpdate(t *testing.T) {
 		t.Errorf("an unchanged summary was checked, paid or synced")
 	}
 
-	long := strings.Repeat("a", constants.RatingLenThresholdHigh)
+	long := strings.Repeat("a", moemoepoint.RatingLenThresholdHigh)
 	resp, out = patch("gr-alice", grRatingAlice, map[string]any{"short_summary": long, "play_status": "dropped"})
 	if resp.StatusCode != http.StatusOK || out["short_summary"] != long || out["play_status"] != "dropped" {
 		t.Fatalf("summary patch: %d %v", resp.StatusCode, out)
@@ -185,7 +184,7 @@ func TestV1RatingsUpdate(t *testing.T) {
 		t.Errorf("scan after edit %+v", scan)
 	}
 	awards := f.takeAwards()
-	if len(awards) != 1 || awards[0].userID != grAlice || awards[0].delta != constants.RatingRewardHigh-constants.RatingRewardLow ||
+	if len(awards) != 1 || awards[0].userID != grAlice || awards[0].delta != moemoepoint.RatingRewardHigh-moemoepoint.RatingRewardLow ||
 		awards[0].reason != moemoepoint.ReasonContentApproved {
 		t.Errorf("awards %v", awards)
 	}
@@ -271,7 +270,7 @@ func TestV1RatingsDelete(t *testing.T) {
 			t.Fatalf("%s deleting %d: %d %v", c.session, c.id, resp.StatusCode, out)
 		}
 		awards := f.takeAwards()
-		if len(awards) != 1 || awards[0].userID != c.author || awards[0].delta != -constants.RatingRewardLow ||
+		if len(awards) != 1 || awards[0].userID != c.author || awards[0].delta != -moemoepoint.RatingRewardLow ||
 			awards[0].reason != moemoepoint.ReasonContentRemoved || awards[0].ref != grRatingRef(c.id) {
 			t.Errorf("deleting %d: awards %v", c.id, awards)
 		}

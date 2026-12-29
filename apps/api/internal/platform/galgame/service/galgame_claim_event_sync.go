@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -243,7 +242,7 @@ func (s *GalgameClaimEventSync) awardApproval(ctx context.Context, ev *catalogcl
 			"event", ev.ID, "work", ev.WorkID)
 		return false
 	}
-	if err := moemoepoint.AwardSync(uid, constants.RewardCreateGalgame,
+	if err := moemoepoint.AwardSync(uid, moemoepoint.RewardCreateGalgame,
 		moemoepoint.ReasonContentApproved, moemoepoint.Ref("galgame", workID),
 		moemoepoint.Key("claim_approved", strconv.FormatInt(ev.ID, 10))); err != nil {
 		if moemoepoint.IsPermanentAwardError(err) {

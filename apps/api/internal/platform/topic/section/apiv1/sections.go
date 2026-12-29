@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
@@ -18,6 +17,8 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const (
@@ -101,9 +102,9 @@ func (s *Service) art(rows []repository.SectionRow) func(hash string) *repr.Imag
 
 func moemoepointOnCreate(costs bool) int {
 	if costs {
-		return -constants.CostConsumeSection
+		return -moemoepoint.CostConsumeSection
 	}
-	return constants.RewardCreateTopic
+	return moemoepoint.RewardCreateTopic
 }
 
 func (s *Service) listSections(ctx context.Context, in *listSectionsInput) (*listSectionsOutput, error) {

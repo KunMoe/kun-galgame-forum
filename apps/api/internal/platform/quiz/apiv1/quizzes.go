@@ -7,7 +7,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -193,7 +192,7 @@ func (s *Service) createQuiz(ctx context.Context, in *createQuizInput) (*createQ
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	s.award(user.ID, constants.QuizCreateReward, moemoepoint.ReasonContentApproved,
+	s.award(user.ID, moemoepoint.QuizCreateReward, moemoepoint.ReasonContentApproved,
 		moemoepoint.Ref("galgame_quiz", row.ID),
 		moemoepoint.Key("quiz_create", strconv.Itoa(row.ID)))
 	s.scan.ScanBg(gate.SubjectKindGalgameQuiz, strconv.Itoa(row.ID), moderation, int64(user.ID), verdict.Skipped)
@@ -451,7 +450,7 @@ func (s *Service) deleteQuiz(ctx context.Context, in *quizIDInput) (*noContentOu
 		}
 		return nil, problem.Internal(err)
 	}
-	s.award(row.UserID, -constants.QuizCreateReward, moemoepoint.ReasonContentRemoved,
+	s.award(row.UserID, -moemoepoint.QuizCreateReward, moemoepoint.ReasonContentRemoved,
 		moemoepoint.Ref("galgame_quiz", row.ID),
 		moemoepoint.Key("quiz_delete", strconv.Itoa(row.ID)))
 	return &noContentOutput{}, nil

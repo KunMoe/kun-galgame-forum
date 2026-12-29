@@ -8,7 +8,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -191,7 +190,7 @@ func (s *Service) createToolset(ctx context.Context, in *createToolsetInput) (*c
 		}
 		return nil, problem.Internal(err)
 	}
-	s.pushPoints(user.ID, row.ID, constants.RewardCreateToolset, moemoepoint.ReasonContentApproved, "toolset_create", "toolset")
+	s.pushPoints(user.ID, row.ID, moemoepoint.RewardCreateToolset, moemoepoint.ReasonContentApproved, "toolset_create", "toolset")
 	s.scan.ScanBg(gate.SubjectKindToolset, strconv.Itoa(row.ID), moderation, int64(user.ID), verdict.Skipped)
 	created, err := s.store.Find(row.ID)
 	if err != nil {
@@ -357,7 +356,7 @@ func (s *Service) deleteToolset(ctx context.Context, in *toolsetIDInput) (*noCon
 		}
 		return nil, problem.Internal(err)
 	}
-	s.pushPoints(row.UserID, row.ID, -constants.RewardCreateToolset, moemoepoint.ReasonContentRemoved, "toolset_delete", "toolset")
+	s.pushPoints(row.UserID, row.ID, -moemoepoint.RewardCreateToolset, moemoepoint.ReasonContentRemoved, "toolset_delete", "toolset")
 	return &noContentOutput{}, nil
 }
 

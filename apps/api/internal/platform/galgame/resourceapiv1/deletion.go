@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
@@ -18,6 +17,8 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const removalNoticeNameLimit = 40
@@ -154,7 +155,7 @@ func removalNotice(workName string, publishedAt time.Time, reason *string) strin
 		name = append(name[:removalNoticeNameLimit-1], '…')
 	}
 	notice := fmt.Sprintf("您于 %s 在《%s》发布的资源已被管理员删除，发布时获得的 %d 萌萌点已扣回。",
-		publishedAt.In(noticeZone).Format("2006-01-02"), string(name), constants.RewardCreateResource)
+		publishedAt.In(noticeZone).Format("2006-01-02"), string(name), moemoepoint.RewardCreateResource)
 	if reason != nil {
 		notice += "原因：" + *reason
 	}

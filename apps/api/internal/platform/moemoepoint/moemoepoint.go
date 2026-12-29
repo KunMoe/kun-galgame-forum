@@ -1,4 +1,4 @@
-package constants
+package moemoepoint
 
 const (
 	RewardCreateTopic    = 3

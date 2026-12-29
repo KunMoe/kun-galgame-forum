@@ -4,9 +4,9 @@ import (
 	"errors"
 	"time"
 
-	adminModel "kun-galgame-api/internal/platform/admin/model"
-
 	"gorm.io/gorm"
+
+	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 var ErrNotFound = errors.New("update: row not found")
@@ -35,15 +35,15 @@ func afterPos(q *gorm.DB, pos *Pos) *gorm.DB {
 	return q.Where("(created < ? OR (created = ? AND id < ?))", pos.Created, pos.Created, pos.ID)
 }
 
-func (s *Store) ListUpdateLogs(pos *Pos, limit int) ([]adminModel.UpdateLog, error) {
-	var rows []adminModel.UpdateLog
-	err := afterPos(s.db.Model(&adminModel.UpdateLog{}), pos).
+func (s *Store) ListUpdateLogs(pos *Pos, limit int) ([]updateModel.UpdateLog, error) {
+	var rows []updateModel.UpdateLog
+	err := afterPos(s.db.Model(&updateModel.UpdateLog{}), pos).
 		Order("created DESC, id DESC").Limit(limit).Find(&rows).Error
 	return rows, err
 }
 
-func (s *Store) FindUpdateLog(id int) (*adminModel.UpdateLog, error) {
-	var row adminModel.UpdateLog
+func (s *Store) FindUpdateLog(id int) (*updateModel.UpdateLog, error) {
+	var row updateModel.UpdateLog
 	err := s.db.Where("id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
@@ -54,13 +54,13 @@ func (s *Store) FindUpdateLog(id int) (*adminModel.UpdateLog, error) {
 	return &row, nil
 }
 
-func (s *Store) CreateUpdateLog(row *adminModel.UpdateLog) error {
+func (s *Store) CreateUpdateLog(row *updateModel.UpdateLog) error {
 	return s.db.Create(row).Error
 }
 
 func (s *Store) PatchUpdateLog(id int, fields map[string]any) error {
 	fields["updated"] = time.Now()
-	res := s.db.Model(&adminModel.UpdateLog{}).Where("id = ?", id).UpdateColumns(fields)
+	res := s.db.Model(&updateModel.UpdateLog{}).Where("id = ?", id).UpdateColumns(fields)
 	if res.Error != nil {
 		return res.Error
 	}
@@ -71,7 +71,7 @@ func (s *Store) PatchUpdateLog(id int, fields map[string]any) error {
 }
 
 func (s *Store) DeleteUpdateLog(id int) error {
-	res := s.db.Where("id = ?", id).Delete(&adminModel.UpdateLog{})
+	res := s.db.Where("id = ?", id).Delete(&updateModel.UpdateLog{})
 	if res.Error != nil {
 		return res.Error
 	}
@@ -88,21 +88,21 @@ func todosIn(q *gorm.DB, status *int) *gorm.DB {
 	return q
 }
 
-func (s *Store) ListTodos(status *int, pos *Pos, limit int) ([]adminModel.Todo, error) {
-	var rows []adminModel.Todo
-	err := afterPos(todosIn(s.db.Model(&adminModel.Todo{}), status), pos).
+func (s *Store) ListTodos(status *int, pos *Pos, limit int) ([]updateModel.Todo, error) {
+	var rows []updateModel.Todo
+	err := afterPos(todosIn(s.db.Model(&updateModel.Todo{}), status), pos).
 		Order("created DESC, id DESC").Limit(limit).Find(&rows).Error
 	return rows, err
 }
 
 func (s *Store) CountTodos(status *int) (int, error) {
 	var n int64
-	err := todosIn(s.db.Model(&adminModel.Todo{}), status).Count(&n).Error
+	err := todosIn(s.db.Model(&updateModel.Todo{}), status).Count(&n).Error
 	return int(n), err
 }
 
-func (s *Store) FindTodo(id int) (*adminModel.Todo, error) {
-	var row adminModel.Todo
+func (s *Store) FindTodo(id int) (*updateModel.Todo, error) {
+	var row updateModel.Todo
 	err := s.db.Where("id = ?", id).Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
@@ -113,7 +113,7 @@ func (s *Store) FindTodo(id int) (*adminModel.Todo, error) {
 	return &row, nil
 }
 
-func (s *Store) CreateTodo(row *adminModel.Todo) error {
+func (s *Store) CreateTodo(row *updateModel.Todo) error {
 	return s.db.Create(row).Error
 }
 
@@ -122,7 +122,7 @@ func (s *Store) CreateTodo(row *adminModel.Todo) error {
 // discarded after it was read.
 func (s *Store) PatchTodo(id int, editable []int, fields map[string]any) (moved bool, err error) {
 	fields["updated"] = time.Now()
-	res := s.db.Model(&adminModel.Todo{}).
+	res := s.db.Model(&updateModel.Todo{}).
 		Where("id = ? AND status IN ?", id, editable).
 		UpdateColumns(fields)
 	return res.RowsAffected > 0, res.Error
@@ -135,14 +135,14 @@ func (s *Store) PatchTodo(id int, editable []int, fields map[string]any) (moved 
 func (s *Store) TransitionTodo(id, from, to int, fields map[string]any) (moved bool, err error) {
 	fields["status"] = to
 	fields["updated"] = time.Now()
-	res := s.db.Model(&adminModel.Todo{}).
+	res := s.db.Model(&updateModel.Todo{}).
 		Where("id = ? AND status = ?", id, from).
 		UpdateColumns(fields)
 	return res.RowsAffected > 0, res.Error
 }
 
 func (s *Store) DeleteTodo(id int) error {
-	res := s.db.Where("id = ?", id).Delete(&adminModel.Todo{})
+	res := s.db.Where("id = ?", id).Delete(&updateModel.Todo{})
 	if res.Error != nil {
 		return res.Error
 	}

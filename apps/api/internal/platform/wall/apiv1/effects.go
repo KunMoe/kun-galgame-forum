@@ -7,13 +7,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/content"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/internal/platform/wall/repository"
 	"kun-galgame-api/pkg/communityclient"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 const feedPreviewLength = 100
@@ -50,7 +51,7 @@ func (s *Service) afterCreate(ctx context.Context, sub *subject, authorID int, b
 		sub.ownerID > 0 && sub.ownerID != authorID && !s.ownerFollows(ctx, sub, post.ThreadID) {
 		msg := repository.Message{
 			SenderID: authorID, ReceiverID: sub.ownerID, Type: "commented",
-			Content: content.PlainText(body, constants.TextPreviewLength), Link: sub.pageLink(),
+			Content: content.PlainText(body, moemoepoint.TextPreviewLength), Link: sub.pageLink(),
 			Ref: msgModel.CommunityPostRef(post.ID, msgModel.Of(sub.spec.rootKind, int64(sub.id))),
 		}
 		if err := s.store.InsertMessageOnce(msg); err != nil {

@@ -6,12 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/community/anchor"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/pkg/communityclient"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func MapNotification(n communityclient.NotificationView, post *communityclient.PostView, target *anchor.Target) *model.Message {
@@ -43,7 +44,7 @@ func MapNotification(n communityclient.NotificationView, post *communityclient.P
 	// Quiz walls are spoiler-gated; a preview in the inbox would bypass the gate.
 	preview := ""
 	if post != nil && !strings.HasPrefix(n.AnchorID, "quiz:") {
-		preview = content.PlainText(markdown.StripReferenceTokens(post.ContentRaw), constants.TextPreviewLength)
+		preview = content.PlainText(markdown.StripReferenceTokens(post.ContentRaw), moemoepoint.TextPreviewLength)
 	}
 
 	senderID := 0
@@ -190,7 +191,7 @@ func mapFolloweeActivity(n communityclient.NotificationView) *model.Message {
 	}
 	preview := ""
 	if n.Activity != nil {
-		preview = content.PlainText(n.Activity.Title, constants.TextPreviewLength)
+		preview = content.PlainText(n.Activity.Title, moemoepoint.TextPreviewLength)
 	}
 	var ref model.Ref
 	if n.Activity != nil {
@@ -238,7 +239,7 @@ func mapNotice(n communityclient.NotificationView) *model.Message {
 	seq := n.Seq
 	return &model.Message{
 		Ref:                     model.Ref{SubjectKind: model.KindNotice, SubjectID: n.Notice.ID},
-		Content:                 content.PlainText(n.Notice.Title, constants.TextPreviewLength),
+		Content:                 content.PlainText(n.Notice.Title, moemoepoint.TextPreviewLength),
 		Link:                    link,
 		Status:                  status,
 		Type:                    msgType,

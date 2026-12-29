@@ -11,10 +11,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
-	adminModel "kun-galgame-api/internal/platform/admin/model"
+
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodosOutput, error) {
@@ -65,7 +67,7 @@ func (s *Service) listTodos(ctx context.Context, in *listTodosInput) (*listTodos
 	return &listTodosOutput{Body: repr.NewCountedList(items, next, total)}, nil
 }
 
-func (s *Service) findTodo(raw string) (*adminModel.Todo, *problem.Problem) {
+func (s *Service) findTodo(raw string) (*updateModel.Todo, *problem.Problem) {
 	id, ok := repr.ParseID(repr.DecimalID(raw))
 	if !ok {
 		return nil, notFound()
@@ -139,9 +141,9 @@ func (s *Service) createTodo(ctx context.Context, in *createTodoInput) (*createT
 	if p != nil {
 		return nil, p
 	}
-	row := adminModel.Todo{
+	row := updateModel.Todo{
 		Type:    in.Body.Project,
-		Status:  adminModel.TodoStatusPending,
+		Status:  updateModel.TodoStatusPending,
 		Content: text,
 		UserID:  user.ID,
 	}
@@ -185,7 +187,7 @@ func (s *Service) updateTodo(ctx context.Context, in *patchTodoInput) (*todoOutp
 	return s.editTodo(ctx, row, user, in.Body)
 }
 
-func (s *Service) moveTodo(ctx context.Context, row *adminModel.Todo, user *middleware.UserInfo, target string) (*todoOutput, error) {
+func (s *Service) moveTodo(ctx context.Context, row *updateModel.Todo, user *middleware.UserInfo, target string) (*todoOutput, error) {
 	to, ok := stateFromToken(target)
 	if !ok {
 		return nil, invalidTransition(row.Status, target)
@@ -199,13 +201,13 @@ func (s *Service) moveTodo(ctx context.Context, row *adminModel.Todo, user *midd
 	}
 	fields := map[string]any{}
 	switch to {
-	case adminModel.TodoStatusClaimed:
+	case updateModel.TodoStatusClaimed:
 		fields["claimed_user_id"] = user.ID
-	case adminModel.TodoStatusDone:
+	case updateModel.TodoStatusDone:
 		fields["completed_time"] = time.Now()
-	case adminModel.TodoStatusDiscarded:
+	case updateModel.TodoStatusDiscarded:
 		fields["completed_time"] = nil
-	case adminModel.TodoStatusPending:
+	case updateModel.TodoStatusPending:
 		fields["claimed_user_id"] = nil
 		fields["completed_time"] = nil
 	}
@@ -223,7 +225,7 @@ func (s *Service) moveTodo(ctx context.Context, row *adminModel.Todo, user *midd
 	return s.respondTodo(ctx, row.ID, user)
 }
 
-func (s *Service) editTodo(ctx context.Context, row *adminModel.Todo, user *middleware.UserInfo, body TodoPatch) (*todoOutput, error) {
+func (s *Service) editTodo(ctx context.Context, row *updateModel.Todo, user *middleware.UserInfo, body TodoPatch) (*todoOutput, error) {
 	if !isEditable(row.Status) {
 		return nil, notEditable(row.Status)
 	}
@@ -251,7 +253,7 @@ func (s *Service) editTodo(ctx context.Context, row *adminModel.Todo, user *midd
 		fields["content"] = text
 	}
 	if len(fields) > 0 {
-		moved, err := s.store.PatchTodo(row.ID, []int{adminModel.TodoStatusPending, adminModel.TodoStatusClaimed}, fields)
+		moved, err := s.store.PatchTodo(row.ID, []int{updateModel.TodoStatusPending, updateModel.TodoStatusClaimed}, fields)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}

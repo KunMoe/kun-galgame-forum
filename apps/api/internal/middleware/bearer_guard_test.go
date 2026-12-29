@@ -12,9 +12,9 @@ import (
 // These read roles that did not come off the request, so the Bearer channel
 // cannot reach them through a raw check.
 var rawCapabilityCheckAllowed = map[string]string{
-	"middleware/auth.go":                      "the UserInfo methods themselves",
-	"platform/admin/service/purge_service.go": "the purge TARGET's roles, from the user client",
-	"platform/community/trust/trust.go":       "the trust boost declared once per user",
+	"middleware/auth.go":                "the UserInfo methods themselves",
+	"platform/purge/purge_service.go":   "the purge TARGET's roles, from the user client",
+	"platform/community/trust/trust.go": "the trust boost declared once per user",
 }
 
 // A capability check written against u.Roles bypasses UserInfo.Can, so a

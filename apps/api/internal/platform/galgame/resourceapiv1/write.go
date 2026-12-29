@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
@@ -110,7 +109,7 @@ func (s *Service) createWorkResource(ctx context.Context, in *createWorkResource
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	s.award(user.ID, constants.RewardCreateResource, moemoepoint.ReasonContentApproved,
+	s.award(user.ID, moemoepoint.RewardCreateResource, moemoepoint.ReasonContentApproved,
 		moemoepoint.Ref("galgame_resource", row.ID),
 		moemoepoint.Key("galgame_resource_create", strconv.Itoa(row.ID)))
 	if verdict.Decision == gate.DecisionHold {
@@ -396,7 +395,7 @@ func (s *Service) deleteGalgameResource(ctx context.Context, in *deleteResourceI
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	s.award(row.UserID, -constants.RewardCreateResource, moemoepoint.ReasonContentRemoved,
+	s.award(row.UserID, -moemoepoint.RewardCreateResource, moemoepoint.ReasonContentRemoved,
 		moemoepoint.Ref("galgame_resource", row.ID),
 		moemoepoint.Key("galgame_resource_delete", strconv.Itoa(row.ID)))
 	return &noContentOutput{}, nil

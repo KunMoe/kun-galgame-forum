@@ -6,22 +6,23 @@ import (
 	"slices"
 	"testing"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type fakeUserStore struct {
-	rows []model.UserPermissionOverride
+	rows []permissionModel.UserPermissionOverride
 }
 
-func (f *fakeUserStore) ListAll(_ context.Context) ([]model.UserPermissionOverride, error) {
-	return append([]model.UserPermissionOverride{}, f.rows...), nil
+func (f *fakeUserStore) ListAll(_ context.Context) ([]permissionModel.UserPermissionOverride, error) {
+	return append([]permissionModel.UserPermissionOverride{}, f.rows...), nil
 }
 
-func (f *fakeUserStore) ListForUser(_ context.Context, uid int) ([]model.UserPermissionOverride, error) {
-	out := make([]model.UserPermissionOverride, 0)
+func (f *fakeUserStore) ListForUser(_ context.Context, uid int) ([]permissionModel.UserPermissionOverride, error) {
+	out := make([]permissionModel.UserPermissionOverride, 0)
 	for _, r := range f.rows {
 		if r.UserID == uid {
 			out = append(out, r)
@@ -30,13 +31,13 @@ func (f *fakeUserStore) ListForUser(_ context.Context, uid int) ([]model.UserPer
 	return out, nil
 }
 
-func (f *fakeUserStore) Replace(ctx context.Context, uid, operatorUID int, plan func([]model.UserPermissionOverride) ([]model.UserPermissionOverride, error)) error {
+func (f *fakeUserStore) Replace(ctx context.Context, uid, operatorUID int, plan func([]permissionModel.UserPermissionOverride) ([]permissionModel.UserPermissionOverride, error)) error {
 	current, _ := f.ListForUser(ctx, uid)
 	rows, err := plan(current)
 	if err != nil {
 		return err
 	}
-	kept := make([]model.UserPermissionOverride, 0, len(f.rows))
+	kept := make([]permissionModel.UserPermissionOverride, 0, len(f.rows))
 	for _, r := range f.rows {
 		if r.UserID != uid {
 			kept = append(kept, r)
@@ -53,7 +54,7 @@ func (f *fakeUserStore) Replace(ctx context.Context, uid, operatorUID int, plan 
 
 type emptyRoleStore struct{}
 
-func (emptyRoleStore) ListAll(_ context.Context) ([]model.RolePermissionOverride, error) {
+func (emptyRoleStore) ListAll(_ context.Context) ([]permissionModel.RolePermissionOverride, error) {
 	return nil, nil
 }
 
@@ -147,7 +148,7 @@ func TestUserReplaceGrantToRoleless(t *testing.T) {
 
 func TestUserReplaceResetRestores(t *testing.T) {
 	resetPerm(t)
-	store := &fakeUserStore{rows: []model.UserPermissionOverride{
+	store := &fakeUserStore{rows: []permissionModel.UserPermissionOverride{
 		{UserID: targetUID, Permission: string(perm.TopicHide), Effect: perm.EffectGrant},
 	}}
 	perm.SetUserOverrides(map[int][]perm.Override{targetUID: {grant(perm.TopicHide)}})
@@ -167,7 +168,7 @@ func TestUserReplaceRankAdminCannotEditPeerAdmin(t *testing.T) {
 
 func TestUserLayerMirrorsCanUser(t *testing.T) {
 	resetPerm(t)
-	rows := []model.UserPermissionOverride{
+	rows := []permissionModel.UserPermissionOverride{
 		{UserID: targetUID, Permission: string(perm.TopicHide), Effect: perm.EffectRevoke},
 		{UserID: targetUID, Permission: string(perm.UserPurgeContent), Effect: perm.EffectGrant},
 	}

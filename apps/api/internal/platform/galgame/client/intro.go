@@ -1,4 +1,4 @@
-package dto
+package client
 
 // GalgameIntro is one language's introduction. The language list is whatever
 // catalog actually carries rather than a fixed set: the four product slots this

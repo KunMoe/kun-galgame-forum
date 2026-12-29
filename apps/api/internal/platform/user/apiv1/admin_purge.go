@@ -8,11 +8,13 @@ import (
 
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	adminService "kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"kun-galgame-api/internal/platform/purge"
 )
 
 type UserContent struct {
@@ -158,13 +160,13 @@ func (s *Users) purgeUserContent(ctx context.Context, in *userContentInput) (*pu
 }
 
 func mapPurgeError(err error) *problem.Problem {
-	var unavailable *adminService.UnavailableError
+	var unavailable *purge.UnavailableError
 	switch {
-	case errors.Is(err, adminService.ErrPurgeTargetProtected):
+	case errors.Is(err, purge.ErrPurgeTargetProtected):
 		return problem.New(problem.CodeUserProtected, "The user holds the moderation capability; their content is never purged.")
-	case errors.Is(err, adminService.ErrCatalogModerationRequired):
+	case errors.Is(err, purge.ErrCatalogModerationRequired):
 		return problem.New(problem.CodeCatalogModerationRequired, "The user's ratings live on NextMoe, and deleting them there needs NextMoe catalog moderation standing; nothing was deleted.")
-	case errors.Is(err, adminService.ErrPurgeLotteryDrawing):
+	case errors.Is(err, purge.ErrPurgeLotteryDrawing):
 		return problem.New(problem.CodeLotteryDrawn, "One of the user's lotteries is being drawn; nothing was deleted.")
 	case errors.As(err, &unavailable):
 		return problem.Unavailable(err)

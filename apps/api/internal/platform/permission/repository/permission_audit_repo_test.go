@@ -3,12 +3,12 @@ package repository
 import (
 	"testing"
 
-	"kun-galgame-api/internal/platform/admin/model"
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 func TestBuildAuditRowReplace(t *testing.T) {
-	before := []model.AuditDelta{{Permission: "topic.hide", Effect: "grant"}}
-	after := []model.AuditDelta{{Permission: "topic.hide", Effect: "revoke"}}
+	before := []permissionModel.AuditDelta{{Permission: "topic.hide", Effect: "grant"}}
+	after := []permissionModel.AuditDelta{{Permission: "topic.hide", Effect: "revoke"}}
 	row := buildAuditRow(7, "user", "4242", before, after)
 
 	if row.Action != "replace" {
@@ -39,13 +39,13 @@ func TestBuildAuditRowReset(t *testing.T) {
 }
 
 func TestRowsToDeltas(t *testing.T) {
-	roleDeltas := roleRowsToDeltas([]model.RolePermissionOverride{
+	roleDeltas := roleRowsToDeltas([]permissionModel.RolePermissionOverride{
 		{Role: "admin", Permission: "user.purge_content", Effect: "revoke"},
 	})
 	if len(roleDeltas) != 1 || roleDeltas[0].Permission != "user.purge_content" || roleDeltas[0].Effect != "revoke" {
 		t.Errorf("roleRowsToDeltas = %+v", roleDeltas)
 	}
-	userDeltas := userRowsToDeltas([]model.UserPermissionOverride{
+	userDeltas := userRowsToDeltas([]permissionModel.UserPermissionOverride{
 		{UserID: 42, Permission: "topic.hide", Effect: "grant"},
 	})
 	if len(userDeltas) != 1 || userDeltas[0].Permission != "topic.hide" || userDeltas[0].Effect != "grant" {

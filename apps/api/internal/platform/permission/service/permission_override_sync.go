@@ -5,16 +5,17 @@ import (
 	"log/slog"
 	"time"
 
-	"kun-galgame-api/internal/platform/admin/model"
 	"kun-galgame-api/pkg/perm"
+
+	permissionModel "kun-galgame-api/internal/platform/permission/model"
 )
 
 type roleRowLister interface {
-	ListAll(ctx context.Context) ([]model.RolePermissionOverride, error)
+	ListAll(ctx context.Context) ([]permissionModel.RolePermissionOverride, error)
 }
 
 type userRowLister interface {
-	ListAll(ctx context.Context) ([]model.UserPermissionOverride, error)
+	ListAll(ctx context.Context) ([]permissionModel.UserPermissionOverride, error)
 }
 
 type PermissionOverrideSync struct {
@@ -59,7 +60,7 @@ func (s *PermissionOverrideSync) StartRefresher(interval time.Duration) func() {
 	return func() { close(done) }
 }
 
-func roleRowsToOverrideMap(rows []model.RolePermissionOverride) map[string][]perm.Override {
+func roleRowsToOverrideMap(rows []permissionModel.RolePermissionOverride) map[string][]perm.Override {
 	out := make(map[string][]perm.Override)
 	for _, r := range rows {
 		out[r.Role] = append(out[r.Role], perm.Override{
@@ -70,7 +71,7 @@ func roleRowsToOverrideMap(rows []model.RolePermissionOverride) map[string][]per
 	return out
 }
 
-func userRowsToOverrideMap(rows []model.UserPermissionOverride) map[int][]perm.Override {
+func userRowsToOverrideMap(rows []permissionModel.UserPermissionOverride) map[int][]perm.Override {
 	out := make(map[int][]perm.Override)
 	for _, r := range rows {
 		out[r.UserID] = append(out[r.UserID], perm.Override{

@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 
-	"kun-galgame-api/internal/constants"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -37,7 +36,7 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 			ref:    moemoepoint.Ref("topic_comment", comment.ID),
 			key:    moemoepoint.Key("liked", "topic_comment_like_"+strconv.Itoa(id)),
 		})
-		preview := truncateRunes(comment.Content, constants.TextPreviewLength)
+		preview := truncateRunes(comment.Content, moemoepoint.TextPreviewLength)
 		return dedupMessage(tx, user.ID, comment.UserID, "liked", preview,
 			msgService.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
 	})

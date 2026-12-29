@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/platform/auth/oauth"
+
+	authService "kun-galgame-api/internal/platform/auth/service"
 )
 
 func TestNewLoginUserProfileMergesSiteRoles(t *testing.T) {
@@ -16,7 +18,7 @@ func TestNewLoginUserProfileMergesSiteRoles(t *testing.T) {
 		SiteRoles: []string{"moderator"},
 	}
 
-	got := newLoginUserProfile(u, "avatar.webp", 42)
+	got := authService.NewLoginUserProfile(u, "avatar.webp", 42)
 
 	if want := []string{"creator", "moderator"}; !slices.Equal(got.Roles, want) {
 		t.Fatalf("login response roles = %v, want the union %v", got.Roles, want)
@@ -28,7 +30,7 @@ func TestNewLoginUserProfileMergesSiteRoles(t *testing.T) {
 }
 
 func TestNewLoginUserProfilePlainUser(t *testing.T) {
-	got := newLoginUserProfile(&oauth.UserInfo{ID: 1}, "", 0)
+	got := authService.NewLoginUserProfile(&oauth.UserInfo{ID: 1}, "", 0)
 	if len(got.Roles) != 0 {
 		t.Fatalf("plain user roles = %v, want empty", got.Roles)
 	}

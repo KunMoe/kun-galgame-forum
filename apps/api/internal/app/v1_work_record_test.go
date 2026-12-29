@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/galgame/model"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
@@ -50,7 +49,7 @@ func TestV1WorkRecord(t *testing.T) {
 	}
 	id, _ := strconv.Atoi(rating["id"].(string))
 	ref := moemoepoint.Ref("galgame_rating", id)
-	if got := f.takeAwards(); len(got) != 1 || got[0].delta != constants.RatingRewardLow || got[0].ref != ref ||
+	if got := f.takeAwards(); len(got) != 1 || got[0].delta != moemoepoint.RatingRewardLow || got[0].ref != ref ||
 		got[0].reason != moemoepoint.ReasonContentApproved {
 		t.Errorf("first rating awards %v", got)
 	}
@@ -82,7 +81,7 @@ func TestV1WorkRecord(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, id); n != 0 {
 		t.Errorf("the dropped rating is still mirrored")
 	}
-	if got := f.takeAwards(); len(got) != 1 || got[0].delta != -constants.RatingRewardLow || got[0].ref != ref ||
+	if got := f.takeAwards(); len(got) != 1 || got[0].delta != -moemoepoint.RatingRewardLow || got[0].ref != ref ||
 		got[0].reason != moemoepoint.ReasonContentRemoved {
 		t.Errorf("deleting the rating: awards %v", got)
 	}

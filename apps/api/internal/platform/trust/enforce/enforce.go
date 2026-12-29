@@ -5,8 +5,6 @@ import (
 	"log/slog"
 	"strconv"
 
-	"kun-galgame-api/internal/platform/trust/dto"
-
 	"gorm.io/gorm"
 )
 
@@ -39,7 +37,7 @@ func NewService(db *gorm.DB, registry Registry, warn WarnFunc) *Service {
 	return &Service{db: db, registry: registry, warn: warn}
 }
 
-func (s *Service) Apply(ctx context.Context, cb dto.TrustCallback) error {
+func (s *Service) Apply(ctx context.Context, cb TrustCallback) error {
 	var exists bool
 	if err := s.db.WithContext(ctx).
 		Raw("SELECT EXISTS(SELECT 1 FROM trust_disposition_applied WHERE disposition_id = ?)", cb.DispositionID).
@@ -60,7 +58,7 @@ func (s *Service) Apply(ctx context.Context, cb dto.TrustCallback) error {
 	).Error
 }
 
-func (s *Service) dispatch(ctx context.Context, cb dto.TrustCallback) error {
+func (s *Service) dispatch(ctx context.Context, cb TrustCallback) error {
 	id, err := strconv.Atoi(cb.SubjectID)
 	if err != nil {
 		slog.Warn("trust callback: non-numeric subject_id",

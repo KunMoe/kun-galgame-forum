@@ -14,8 +14,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
-	adminRepo "kun-galgame-api/internal/platform/admin/repository"
-	adminService "kun-galgame-api/internal/platform/admin/service"
+
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/community/anchor"
@@ -53,7 +52,7 @@ import (
 	"kun-galgame-api/internal/platform/trust/enforce"
 	"kun-galgame-api/internal/platform/trust/gate"
 	trustHandler "kun-galgame-api/internal/platform/trust/handler"
-	"kun-galgame-api/internal/platform/user/handler"
+
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -82,6 +81,14 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/recover"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
+
+	authHandler "kun-galgame-api/internal/platform/auth/handler"
+	authService "kun-galgame-api/internal/platform/auth/service"
+	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
+	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
+	permissionService "kun-galgame-api/internal/platform/permission/service"
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 type App struct {
@@ -121,9 +128,9 @@ type App struct {
 	ActivityV1           *activityapiv1.Service
 	TrustV1              *trustapiv1.Service
 
-	OAuthHandler           *handler.OAuthHandler
+	OAuthHandler           *authHandler.OAuthHandler
 	LotteryService         *topicService.LotteryService
-	AdminPurge             *adminService.PurgeService
+	AdminPurge             *purge.PurgeService
 	TrustHandler           *trustHandler.TrustHandler
 	NewsV1                 *newsapiv1.Service
 	ImagesV1               *imageapiv1.Service
@@ -372,7 +379,7 @@ func New(cfg *config.Config) *App {
 	galgameMergeRepo := galgameRepo.NewGalgameMergeRepository(db)
 	galgameUserStatsSvc := galgameService.NewGalgameUserStatsService(catalogCli, gc, galgameLocalRepo)
 
-	authService := service.NewAuthService(userStateRepo, rdb, oauthClient, uc)
+	authService := authService.NewAuthService(userStateRepo, rdb, oauthClient, uc)
 	userService := service.NewUserService(userStateRepo, userStatsRepo, rdb, gc, galgameUserStatsSvc, uc, communityCli)
 	messageSvc := msgService.NewMessageService(communityCli)
 	notifier := msgService.NewNotifier(messageRepository)
@@ -424,12 +431,12 @@ func New(cfg *config.Config) *App {
 		WithRestoredWorks(workFate, catalogCli.CurrentRating)
 	galgameV1 := galgameapiv1.New(gc, moyuCli, uc, rdb, cfg.NextMoeAPI.ImageCDNBase).WithWork(db, catalogCli, storeLinks, moemoepoint.Award).WithUserPlane(trustCheck, trustScan, galgameCollectionRepo).WithLetmoe(letmoeCli)
 
-	adminOverviewRepo := adminRepo.NewOverviewRepository(db)
-	adminPurgeRepo := adminRepo.NewPurgeRepository(db)
-	adminPurgeSvc := adminService.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
-	adminRolePermRepo := adminRepo.NewRolePermissionRepository(database.Quiet(db))
-	adminUserPermRepo := adminRepo.NewUserPermissionRepository(database.Quiet(db))
-	adminPermSync := adminService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
+	adminOverviewRepo := overviewRepo.NewOverviewRepository(db)
+	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
+	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
+	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(database.Quiet(db))
+	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(database.Quiet(db))
+	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
 
 	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
 	trustRegistry := enforce.Registry{
@@ -521,7 +528,7 @@ func New(cfg *config.Config) *App {
 		Community:          communityCli,
 		ContributedWorkIDs: galgameUserStatsSvc.ContributedWorkIDs,
 		ActivityV1:         newActivityV1(db, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgameV1.CollectionSummariesByID),
-		OAuthHandler:       handler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
+		OAuthHandler:       authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
 		LotteryService:     lotterySvc,
 		OverviewV1:         overviewapiv1.New(adminOverviewRepo, nil),
 		AdminPurge:         adminPurgeSvc,

@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	adminModel "kun-galgame-api/internal/platform/admin/model"
 	updateRepo "kun-galgame-api/internal/platform/update/repository"
+
+	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 func TestV1TodosWalk(t *testing.T) {
@@ -303,7 +304,7 @@ func TestV1TodoTransitions(t *testing.T) {
 func TestV1TodoTransitionIsGuarded(t *testing.T) {
 	f := newUpdateFix(t, nil)
 	store := updateRepo.NewStore(f.db)
-	moved, err := store.TransitionTodo(upTodoClaimed, adminModel.TodoStatusPending, adminModel.TodoStatusClaimed,
+	moved, err := store.TransitionTodo(upTodoClaimed, updateModel.TodoStatusPending, updateModel.TodoStatusClaimed,
 		map[string]any{"claimed_user_id": w3UserGrant})
 	if err != nil || moved {
 		t.Fatalf("a transition from a stale state moved the row: moved=%v err=%v", moved, err)
@@ -329,7 +330,7 @@ func TestV1TodoViewerMatchesTheGates(t *testing.T) {
 		{"can_edit", map[string]any{"text": "edited"}},
 	}
 	f := newUpdateFix(t, nil)
-	var seeded []adminModel.Todo
+	var seeded []updateModel.Todo
 	if err := f.db.Where("id BETWEEN ? AND ?", upTodoMin, upTodoMax).Find(&seeded).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -350,8 +351,8 @@ func TestV1TodoViewerMatchesTheGates(t *testing.T) {
 			viewer, _ := f.getTodo(t, id, session, nil)["viewer"].(map[string]any)
 			status := f.todoStatus(t, id)
 			for _, fl := range flags {
-				if fl.flag == "can_release" && status != adminModel.TodoStatusClaimed ||
-					fl.flag == "can_reopen" && status != adminModel.TodoStatusDiscarded {
+				if fl.flag == "can_release" && status != updateModel.TodoStatusClaimed ||
+					fl.flag == "can_reopen" && status != updateModel.TodoStatusDiscarded {
 					if viewer[fl.flag] != false {
 						t.Errorf("todo %d %s: %s outside its state", id, session, fl.flag)
 					}

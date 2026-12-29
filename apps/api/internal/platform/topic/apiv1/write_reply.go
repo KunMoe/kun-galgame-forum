@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
@@ -16,6 +15,8 @@ import (
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*createReplyOutput, error) {
@@ -57,7 +58,7 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 		if err := service.RecomputeTopicCounts(tx, topic.ID); err != nil {
 			return err
 		}
-		preview := truncatePreview(strings.TrimSpace(body), constants.TextPreviewLength)
+		preview := truncatePreview(strings.TrimSpace(body), moemoepoint.TextPreviewLength)
 		mentioned := service.MentionedIDs(body, mentionCap)
 		levels, err := repository.SubscriptionLevels(tx, topic.ID, []int{topic.UserID})
 		if err != nil {

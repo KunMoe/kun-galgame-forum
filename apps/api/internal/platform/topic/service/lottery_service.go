@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	topicModel "kun-galgame-api/internal/platform/topic/model"
@@ -66,12 +65,12 @@ func (s *LotteryService) OpenCode(sealed string) (string, error) {
 // inconvenient to farm or enough moemoepoint to have actually contributed.
 func (s *LotteryService) CreatorEligible(ctx context.Context, userID int) bool {
 	state, err := s.stateRepo.FindByID(userID)
-	if err == nil && state.Moemoepoint >= constants.LotteryMinMoemoepoint {
+	if err == nil && state.Moemoepoint >= topicModel.LotteryMinMoemoepoint {
 		return true
 	}
 	u, _, _ := s.userClient.User(ctx, userID)
 	days, ok := accountAgeDays(u)
-	return ok && days >= constants.LotteryMinAccountAgeDays
+	return ok && days >= topicModel.LotteryMinAccountAgeDays
 }
 
 // OAuth returns created_at as a string and it is not a column this database can

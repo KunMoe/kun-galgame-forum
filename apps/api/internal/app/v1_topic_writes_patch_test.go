@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
@@ -185,7 +184,7 @@ func TestV1PatchTopicPaidFreeAwards(t *testing.T) {
 		aw[1].reason != moemoepoint.ReasonContentRemoved {
 		t.Fatalf("charge %+v", aw)
 	}
-	_ = constants.CostConsumeSection
+	_ = moemoepoint.CostConsumeSection
 }
 
 func TestV1PatchTopicStateTransitions(t *testing.T) {

@@ -8,12 +8,14 @@ import (
 	v1 "kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
-	adminModel "kun-galgame-api/internal/platform/admin/model"
+
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/internal/platform/update/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
+
+	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 var errUnconfigured = errors.New("apiv1 update: service is not configured")
@@ -70,7 +72,7 @@ func (s *Service) userRefs(ctx context.Context, ids []int) map[int]repr.UserRef 
 	return out
 }
 
-func (s *Service) todoUserIDs(rows []adminModel.Todo) []int {
+func (s *Service) todoUserIDs(rows []updateModel.Todo) []int {
 	ids := make([]int, 0, len(rows)*2)
 	for _, t := range rows {
 		ids = append(ids, t.UserID)
@@ -81,7 +83,7 @@ func (s *Service) todoUserIDs(rows []adminModel.Todo) []int {
 	return ids
 }
 
-func (s *Service) renderTodos(ctx context.Context, rows []adminModel.Todo, viewer *middleware.UserInfo) ([]Todo, *problem.Problem) {
+func (s *Service) renderTodos(ctx context.Context, rows []updateModel.Todo, viewer *middleware.UserInfo) ([]Todo, *problem.Problem) {
 	refs := s.userRefs(ctx, s.todoUserIDs(rows))
 	out := make([]Todo, 0, len(rows))
 	for i := range rows {
@@ -105,7 +107,7 @@ func (s *Service) renderTodos(ctx context.Context, rows []adminModel.Todo, viewe
 			ref := refs[*t.ClaimedUserID]
 			item.Claimer = &ref
 		}
-		if t.Status == adminModel.TodoStatusDone {
+		if t.Status == updateModel.TodoStatusDone {
 			item.CompletedAt = repr.TimestampPtr(t.CompletedTime)
 		}
 		out = append(out, item)
@@ -113,15 +115,15 @@ func (s *Service) renderTodos(ctx context.Context, rows []adminModel.Todo, viewe
 	return out, nil
 }
 
-func (s *Service) renderTodo(ctx context.Context, t *adminModel.Todo, viewer *middleware.UserInfo) (*Todo, *problem.Problem) {
-	items, p := s.renderTodos(ctx, []adminModel.Todo{*t}, viewer)
+func (s *Service) renderTodo(ctx context.Context, t *updateModel.Todo, viewer *middleware.UserInfo) (*Todo, *problem.Problem) {
+	items, p := s.renderTodos(ctx, []updateModel.Todo{*t}, viewer)
 	if p != nil {
 		return nil, p
 	}
 	return &items[0], nil
 }
 
-func renderUpdateLog(l *adminModel.UpdateLog, viewer *middleware.UserInfo) UpdateLog {
+func renderUpdateLog(l *updateModel.UpdateLog, viewer *middleware.UserInfo) UpdateLog {
 	out := UpdateLog{
 		Object:         "update_log",
 		ID:             repr.ID(l.ID),

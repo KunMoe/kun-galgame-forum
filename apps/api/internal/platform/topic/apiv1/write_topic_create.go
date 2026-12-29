@@ -6,13 +6,14 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
 
 	"gorm.io/gorm"
+
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*createTopicOutput, error) {
@@ -78,12 +79,12 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 		if err != nil {
 			return err
 		}
-		limit := state.Moemoepoint/constants.DailyTopicPerMoemoepoint + 1
+		limit := state.Moemoepoint/moemoepoint.DailyTopicPerMoemoepoint + 1
 		if todayCount >= int64(limit) {
 			return txFail{p: dailyLimitReached(limit)}
 		}
-		if consume && state.Moemoepoint < constants.CostConsumeSection {
-			return txFail{p: moemoepointInsufficient(constants.CostConsumeSection)}
+		if consume && state.Moemoepoint < moemoepoint.CostConsumeSection {
+			return txFail{p: moemoepointInsufficient(moemoepoint.CostConsumeSection)}
 		}
 		topic := &model.Topic{
 			AccessScope:          in.Body.AccessScope,

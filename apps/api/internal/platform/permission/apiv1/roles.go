@@ -3,9 +3,10 @@ package apiv1
 import (
 	"context"
 
-	"kun-galgame-api/internal/platform/admin/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	permissionService "kun-galgame-api/internal/platform/permission/service"
 )
 
 type matrixOutput struct {
@@ -46,9 +47,9 @@ func (s *Service) updateRolePermissionMatrix(ctx context.Context, in *patchMatri
 	if prob := s.readyRoles(); prob != nil {
 		return nil, prob
 	}
-	changes := make([]service.RoleChange, len(in.Body.Changes))
+	changes := make([]permissionService.RoleChange, len(in.Body.Changes))
 	for i, ch := range in.Body.Changes {
-		changes[i] = service.RoleChange{Role: string(ch.Role), Overrides: fromOverrides(ch.Overrides)}
+		changes[i] = permissionService.RoleChange{Role: string(ch.Role), Overrides: fromOverrides(ch.Overrides)}
 	}
 	m, err := s.roles.Apply(ctx, operator(u), changes)
 	if err != nil {
@@ -57,7 +58,7 @@ func (s *Service) updateRolePermissionMatrix(ctx context.Context, in *patchMatri
 	return &matrixOutput{Body: toMatrix(m, perm.Rank(u.Roles))}, nil
 }
 
-func toMatrix(m service.Matrix, viewerRank int) RolePermissionMatrix {
+func toMatrix(m permissionService.Matrix, viewerRank int) RolePermissionMatrix {
 	layers := make([]RolePermissions, len(m.Roles))
 	for i, l := range m.Roles {
 		layers[i] = RolePermissions{

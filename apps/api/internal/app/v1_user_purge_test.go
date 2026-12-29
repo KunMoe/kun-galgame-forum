@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/platform/admin/repository"
-	adminService "kun-galgame-api/internal/platform/admin/service"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
+
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 )
 
 const (
@@ -93,7 +94,7 @@ func newPurgeFix(t *testing.T) *purgeFix {
 	}))
 	t.Cleanup(catalog.Close)
 
-	f.AdminPurge = adminService.NewPurgeService(adminRepo.NewPurgeRepository(f.db), f.UserClient,
+	f.AdminPurge = purge.NewPurgeService(purgeRepo.NewPurgeRepository(f.db), f.UserClient,
 		communityclient.New(communityclient.Config{BaseURL: community.URL, ClientID: "c", ClientSecret: "s"}),
 		catalogclient.New(catalogclient.Config{BaseURL: catalog.URL, AppKey: "k"}))
 	f.Fiber = newFiber()

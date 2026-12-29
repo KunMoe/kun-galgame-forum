@@ -11,10 +11,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/middleware"
-	adminModel "kun-galgame-api/internal/platform/admin/model"
+
 	"kun-galgame-api/internal/platform/update/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
+
+	updateModel "kun-galgame-api/internal/platform/update/model"
 )
 
 const listSort = "created_at_desc"
@@ -123,7 +125,7 @@ func (s *Service) createUpdateLog(ctx context.Context, in *createUpdateLogInput)
 	if blank(text) {
 		return nil, tooShort("/text")
 	}
-	row := adminModel.UpdateLog{
+	row := updateModel.UpdateLog{
 		Type:    in.Body.ChangeType,
 		Version: version,
 		Content: text,

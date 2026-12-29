@@ -7,7 +7,6 @@ import (
 	"hash/fnv"
 	"log/slog"
 
-	"kun-galgame-api/internal/constants"
 	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
@@ -30,7 +29,7 @@ func (s *UserService) CheckIn(_ context.Context, userID int) (CheckInResult, err
 	key := moemoepoint.Key("daily_checkin", fmt.Sprintf("%d_%s", userID, date))
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(key))
-	delta := int(h.Sum32() % uint32(constants.CheckinMaxReward+1))
+	delta := int(h.Sum32() % uint32(moemoepoint.CheckinMaxReward+1))
 
 	if err := s.stateRepo.Ensure(userID); err != nil {
 		return CheckInResult{}, err
