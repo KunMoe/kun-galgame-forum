@@ -12,7 +12,7 @@
 
 ### 1.1 注册 OAuth 客户端
 
-**第三方网站和应用在开发者平台自助创建**，不需要管理台权限：登录 <https://developer.nextmoe.dev/dashboard>，创建应用，再到应用详情页的「用户登录」卡片填回调地址。完整步骤、可运行的示例和报错对照见 <https://developer.nextmoe.dev/docs/oauth-login>。自助应用一律是公开客户端：没有 `client_secret`，强制 PKCE，本文里所有带 `client_secret` 的写法都不适用。
+**第三方网站和应用在开发者平台自助创建**，不需要管理台权限：登录 <https://developer.nextmoe.dev/dashboard>，创建应用，再到应用详情页的「用户登录」卡片填回调地址。完整步骤、可运行的示例和报错对照见 <https://developer.nextmoe.dev/docs/oauth-login>。开启用户登录时可以选要不要 `client_secret`：有自己服务端的网站选带密钥的类型，本文的写法直接适用；桌面和手机应用选不带密钥的类型，强制 PKCE。
 
 管理台（`admin.nextmoe.dev`）只由平台运营使用，用来给一方站点建客户端，必须正确配置以下字段（**任何一项错配都会导致 refresh 后用户被踢回登录页**）：
 
@@ -28,7 +28,7 @@
 
 ### 1.2 confidential 还是 public？
 
-> 只适用于管理台建的客户端。开发者平台的自助应用没有这个选择，一律是 public。
+> 开发者平台的自助应用在「用户登录」里选类型，对应的就是下面这两种。
 
 **这个决策直接影响 token 流程，错了 refresh 直接挂。**
 
