@@ -303,11 +303,11 @@ export const kunSubSites: KunSubSite[] = [
     hint: '防失联'
   },
   {
-    short: '开发文档',
-    name: '鲲 Galgame 论坛开发文档',
-    description: '鲲 Galgame 论坛是完全开源免费的！ 开发文档完全公开！',
-    link: 'https://docs-kungal.nextmoe.dev/',
-    github: 'https://github.com/KUN1007/soft.moe',
+    short: '开发者平台',
+    name: 'NextMoe 开发者平台',
+    description: '接入 NextMoe 账号登录，调用 Galgame 资料 API，全部自助、免费！',
+    link: 'https://developer.nextmoe.dev/',
+    github: 'https://github.com/next-moe/nextmoe-infra',
     icon: 'lucide:code-xml'
   }
 ]
