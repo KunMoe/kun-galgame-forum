@@ -49,7 +49,7 @@ type purgeWorld struct {
 
 func newPurgeWorld(t *testing.T) *purgeWorld {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	clean := func() {
 		_ = db.Exec(`DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`).Error
 		_ = db.Exec(`DELETE FROM feed_activity WHERE user_id BETWEEN 930400000 AND 930400999`).Error
@@ -495,7 +495,7 @@ func TestPurgeRefusesADrawingLottery(t *testing.T) {
 }
 
 func TestPurgeArchiveExpiry(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	clean := func() {
 		_ = db.Exec(`DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`).Error
 	}
@@ -541,12 +541,12 @@ func TestPurgeArchiveExpiry(t *testing.T) {
 var userColumn = regexp.MustCompile(`(^|_)(user|sender|receiver|follower|followed|friend|author|operator|owner|actor|voter|winner|uploader|creator)_id$|^(claimed|updated|created|deleted|banned)_by$`)
 
 func TestPurgeCoverage(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	var untriggered []string
 	if err := db.Raw(`SELECT c.relname FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relispartition
-		  AND c.relname NOT IN ('user_purge_archive', '_migrations')
+		  AND c.relname NOT IN ('user_purge_archive', '_migrations', 'goose_db_version')
 		  AND NOT EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = c.oid AND g.tgname = 'trg_user_purge_archive')
 		ORDER BY 1`).Scan(&untriggered).Error; err != nil {
 		t.Fatal(err)

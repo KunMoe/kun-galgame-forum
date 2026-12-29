@@ -54,7 +54,7 @@ func (f *fakeCommunityRestore) serve(w http.ResponseWriter, r *http.Request) {
 
 func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore, uuid.UUID) {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	clean := func() {
 		for _, q := range []string{
 			`DELETE FROM user_purge_archive WHERE target_user_id = 930470001`,

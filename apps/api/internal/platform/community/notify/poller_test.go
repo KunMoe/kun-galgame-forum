@@ -17,7 +17,7 @@ import (
 )
 
 func TestWritePageKind8Followed(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_801
@@ -77,7 +77,7 @@ func TestWritePageKind8Followed(t *testing.T) {
 }
 
 func TestWritePageKind9WritesNothing(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_901
@@ -108,7 +108,7 @@ func TestWritePageKind9WritesNothing(t *testing.T) {
 }
 
 func TestWritePageKind10FolloweeActivity(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_101
@@ -182,7 +182,7 @@ func TestWritePageKind10FolloweeActivity(t *testing.T) {
 }
 
 func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_001_101
@@ -250,7 +250,7 @@ func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 }
 
 func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_102
@@ -291,7 +291,7 @@ func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
 }
 
 func TestWritePageKind10RetractDeletesReadRow(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	ensureMirrorSchema(t, db)
 	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_103

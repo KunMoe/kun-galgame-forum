@@ -40,7 +40,7 @@ type myCalFix struct {
 
 func newMyCalFix(t *testing.T) *myCalFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })

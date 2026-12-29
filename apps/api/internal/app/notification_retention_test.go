@@ -10,7 +10,7 @@ import (
 )
 
 func TestExpireReadNotificationsFollowsRetentionDays(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const receiver = 971300001
 	clean := func() { db.Exec(`DELETE FROM message WHERE receiver_id = ?`, receiver) }
 	clean()

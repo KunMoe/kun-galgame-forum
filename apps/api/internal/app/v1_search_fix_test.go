@@ -95,7 +95,7 @@ func srUsers() map[int]map[string]any {
 
 func newSearchFix(t *testing.T) *searchFix {
 	t.Helper()
-	f := &searchFix{db: testdb.Open(t)}
+	f := &searchFix{db: testdb.Gorm(t)}
 	mr := miniredis.RunT(t)
 	f.rdb = redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = f.rdb.Close() })

@@ -128,7 +128,7 @@ func newWriteFix(t *testing.T, checker gate.Checker) *writeFix {
 
 func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Handler, opts ...func(*App)) *writeFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })

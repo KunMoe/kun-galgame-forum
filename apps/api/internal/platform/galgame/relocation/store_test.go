@@ -32,7 +32,7 @@ const (
 
 func seed(t *testing.T) (*gorm.DB, *Store) {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	cleanup := func() {
 		db.Exec("DELETE FROM galgame_resource WHERE id BETWEEN ? AND ?", resEnglishA, resKorean)
 		db.Exec("DELETE FROM galgame_resource_relocation WHERE resource_id BETWEEN ? AND ?", resEnglishA, resKorean)

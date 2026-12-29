@@ -11,7 +11,7 @@ import (
 )
 
 func TestCollectContentImageHashesCoversLotteryPrizeImages(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const topicID, userID = 930000298, 930000990
 	hash := strings.Repeat("c7", 32)
 	cleanup := func() {
@@ -58,7 +58,7 @@ var notImageHashColumns = map[string]string{
 }
 
 func TestEveryHashColumnIsPingedOrExempt(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	var named []string
 	if err := db.Raw(`SELECT table_name || '.' || column_name FROM information_schema.columns
 		WHERE table_schema = 'public' AND column_name ILIKE '%hash%' ORDER BY 1`).Scan(&named).Error; err != nil {
@@ -88,7 +88,7 @@ func TestEveryHashColumnIsPingedOrExempt(t *testing.T) {
 }
 
 func TestCollectContentImageHashesCoversBareHashColumns(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const (
 		catID, siteID, docCatID, docID, linkID = 930000791, 930000891, 930000792, 930000793, 930000794
 	)

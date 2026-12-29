@@ -81,7 +81,7 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Init(cfg.Server.Mode)
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 	store := relocation.NewStore(db)
 	ctx := context.Background()
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)

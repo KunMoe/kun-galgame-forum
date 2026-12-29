@@ -14,7 +14,7 @@ import (
 // published resource is reachable — publishing a resource sets `published`
 // without moving the claim state — and catalog will happily delete that draft.
 func TestDeleteLocalDraftRefusesARowThatCarriesAResource(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewWorkV1Store(db)
 
 	const base = 2_000_200_000
@@ -66,7 +66,7 @@ func TestDeleteLocalDraftRefusesARowThatCarriesAResource(t *testing.T) {
 // so a TBA work was indistinguishable from a row nobody had asked about, and a
 // capped fill lane would spend every tick re-asking about the same ones.
 func TestReleaseDateMirrorConfirmsRowsWithNoDate(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewGalgameRepository(db)
 
 	const base = 2_000_300_000
@@ -118,7 +118,7 @@ func TestReleaseDateMirrorConfirmsRowsWithNoDate(t *testing.T) {
 // asked about goes to the back whatever catalog said, so a row catalog cannot
 // answer does not head every window.
 func TestMirrorVerifyOrderAndMarks(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewGalgameRepository(db)
 
 	const base = 2_000_310_000
@@ -180,7 +180,7 @@ func TestMirrorVerifyOrderAndMarks(t *testing.T) {
 // Re-reading a page of the changes feed is meant to be free. It is only free if
 // a row whose date has not moved is left alone.
 func TestSetReleaseDatesSkipsRowsThatAlreadyAgree(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewGalgameRepository(db)
 
 	const id = 2_000_300_100
@@ -206,7 +206,7 @@ func TestSetReleaseDatesSkipsRowsThatAlreadyAgree(t *testing.T) {
 }
 
 func TestSetOriginalLanguagesSkipsRowsThatAlreadyAgree(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewGalgameRepository(db)
 
 	const id = 2_000_300_200

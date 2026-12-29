@@ -756,7 +756,7 @@ type geFix struct {
 
 func newGEFix(t *testing.T) *geFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	cat := &fakeCatalog{
 		rows: map[int]client.CatalogWorkListItem{}, works: geWorks(),
 		taxonomy: map[string][]client.CatalogTaxonomyItem{}, hits: map[string][]client.CatalogEntityHit{},

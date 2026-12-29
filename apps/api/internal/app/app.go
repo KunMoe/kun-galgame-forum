@@ -156,7 +156,7 @@ type App struct {
 }
 
 func New(cfg *config.Config) *App {
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
 	settings := setting.NewStore(db)
 	platform := platformsettings.New(cfg.OAuth.ServerURL, cfg.OAuth.ClientID, cfg.OAuth.ClientSecret)
@@ -423,11 +423,11 @@ func New(cfg *config.Config) *App {
 		}
 		return "", nil
 	}
-	ratingMirror := galgameService.NewRatingMirror(catalogCli, galgameRepo.NewRatingStore(database.Quiet(db)), rdb,
+	ratingMirror := galgameService.NewRatingMirror(catalogCli, galgameRepo.NewRatingStore(db), rdb,
 		append([]string{cfg.OAuth.ClientID}, cfg.Bearer.ClientIDs...)).
 		WithWorkFate(workFate).
 		WithCurrentRating(catalogCli.CurrentRating)
-	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, galgameRepo.NewRatingStore(database.Quiet(db))).
+	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, galgameRepo.NewRatingStore(db)).
 		WithRestoredWorks(workFate, catalogCli.CurrentRating)
 	galgames := galgame.New(galgame.Deps{
 		Works: gc, Votes: catalogCli, Folders: catalogCli, Reader: catalogCli, Claims: catalogCli,
@@ -438,8 +438,8 @@ func New(cfg *config.Config) *App {
 	adminOverviewRepo := overviewRepo.NewOverviewRepository(db)
 	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
 	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
-	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(database.Quiet(db))
-	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(database.Quiet(db))
+	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(db)
+	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(db)
 	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
 
 	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)

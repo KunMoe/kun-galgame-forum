@@ -7,7 +7,7 @@ import (
 )
 
 func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const listed, unlisted = 2_000_330_000, 2_000_330_001
 	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", listed, unlisted) }
 	cleanup()
@@ -32,7 +32,7 @@ func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
 }
 
 func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const safe, unsynced = 2_000_331_000, 2_000_331_001
 	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", safe, unsynced) }
 	cleanup()
@@ -57,7 +57,7 @@ func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
 }
 
 func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const japanese, english, chinese, unsynced = 2_000_332_000, 2_000_332_001, 2_000_332_002, 2_000_332_003
 	ids := []int{japanese, english, chinese, unsynced}
 	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN ?", ids) }
@@ -90,7 +90,7 @@ func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
 }
 
 func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const uploader, listed, unlisted = 2_000_333_999, 2_000_333_000, 2_000_333_001
 	cleanup := func() {
 		db.Exec("DELETE FROM galgame_resource WHERE user_id = ?", uploader)

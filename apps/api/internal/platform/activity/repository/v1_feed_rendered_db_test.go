@@ -7,7 +7,7 @@ import (
 )
 
 func TestUnrenderedRowIDsFollowsTheSubjectsWork(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const (
 		work   = 2_000_460_001
 		quiz   = 2_000_460_101

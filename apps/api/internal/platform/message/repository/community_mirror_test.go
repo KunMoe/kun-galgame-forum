@@ -10,7 +10,7 @@ import (
 )
 
 func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	for _, stmt := range []string{
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_notification_id bigint NULL`,
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_seq bigint NULL`,
@@ -95,7 +95,7 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 }
 
 func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	for _, stmt := range []string{
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_notification_id bigint NULL`,
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_seq bigint NULL`,
@@ -156,7 +156,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 }
 
 func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewMessageRepository(db)
 
 	const receiver = 900_000_101
@@ -197,7 +197,7 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 }
 
 func TestUpsertCommunityMirrorRefs(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	repo := NewMessageRepository(db)
 	const nid int64 = 9_000_000_301
 	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)

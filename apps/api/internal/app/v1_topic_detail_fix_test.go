@@ -91,7 +91,7 @@ type detailFix struct {
 
 func newDetailFix(t *testing.T) *detailFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })

@@ -1,4 +1,4 @@
-.PHONY: dev build run lint migrate migrate-down migrate-status clean tools openapi
+.PHONY: dev build run lint migrate migrate-down migrate-status clean tools openapi generate
 
 # Development with hot reload (requires air: go install github.com/air-verse/air@latest)
 dev:
@@ -23,15 +23,15 @@ openapi:
 
 # Run all pending up migrations
 migrate:
-	go run ./cmd/migrate -dir up
+	go run ./cmd/migrate up
 
 # Roll back one migration
 migrate-down:
-	go run ./cmd/migrate -dir down -step 1
+	go run ./cmd/migrate down
 
-# Roll back all migrations
-migrate-down-all:
-	go run ./cmd/migrate -dir down
+# List the migrations and when each was applied
+migrate-status:
+	go run ./cmd/migrate status
 
 # Clean build artifacts
 clean:

@@ -8,7 +8,7 @@ import (
 )
 
 func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const owner, listed, unlisted, unmirrored = 2_000_342_999, 2_000_342_000, 2_000_342_001, 2_000_342_002
 	cleanup := func() {
 		db.Exec("DELETE FROM galgame_rating WHERE user_id = ?", owner)

@@ -62,7 +62,7 @@ var ovNow = time.Date(2031, 3, 10, 7, 0, 0, 0, time.UTC)
 
 func newOverviewFix(t *testing.T) *ovFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })

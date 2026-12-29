@@ -8,7 +8,7 @@ import (
 )
 
 func TestRatingPriorMeanLeavesOutHiddenWorks(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const hidden, unmirrored = 2_000_470_001, 2_000_470_002
 	clean := func() {
 		db.Exec(`DELETE FROM galgame_rating WHERE work_id IN (?, ?)`, hidden, unmirrored)

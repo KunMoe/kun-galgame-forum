@@ -7,7 +7,7 @@ import (
 )
 
 func TestLikeRowsFollowTheirTopicAndReply(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const (
 		topic = 2_000_470_001
 		reply = 2_000_470_101

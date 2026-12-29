@@ -113,7 +113,7 @@ type activityFix struct {
 
 func newActivityFix(t *testing.T) *activityFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	f := &activityFix{db: db, catalog: &fakeActivityCatalog{
 		items: map[int]client.CatalogWorkListItem{}, adult: map[int]bool{acWorkAdult: true},
 	}}

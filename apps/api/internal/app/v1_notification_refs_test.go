@@ -133,7 +133,7 @@ func TestNotificationRefsOfWorkFavorite(t *testing.T) {
 }
 
 func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const sender, receiver, work = 971400001, 971400002, 971400101
 	clean := func() { db.Exec(`DELETE FROM message WHERE receiver_id = ?`, receiver) }
 	clean()

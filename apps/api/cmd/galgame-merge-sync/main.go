@@ -34,7 +34,7 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 

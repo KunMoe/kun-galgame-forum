@@ -45,7 +45,7 @@ type g5Fix struct {
 
 func newG5Fix(t *testing.T) *g5Fix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	cat := &fakeCatalog{
 		rows:     map[int]client.CatalogWorkListItem{},
 		omitIDs:  map[int]bool{},

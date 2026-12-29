@@ -7,7 +7,7 @@ import (
 )
 
 func TestFavoriteRowsFollowTheirTopic(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const (
 		topic = 2_000_480_001
 		fan   = 2_000_480_901

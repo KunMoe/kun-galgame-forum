@@ -9,7 +9,7 @@ import (
 )
 
 func TestPurgeKeepsSharedWebsites(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const (
 		purged, other = 930000981, 930000982
 		catID, tagID  = 930000781, 930000782

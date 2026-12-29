@@ -12,7 +12,7 @@ import (
 )
 
 func TestStoreSealsAuditsAndDeletes(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	clean := func() {
 		db.Exec(`DELETE FROM config_secret WHERE key LIKE 'KUN_ENVTEST_%'`)
 		db.Exec(`DELETE FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%'`)

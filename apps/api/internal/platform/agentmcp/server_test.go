@@ -76,7 +76,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	accounts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		status := map[int]int{userAlice: 0, userBob: 0, userCarol: 0, userBanned: 1}

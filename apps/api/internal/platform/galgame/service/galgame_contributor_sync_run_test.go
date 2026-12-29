@@ -19,7 +19,7 @@ import (
 )
 
 func TestContributorSyncCountsForumOriginOnce(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const work = 945000001
 	cleanup := func() {
 		db.Exec("DELETE FROM galgame_contributor WHERE work_id = ?", work)

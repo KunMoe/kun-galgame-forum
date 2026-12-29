@@ -113,7 +113,7 @@ type verifyFix struct {
 
 func newVerifyFix(t *testing.T) *verifyFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	cleanup := func() {
 		db.Exec("DELETE FROM galgame WHERE id >= ? AND id < ?", verifyBase, verifyBase+10_000)
 	}

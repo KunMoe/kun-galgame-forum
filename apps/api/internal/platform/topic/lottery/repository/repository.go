@@ -3,7 +3,6 @@ package repository
 import (
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	"kun-galgame-api/internal/platform/topic/model"
 
@@ -213,7 +212,7 @@ const drawStaleAfter = 15 * time.Minute
 // would hand out a second set of winners for the same prizes.
 func (r *LotteryRepository) ClaimDue(now time.Time, limit int) ([]lotteryModel.TopicLottery, error) {
 	var rows []lotteryModel.TopicLottery
-	err := database.Quiet(r.db).Raw(`
+	err := r.db.Raw(`
 		UPDATE topic_lottery SET status = 'drawing', updated = ?
 		WHERE id IN (
 			SELECT id FROM topic_lottery
@@ -245,7 +244,7 @@ func (r *LotteryRepository) ReleaseDrawing(lotteryID int) error {
 // the every-minute sweep from re-notifying.
 func (r *LotteryRepository) ClaimPollsPastDeadline(now time.Time, limit int) ([]model.TopicPoll, error) {
 	var rows []model.TopicPoll
-	err := database.Quiet(r.db).Raw(`
+	err := r.db.Raw(`
 		UPDATE topic_poll SET notification_sent = true, updated = ?
 		WHERE id IN (
 			SELECT id FROM topic_poll
@@ -264,7 +263,7 @@ func (r *LotteryRepository) ClaimPollsPastDeadline(now time.Time, limit int) ([]
 // the same winner twice.
 func (r *LotteryRepository) ClaimExpiredCodeWins(now time.Time, limit int) ([]lotteryModel.TopicLotteryEntry, error) {
 	var rows []lotteryModel.TopicLotteryEntry
-	err := database.Quiet(r.db).Raw(`
+	err := r.db.Raw(`
 		UPDATE topic_lottery_entry SET fulfillment = 'forfeited', updated = ?
 		WHERE id IN (
 			SELECT id FROM topic_lottery_entry

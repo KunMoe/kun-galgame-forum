@@ -16,7 +16,7 @@ import (
 // hydrate time is what actually hides a work; this predicate only decides which
 // ids get that far, so erring open costs a card, erring closed costs the page.
 func TestListIDsSFWFilter(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	const base = 2_000_100_000
 	unsynced, safe, adult, unlisted := base, base+1, base+2, base+3
@@ -106,7 +106,7 @@ func sameSet(got, want []int) bool {
 // row for, so ranking it by a forum column has to answer two questions at once:
 // order the rows that can be ranked, and keep the rest where catalog put them.
 func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	const base = 2_000_300_000
 	quiet, busy, middling := base, base+1, base+2
@@ -180,7 +180,7 @@ func TestOrderRestrictIDsKeepsUnknownMembersLast(t *testing.T) {
 // The upper bound is the other half — it arrives as the inclusive 2025-12-31 and
 // only `< date + 1 day` keeps a row stamped late on New Year's Eve.
 func TestListIDsCollectedFilter(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	if err := db.Exec("SET TIME ZONE 'Asia/Shanghai'").Error; err != nil {
 		t.Fatalf("pin the session zone: %v", err)
 	}
@@ -249,7 +249,7 @@ func TestListIDsCollectedFilter(t *testing.T) {
 // The dropdown is built from this, so a month it offers a SFW reader must hold
 // something that reader can open — otherwise the option looks broken.
 func TestCollectedCalendarHonoursTheReadersGate(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	if err := db.Exec("SET TIME ZONE 'Asia/Shanghai'").Error; err != nil {
 		t.Fatalf("pin the session zone: %v", err)
 	}

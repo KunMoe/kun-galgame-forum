@@ -72,7 +72,7 @@ func bfClean(db *gorm.DB) {
 }
 
 func TestMessageBackfillRefs(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	bfClean(db)
 	t.Cleanup(func() { bfClean(db) })
 

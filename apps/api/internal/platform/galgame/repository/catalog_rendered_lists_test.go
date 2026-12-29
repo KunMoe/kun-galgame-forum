@@ -36,7 +36,7 @@ func seedRenderedPair(t *testing.T, db *gorm.DB, base, owner int) (listed, unlis
 }
 
 func TestListsSkipWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const owner = 2_000_320_999
 	listed, _ := seedRenderedPair(t, db, 2_000_320_000, owner)
 

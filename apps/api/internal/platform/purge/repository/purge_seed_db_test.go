@@ -147,7 +147,7 @@ func snapshot(t *testing.T, db *gorm.DB) map[string]map[string]bool {
 	var tables []string
 	if err := db.Raw(`SELECT c.relname FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relispartition
-		  AND c.relname NOT IN ('user_purge_archive', '_migrations') ORDER BY 1`).Scan(&tables).Error; err != nil {
+		  AND c.relname NOT IN ('user_purge_archive', '_migrations', 'goose_db_version') ORDER BY 1`).Scan(&tables).Error; err != nil {
 		t.Fatal(err)
 	}
 	out := make(map[string]map[string]bool, len(tables))

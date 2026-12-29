@@ -7,7 +7,7 @@ import (
 )
 
 func TestSentRowsNeverMoveBackToAnOlderRevision(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const source = 960209901
 	key := Key{Type: "TOPIC_CREATION", SourceID: source}
 	anchor := presentationKey{Kind: 2, ID: "resource:960209901"}

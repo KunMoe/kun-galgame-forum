@@ -22,7 +22,7 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 
 	if err := viewstats.RunRollup(db); err != nil {
 		slog.Error("浏览量滚动统计失败", "error", err)

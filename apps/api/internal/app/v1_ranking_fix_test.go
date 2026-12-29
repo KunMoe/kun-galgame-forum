@@ -105,7 +105,7 @@ type rkFix struct {
 
 func newRankingFix(t *testing.T) *rkFix {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	f := &rkFix{db: db, works: &rkWorks{nsfw: map[int]bool{rkWorkNSFW: true}}}
 
 	oauth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

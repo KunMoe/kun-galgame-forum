@@ -8,7 +8,7 @@ import (
 )
 
 func TestUserWorksSkipWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const owner, listed, unlisted = 2_000_340_999, 2_000_340_000, 2_000_340_001
 	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", listed, unlisted) }
 	cleanup()
@@ -32,7 +32,7 @@ func TestUserWorksSkipWorksCatalogWillNotRender(t *testing.T) {
 }
 
 func TestUserWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const owner, safe, unsynced = 2_000_341_999, 2_000_341_000, 2_000_341_001
 	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", safe, unsynced) }
 	cleanup()

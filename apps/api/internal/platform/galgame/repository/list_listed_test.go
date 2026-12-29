@@ -41,7 +41,7 @@ func TestListedWorkIDsUsesTheCachedSet(t *testing.T) {
 }
 
 func TestListedWorkIDs(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	const base = 2_000_400_000
 	listed, bare, hidden, banned := base, base+1, base+2, base+3

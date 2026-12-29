@@ -48,7 +48,7 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Init(cfg.Server.Mode)
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 
 	community := communityclient.New(communityclient.Config{
 		BaseURL: cfg.Community.BaseURL, ClientID: cfg.Community.ClientID, ClientSecret: cfg.Community.ClientSecret,

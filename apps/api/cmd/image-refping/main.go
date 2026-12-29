@@ -31,7 +31,7 @@ func main() {
 		ClientID:     cfg.ImageClient.ClientID,
 		ClientSecret: cfg.ImageClient.ClientSecret,
 	})
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	db := database.MustGorm(cfg.Database)
 
 	distinct, updated, err := cron.RunReferencePing(context.Background(), db, imgCli)
 	if err != nil {

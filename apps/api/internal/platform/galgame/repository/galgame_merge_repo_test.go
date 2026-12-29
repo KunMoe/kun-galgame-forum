@@ -19,7 +19,7 @@ const (
 
 func mergeFixture(t *testing.T) (*gorm.DB, func(string, ...any)) {
 	t.Helper()
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	cleanup := func() {
 		db.Exec("DELETE FROM feed_activity WHERE user_id = ?", mfAuthor)
 		db.Exec("DELETE FROM activity_push_queue WHERE source_id = ?", mfComment)

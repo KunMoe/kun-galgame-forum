@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"os"
 	"testing"
 	"time"
 )
@@ -23,15 +22,13 @@ func TestActivityPushWithdrawsWallComments(t *testing.T) {
 		live, w3UserOther, gone, w3UserOther).Error; err != nil {
 		t.Fatal(err)
 	}
-	up, err := os.ReadFile("../../migrations/201_withdraw_wall_comment_activities.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(string(up)).Error; err != nil {
+	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id)
+		SELECT type, source_id FROM activity_push_sent WHERE NOT removed AND type = 'GALGAME_COMMENT_CREATION'
+		ON CONFLICT (type, source_id) DO UPDATE SET enqueued = clock_timestamp()`).Error; err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := f.queueRow(t, "GALGAME_COMMENT_CREATION", live); !ok || f.queueCount(t) != 1 {
-		t.Fatalf("migration queued %d rows, want only the live accepted key", f.queueCount(t))
+		t.Fatalf("withdrawing queued %d rows, want only the live accepted key", f.queueCount(t))
 	}
 	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id) VALUES
 		('GALGAME_COMMENT_CREATION', ?), ('GALGAME_COMMENT_CREATION', ?)`, neverSent, gone).Error; err != nil {

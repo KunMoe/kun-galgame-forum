@@ -197,7 +197,7 @@ func TestV1ReviewItemThread(t *testing.T) {
 }
 
 func TestTrustSubjectsReadHiddenContent(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const topicID, replyID, commentID, author = 958100001, 958100002, 958100003, 958100009
 	cleanup := func() {
 		_ = db.Exec(`DELETE FROM topic_comment WHERE id BETWEEN 958100001 AND 958100999`).Error
@@ -336,7 +336,7 @@ func TestV1ReviewAuthorHistory(t *testing.T) {
 }
 
 func TestTrustThreadsReadAroundAPost(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	const topicID, replyID, parentID, commentID, author = 958200001, 958200002, 958200003, 958200004, 958200009
 	cleanup := func() {
 		_ = db.Exec(`DELETE FROM topic_comment WHERE id BETWEEN 958200001 AND 958200999`).Error
@@ -401,7 +401,7 @@ func TestTrustThreadsReadAroundAPost(t *testing.T) {
 }
 
 func TestTrustSubjectsReadModeratedCommunityPosts(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 	var paths []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)

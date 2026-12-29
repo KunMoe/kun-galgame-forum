@@ -8,7 +8,7 @@ import (
 )
 
 func TestApplyIdempotentAndRoutes(t *testing.T) {
-	db := testdb.Open(t)
+	db := testdb.Gorm(t)
 
 	const dispID int64 = 2_000_000_777
 	db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID)
