@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const secTopicLo = 933000101
@@ -45,13 +47,11 @@ func newSectionFix(t *testing.T) (*writeFix, []secTopic) {
 	}
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("%v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	clean := func() {
-		_ = f.db.Exec(`DELETE FROM topic_section_relation WHERE topic_id BETWEEN ? AND ?`, secTopicLo, secTopicLo+99).Error
-		_ = f.db.Exec(`DELETE FROM topic WHERE id BETWEEN ? AND ?`, secTopicLo, secTopicLo+99).Error
+		testdb.Exec(t, f.db, `DELETE FROM topic_section_relation WHERE topic_id BETWEEN $1 AND $2`, secTopicLo, secTopicLo+99)
+		testdb.Exec(t, f.db, `DELETE FROM topic WHERE id BETWEEN $1 AND $2`, secTopicLo, secTopicLo+99)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -65,32 +65,26 @@ func newSectionFix(t *testing.T) (*writeFix, []secTopic) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, 'body', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
+		) VALUES ($1, $2, 'body', $3, $4, $5, $6, $7, $8, $9, $10, $11, '', 0, 0, 0, 0, 0, 0, 0, 0, $12, 0)`,
 			tp.id, fmt.Sprintf("anime %d", tp.id), tp.view, tp.status, tp.category, tp.created, tp.created, tp.created,
 			tp.user, tp.nsfw, tp.access, hiddenBy)
-		run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, now(), now())`, tp.id, acgn)
+		run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, now(), now())`, tp.id, acgn)
 	}
 	return f, topics
 }
 
-func sectionID(t *testing.T, db *gorm.DB, name string) int {
+func sectionID(t *testing.T, db *pgxpool.Pool, name string) int {
 	t.Helper()
-	var id int
-	if err := db.Raw(`SELECT id FROM topic_section WHERE name = ?`, name).Scan(&id).Error; err != nil || id == 0 {
-		t.Fatalf("section %s: %v", name, err)
-	}
-	return id
+	return testdb.Get[int](t, db, `SELECT id FROM topic_section WHERE name = $1`, name)
 }
 
-func fileUnsectionedTopics(t *testing.T, db *gorm.DB, lo, hi int) {
+func fileUnsectionedTopics(t *testing.T, db *pgxpool.Pool, lo, hi int) {
 	t.Helper()
-	if err := db.Exec(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated)
+	testdb.Exec(t, db, `INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated)
 		SELECT t.id, s.id, t.created, t.created FROM topic t
 		JOIN topic_section s ON s.name = CASE t.category WHEN 'technique' THEN 'development' WHEN 'others' THEN 'daily' ELSE 'galgame-discussion' END
-		WHERE t.id BETWEEN ? AND ?
-		ON CONFLICT (topic_id) DO NOTHING`, lo, hi).Error; err != nil {
-		t.Fatalf("file topics %d-%d: %v", lo, hi, err)
-	}
+		WHERE t.id BETWEEN $1 AND $2
+		ON CONFLICT (topic_id) DO NOTHING`, lo, hi)
 }
 
 func (f *writeFix) sectionList(t *testing.T, q url.Values) (*http.Response, map[string]any) {
@@ -173,7 +167,7 @@ func TestV1TopicsSectionFilterWalk(t *testing.T) {
 	var want []string
 	for _, id := range f.sqlIDs(t, `SELECT t.id::text FROM topic t
 		JOIN topic_section_relation tsr ON tsr.topic_id = t.id
-		WHERE tsr.topic_section_id = ? AND t.status != 1 AND t.access_scope = 'public'
+		WHERE tsr.topic_section_id = $1 AND t.status != 1 AND t.access_scope = 'public'
 		ORDER BY t.created DESC, t.id DESC`, sectionID(t, f.db, "acgn")) {
 		if id != fmt.Sprint(secTopicLo+7) {
 			want = append(want, id)

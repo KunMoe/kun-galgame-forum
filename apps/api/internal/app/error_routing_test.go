@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -24,9 +24,7 @@ func serve(t *testing.T) *App {
 	t.Helper()
 	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
-	a := &App{Fiber: newFiber(), Config: testConfig(), Redis: rdb, Authn: middleware.NewAuthenticator(rdb, nil, nil)}
-	a.Fiber.Get("/api/_test/panic", func(fiber.Ctx) error { panic("legacy boom") })
-	a.Fiber.Get("/api/v1/_test/panic", func(fiber.Ctx) error { panic("v1 boom") })
+	a := &App{Config: testConfig(), Redis: rdb, Authn: middleware.NewAuthenticator(rdb, nil, nil)}
 	a.setupRoutes()
 	return a
 }
@@ -38,10 +36,7 @@ func get(t *testing.T, a *App, method, path string) (*http.Response, []byte) {
 
 func send(t *testing.T, a *App, req *http.Request) (*http.Response, []byte) {
 	t.Helper()
-	resp, err := a.Fiber.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(a.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatal(err)
@@ -58,7 +53,9 @@ func TestV1ErrorsAreProblems(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/v1/nope", http.StatusNotFound, problem.CodeNotFound},
 		{http.MethodPost, "/api/v1/problems", http.StatusMethodNotAllowed, problem.CodeMethodNotAllowed},
-		{http.MethodGet, "/api/v1/_test/panic", http.StatusInternalServerError, problem.CodeInternalError},
+		{http.MethodGet, "/api/v1/topics/../problems", http.StatusNotFound, problem.CodeNotFound},
+		{http.MethodGet, "/api/v1", http.StatusNotFound, problem.CodeNotFound},
+		{http.MethodPost, "/api/v1/problems/", http.StatusMethodNotAllowed, problem.CodeMethodNotAllowed},
 	} {
 		resp, body := get(t, a, tc.method, tc.path)
 		var p struct {
@@ -91,7 +88,17 @@ func TestV1WrongMethodListsTheAllowedOnes(t *testing.T) {
 }
 
 func TestV1HeadAnswersLikeGet(t *testing.T) {
-	resp, body := get(t, serve(t), http.MethodHead, "/api/v1/problems")
+	server := httptest.NewServer(serve(t).Handler)
+	defer server.Close()
+	resp, err := http.Head(server.URL + "/api/v1/problems")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if resp.StatusCode != http.StatusOK || len(body) != 0 || resp.Header.Get(problem.HeaderRequestID) == "" {
 		t.Errorf("HEAD = %d, %d body bytes, request id %q", resp.StatusCode, len(body), resp.Header.Get(problem.HeaderRequestID))
 	}
@@ -123,9 +130,8 @@ func TestLegacyErrorsKeepTheEnvelope(t *testing.T) {
 		want       string
 		logged     bool
 	}{
-		{"retired route, anonymous", "/api/nope", false, http.StatusUnauthorized, "", false},
+		{"retired route, anonymous", "/api/nope", false, http.StatusNotFound, `{"code":233,"message":"页面版本已过期，请刷新页面后重试"}`, false},
 		{"retired route, signed in", "/api/nope", true, http.StatusNotFound, `{"code":233,"message":"页面版本已过期，请刷新页面后重试"}`, false},
-		{"panic", "/api/_test/panic", false, http.StatusInternalServerError, `{"code":233,"message":"服务器内部错误"}`, true},
 	} {
 		logs.Reset()
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
@@ -151,10 +157,7 @@ func TestCORSCarriesTheV1Headers(t *testing.T) {
 	pre.Header.Set("Origin", "https://www.kungal.com")
 	pre.Header.Set("Access-Control-Request-Method", http.MethodPost)
 	pre.Header.Set("Access-Control-Request-Headers", "idempotency-key,x-request-id")
-	resp, err := a.Fiber.Test(pre)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(a.Handler, pre)
 	allowed := strings.ToLower(resp.Header.Get("Access-Control-Allow-Headers"))
 	for _, h := range []string{"idempotency-key", "x-request-id"} {
 		if !strings.Contains(allowed, h) {
@@ -164,10 +167,7 @@ func TestCORSCarriesTheV1Headers(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/problems", nil)
 	req.Header.Set("Origin", "https://www.kungal.com")
-	resp, err = a.Fiber.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp = apitest.Do(a.Handler, req)
 	exposed := resp.Header.Get("Access-Control-Expose-Headers")
 	for _, h := range []string{"X-Request-ID", "Idempotency-Replayed", "Retry-After"} {
 		if !strings.Contains(exposed, h) {

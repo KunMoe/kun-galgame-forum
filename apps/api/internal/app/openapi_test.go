@@ -6,15 +6,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 )
 
 func TestCommittedSpecIsCurrent(t *testing.T) {
-	spec, err := apiv1.MarshalOpenAPI(V1Spec())
+	spec, err := httpapi.MarshalOpenAPI(V1Spec())
 	if err != nil {
 		t.Fatal(err)
 	}
-	problems, err := apiv1.MarshalProblems()
+	problems, err := httpapi.MarshalProblems()
 	if err != nil {
 		t.Fatal(err)
 	}

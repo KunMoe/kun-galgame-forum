@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"kun-galgame-api/internal/annualrecap"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
@@ -118,7 +118,7 @@ func openStore() (*annualrecap.Store, error) {
 		return nil, err
 	}
 	logger.Init(cfg.Server.Mode)
-	return annualrecap.NewStore(database.NewPostgres(cfg.Database, cfg.Server.Mode)), nil
+	return annualrecap.NewStore(database.MustOpen(context.Background(), cfg.Database)), nil
 }
 
 func choose(dir, only string) ([]*annualrecap.Source, error) {

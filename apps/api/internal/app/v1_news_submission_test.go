@@ -16,9 +16,9 @@ import (
 	"sync"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/content"
-	newsapiv1 "kun-galgame-api/internal/news/apiv1"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/platform/content"
+	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/newsclient"
 	"kun-galgame-api/pkg/problem"
@@ -342,7 +342,6 @@ func newNewsSubmissionFix(t *testing.T, checker gate.Checker) (*writeFix, *fakeM
 	f.NewsV1 = newsapiv1.New(newsclient.New(newsclient.Config{}), f.UserClient, nil, "https://image.test.example").
 		WithContent(&content.Converter{SiteBase: "https://www.kungal.com"}).
 		WithSubmissions(cat, f.TrustCheck)
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	return f, up
 }

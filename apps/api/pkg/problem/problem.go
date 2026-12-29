@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 )
 
 const ContentType = "application/problem+json"
@@ -107,6 +106,16 @@ func Internal(err error) *Problem {
 	return p
 }
 
+// From is the problem err carries, or INTERNAL_ERROR for any other error. err
+// must not be nil.
+func From(err error) *Problem {
+	var p *Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	return Internal(err)
+}
+
 func Unavailable(err error) *Problem {
 	p := New(CodeServiceUnavailable, unavailableDetail)
 	p.cause = err
@@ -204,31 +213,4 @@ func (p *Problem) MarshalJSON() ([]byte, error) {
 		obj[k] = ev
 	}
 	return json.Marshal(obj)
-}
-
-func Write(c fiber.Ctx, p *Problem) error {
-	if p == nil {
-		p = New(CodeInternalError, internalDetail)
-	}
-	if p.Errors == nil {
-		p.Errors = []FieldError{}
-	}
-	p.RequestID = RequestID(c)
-	p.Instance = Instance(c)
-	LogCause(p)
-	c.Set(HeaderRequestID, p.RequestID)
-	c.Set("Cache-Control", "no-store")
-	if p.Status == http.StatusUnauthorized {
-		c.Set("WWW-Authenticate", `Bearer realm="kungal"`)
-	}
-	// c.JSON overwrites Content-Type; pass it as the second argument.
-	return c.Status(p.Status).JSON(p, ContentType)
-}
-
-func Instance(c fiber.Ctx) string {
-	path := c.Path()
-	if raw := string(c.Request().URI().QueryString()); raw != "" {
-		return path + "?" + raw
-	}
-	return path
 }

@@ -63,7 +63,7 @@ func TestV1UpdateLogWrites(t *testing.T) {
 	if resp.Header.Get("Location") != "/api/v1/update-logs/"+id || body["release_version"] != "4.4.94" || body["change_type"] != "fix" {
 		t.Errorf("created %s %+v", resp.Header.Get("Location"), body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'UPDATE_LOG_CREATION' AND source_id = ?`, asInt(id)); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'UPDATE_LOG_CREATION' AND source_id = $1`, asInt(id)); n != 1 {
 		t.Errorf("feed card %d", n)
 	}
 
@@ -102,7 +102,7 @@ func TestV1UpdateLogWrites(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM update_log WHERE id = ?`, asInt(id)); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM update_log WHERE id = $1`, asInt(id)); n != 0 {
 		t.Error("delete left the row")
 	}
 	resp, body = f.up(t, http.MethodDelete, "/api/v1/update-logs/"+id, "/update-logs/{update_log_id}", "sess-staff", nil, "", nil)
@@ -142,7 +142,7 @@ func TestV1UpdateLogWritesNeedTheirPermissions(t *testing.T) {
 			t.Errorf("%s: %d %+v", c.name, resp.StatusCode, got)
 		}
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM update_log WHERE id = ? AND content = 'log 0' || chr(10) || 'second line'`, upLogMin); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM update_log WHERE id = $1 AND content = 'log 0' || chr(10) || 'second line'`, upLogMin); n != 1 {
 		t.Error("a refused write changed the entry")
 	}
 	if n := f.scalar(t, `SELECT COUNT(*) FROM update_log`); n != rows {

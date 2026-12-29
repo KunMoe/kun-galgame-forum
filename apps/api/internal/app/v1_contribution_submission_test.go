@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -118,7 +119,7 @@ func TestV1WorkSubmissionCreate(t *testing.T) {
 	}
 	var creator int
 	workID, _ := strconv.Atoi(id)
-	f.db.Raw(`SELECT creator_user_id FROM galgame WHERE id = ? AND published = false`, workID).Scan(&creator)
+	testdb.Read(t, f.db, &creator, `SELECT creator_user_id FROM galgame WHERE id = $1 AND published = false`, workID)
 	if creator != w3UserAlice {
 		t.Errorf("local creator %d", creator)
 	}
@@ -591,7 +592,7 @@ func TestV1WorkSubmissionDelete(t *testing.T) {
 		t.Errorf("deletes %+v", f.user.deletes)
 	}
 	var n int64
-	f.db.Raw(`SELECT count(*) FROM galgame WHERE id = ?`, g7aDraft).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame WHERE id = $1`, g7aDraft)
 	if n != 0 {
 		t.Error("local draft row not cleaned")
 	}
@@ -600,7 +601,7 @@ func TestV1WorkSubmissionDelete(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent || g7aState(t, f, g7aDraftRes) != "" {
 		t.Fatalf("delete with resource %d %+v", resp.StatusCode, got)
 	}
-	f.db.Raw(`SELECT count(*) FROM galgame g JOIN galgame_resource r ON r.work_id = g.id WHERE g.id = ?`, g7aDraftRes).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame g JOIN galgame_resource r ON r.work_id = g.id WHERE g.id = $1`, g7aDraftRes)
 	if n != 1 {
 		t.Errorf("a page carrying a resource was deleted with it (%d)", n)
 	}
@@ -609,7 +610,7 @@ func TestV1WorkSubmissionDelete(t *testing.T) {
 	for _, id := range []int{g7aPending, g7aLive} {
 		resp, got = f.call(t, http.MethodDelete, g7aSub(id), g7aSpecOne, "sess-alice", "", nil)
 		wantCode(t, resp, got, http.StatusConflict, problem.CodeInvalidStateTransition)
-		f.db.Raw(`SELECT count(*) FROM galgame WHERE id = ?`, id).Scan(&n)
+		testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame WHERE id = $1`, id)
 		if n != 1 {
 			t.Errorf("%d: local row gone", id)
 		}
@@ -790,7 +791,7 @@ func TestV1WorkSubmissionCandidatesPaging(t *testing.T) {
 func TestV1WorkSubmissionReadsWriteNothing(t *testing.T) {
 	f := newG7aFix(t)
 	var before int64
-	f.db.Raw(`SELECT count(*) FROM galgame WHERE id BETWEEN 948000001 AND 948000999`).Scan(&before)
+	testdb.Read(t, f.db, &before, `SELECT count(*) FROM galgame WHERE id BETWEEN 948000001 AND 948000999`)
 	for _, c := range []struct{ path, spec, session string }{
 		{g7aSub(g7aDraft), g7aSpecOne, "sess-alice"},
 		{g7aSub(g7aBobPending), g7aSpecOne, "sess-staff"},
@@ -806,7 +807,7 @@ func TestV1WorkSubmissionReadsWriteNothing(t *testing.T) {
 		}
 	}
 	var after int64
-	f.db.Raw(`SELECT count(*) FROM galgame WHERE id BETWEEN 948000001 AND 948000999`).Scan(&after)
+	testdb.Read(t, f.db, &after, `SELECT count(*) FROM galgame WHERE id BETWEEN 948000001 AND 948000999`)
 	u := f.user
 	if after != before || len(u.patches)+len(u.decisions)+len(u.deletes)+len(u.mints)+len(u.proposals)+len(u.merges) != 0 {
 		t.Errorf("reads wrote: rows %d→%d, calls %d/%d/%d/%d/%d/%d", before, after,
@@ -964,17 +965,15 @@ func TestV1WorkSubmissionDeleteSurvivesALocalCleanupFailure(t *testing.T) {
 	f := newG7aFix(t)
 	run := func(q string) {
 		t.Helper()
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 	run(`CREATE OR REPLACE FUNCTION g7a_block_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN RAISE EXCEPTION 'g7a: local cleanup refused'; END $$`)
 	run(`CREATE TRIGGER g7a_block_delete BEFORE DELETE ON galgame FOR EACH ROW
 		WHEN (OLD.id = 948000001) EXECUTE FUNCTION g7a_block_delete()`)
 	t.Cleanup(func() {
-		_ = f.db.Exec(`DROP TRIGGER IF EXISTS g7a_block_delete ON galgame`).Error
-		_ = f.db.Exec(`DROP FUNCTION IF EXISTS g7a_block_delete()`).Error
+		testdb.Exec(t, f.db, `DROP TRIGGER IF EXISTS g7a_block_delete ON galgame`)
+		testdb.Exec(t, f.db, `DROP FUNCTION IF EXISTS g7a_block_delete()`)
 	})
 
 	resp, got := f.call(t, http.MethodDelete, g7aSub(g7aDraft), g7aSpecOne, "sess-alice", "", nil)
@@ -982,7 +981,7 @@ func TestV1WorkSubmissionDeleteSurvivesALocalCleanupFailure(t *testing.T) {
 		t.Fatalf("delete %d %+v: catalog already deleted the draft, so the answer is 204", resp.StatusCode, got)
 	}
 	var n int64
-	f.db.Raw(`SELECT count(*) FROM galgame WHERE id = ?`, g7aDraft).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame WHERE id = $1`, g7aDraft)
 	if g7aState(t, f, g7aDraft) != "" || n != 1 {
 		t.Errorf("claim state %q, local rows %d: want the claim gone and the row left for ops", g7aState(t, f, g7aDraft), n)
 	}

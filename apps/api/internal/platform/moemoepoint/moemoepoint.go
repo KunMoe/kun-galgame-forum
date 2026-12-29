@@ -1,0 +1,29 @@
+package moemoepoint
+
+const (
+	RewardCreateTopic    = 3
+	RewardCreateGalgame  = 3
+	RewardCreateResource = 3
+	RewardCreateToolset  = 3
+	RewardReply          = 1
+
+	CostConsumeSection = 10
+	CostUpvoteSender   = 10
+	RewardUpvoteOwner  = 5
+
+	RatingRewardHigh         = 10
+	RatingRewardMedium       = 5
+	RatingRewardLow          = 3
+	RatingLenThresholdHigh   = 666
+	RatingLenThresholdMedium = 233
+
+	QuizCreateReward = 2
+
+	RewardBestAnswer = 7
+	CheckinMaxReward = 7
+
+	// A balance buys posting room: dailyLimit = moemoepoint/this + 1.
+	DailyTopicPerMoemoepoint = 10
+
+	TextPreviewLength = 233
+)

@@ -65,7 +65,7 @@ kungal on that shared network — same flow as moyu.
 # 2) kungal on the shared network:
 C="docker compose"
 $C build
-$C run --rm migrate            # default set — see migration order below
+$C run --rm migrate
 $C up -d api web
 # api  → http://localhost:15012/healthz
 # web  → http://localhost:15013
@@ -79,24 +79,21 @@ The umbrella `website/compose.yaml` `include:`s this file and provides the share
 data in a `kungalgame` database on the shared Postgres, so infra must create it —
 add `CREATE DATABASE kungalgame;` to infra's `docker/initdb.d/`.
 
-## Migration order (important)
+## Migrations
 
-`cmd/migrate` defaults to `-exclude=005,006,007,012,015`: those are the
-**post-OAuth-migration** steps and must run *after* the OAuth-side
-`migrate-users` (and the galgame-wiki service migrations) have completed —
-running them early would backfill cursors / state against pre-remap user IDs.
-`015` ALTERs `kungal_user_state`, which `007` creates, so it must run after `007`.
+`cmd/migrate` applies the goose migrations embedded in its image: `up` (the
+default), `down` for the last one, `status` for the list.
 
 ```bash
-# 1) routine first pass (everything except the deferred five)
-$C run --rm migrate
-
-# 2) AFTER oauth migrate-users + galgame migrations — ascending order in one run
-$C run --rm migrate --only=005,006,007,012,015
+$C run --rm migrate            # everything pending
+$C run --rm migrate status
 ```
 
-Flags: `-dir up|down`, `-step N`, `-only=<prefixes>`, `-exclude=<prefixes>`.
-For a fresh cross-repo bootstrap follow the project migration runbook in `docs/`.
+`240_baseline.sql` is the whole schema as production had it on 2026-12-29. An
+empty database starts there. A database the earlier runner brought to migration
+240 keeps its data: the first run marks the baseline as applied. One that stops
+before 240 is refused, and has to be brought there with the runner at commit
+`04357bdf0` first.
 
 ## Healthchecks
 

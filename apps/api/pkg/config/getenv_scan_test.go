@@ -10,7 +10,7 @@ import (
 )
 
 // The one-off tools under cmd/ never report a snapshot, so they are outside
-// this rule; internal/testdb reads the test harness's variables.
+// this rule; the testdb package reads the test harness's variables.
 var serviceRoots = []string{"../../internal", "../../cmd/server", "../../cmd/migrate"}
 
 var directRead = regexp.MustCompile(`os\.(Getenv|LookupEnv)\(`)

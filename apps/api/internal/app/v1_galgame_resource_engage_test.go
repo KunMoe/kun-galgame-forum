@@ -4,18 +4,19 @@ import (
 	"net/http"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/linkcheck"
 	"kun-galgame-api/pkg/problem"
 )
 
 func TestV1PutDeleteGalgameResourceLike(t *testing.T) {
 	f := newResourceFix(t, nil)
-	before := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked' AND link = ?`,
+	before := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked' AND link = $3`,
 		w3UserBob, w3UserAlice, "/galgame/"+idStr(g3WorkSFW))
 	resp, got := f.rs(t, http.MethodPut, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/like",
 		"/galgame-resources/{resource_id}/like", "sess-alice", "", nil)
 	wantCode(t, resp, got, http.StatusForbidden, problem.CodeSelfLikeForbidden)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_like WHERE galgame_resource_id = ? AND user_id = ?`, g3ResMain, w3UserAlice); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_like WHERE galgame_resource_id = $1 AND user_id = $2`, g3ResMain, w3UserAlice); n != 0 {
 		t.Error("self like inserted a row")
 	}
 
@@ -28,13 +29,13 @@ func TestV1PutDeleteGalgameResourceLike(t *testing.T) {
 	if v == nil || v["has_liked"] != true || asInt(got["like_count"]) != 1 {
 		t.Errorf("like body %+v", got)
 	}
-	afterPut := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked' AND link = ?`,
+	afterPut := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked' AND link = $3`,
 		w3UserBob, w3UserAlice, "/galgame/"+idStr(g3WorkSFW))
 	if afterPut != before+1 {
 		t.Errorf("liked message %d want %d", afterPut, before+1)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("liked", "resource", g3ResMain, "work", g3WorkSFW)},
-		"sender_id = ? AND receiver_id = ? AND type = 'liked'", w3UserBob, w3UserAlice)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'liked'", w3UserBob, w3UserAlice)
 
 	resp, got = f.rs(t, http.MethodPut, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/like",
 		"/galgame-resources/{resource_id}/like", "sess-bob", "", nil)
@@ -42,10 +43,8 @@ func TestV1PutDeleteGalgameResourceLike(t *testing.T) {
 		t.Errorf("like again %d %+v", resp.StatusCode, got)
 	}
 
-	if err := f.db.Exec(`DELETE FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked' AND link = ?`,
-		w3UserBob, w3UserAlice, "/galgame/"+idStr(g3WorkSFW)).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked' AND link = $3`,
+		w3UserBob, w3UserAlice, "/galgame/"+idStr(g3WorkSFW))
 	resp, got = f.rs(t, http.MethodDelete, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/like",
 		"/galgame-resources/{resource_id}/like", "sess-bob", "", nil)
 	if resp.StatusCode != http.StatusOK {
@@ -55,7 +54,7 @@ func TestV1PutDeleteGalgameResourceLike(t *testing.T) {
 	if v == nil || v["has_liked"] != false {
 		t.Errorf("unlike viewer %+v", got)
 	}
-	afterDel := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked' AND link = ?`,
+	afterDel := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked' AND link = $3`,
 		w3UserBob, w3UserAlice, "/galgame/"+idStr(g3WorkSFW))
 	if afterDel != 0 {
 		t.Errorf("unlike wrote a liked message, count %d", afterDel)
@@ -70,13 +69,13 @@ func TestV1PutDeleteGalgameResourceLike(t *testing.T) {
 
 func TestV1CreateGalgameResourceExpiryReport(t *testing.T) {
 	f := newResourceFix(t, nil)
-	before := f.scalar(t, `SELECT COUNT(*) FROM message WHERE type = 'expired' AND link = ?`, "/galgame/"+idStr(g3WorkSFW))
+	before := f.scalar(t, `SELECT COUNT(*) FROM message WHERE type = 'expired' AND link = $1`, "/galgame/"+idStr(g3WorkSFW))
 	resp, got := f.rs(t, http.MethodPost, "/api/v1/galgame-resources/"+idStr(g3ResExpired)+"/expiry-reports",
 		"/galgame-resources/{resource_id}/expiry-reports", "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK || got["state"] != "expired" || got["verdict"] != "dead" {
 		t.Fatalf("already expired %d %+v", resp.StatusCode, got)
 	}
-	after := f.scalar(t, `SELECT COUNT(*) FROM message WHERE type = 'expired' AND link = ?`, "/galgame/"+idStr(g3WorkSFW))
+	after := f.scalar(t, `SELECT COUNT(*) FROM message WHERE type = 'expired' AND link = $1`, "/galgame/"+idStr(g3WorkSFW))
 	if after != before {
 		t.Errorf("already expired wrote a message %d -> %d", before, after)
 	}
@@ -98,7 +97,7 @@ func TestV1CreateGalgameResourceExpiryReport(t *testing.T) {
 		t.Errorf("unchecked marked links %+v", got["expired_download_urls"])
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("expired", "resource", g3ResMain, "work", g3WorkSFW)},
-		"sender_id = ? AND receiver_id = ? AND type = 'expired'", w3UserBob, w3UserAlice)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'expired'", w3UserBob, w3UserAlice)
 }
 
 func TestV1ExpiryReportChecksEachLink(t *testing.T) {
@@ -132,11 +131,11 @@ func TestV1ExpiryReportChecksEachLink(t *testing.T) {
 		t.Fatalf("one dead, one alive: %+v", got)
 	}
 	deadOnly(got, g3SecretURL)
-	if n := f.scalar(t, `SELECT status FROM galgame_resource WHERE id = ?`, g3ResMain); n != 0 {
+	if n := f.scalar(t, `SELECT status FROM galgame_resource WHERE id = $1`, g3ResMain); n != 0 {
 		t.Errorf("partial expired the resource, status %d", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("expired", "resource", g3ResMain, "work", g3WorkSFW)},
-		"sender_id = ? AND receiver_id = ? AND type = 'expired'", w3UserBob, w3UserAlice)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'expired'", w3UserBob, w3UserAlice)
 
 	resp, dl := f.rs(t, http.MethodPost, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/downloads",
 		"/galgame-resources/{resource_id}/downloads", "", "", nil)
@@ -168,7 +167,7 @@ func TestV1ExpiryReportChecksEachLink(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("patch links %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_link WHERE galgame_resource_id = ? AND expired_at IS NOT NULL`, g3ResMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_link WHERE galgame_resource_id = $1 AND expired_at IS NOT NULL`, g3ResMain); n != 1 {
 		t.Errorf("after replacing links %d marked, want the kept dead link only", n)
 	}
 
@@ -177,7 +176,7 @@ func TestV1ExpiryReportChecksEachLink(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("mark valid %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_link WHERE galgame_resource_id = ? AND expired_at IS NOT NULL`, g3ResMain); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource_link WHERE galgame_resource_id = $1 AND expired_at IS NOT NULL`, g3ResMain); n != 0 {
 		t.Errorf("state valid left %d links marked", n)
 	}
 }
@@ -188,7 +187,7 @@ func TestV1WorkResourcePublishBan(t *testing.T) {
 	resp, got := f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkMiss)+"/resource-publish-ban",
 		"/works/{work_id}/resource-publish-ban", "sess-staff", "", noReason)
 	wantCode(t, resp, got, http.StatusNotFound, problem.CodeNotFound)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ?`, g3WorkMiss); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1`, g3WorkMiss); n != 0 {
 		t.Error("ban PUT seeded an unknown work")
 	}
 
@@ -197,7 +196,7 @@ func TestV1WorkResourcePublishBan(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != true || got["resource_publish_ban_reason"] != "版权方通知" {
 		t.Fatalf("ban no-local %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_banned AND published = false AND resource_publish_ban_reason = '版权方通知'`, g3WorkNoLocal); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1 AND resource_publish_banned AND published = false AND resource_publish_ban_reason = '版权方通知'`, g3WorkNoLocal); n != 1 {
 		t.Error("ban insert published the work or lost its reason")
 	}
 	resp, got = f.rs(t, http.MethodPut, "/api/v1/works/"+idStr(g3WorkNoLocal)+"/resource-publish-ban",
@@ -205,19 +204,17 @@ func TestV1WorkResourcePublishBan(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || got["resource_publish_ban_reason"] != nil {
 		t.Errorf("blank reason %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1 AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
 		t.Error("a second PUT did not replace the reason")
 	}
 
-	if err := f.db.Exec(`UPDATE galgame SET resource_publish_ban_reason = 'stale' WHERE id = ?`, g3WorkNoLocal).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET resource_publish_ban_reason = 'stale' WHERE id = $1`, g3WorkNoLocal)
 	resp, got = f.rs(t, http.MethodDelete, "/api/v1/works/"+idStr(g3WorkNoLocal)+"/resource-publish-ban",
 		"/works/{work_id}/resource-publish-ban", "sess-staff", "", nil)
 	if resp.StatusCode != http.StatusOK || got["is_resource_publish_banned"] != false || got["resource_publish_ban_reason"] != nil {
 		t.Errorf("unban %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1 AND resource_publish_ban_reason IS NULL`, g3WorkNoLocal); n != 1 {
 		t.Error("unban kept the reason")
 	}
 

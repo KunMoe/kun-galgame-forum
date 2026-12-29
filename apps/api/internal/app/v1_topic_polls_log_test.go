@@ -5,18 +5,17 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func (f *writeFix) sqlVoteOrder(t *testing.T, pollID int) []string {
 	t.Helper()
 	var ids []int
-	err := f.db.Raw(`
+	testdb.Read(t, f.db, &ids, `
 		SELECT id FROM topic_poll_vote
-		WHERE poll_id = ? AND user_id <> ?
-		ORDER BY created DESC, id DESC`, pollID, w3UserBanned).Scan(&ids).Error
-	if err != nil {
-		t.Fatal(err)
-	}
+		WHERE poll_id = $1 AND user_id <> $2
+		ORDER BY created DESC, id DESC`, pollID, w3UserBanned)
 	out := make([]string, len(ids))
 	for i, id := range ids {
 		out[i] = strconv.Itoa(id)
@@ -89,8 +88,8 @@ func TestV1ListPollVotesLeavesOutBannedVoters(t *testing.T) {
 
 	got := f.walkVoteLog(t, w5bPollLog, 20, "sess-alice")
 	var banned int
-	if err := f.db.Raw(`SELECT id FROM topic_poll_vote WHERE poll_id = ? AND user_id = ?`,
-		w5bPollLog, w3UserBanned).Row().Scan(&banned); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT id FROM topic_poll_vote WHERE poll_id = $1 AND user_id = $2`,
+		w5bPollLog, w3UserBanned).Scan(&banned); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range got {

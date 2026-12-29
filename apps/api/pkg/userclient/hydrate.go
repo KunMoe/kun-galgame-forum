@@ -48,3 +48,9 @@ func (c *Client) Hydrate(ctx context.Context, ids []int) map[int]User {
 func IsRenderable(u User) bool {
 	return u.Status == 0
 }
+
+// Renderable reports whether a page may show this user at all.
+func Renderable(users map[int]User, id int) bool {
+	u, ok := users[id]
+	return ok && IsRenderable(u)
+}

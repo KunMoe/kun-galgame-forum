@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,8 +13,10 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/moemoepoint"
-	userRepo "kun-galgame-api/internal/user/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 )
 
 const (
@@ -306,16 +307,12 @@ func (f *meFix) call(t *testing.T, method, rawURL, spec, session, key string, hd
 
 func (f *meFix) deadStats(t *testing.T) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	f.UserService.ReplaceStatsRepo(userRepo.NewUserStatsRepository(f.db.WithContext(ctx)))
+	f.UserService.ReplaceStatsRepo(userRepo.NewUserStatsRepository(testdb.Broken(t)))
 }
 
 func (f *meFix) deadState(t *testing.T) {
 	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	f.UserService.ReplaceStateRepo(userRepo.NewStateRepository(f.db.WithContext(ctx)))
+	f.UserService.ReplaceStateRepo(state.New(testdb.Broken(t)))
 }
 
 func fieldErr(t *testing.T, body map[string]any, locKey, loc, reason string) {

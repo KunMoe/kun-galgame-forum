@@ -49,7 +49,7 @@ func TestV1WebsiteVocabulariesWalk(t *testing.T) {
 func TestV1WebsiteCategories(t *testing.T) {
 	f := newWebsiteFix(t)
 	resp, body := f.ws(t, http.MethodGet, "/api/v1/website-categories/wt-main", "/website-categories/{website_category_slug}", "", nil, nil)
-	want := f.scalar(t, `SELECT COUNT(*) FROM galgame_website WHERE category_id = ?`, wsCatMain)
+	want := f.scalar(t, `SELECT COUNT(*) FROM galgame_website WHERE category_id = $1`, wsCatMain)
 	if resp.StatusCode != http.StatusOK || body["object"] != "website_category" || asInt(body["website_count"]) != want || body["label"] != "label wt-main" {
 		t.Errorf("by slug %d %+v (want count %d)", resp.StatusCode, body, want)
 	}
@@ -99,7 +99,7 @@ func TestV1WebsiteCategories(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict || body["code"] != "WEBSITE_CATEGORY_NOT_EMPTY" || asInt(body["website_count"]) != want {
 		t.Errorf("delete a used category %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_category WHERE id = ?`, wsCatMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_category WHERE id = $1`, wsCatMain); n != 1 {
 		t.Error("the used category was deleted")
 	}
 	resp, _ = f.ws(t, http.MethodDelete, "/api/v1/admin/website-categories/"+id, "/admin/website-categories/{website_category_id}", "sess-staff", nil, nil)
@@ -154,7 +154,7 @@ func TestV1WebsiteTags(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_tag_relation WHERE galgame_website_tag_id = ?`, wsTagA); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_tag_relation WHERE galgame_website_tag_id = $1`, wsTagA); n != 0 {
 		t.Error("a deleted tag stayed on its websites")
 	}
 	resp, body = f.ws(t, http.MethodDelete, fmt.Sprintf("/api/v1/admin/website-tags/%d", wsTagA), spec, "sess-staff", nil, nil)
@@ -185,7 +185,7 @@ func TestV1WebsiteTagGroups(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_tag WHERE id IN (?, ?) AND group_id IS NULL`, wsTagA, wsTagB); n != 2 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_tag WHERE id IN ($1, $2) AND group_id IS NULL`, wsTagA, wsTagB); n != 2 {
 		t.Errorf("tags of a deleted group are ungrouped: %d", n)
 	}
 	resp, body = f.ws(t, http.MethodGet, fmt.Sprintf("/api/v1/admin/website-tag-groups/%d", wsGroupSingle), spec, "sess-staff", nil, nil)

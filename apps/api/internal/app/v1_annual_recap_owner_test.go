@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/annualrecap"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/annualrecap"
 )
 
 type grant struct {
@@ -206,7 +207,7 @@ func TestV1AnnualRecapCarriesTheSiteReport(t *testing.T) {
 		Growth:          []annualrecap.Growth{{Metric: "rating", ThisYear: [12]int{1}, Total: 1}, {Metric: "user", ThisYear: [12]int{5, 7}, LastYear: &last, Total: 30}},
 		RepositoryCount: 42, StarCount: 9, CommitCount: 8, Repositories: []annualrecap.Repository{{Owner: "KunMoe", Name: "kun-galgame-forum", StarCount: 9, CommitCount: 8}},
 	}
-	t.Cleanup(func() { _ = f.db.Exec(`DELETE FROM annual_recap_site WHERE year = 2026`).Error })
+	t.Cleanup(func() { testdb.Exec(t, f.db, `DELETE FROM annual_recap_site WHERE year = 2026`) })
 	if err := annualrecap.NewStore(f.db).SaveSite(t.Context(), 2026, site); err != nil {
 		t.Fatal(err)
 	}

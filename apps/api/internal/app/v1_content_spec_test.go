@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 )
 
 type publishedSpec struct {
@@ -26,7 +26,7 @@ type publishedSpec struct {
 }
 
 func TestV1SpecPublishesTheContentNodeVocabulary(t *testing.T) {
-	raw, err := apiv1.MarshalOpenAPI(V1Spec())
+	raw, err := httpapi.MarshalOpenAPI(V1Spec())
 	if err != nil {
 		t.Fatal(err)
 	}

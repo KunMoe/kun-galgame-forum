@@ -7,7 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/trust/gate"
 )
 
 const (
@@ -81,9 +82,7 @@ func (f *writeFix) seedPollDomain(t *testing.T) {
 	past := time.Date(2026, 7, 2, 10, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed polls: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	seeds := []pollSeed{
 		{w5bPollAlways, w3TopicPub, w3UserAlice, "always", "multiple", 1, 2, "always", false, true, nil,
@@ -107,12 +106,12 @@ func (f *writeFix) seedPollDomain(t *testing.T) {
 		at := base.Add(time.Duration(i) * time.Minute)
 		run(`INSERT INTO topic_poll (id, title, description, type, min_choice, max_choice, deadline, status,
 			result_visibility, is_anonymous, can_change_vote, topic_id, user_id, created, updated)
-			VALUES (?, ?, '', ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES ($1, $2, '', $3, $4, $5, $6, 'open', $7, $8, $9, $10, $11, $12, $13)`,
 			s.id, s.title, s.choiceType, s.minChoice, s.maxChoice, s.deadline,
 			s.visibility, s.anonymous, s.changeable, s.topic, s.author, at, at)
 		for j, opt := range s.options {
 			run(`INSERT INTO topic_poll_option (id, text, poll_id, vote_count, created, updated)
-				VALUES (?, ?, ?, 0, ?, ?)`, opt, fmt.Sprintf("o%d", j+1), s.id, at, at)
+				VALUES ($1, $2, $3, 0, $4, $5)`, opt, fmt.Sprintf("o%d", j+1), s.id, at, at)
 		}
 	}
 	f.seedVoteLog(t, base)
@@ -124,9 +123,7 @@ func (f *writeFix) seedVoteLog(t *testing.T, base time.Time) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed votes: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	var seeds []voteSeed
 	id := w5bVoteMin
@@ -151,15 +148,15 @@ func (f *writeFix) seedVoteLog(t *testing.T, base time.Time) {
 	for _, s := range seeds {
 		at := base.Add(time.Duration(s.atSecond) * time.Second)
 		run(`INSERT INTO topic_poll_vote (id, poll_id, option_id, user_id, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?)`, s.id, s.poll, s.option, s.user, at, at)
+			VALUES ($1, $2, $3, $4, $5, $6)`, s.id, s.poll, s.option, s.user, at, at)
 		if s.option == w5bOptLogA {
 			countA++
 		} else {
 			countB++
 		}
 	}
-	run(`UPDATE topic_poll_option SET vote_count = ? WHERE id = ?`, countA, w5bOptLogA)
-	run(`UPDATE topic_poll_option SET vote_count = ? WHERE id = ?`, countB, w5bOptLogB)
+	run(`UPDATE topic_poll_option SET vote_count = $1 WHERE id = $2`, countA, w5bOptLogA)
+	run(`UPDATE topic_poll_option SET vote_count = $1 WHERE id = $2`, countB, w5bOptLogB)
 }
 
 func (f *writeFix) pollGet(t *testing.T, pollID int, session string) (*http.Response, map[string]any) {
@@ -261,10 +258,10 @@ func pollVoteCounts(t *testing.T, poll map[string]any) map[string]int {
 
 func (f *writeFix) storedVoteCount(t *testing.T, optionID int) int {
 	t.Helper()
-	return f.scalar(t, `SELECT vote_count FROM topic_poll_option WHERE id = ?`, optionID)
+	return f.scalar(t, `SELECT vote_count FROM topic_poll_option WHERE id = $1`, optionID)
 }
 
 func (f *writeFix) storedVoteRows(t *testing.T, pollID, optionID int) int {
 	t.Helper()
-	return f.scalar(t, `SELECT COUNT(*) FROM topic_poll_vote WHERE poll_id = ? AND option_id = ?`, pollID, optionID)
+	return f.scalar(t, `SELECT COUNT(*) FROM topic_poll_vote WHERE poll_id = $1 AND option_id = $2`, pollID, optionID)
 }

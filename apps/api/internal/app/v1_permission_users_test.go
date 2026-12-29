@@ -65,10 +65,10 @@ func TestV1PermUserReplace(t *testing.T) {
 	if perm.CanUser(pmModTarget, []string{"moderator"}, perm.TopicHide) {
 		t.Error("the revoke is not live in this process")
 	}
-	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id = ? AND updated_by = ?`, pmModTarget, pmAdmin); n != 2 {
+	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id = $1 AND updated_by = $2`, pmModTarget, pmAdmin); n != 2 {
 		t.Errorf("%d rows stamped by the operator", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = ? AND subject_kind = 'user' AND subject = ?`, pmAdmin, fmt.Sprint(pmModTarget)); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = $1 AND subject_kind = 'user' AND subject = $2`, pmAdmin, fmt.Sprint(pmModTarget)); n != 1 {
 		t.Errorf("%d audit rows", n)
 	}
 
@@ -98,7 +98,7 @@ func TestV1PermUserRefusals(t *testing.T) {
 
 	resp, body = f.putUser(t, "sess-pm-admin", pmMissing)
 	mustCode(t, resp, body, http.StatusNotFound, "NOT_FOUND")
-	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id <> ?`, pmAdmin); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id <> $1`, pmAdmin); n != 0 {
 		t.Errorf("refused writes stored %d rows", n)
 	}
 }
@@ -110,7 +110,7 @@ func TestV1PermUserFailsClosed(t *testing.T) {
 	mustCode(t, resp, body, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE")
 	resp, body = f.call(t, http.MethodGet, pmUserURL(pmModTarget), pmUserSpec, pmAuth{session: "sess-pm-admin"}, nil)
 	mustCode(t, resp, body, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE")
-	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id = ?`, pmModTarget); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM user_permission_override WHERE user_id = $1`, pmModTarget); n != 0 {
 		t.Errorf("a write went through with the account service down: %d rows", n)
 	}
 }

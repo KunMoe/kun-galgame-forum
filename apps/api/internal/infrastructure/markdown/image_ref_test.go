@@ -6,6 +6,8 @@ import (
 	"testing"
 )
 
+const testHash = "7835f792543f8564cf95e7f84d4828f2a3ef735293f0844bf8ddf8f39371171d"
+
 func TestLegacyStickerMapIntegrity(t *testing.T) {
 	if n := len(legacyStickerHashByKey); n != 498 {
 		t.Fatalf("got %d entries, want 498", n)
@@ -127,39 +129,5 @@ func TestNormalizeStoredContentIdempotentLegacy(t *testing.T) {
 		if once != twice {
 			t.Errorf("NormalizeStoredContent not idempotent for %q:\n once %q\n twice %q", in, once, twice)
 		}
-	}
-}
-
-func TestRenderResolvesLegacySticker(t *testing.T) {
-	SetContentImageCDNBase("https://image.kungal.iloveren.link")
-	defer SetContentImageCDNBase("")
-
-	hash, ok := LegacyStickerHash(1, 1)
-	if !ok {
-		t.Fatal("LegacyStickerHash(1, 1) missing")
-	}
-	wantSrc := "https://image.kungal.iloveren.link/" + hash[:2] + "/" + hash[2:4] + "/" + hash + "_320.webp"
-	md := "![s](https://sticker.kungal.com/stickers/KUNgal1/1.webp)"
-
-	for _, r := range []struct {
-		name string
-		fn   func(string) string
-	}{
-		{"Render", Render},
-		{"RenderHardWrap", RenderHardWrap},
-		{"RenderInline", RenderInline},
-	} {
-		t.Run(r.name, func(t *testing.T) {
-			out := r.fn(md)
-			if !strings.Contains(out, wantSrc) {
-				t.Errorf("%s: want resolved src %q in output\n got: %s", r.name, wantSrc, out)
-			}
-			if strings.Contains(out, `src="/image/`) {
-				t.Errorf("%s: raw /image/ token leaked unresolved\n got: %s", r.name, out)
-			}
-			if strings.Contains(out, "sticker.kungal.com") {
-				t.Errorf("%s: dead sticker host left in output\n got: %s", r.name, out)
-			}
-		})
 	}
 }

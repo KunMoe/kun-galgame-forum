@@ -2,15 +2,13 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"sync"
 	"testing"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
-
-	"gorm.io/gorm"
 )
 
 func TestV1TopicLikeSetRepeatRemove(t *testing.T) {
@@ -27,13 +25,11 @@ func TestV1TopicLikeSetRepeatRemove(t *testing.T) {
 	if eng["like_count"] != float64(1) || eng["dislike_count"] != float64(0) {
 		t.Fatalf("counts after like %+v", eng)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 1 {
 		t.Fatal("like row missing")
 	}
 	var rowID int
-	if err := f.db.Raw(`SELECT id FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicPublic, e1UserBob).Scan(&rowID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rowID, `SELECT id FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicPublic, e1UserBob)
 	calls := f.awards.snapshot()
 	if len(calls) != 1 {
 		t.Fatalf("awards %d: %+v", len(calls), calls)
@@ -47,7 +43,7 @@ func TestV1TopicLikeSetRepeatRemove(t *testing.T) {
 		t.Fatalf("liked message %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("liked", "topic", e1TopicPublic, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'liked'", e1UserAlice)
+		"receiver_id = $1 AND type = 'liked'", e1UserAlice)
 
 	resp, body = f.do(t, http.MethodPut, path, sess, spec, nil, nil)
 	if resp.StatusCode != 200 {
@@ -75,7 +71,7 @@ func TestV1TopicLikeSetRepeatRemove(t *testing.T) {
 	if calls[1].Key != unliked || calls[1].Delta != -1 || calls[1].UserID != e1UserAlice {
 		t.Fatalf("unliked %+v want key %s", calls[1], unliked)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 0 {
 		t.Fatal("like row still present")
 	}
 }
@@ -92,9 +88,7 @@ func TestV1TopicLikeDislikeSwitch(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 	var likeID int
-	if err := f.db.Raw(`SELECT id FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicPublic, e1UserBob).Scan(&likeID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &likeID, `SELECT id FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicPublic, e1UserBob)
 
 	resp, body = f.do(t, http.MethodPut, dislikePath, sess, spec, nil, nil)
 	if resp.StatusCode != 200 {
@@ -104,10 +98,10 @@ func TestV1TopicLikeDislikeSwitch(t *testing.T) {
 	if eng["like_count"] != float64(0) || eng["dislike_count"] != float64(1) {
 		t.Fatalf("switch counts %+v", eng)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicPublic, e1UserBob) != 0 {
 		t.Fatal("like row still present after switch")
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'dislike'`, e1TopicPublic, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'dislike'`, e1TopicPublic, e1UserBob) != 1 {
 		t.Fatal("dislike row missing")
 	}
 	calls := f.awards.snapshot()
@@ -126,7 +120,7 @@ func TestV1TopicLikeDislikeSwitch(t *testing.T) {
 	if eng["like_count"] != float64(1) || eng["dislike_count"] != float64(0) {
 		t.Fatalf("switch back %+v", eng)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND reaction = 'dislike' AND user_id = ?`, e1TopicPublic, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND reaction = 'dislike' AND user_id = $2`, e1TopicPublic, e1UserBob) != 0 {
 		t.Fatal("dislike remained")
 	}
 }
@@ -146,7 +140,7 @@ func TestV1TopicEmojiAlongsideLike(t *testing.T) {
 	if jsonObj(t, body)["like_count"] != float64(1) {
 		t.Fatalf("heart changed like_count %s", body)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob) != 2 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob) != 2 {
 		t.Fatal("want like and heart")
 	}
 }
@@ -227,7 +221,7 @@ func TestV1TopicConcurrentLikesOneRow(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ? AND reaction = 'like'`, e1TopicConcurrent, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2 AND reaction = 'like'`, e1TopicConcurrent, e1UserBob) != 1 {
 		t.Fatal("want one like row")
 	}
 	if f.topicInt(t, e1TopicConcurrent, "like_count") != 1 {
@@ -281,14 +275,7 @@ func TestV1EngageAwardsWaitForTheCommit(t *testing.T) {
 	f := newEngageFix(t)
 	sess := f.asBob(t)
 
-	const cb = "engage_award_commit_test"
-	_ = f.db.Callback().Create().Before("gorm:create").Register(cb, func(tx *gorm.DB) {
-		if tx.Statement == nil || tx.Statement.Table != "message" {
-			return
-		}
-		_ = tx.AddError(errors.New("message insert refused by the test"))
-	})
-	t.Cleanup(func() { _ = f.db.Callback().Create().Remove(cb) })
+	testdb.FailInserts(t, f.db, "message", "true")
 
 	resp, body := f.do(t, http.MethodPut,
 		"/api/v1/topics/"+strID(e1TopicPublic)+"/reactions/like", sess,
@@ -299,7 +286,7 @@ func TestV1EngageAwardsWaitForTheCommit(t *testing.T) {
 	if calls := f.awards.snapshot(); len(calls) != 0 {
 		t.Fatalf("awards escaped a rolled-back transaction: %+v", calls)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reaction WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob) != 0 {
 		t.Fatal("reaction row survived the rollback")
 	}
 	if f.topicInt(t, e1TopicPublic, "like_count") != 0 {

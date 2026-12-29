@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func lv(body map[string]any) map[string]any {
@@ -49,10 +51,10 @@ func TestV1LotteryCreateChargesTheAuthor(t *testing.T) {
 		a.ref != "topic_lottery_escrow:"+id || a.key != "kungal:lottery_escrow:topic_lottery_"+id {
 		t.Errorf("escrow award %+v", a)
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 980 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 980 {
 		t.Errorf("cached balance %d, want 980", got)
 	}
-	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = ?`, id); got != 20 {
+	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = $1`, id); got != 20 {
 		t.Errorf("point_escrow %d", got)
 	}
 
@@ -73,10 +75,10 @@ func TestV1LotteryCreateRefusesAnUncoveredBudget(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden || body["code"] != "MOEMOEPOINT_INSUFFICIENT" || asInt(body["required"]) != 500 {
 		t.Fatalf("uncovered budget %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE topic_id = ?`, w3TopicPub); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE topic_id = $1`, w3TopicPub); n != 0 {
 		t.Errorf("a refused lottery was stored: %d rows", n)
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 150 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 150 {
 		t.Errorf("balance moved to %d", got)
 	}
 	if len(f.snapshotAwards()) != 0 {
@@ -184,7 +186,7 @@ func TestV1LotteryCreateShapeErrors(t *testing.T) {
 			t.Errorf("%s: %s is %q, want %q (%+v)", c.name, c.pointer, got, c.reason, body["errors"])
 		}
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE topic_id = ?`, w3TopicPub); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE topic_id = $1`, w3TopicPub); n != 0 {
 		t.Errorf("a refused lottery was stored: %d rows", n)
 	}
 }
@@ -216,9 +218,7 @@ func TestV1LotteryListIsNewestFirst(t *testing.T) {
 	f := newLotteryFix(t)
 	a := f.mustCreateLottery(t, w3TopicPub, "sess-alice", lotteryBody("signup", "manual", offlinePrize(1)))
 	b := f.mustCreateLottery(t, w3TopicPub, "sess-alice", lotteryBody("signup", "manual", offlinePrize(1)))
-	if err := f.db.Exec(`UPDATE topic_lottery SET created = '2026-07-01T00:00:00Z' WHERE id IN (?, ?)`, a, b).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery SET created = '2026-07-01T00:00:00Z' WHERE id IN ($1, $2)`, a, b)
 	resp, body := f.lotteryCall(t, http.MethodGet, fmt.Sprintf("/api/v1/topics/%d/lotteries", w3TopicPub),
 		"/topics/{topic_id}/lotteries", "sess-bob", "", nil)
 	if resp.StatusCode != http.StatusOK {

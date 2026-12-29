@@ -9,7 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame/client"
 )
 
 const (
@@ -69,7 +70,6 @@ func newU3bFix(t *testing.T) *u3bFix {
 		copy(out, f.contribIDs)
 		return out, nil
 	}
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	f.addOAuthUser(u3bOwner, "u3b-owner", 0, nil)
@@ -87,19 +87,17 @@ func (f *u3bFix) cleanupU3b(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Errorf("u3b cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
-	run(`DELETE FROM feed_activity WHERE user_id BETWEEN ? AND ? OR work_id BETWEEN ? AND ? OR source_id BETWEEN ? AND ?`,
+	run(`DELETE FROM feed_activity WHERE user_id BETWEEN $1 AND $2 OR work_id BETWEEN $3 AND $4 OR source_id BETWEEN $5 AND $6`,
 		u3bUserMin, u3bUserMax, u3bWorkMin, u3bWorkMax, u3bWorkMin, u3bWorkMax)
-	run(`DELETE FROM galgame_resource_like WHERE galgame_resource_id BETWEEN ? AND ? OR user_id BETWEEN ? AND ?`,
+	run(`DELETE FROM galgame_resource_like WHERE galgame_resource_id BETWEEN $1 AND $2 OR user_id BETWEEN $3 AND $4`,
 		u3bResMin, u3bResMax, u3bUserMin, u3bUserMax)
-	run(`DELETE FROM galgame_resource_link WHERE galgame_resource_id BETWEEN ? AND ?`, u3bResMin, u3bResMax)
-	run(`DELETE FROM galgame_resource WHERE id BETWEEN ? AND ? OR work_id BETWEEN ? AND ?`, u3bResMin, u3bResMax, u3bWorkMin, u3bWorkMax)
-	run(`DELETE FROM galgame_like WHERE work_id BETWEEN ? AND ? OR user_id BETWEEN ? AND ?`, u3bWorkMin, u3bWorkMax, u3bUserMin, u3bUserMax)
-	run(`DELETE FROM galgame WHERE id BETWEEN ? AND ?`, u3bWorkMin, u3bWorkMax)
-	run(`DELETE FROM kungal_user_state WHERE user_id BETWEEN ? AND ?`, u3bUserMin, u3bUserMax)
+	run(`DELETE FROM galgame_resource_link WHERE galgame_resource_id BETWEEN $1 AND $2`, u3bResMin, u3bResMax)
+	run(`DELETE FROM galgame_resource WHERE id BETWEEN $1 AND $2 OR work_id BETWEEN $3 AND $4`, u3bResMin, u3bResMax, u3bWorkMin, u3bWorkMax)
+	run(`DELETE FROM galgame_like WHERE work_id BETWEEN $1 AND $2 OR user_id BETWEEN $3 AND $4`, u3bWorkMin, u3bWorkMax, u3bUserMin, u3bUserMax)
+	run(`DELETE FROM galgame WHERE id BETWEEN $1 AND $2`, u3bWorkMin, u3bWorkMax)
+	run(`DELETE FROM kungal_user_state WHERE user_id BETWEEN $1 AND $2`, u3bUserMin, u3bUserMax)
 }
 
 func (f *u3bFix) addCatalogWork(t *testing.T, id int, name, limit string) {
@@ -124,9 +122,7 @@ func (f *u3bFix) seedU3b(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("u3b seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	tie := time.Date(2026, 9, 20, 12, 0, 0, 0, time.UTC)
 	older := tie.Add(-time.Hour)
@@ -134,7 +130,7 @@ func (f *u3bFix) seedU3b(t *testing.T) {
 	insWork := func(id int, creator int, published bool, limit *string, created time.Time) {
 		t.Helper()
 		run(`INSERT INTO galgame (id, view, created, updated, published, content_limit, resource_update_time, resource_count, resource_publish_banned, creator_user_id)
-			VALUES (?, 0, ?, ?, ?, ?, ?, 0, false, ?)`,
+			VALUES ($1, 0, $2, $3, $4, $5, $6, 0, false, $7)`,
 			id, created, created, published, limit, created, creator)
 	}
 	sfw := "sfw"
@@ -157,13 +153,13 @@ func (f *u3bFix) seedU3b(t *testing.T) {
 	f.addCatalogWork(t, u3bWorkPeer, "U3bPeer", "sfw")
 
 	for _, id := range []int{u3bWorkTieMin, u3bWorkTieMin + 2, u3bWorkTieMax, u3bWorkUnpub, u3bWorkNSFW, u3bWorkPeer} {
-		run(`INSERT INTO galgame_like (work_id, user_id, created, updated) VALUES (?, ?, ?, ?)`, id, u3bOwner, tie, tie)
+		run(`INSERT INTO galgame_like (work_id, user_id, created, updated) VALUES ($1, $2, $3, $4)`, id, u3bOwner, tie, tie)
 	}
 
 	insRes := func(id, work, user, status int, code, pass, note string, created time.Time) {
 		t.Helper()
 		run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-			VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+			VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', $2, $3, $4, $5, $6, $7, 0, 0, 0, 0, '[]'::jsonb, $8, $9)`,
 			id, code, pass, note, status, work, user, created, created)
 	}
 	for id := u3bResTieMin; id <= u3bResTieMax; id++ {
@@ -175,9 +171,9 @@ func (f *u3bFix) seedU3b(t *testing.T) {
 	insRes(u3bResLiked, u3bWorkPeer, u3bFriend, 0, "", "", "friend pack", older)
 	insRes(u3bResBanned, u3bWorkPeer, u3bBannedUploader, 0, "", "", "banned pack", older)
 	insRes(u3bResSecret, u3bWorkTieMax, u3bOwner, 0, u3bSecretCode, u3bSecretPass, "secret pack", older)
-	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		u3bSecretURL, u3bResSecret, older, older)
-	run(`INSERT INTO galgame_resource_like (galgame_resource_id, user_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_resource_like (galgame_resource_id, user_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		u3bResLiked, u3bOwner, older, older, u3bResBanned, u3bOwner, older, older)
 }
 

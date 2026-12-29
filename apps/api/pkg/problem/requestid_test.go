@@ -1,12 +1,8 @@
 package problem
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestRequestIDFormat(t *testing.T) {
@@ -32,34 +28,14 @@ func TestRequestIDFormat(t *testing.T) {
 
 func TestRequestIDReusesValidInbound(t *testing.T) {
 	const id = "req_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-	app := fiber.New()
-	var got string
-	app.Get("/x", func(c fiber.Ctx) error {
-		got = RequestID(c)
-		return c.SendStatus(http.StatusNoContent)
-	})
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
-	req.Header.Set(HeaderRequestID, id)
-	if _, err := app.Test(req); err != nil {
-		t.Fatal(err)
-	}
+	got := RequestID(WithRequestID(t.Context(), id))
 	if got != id {
 		t.Fatalf("got %q want %q", got, id)
 	}
 }
 
 func TestRequestIDReplacesInvalidInbound(t *testing.T) {
-	app := fiber.New()
-	var got string
-	app.Get("/x", func(c fiber.Ctx) error {
-		got = RequestID(c)
-		return c.SendStatus(http.StatusNoContent)
-	})
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
-	req.Header.Set(HeaderRequestID, "req_not-a-valid-ulid-value!!")
-	if _, err := app.Test(req); err != nil {
-		t.Fatal(err)
-	}
+	got := RequestID(WithRequestID(t.Context(), "req_not-a-valid-ulid-value!!"))
 	if !ValidRequestID(got) || got == "req_not-a-valid-ulid-value!!" {
 		t.Fatalf("invalid inbound was kept: %q", got)
 	}

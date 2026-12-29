@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 var lotteryKeySeq atomic.Int64
@@ -25,9 +27,7 @@ func newLotteryFix(t *testing.T) *writeFix {
 
 func (f *writeFix) setMoemoepoint(t *testing.T, userID, n int) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE kungal_user_state SET moemoepoint = ? WHERE user_id = ?`, n, userID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET moemoepoint = $1 WHERE user_id = $2`, n, userID)
 }
 
 func (f *writeFix) lotteryCall(t *testing.T, method, rawURL, specPath, session, idem string, payload any) (*http.Response, map[string]any) {

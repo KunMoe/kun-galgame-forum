@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	imageapiv1 "kun-galgame-api/internal/image/apiv1"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 type fakeImageHost struct {
@@ -166,24 +166,23 @@ func newImagesFix(t *testing.T) (*writeFix, *fakeImageHost, *fakeCatalogEdit) {
 	t.Cleanup(cs.Close)
 	images := imageclient.New(imageclient.Config{BaseURL: hs.URL, ClientID: "c", ClientSecret: "s"})
 	f.ImagesV1 = imageapiv1.New(images, catalogclient.New(catalogclient.Config{BaseURL: cs.URL}), f.db, "https://image.test.example")
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.alice(t)
 	return f, host, cat
 }
 
-// app.Test refuses to send a body over BodyLimit, and a client that streams
-// one races the server's close: the first run passed, the second read
-// "connection reset by peer". The server refuses on Content-Length alone, so
-// only the headers are sent.
+// A client that streams a body over the limit races the server's close: the
+// first run passed, the second read "connection reset by peer". The server
+// refuses on Content-Length alone, so only the headers are sent.
 func (f *writeFix) postHeadersOnly(t *testing.T, path, contentType string, length int) (*http.Response, []byte) {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	go func() { _ = f.Fiber.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}) }()
-	t.Cleanup(func() { _ = f.Fiber.Shutdown() })
+	server := &http.Server{Handler: f.Handler, ReadHeaderTimeout: time.Second}
+	go func() { _ = server.Serve(ln) }()
+	t.Cleanup(func() { _ = server.Close() })
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
@@ -265,10 +264,7 @@ func (f *writeFix) uploadRaw(t *testing.T, path string, who caller, raw []byte, 
 	if who.bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+who.bearer)
 	}
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
@@ -287,17 +283,13 @@ func (f *writeFix) uploadImage(t *testing.T, who caller, form imageForm) (*http.
 func (f *writeFix) dailyImages(t *testing.T, userID int) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT daily_image_count FROM kungal_user_state WHERE user_id = ?`, userID).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT daily_image_count FROM kungal_user_state WHERE user_id = $1`, userID)
 	return n
 }
 
 func (f *writeFix) setDailyImages(t *testing.T, userID, n int) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE kungal_user_state SET daily_image_count = ? WHERE user_id = ?`, n, userID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET daily_image_count = $1 WHERE user_id = $2`, n, userID)
 }
 
 func contentImage(data string) imageForm {
@@ -400,9 +392,7 @@ func TestV1ImagesUpstreamFailuresRefund(t *testing.T) {
 
 func TestV1ImagesProvisionTheStateRow(t *testing.T) {
 	f, _, _ := newImagesFix(t)
-	if err := f.db.Exec(`DELETE FROM kungal_user_state WHERE user_id = ?`, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM kungal_user_state WHERE user_id = $1`, w3UserBob)
 	if resp, body := f.uploadImage(t, asBobBearer, contentImage("app")); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("app-only account %d %+v", resp.StatusCode, body)
 	}
@@ -454,6 +444,15 @@ func TestV1ImagesRequestChecks(t *testing.T) {
 	}
 }
 
+// huma stops reading a body at 1 MiB unless the operation says otherwise, and
+// most photographs are larger.
+func TestV1ImagesOverOneMebibyteAreAccepted(t *testing.T) {
+	f, _, _ := newImagesFix(t)
+	if resp, body := f.uploadImage(t, asAlice, contentImage(strings.Repeat("x", 6<<20))); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("a 6 MiB image: %d %v", resp.StatusCode, body)
+	}
+}
+
 func TestV1OversizedBodiesAre413(t *testing.T) {
 	f, host, _ := newImagesFix(t)
 	resp, got := f.postHeadersOnly(t, "/images", "multipart/form-data; boundary=x", 11*1024*1024)
@@ -474,7 +473,6 @@ func TestV1OversizedBodiesAre413(t *testing.T) {
 func TestV1ImagesUnconfigured(t *testing.T) {
 	f, _, _ := newImagesFix(t)
 	f.ImagesV1 = imageapiv1.New(nil, nil, f.db, "https://image.test.example")
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	if resp, body := f.uploadImage(t, asAlice, contentImage("x")); resp.StatusCode != http.StatusServiceUnavailable || body["code"] != "SERVICE_UNAVAILABLE" {
 		t.Errorf("no image client: %d %+v", resp.StatusCode, body)

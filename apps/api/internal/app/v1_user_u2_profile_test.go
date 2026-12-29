@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1GetUserRoundTrip(t *testing.T) {
@@ -70,11 +72,11 @@ func TestV1GetUserTopicCountExcludesHidden(t *testing.T) {
 func TestV1GetUserToolsetCount(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`DELETE FROM galgame_toolset WHERE id IN (?, ?)`, u2ToolA, u2ToolB)
+		testdb.Exec(t, f.db, `DELETE FROM galgame_toolset WHERE id IN ($1, $2)`, u2ToolA, u2ToolB)
 	})
 	for _, id := range []int{u2ToolA, u2ToolB} {
 		f.execSQL(t, `INSERT INTO galgame_toolset (id, name, description, status, view, type, language, platform, homepage, resource_update_time, version, user_id, created, updated)
-			VALUES (?, ?, '', 0, 0, '', '', '', '[]'::jsonb, NOW(), '', ?, NOW(), NOW())`,
+			VALUES ($1, $2, '', 0, 0, '', '', '', '[]'::jsonb, NOW(), '', $3, NOW(), NOW())`,
 			id, "u2-tool-"+strconv.Itoa(id), w3UserAlice)
 	}
 	resp, body := f.getUser(t, "", strconv.Itoa(w3UserAlice))
@@ -96,7 +98,7 @@ func TestV1GetUserTopicTodayIsBeijingDay(t *testing.T) {
 	dayStart := time.Date(y, m, d, 0, 0, 0, 0, bj)
 	f.UserService.WithClock(func() time.Time { return dayStart.Add(30 * time.Minute) })
 	t.Cleanup(func() {
-		f.db.Exec(`DELETE FROM topic WHERE id IN (?, ?)`, u2TopicToday, u2TopicOldDay)
+		testdb.Exec(t, f.db, `DELETE FROM topic WHERE id IN ($1, $2)`, u2TopicToday, u2TopicOldDay)
 	})
 	f.insertTopic(t, u2TopicToday, w3UserAlice, 0, dayStart.Add(40*time.Minute))
 	f.insertTopic(t, u2TopicOldDay, w3UserAlice, 0, dayStart.Add(-10*time.Minute))
@@ -166,7 +168,7 @@ func TestV1GetUserCreatedAtFallsBackToState(t *testing.T) {
 	created := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	f.addOAuthUser(u2UserFallback, "fallback", 0, map[string]any{"created_at": "not-a-date"})
 	f.execSQL(t, `INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated)
-		VALUES (?, 7, ?, ?) ON CONFLICT (user_id) DO UPDATE SET created = EXCLUDED.created`,
+		VALUES ($1, 7, $2, $3) ON CONFLICT (user_id) DO UPDATE SET created = EXCLUDED.created`,
 		u2UserFallback, created, created)
 	resp, body := f.getUser(t, "", strconv.Itoa(u2UserFallback))
 	if resp.StatusCode != http.StatusOK {

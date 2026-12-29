@@ -158,7 +158,7 @@ func TestV1UserActivitiesSkipsAVerbItDoesNotKnow(t *testing.T) {
 
 func TestV1UserActivitiesNameObjectsFromObjectRef(t *testing.T) {
 	f := newFollowingFix(t)
-	f.ActivityV1.WithEntities(f.entityResolver(f.Config.NextMoeAPI.ImageCDNBase))
+	f.ActivityV1.WithEntities(f.entityResolver())
 	f.catalog.items[77] = catalogItem(t, 77, "sfw")
 	withRef := func(it communityclient.ActivityItemView, kind, ref string) communityclient.ActivityItemView {
 		it.ObjectKind, it.ObjectRef = kind, &ref

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1UpdateComment(t *testing.T) {
@@ -65,7 +67,7 @@ func TestV1UpdateCommentContentRejected(t *testing.T) {
 	if resp.StatusCode != http.StatusUnprocessableEntity || out["code"] != "CONTENT_REJECTED" {
 		t.Fatalf("%d %+v", resp.StatusCode, out)
 	}
-	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE id = ? AND content = 'alice-comment'`, w5CommentAlice); n != 1 {
+	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE id = $1 AND content = 'alice-comment'`, w5CommentAlice); n != 1 {
 		t.Fatal("a rejected edit was written")
 	}
 }
@@ -74,15 +76,13 @@ func TestV1UpdateCommentContentRejected(t *testing.T) {
 // author had nothing left to pay with.
 func TestV1DeleteCommentNeverWaitsOnTheBalance(t *testing.T) {
 	f := newCommentFix(t, nil)
-	if err := f.db.Exec(`UPDATE kungal_user_state SET moemoepoint = 0 WHERE user_id = ?`, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET moemoepoint = 0 WHERE user_id = $1`, w3UserAlice)
 
 	resp, out := f.commentCall(t, http.MethodDelete, "", w5CommentAlice, "sess-staff", nil)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("staff delete of a comment by a user with 0 moemoepoint: %d %+v", resp.StatusCode, out)
 	}
-	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE id = ?`, w5CommentAlice); n != 0 {
+	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE id = $1`, w5CommentAlice); n != 0 {
 		t.Fatal("the comment survived")
 	}
 	if got := awardsFor(f.snapshotAwards(), "topic_comment:"+strconv.Itoa(w5CommentAlice)); len(got) != 0 {
@@ -114,16 +114,16 @@ func TestV1DeleteComment(t *testing.T) {
 		t.Fatalf("another user %d %+v", resp.StatusCode, out)
 	}
 
-	before := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = ?`, w3TopicFloors)
+	before := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = $1`, w3TopicFloors)
 	resp, out = f.commentCall(t, http.MethodDelete, "", w5CommentAlice, "sess-alice", nil)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("author delete %d %+v", resp.StatusCode, out)
 	}
-	if n := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = ?`, w3TopicFloors); n != before-1 {
+	if n := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = $1`, w3TopicFloors); n != before-1 {
 		t.Fatalf("comment_count %d, want %d", n, before-1)
 	}
 	if n := f.commentRowCount(t,
-		`SELECT COUNT(*) FROM topic_comment WHERE id = ? AND parent_comment_id IS NULL`, child); n != 1 {
+		`SELECT COUNT(*) FROM topic_comment WHERE id = $1 AND parent_comment_id IS NULL`, child); n != 1 {
 		t.Fatal("the child should have become top-level")
 	}
 
@@ -163,12 +163,12 @@ func TestV1CommentLikeSlot(t *testing.T) {
 		t.Fatalf("replayed like awarded twice: %+v", got)
 	}
 	if n := f.commentRowCount(t,
-		`SELECT COUNT(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked'`,
+		`SELECT COUNT(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked'`,
 		w3UserBob, w3UserAlice); n != 1 {
 		t.Fatalf("liked messages %d, want 1", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("liked", "topic_comment", w5CommentAlice, "topic", w3TopicFloors)},
-		"sender_id = ? AND receiver_id = ? AND type = 'liked'", w3UserBob, w3UserAlice)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'liked'", w3UserBob, w3UserAlice)
 
 	resp, out = f.commentCall(t, http.MethodDelete, "/like", w5CommentAlice, "sess-bob", nil)
 	if resp.StatusCode != http.StatusOK || asInt(out["like_count"]) != 0 {
@@ -205,7 +205,7 @@ func TestV1CommentSelfLikeForbidden(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden || out["code"] != "SELF_LIKE_FORBIDDEN" {
 		t.Fatalf("self like %d %+v", resp.StatusCode, out)
 	}
-	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment_like WHERE topic_comment_id = ?`, w5CommentAlice); n != 0 {
+	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment_like WHERE topic_comment_id = $1`, w5CommentAlice); n != 0 {
 		t.Fatal("a self like was written")
 	}
 }

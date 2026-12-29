@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"kun-galgame-api/internal/apiv1"
 	"kun-galgame-api/internal/app"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 )
 
 func main() {
@@ -15,7 +15,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}
-	if err := apiv1.WriteSpecFiles(filepath.Join(root, "openapi"), app.V1Spec()); err != nil {
+	if err := httpapi.WriteSpecFiles(filepath.Join(root, "openapi"), app.V1Spec()); err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
 	}

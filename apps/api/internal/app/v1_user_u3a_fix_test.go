@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/topic/access"
 )
 
 const (
@@ -83,21 +84,19 @@ func (f *meFix) cleanupU3a(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Errorf("u3a cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
-	run(`DELETE FROM feed_activity WHERE user_id BETWEEN ? AND ?`, u3aUserMin, u3aUserMax)
-	run(`DELETE FROM topic_comment_like WHERE topic_comment_id BETWEEN ? AND ?`, u3aCommMin, u3aCommMax)
-	run(`DELETE FROM topic_comment WHERE id BETWEEN ? AND ?`, u3aCommMin, u3aCommMax)
-	run(`DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN ? AND ?`, u3aReplyMin, u3aReplyMax)
-	run(`UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
-	run(`DELETE FROM topic_reply WHERE id BETWEEN ? AND ?`, u3aReplyMin, u3aReplyMax)
-	run(`DELETE FROM topic_reaction WHERE topic_id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
-	run(`DELETE FROM topic_favorite WHERE topic_id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
-	run(`DELETE FROM topic_upvote WHERE topic_id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
-	run(`DELETE FROM topic_access_grant WHERE topic_id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
-	run(`DELETE FROM topic WHERE id BETWEEN ? AND ?`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM feed_activity WHERE user_id BETWEEN $1 AND $2`, u3aUserMin, u3aUserMax)
+	run(`DELETE FROM topic_comment_like WHERE topic_comment_id BETWEEN $1 AND $2`, u3aCommMin, u3aCommMax)
+	run(`DELETE FROM topic_comment WHERE id BETWEEN $1 AND $2`, u3aCommMin, u3aCommMax)
+	run(`DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN $1 AND $2`, u3aReplyMin, u3aReplyMax)
+	run(`UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM topic_reply WHERE id BETWEEN $1 AND $2`, u3aReplyMin, u3aReplyMax)
+	run(`DELETE FROM topic_reaction WHERE topic_id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM topic_favorite WHERE topic_id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM topic_upvote WHERE topic_id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM topic_access_grant WHERE topic_id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
+	run(`DELETE FROM topic WHERE id BETWEEN $1 AND $2`, u3aTopicMin, u3aTopicMax)
 }
 
 func (f *meFix) seedU3a(t *testing.T) {
@@ -115,7 +114,7 @@ func (f *meFix) seedU3a(t *testing.T) {
 				id, title, content, view, status, category, status_update_time, created, updated,
 				user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 				favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-			) VALUES (?, ?, 'body', 0, ?, 'galgame', ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
+			) VALUES ($1, $2, 'body', 0, $3, 'galgame', $4, $5, $6, $7, $8, $9, '', 0, 0, 0, 0, 0, 0, 0, 0, $10, 0)`,
 			id, "u3a-"+strconv.Itoa(id), status, created, created, created, user, nsfw, scope, hiddenBy)
 	}
 	for id := u3aTopicTieMin; id <= u3aTopicTieMax; id++ {
@@ -132,22 +131,22 @@ func (f *meFix) seedU3a(t *testing.T) {
 	insTopic(u3aPeerUsers, u3aPeer, 0, "users", false, older)
 
 	for _, id := range []int{u3aTopicTieMin, u3aTopicTieMin + 2, u3aTopicTieMax, u3aTopicHidden, u3aTopicUsers, u3aTopicNSFW, u3aPeerPub, u3aPeerHidden, u3aPeerUsers} {
-		f.execSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, 'like', ?)`,
+		f.execSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, 'like', $3)`,
 			id, u3aOwner, tie)
 	}
 	for _, id := range []int{u3aTopicTieMin + 1, u3aTopicTieMin + 3, u3aTopicHidden, u3aTopicUsers, u3aTopicLogin} {
-		f.execSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES (?, ?, '', ?, ?)`,
+		f.execSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES ($1, $2, '', $3, $4)`,
 			id, u3aOwner, older, older)
 	}
 	for _, id := range []int{u3aTopicTieMin, u3aTopicNSFW, u3aTopicHidden, u3aPeerPub} {
-		f.execSQL(t, `INSERT INTO topic_favorite (topic_id, user_id, created, updated) VALUES (?, ?, ?, ?)`,
+		f.execSQL(t, `INSERT INTO topic_favorite (topic_id, user_id, created, updated) VALUES ($1, $2, $3, $4)`,
 			id, u3aOwner, older, older)
 	}
 
 	insReply := func(id, topic, user, floor, status int, body string, created time.Time) {
 		t.Helper()
 		f.execSQL(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`, id, body, floor, user, topic, status, created, created)
+			VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8)`, id, body, floor, user, topic, status, created, created)
 	}
 	for id := u3aReplyTieMin; id <= u3aReplyTieMax; id++ {
 		insReply(id, u3aTopicTieMin, u3aOwner, id-u3aReplyTieMin+1, 0, "tie-"+strconv.Itoa(id), tie)
@@ -164,14 +163,14 @@ func (f *meFix) seedU3a(t *testing.T) {
 	insReply(u3aReplyPeerOnUsers, u3aTopicUsers, u3aPeer, 2, 0, "peer-on-users", older)
 	insReply(u3aReplyOnNSFW, u3aTopicNSFW, u3aOwner, 1, 0, "on-nsfw", older)
 
-	f.execSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES (?, ?, 'like', ?), (?, ?, 'like', ?)`,
+	f.execSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES ($1, $2, 'like', $3), ($4, $5, 'like', $6)`,
 		u3aReplyLiked, u3aOwner, older, u3aReplyLikedHidden, u3aOwner, older)
 
 	insComment := func(id, topic, reply, user, target, status int, body string, created time.Time) {
 		t.Helper()
 		f.execSQL(t, `INSERT INTO topic_comment
 			(id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+			VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9)`,
 			id, body, topic, reply, user, target, status, created, created)
 	}
 	for id := u3aCommTieMin; id <= u3aCommTieMax; id++ {
@@ -187,7 +186,7 @@ func (f *meFix) seedU3a(t *testing.T) {
 	insComment(u3aCommReceivedUsers, u3aTopicUsers, u3aReplyOnUsers, u3aPeer, u3aOwner, 0, "c-received-users", older)
 	insComment(u3aCommOnNSFW, u3aTopicNSFW, u3aReplyOnNSFW, u3aOwner, u3aPeer, 0, "c-on-nsfw", older)
 
-	f.execSQL(t, `INSERT INTO topic_comment_like (topic_comment_id, user_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	f.execSQL(t, `INSERT INTO topic_comment_like (topic_comment_id, user_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		u3aCommLiked, u3aOwner, older, older, u3aCommReceivedHidden, u3aOwner, older, older)
 }
 
@@ -272,5 +271,5 @@ func (f *meFix) u3aIDs(t *testing.T, q string, args ...any) []string {
 }
 
 func sharedTopicSQL(authenticated bool) string {
-	return "topic.status != 1 AND " + topicRepo.SharedListPredicate("topic", authenticated) + " AND topic.is_nsfw = false"
+	return "topic.status != 1 AND " + access.SharedListPredicate("topic", authenticated) + " AND topic.is_nsfw = false"
 }

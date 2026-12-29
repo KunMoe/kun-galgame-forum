@@ -10,12 +10,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/joho/godotenv"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 func main() {
@@ -25,21 +24,16 @@ func main() {
 	concurrency := flag.Int("concurrency", 8, "并发拉取 OAuth 余额的数量")
 	flag.Parse()
 
-	db, err := gorm.Open(postgres.Open(os.Getenv("KUN_DATABASE_URL")),
-		&gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		slog.Error("数据库连接失败", "error", err)
-		os.Exit(1)
-	}
-
+	ctx := context.Background()
+	pool := database.MustOpen(ctx, config.DatabaseConfig{URL: os.Getenv("KUN_DATABASE_URL"), MaxOpenConns: *concurrency})
 	uc := userclient.New(userclient.Config{
 		BaseURL:      os.Getenv("OAUTH_SERVER_URL"),
 		ClientID:     os.Getenv("OAUTH_CLIENT_ID"),
 		ClientSecret: os.Getenv("OAUTH_CLIENT_SECRET"),
 	})
 
-	var ids []int
-	if err := db.Table("kungal_user_state").Order("user_id").Pluck("user_id", &ids).Error; err != nil {
+	ids, err := database.Column[int](ctx, pool, `SELECT user_id FROM kungal_user_state ORDER BY user_id`)
+	if err != nil {
 		slog.Error("拉取本地用户 id 失败", "error", err)
 		os.Exit(1)
 	}
@@ -56,7 +50,7 @@ func main() {
 			defer wg.Done()
 			defer func() { <-sem }()
 
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			defer cancel()
 
 			bal, err := uc.GetMoemoepoint(ctx, uid)
@@ -69,13 +63,13 @@ func main() {
 				atomic.AddInt64(&synced, 1)
 				return
 			}
-			res := db.Exec(`UPDATE kungal_user_state SET moemoepoint = ? WHERE user_id = ?`, bal, uid)
-			if res.Error != nil {
+			changed, err := database.Exec(ctx, pool, `UPDATE kungal_user_state SET moemoepoint = $1 WHERE user_id = $2`, bal, uid)
+			if err != nil {
 				atomic.AddInt64(&failed, 1)
-				slog.Warn("写入本地缓存失败", "user_id", uid, "balance", bal, "error", res.Error)
+				slog.Warn("写入本地缓存失败", "user_id", uid, "balance", bal, "error", err)
 				return
 			}
-			if res.RowsAffected == 0 {
+			if changed == 0 {
 				atomic.AddInt64(&unchanged, 1)
 				return
 			}

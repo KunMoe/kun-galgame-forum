@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/galgame/model"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	galgameService "kun-galgame-api/internal/galgame/service"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame/model"
+	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
+	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -50,7 +50,7 @@ func TestV1WorkRecord(t *testing.T) {
 	}
 	id, _ := strconv.Atoi(rating["id"].(string))
 	ref := moemoepoint.Ref("galgame_rating", id)
-	if got := f.takeAwards(); len(got) != 1 || got[0].delta != constants.RatingRewardLow || got[0].ref != ref ||
+	if got := f.takeAwards(); len(got) != 1 || got[0].delta != moemoepoint.RatingRewardLow || got[0].ref != ref ||
 		got[0].reason != moemoepoint.ReasonContentApproved {
 		t.Errorf("first rating awards %v", got)
 	}
@@ -79,10 +79,10 @@ func TestV1WorkRecord(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || out["play_state"] != "dropped" || out["minutes"].(float64) != 0 || out["rating_summary"] != nil {
 		t.Fatalf("state only: %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, id); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, id); n != 0 {
 		t.Errorf("the dropped rating is still mirrored")
 	}
-	if got := f.takeAwards(); len(got) != 1 || got[0].delta != -constants.RatingRewardLow || got[0].ref != ref ||
+	if got := f.takeAwards(); len(got) != 1 || got[0].delta != -moemoepoint.RatingRewardLow || got[0].ref != ref ||
 		got[0].reason != moemoepoint.ReasonContentRemoved {
 		t.Errorf("deleting the rating: awards %v", got)
 	}
@@ -138,7 +138,7 @@ func (f *grFeed) RatingChanges(_ context.Context, cursor string) (*catalogclient
 
 func TestRatingMirror(t *testing.T) {
 	f := newGRFix(t)
-	store := galgameRepo.NewRatingStore(f.db)
+	store := ratingRepo.NewStore(f.db)
 	at := time.Date(2026, 10, 12, 8, 0, 0, 0, time.UTC)
 	rating := func(id, work, user int, client, summary string) *catalogclient.Rating {
 		return &catalogclient.Rating{
@@ -147,7 +147,7 @@ func TestRatingMirror(t *testing.T) {
 			WorkState: &catalogclient.WorkStateRecord{State: "done"},
 		}
 	}
-	f.run(t, `UPDATE galgame_rating SET like_count = 3 WHERE id = ?`, grRatingAlice)
+	f.run(t, `UPDATE galgame_rating SET like_count = 3 WHERE id = $1`, grRatingAlice)
 
 	replaced := grRatingRaters + 50
 	foreign := grRatingRaters + 51
@@ -163,56 +163,56 @@ func TestRatingMirror(t *testing.T) {
 			{ID: int64(grRatingBanned), Gone: true},
 		}},
 	}}
-	mirror := galgameService.NewRatingMirror(feed, store, f.rdb, []string{grForumClient})
-	mirror.Run()
+	mirror := ratingService.NewRatingMirror(feed, store, f.rdb, []string{grForumClient})
+	mirror.Run(t.Context())
 
-	got, err := store.Get(grRatingAlice)
+	got, err := store.Get(t.Context(), grRatingAlice)
 	if err != nil || got.ShortSummary != "edited elsewhere" || got.LikeCount != 3 || got.AuthorState == nil || *got.AuthorState != "done" {
 		t.Errorf("upsert kept or lost the wrong columns: %+v %v", got, err)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingGone); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingGone); n != 0 {
 		t.Errorf("the replaced rating of the same person and work is still there")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingBanned); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingBanned); n != 0 {
 		t.Errorf("a gone rating is still there")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND NOT written_here`, foreign); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND NOT written_here`, foreign); n != 1 {
 		t.Errorf("another site's rating is missing or marked written here")
 	}
-	if n := f.count(t, `SELECT count(*) FROM feed_activity WHERE type = 'GALGAME_RATING_CREATION' AND source_id = ?`, foreign); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM feed_activity WHERE type = 'GALGAME_RATING_CREATION' AND source_id = $1`, foreign); n != 0 {
 		t.Errorf("another site's rating reached the feed")
 	}
-	if n := f.count(t, `SELECT count(*) FROM feed_activity WHERE type = 'GALGAME_RATING_CREATION' AND source_id = ?`, replaced); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM feed_activity WHERE type = 'GALGAME_RATING_CREATION' AND source_id = $1`, replaced); n != 1 {
 		t.Errorf("a rating written here did not reach the feed")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, unknownWork); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, unknownWork); n != 1 {
 		t.Errorf("a rating on a work without a local row was not mirrored")
 	}
-	if cursor, _ := f.rdb.Get(context.Background(), galgameService.RatingMirrorCursorKey).Result(); cursor != "1" {
+	if cursor, _ := f.rdb.Get(context.Background(), ratingService.RatingMirrorCursorKey).Result(); cursor != "1" {
 		t.Errorf("cursor %q, want the last full page's", cursor)
 	}
 
 	var row model.GalgameRating
-	if err := f.db.Raw(`SELECT id, written_here FROM galgame_rating WHERE id = ?`, grRatingAlice).Scan(&row).Error; err != nil || !row.WrittenHere {
-		t.Errorf("a rating written here lost written_here: %+v %v", row, err)
+	if testdb.Read(t, f.db, &row, `SELECT id, written_here FROM galgame_rating WHERE id = $1`, grRatingAlice); !row.WrittenHere {
+		t.Errorf("a rating written here lost written_here: %+v", row)
 	}
 
 	queued := func() int {
-		return f.count(t, `SELECT count(*) FROM activity_push_queue WHERE type = 'GALGAME_RATING_CREATION' AND source_id IN (?, ?)`,
+		return f.count(t, `SELECT count(*) FROM activity_push_queue WHERE type = 'GALGAME_RATING_CREATION' AND source_id IN ($1, $2)`,
 			grRatingAlice, replaced)
 	}
-	f.run(t, `DELETE FROM activity_push_queue WHERE type = 'GALGAME_RATING_CREATION' AND source_id IN (?, ?)`, grRatingAlice, replaced)
-	f.run(t, `UPDATE galgame_rating SET written_here = true WHERE id = ?`, replaced)
-	f.rdb.Del(context.Background(), galgameService.RatingMirrorCursorKey)
-	mirror.Run()
+	f.run(t, `DELETE FROM activity_push_queue WHERE type = 'GALGAME_RATING_CREATION' AND source_id IN ($1, $2)`, grRatingAlice, replaced)
+	f.run(t, `UPDATE galgame_rating SET written_here = true WHERE id = $1`, replaced)
+	f.rdb.Del(context.Background(), ratingService.RatingMirrorCursorKey)
+	mirror.Run(t.Context())
 	if n := queued(); n != 0 {
 		t.Errorf("replaying unchanged ratings re-pushed %d activities", n)
 	}
 
 	feed.pages[0].Items[0].Rating.WorkState = &catalogclient.WorkStateRecord{State: "dropped"}
-	f.rdb.Del(context.Background(), galgameService.RatingMirrorCursorKey)
-	mirror.Run()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND author_state = 'dropped'`, grRatingAlice); n != 1 {
+	f.rdb.Del(context.Background(), ratingService.RatingMirrorCursorKey)
+	mirror.Run(t.Context())
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND author_state = 'dropped'`, grRatingAlice); n != 1 {
 		t.Errorf("the author's new play state was not mirrored")
 	}
 	if n := queued(); n != 0 {
@@ -233,25 +233,25 @@ func liveRating(id, work, user int, at time.Time) *catalogclient.Rating {
 
 func runMirror(t *testing.T, f *grFix, fate map[int64]string, items ...catalogclient.RatingChange) {
 	t.Helper()
-	f.rdb.Del(context.Background(), galgameService.RatingMirrorCursorKey)
+	f.rdb.Del(context.Background(), ratingService.RatingMirrorCursorKey)
 	feed := &grFeed{pages: []*catalogclient.RatingChangePage{{Items: items}}}
-	galgameService.NewRatingMirror(feed, galgameRepo.NewRatingStore(f.db), f.rdb, []string{grForumClient}).
-		WithWorkFate(fatesOf(fate)).Run()
+	ratingService.NewRatingMirror(feed, ratingRepo.NewStore(f.db), f.rdb, []string{grForumClient}).
+		WithWorkFate(fatesOf(fate)).Run(t.Context())
 }
 
 type currentOf = func(context.Context, int64, int64) (int64, bool, error)
 
 func runMirrorAsking(t *testing.T, f *grFix, current currentOf, items ...catalogclient.RatingChange) {
 	t.Helper()
-	f.rdb.Del(context.Background(), galgameService.RatingMirrorCursorKey)
+	f.rdb.Del(context.Background(), ratingService.RatingMirrorCursorKey)
 	feed := &grFeed{pages: []*catalogclient.RatingChangePage{{Items: items}}}
-	galgameService.NewRatingMirror(feed, galgameRepo.NewRatingStore(f.db), f.rdb, []string{grForumClient}).
-		WithWorkFate(fatesOf(nil)).WithCurrentRating(current).Run()
+	ratingService.NewRatingMirror(feed, ratingRepo.NewStore(f.db), f.rdb, []string{grForumClient}).
+		WithWorkFate(fatesOf(nil)).WithCurrentRating(current).Run(t.Context())
 }
 
 func (f *grFix) parked(t *testing.T) map[int]int64 {
 	t.Helper()
-	got, err := galgameRepo.NewRatingStore(f.db).ParkedGoneRatings()
+	got, err := ratingRepo.NewStore(f.db).ParkedGoneRatings(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,43 +260,43 @@ func (f *grFix) parked(t *testing.T) map[int]int64 {
 
 func (f *grFix) assertRestored(t *testing.T, id int) {
 	t.Helper()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND galgame_type::text LIKE '%plot%'`, id); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND galgame_type::text LIKE '%plot%'`, id); n != 1 {
 		t.Errorf("rating %d is not back with its game types", id)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND like_count = 1`, id); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND like_count = 1`, id); n != 1 {
 		t.Errorf("rating %d is not back with its like count", id)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_like WHERE galgame_rating_id = ?`, id); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_like WHERE galgame_rating_id = $1`, id); n != 1 {
 		t.Errorf("rating %d is not back with its like", id)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, id); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, id); n != 0 {
 		t.Errorf("rating %d is still held", id)
 	}
 }
 
 func (f *grFix) assertHeld(t *testing.T, id int, reason string) {
 	t.Helper()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, id); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, id); n != 0 {
 		t.Errorf("rating %d is still readable", id)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ? AND reason = ? AND jsonb_array_length(likes) = 1`, id, reason); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1 AND reason = $2 AND jsonb_array_length(likes) = 1`, id, reason); n != 1 {
 		t.Errorf("rating %d is not held as %s with its like", id, reason)
 	}
 }
 
 func TestRatingMirrorHoldsTheRatingsOfADeletedWork(t *testing.T) {
 	f := newGRFix(t)
-	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN (?, ?)`, grRatingAlice, grRatingGone)
-	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, now())`, grRatingAlice, grBob)
-	f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = ?`, grRatingAlice)
+	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ($1, $2)`, grRatingAlice, grRatingGone)
+	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, now())`, grRatingAlice, grBob)
+	f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = $1`, grRatingAlice)
 	fate := map[int64]string{grWorkSFW: "deleted"}
 
 	runMirror(t, f, fate,
 		catalogclient.RatingChange{ID: int64(grRatingAlice), WorkID: grWorkSFW, Gone: true},
 		catalogclient.RatingChange{ID: int64(grRatingGone), WorkID: grWorkSFW2, Gone: true})
 	f.assertHeld(t, grRatingAlice, "deleted")
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingGone) +
-		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, grRatingGone); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingGone) +
+		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, grRatingGone); n != 0 {
 		t.Errorf("a rating its author deleted on a live work was kept")
 	}
 
@@ -324,10 +324,10 @@ func TestRatingMirrorHoldsTheOlderRatingAMergeFolded(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newGRFix(t)
-			f.run(t, `DELETE FROM galgame_rating_held WHERE id IN (?, ?)`, grRatingAlice, merged)
-			t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating WHERE id = ?`, merged) })
-			f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, now())`, grRatingAlice, grBob)
-			f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = ?`, grRatingAlice)
+			f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ($1, $2)`, grRatingAlice, merged)
+			t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating WHERE id = $1`, merged) })
+			f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, now())`, grRatingAlice, grBob)
+			f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = $1`, grRatingAlice)
 			fate := map[int64]string{}
 			if name == "on the merged work" {
 				fate[grWorkSFW] = "merged"
@@ -347,39 +347,39 @@ func TestRatingMirrorHoldsTheOlderRatingAMergeFolded(t *testing.T) {
 func TestRatingMirrorPurgesMergeHoldsOnceTheUndoWindowIsOver(t *testing.T) {
 	f := newGRFix(t)
 	ids := []int{grRatingRaters + 70, grRatingRaters + 71}
-	t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ?`, ids) })
+	t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating_held WHERE id = ANY($1)`, ids) })
 	f.run(t, `INSERT INTO galgame_rating_held (id, user_id, work_id, reason, row, held_at) VALUES
-		(?, ?, ?, 'merged', '{}', now() - interval '40 days'), (?, ?, ?, 'deleted', '{}', now() - interval '40 days')`,
+		($1, $2, $3, 'merged', '{}', now() - interval '40 days'), ($4, $5, $6, 'deleted', '{}', now() - interval '40 days')`,
 		ids[0], grAlice, grWorkSFW, ids[1], grAlice, grWorkSFW)
 
 	runMirror(t, f, nil)
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, ids[0]); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, ids[0]); n != 0 {
 		t.Errorf("a merge hold outlived the 30-day undo window")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, ids[1]); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, ids[1]); n != 1 {
 		t.Errorf("a deleted work's hold went: a deletion can be undone at any time")
 	}
 }
 
 func TestRatingMirrorNeverHoldsAPurgedAuthorsRating(t *testing.T) {
 	f := newGRFix(t)
-	f.run(t, `DELETE FROM galgame_rating_held WHERE id = ?`, grRatingAlice)
+	f.run(t, `DELETE FROM galgame_rating_held WHERE id = $1`, grRatingAlice)
 	f.run(t, `INSERT INTO user_purge_archive (purge_id, operator_id, target_user_id, table_name, operation, row_pk, row_data)
-		VALUES (gen_random_uuid(), 1, ?, 'galgame_rating', 'delete', '{}', '{}')`, grAlice)
-	t.Cleanup(func() { f.run(t, `DELETE FROM user_purge_archive WHERE target_user_id = ?`, grAlice) })
+		VALUES (gen_random_uuid(), 1, $1, 'galgame_rating', 'delete', '{}', '{}')`, grAlice)
+	t.Cleanup(func() { f.run(t, `DELETE FROM user_purge_archive WHERE target_user_id = $1`, grAlice) })
 
 	runMirror(t, f, map[int64]string{grWorkSFW: "deleted"},
 		catalogclient.RatingChange{ID: int64(grRatingAlice), WorkID: grWorkSFW, Gone: true})
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingAlice) +
-		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, grRatingAlice); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingAlice) +
+		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, grRatingAlice); n != 0 {
 		t.Errorf("a purged author's rating was kept")
 	}
 }
 
 func TestRatingMirrorParksARatingItCannotSettleAndMovesOn(t *testing.T) {
 	f := newGRFix(t)
-	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN (?, ?)`, grRatingAlice, grRatingGone)
-	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, now())`, grRatingAlice, grBob)
+	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ($1, $2)`, grRatingAlice, grRatingGone)
+	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, now())`, grRatingAlice, grBob)
 	feed := &grFeed{pages: []*catalogclient.RatingChangePage{{NextCursor: "1", Items: []catalogclient.RatingChange{
 		{ID: int64(grRatingAlice), WorkID: grWorkSFW, Gone: true},
 		{ID: int64(grRatingGone), WorkID: grWorkSFW2, Gone: true},
@@ -390,33 +390,33 @@ func TestRatingMirrorParksARatingItCannotSettleAndMovesOn(t *testing.T) {
 			return "", fmt.Errorf("catalog down")
 		}
 		if work == grWorkSFW {
-			return galgameRepo.HeldDeleted, nil
+			return ratingRepo.HeldDeleted, nil
 		}
 		return "", nil
 	}
-	mirror := galgameService.NewRatingMirror(feed, galgameRepo.NewRatingStore(f.db), f.rdb, []string{grForumClient}).WithWorkFate(fate)
-	mirror.Run()
+	mirror := ratingService.NewRatingMirror(feed, ratingRepo.NewStore(f.db), f.rdb, []string{grForumClient}).WithWorkFate(fate)
+	mirror.Run(t.Context())
 
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingAlice); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingAlice); n != 1 {
 		t.Errorf("the rating went while catalog could not say what happened to its work")
 	}
 	if got := f.parked(t); len(got) != 1 || got[grRatingAlice] != grWorkSFW {
 		t.Errorf("parked %v, want the one rating catalog could not answer about", got)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingGone); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingGone); n != 0 {
 		t.Errorf("one work catalog could not answer about stopped the ratings behind it")
 	}
-	if cursor, _ := f.rdb.Get(context.Background(), galgameService.RatingMirrorCursorKey).Result(); cursor != "1" {
+	if cursor, _ := f.rdb.Get(context.Background(), ratingService.RatingMirrorCursorKey).Result(); cursor != "1" {
 		t.Errorf("cursor %q, want it past the page", cursor)
 	}
 
-	mirror.Run()
+	mirror.Run(t.Context())
 	if len(f.parked(t)) != 1 {
 		t.Errorf("a rating left the retry set while catalog was still down")
 	}
 	down = false
-	mirror.Run()
-	f.assertHeld(t, grRatingAlice, galgameRepo.HeldDeleted)
+	mirror.Run(t.Context())
+	f.assertHeld(t, grRatingAlice, ratingRepo.HeldDeleted)
 	if got := f.parked(t); len(got) != 0 {
 		t.Errorf("the settled rating is still parked: %v", got)
 	}
@@ -424,12 +424,12 @@ func TestRatingMirrorParksARatingItCannotSettleAndMovesOn(t *testing.T) {
 
 func TestRatingMirrorRetriesAParkedRatingAfterRedisIsLost(t *testing.T) {
 	f := newGRFix(t)
-	store := galgameRepo.NewRatingStore(f.db)
+	store := ratingRepo.NewStore(f.db)
 	feed := &grFeed{pages: []*catalogclient.RatingChangePage{{NextCursor: "1", Items: []catalogclient.RatingChange{
 		{ID: int64(grRatingAlice), WorkID: grWorkSFW, Gone: true},
 	}}}}
 	down := func(context.Context, int64) (string, error) { return "", fmt.Errorf("catalog down") }
-	galgameService.NewRatingMirror(feed, store, f.rdb, []string{grForumClient}).WithWorkFate(down).Run()
+	ratingService.NewRatingMirror(feed, store, f.rdb, []string{grForumClient}).WithWorkFate(down).Run(t.Context())
 	if len(f.parked(t)) != 1 {
 		t.Fatalf("the rating catalog could not answer about was not parked")
 	}
@@ -438,10 +438,10 @@ func TestRatingMirrorRetriesAParkedRatingAfterRedisIsLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	none := func(context.Context, int64, int64) (int64, bool, error) { return 0, false, nil }
-	galgameService.NewRatingMirror(&grFeed{}, store, f.rdb, []string{grForumClient}).
-		WithWorkFate(fatesOf(nil)).WithCurrentRating(none).Run()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingAlice) +
-		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, grRatingAlice); n != 0 {
+	ratingService.NewRatingMirror(&grFeed{}, store, f.rdb, []string{grForumClient}).
+		WithWorkFate(fatesOf(nil)).WithCurrentRating(none).Run(t.Context())
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingAlice) +
+		f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, grRatingAlice); n != 0 {
 		t.Errorf("a rating its author deleted is still kept after Redis was lost")
 	}
 	if got := f.parked(t); len(got) != 0 {
@@ -452,7 +452,7 @@ func TestRatingMirrorRetriesAParkedRatingAfterRedisIsLost(t *testing.T) {
 func TestRatingMirrorAsksNothingAboutARatingItNeverHad(t *testing.T) {
 	f := newGRFix(t)
 	never := grRatingRaters + 90
-	if err := galgameRepo.NewRatingStore(f.db).ParkGoneRating(never, grWorkSFW); err != nil {
+	if err := ratingRepo.NewStore(f.db).ParkGoneRating(t.Context(), never, grWorkSFW); err != nil {
 		t.Fatal(err)
 	}
 	feed := &grFeed{pages: []*catalogclient.RatingChangePage{{Items: []catalogclient.RatingChange{
@@ -461,8 +461,8 @@ func TestRatingMirrorAsksNothingAboutARatingItNeverHad(t *testing.T) {
 	asked := 0
 	fate := func(context.Context, int64) (string, error) { asked++; return "", fmt.Errorf("catalog down") }
 	current := func(context.Context, int64, int64) (int64, bool, error) { asked++; return 0, false, fmt.Errorf("down") }
-	galgameService.NewRatingMirror(feed, galgameRepo.NewRatingStore(f.db), f.rdb, []string{grForumClient}).
-		WithWorkFate(fate).WithCurrentRating(current).Run()
+	ratingService.NewRatingMirror(feed, ratingRepo.NewStore(f.db), f.rdb, []string{grForumClient}).
+		WithWorkFate(fate).WithCurrentRating(current).Run(t.Context())
 
 	if asked != 0 {
 		t.Errorf("asked NextMoe %d times about a rating the forum never had", asked)
@@ -497,9 +497,9 @@ func TestRatingMirrorAsksNextMoeForTheRatingAMergeKept(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newGRFix(t)
-			f.run(t, `DELETE FROM galgame_rating_held WHERE id = ?`, grRatingAlice)
-			f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, now())`, grRatingAlice, grBob)
-			f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = ?`, grRatingAlice)
+			f.run(t, `DELETE FROM galgame_rating_held WHERE id = $1`, grRatingAlice)
+			f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, now())`, grRatingAlice, grBob)
+			f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id = $1`, grRatingAlice)
 			var asked [2]int64
 			current := func(ctx context.Context, user, work int64) (int64, bool, error) {
 				asked = [2]int64{user, work}
@@ -510,12 +510,12 @@ func TestRatingMirrorAsksNextMoeForTheRatingAMergeKept(t *testing.T) {
 			if asked != [2]int64{grAlice, grWorkSFW} {
 				t.Errorf("asked about %v, want the author's rating of the work", asked)
 			}
-			live := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, grRatingAlice)
-			held := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, grRatingAlice)
+			live := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, grRatingAlice)
+			held := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, grRatingAlice)
 			parked := len(f.parked(t))
 			switch tc.want {
 			case "held":
-				f.assertHeld(t, grRatingAlice, galgameRepo.HeldMerged)
+				f.assertHeld(t, grRatingAlice, ratingRepo.HeldMerged)
 			case "dropped":
 				if live+held+parked != 0 {
 					t.Errorf("a rating its author deleted was kept: live %d held %d parked %d", live, held, parked)
@@ -548,29 +548,29 @@ func TestHeldRatingSweepDropsTheHeldRatingsOfDeletedAccounts(t *testing.T) {
 	f := newGRFix(t)
 	anonymized, erased, alive := grRatingRaters+80, grRatingRaters+81, grRatingRaters+82
 	ids := []int{anonymized, erased, alive}
-	t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ?`, ids) })
+	t.Cleanup(func() { f.run(t, `DELETE FROM galgame_rating_held WHERE id = ANY($1)`, ids) })
 	f.run(t, `INSERT INTO galgame_rating_held (id, user_id, work_id, reason, row) VALUES
-		(?, ?, ?, 'deleted', '{}'), (?, ?, ?, 'merged', '{}'), (?, ?, ?, 'deleted', '{}')`,
+		($1, $2, $3, 'deleted', '{}'), ($4, $5, $6, 'merged', '{}'), ($7, $8, $9, 'deleted', '{}')`,
 		anonymized, grAlice, grWorkSFW, erased, grGone, grWorkSFW, alive, grBob, grWorkSFW)
 	when := "2026-10-20T00:00:00Z"
 	authors := sweepAuthors{users: map[int]userclient.User{
 		grAlice: {ID: grAlice, AnonymizedAt: &when},
 		grBob:   {ID: grBob},
 	}}
-	store := galgameRepo.NewRatingStore(f.db)
+	store := ratingRepo.NewStore(f.db)
 
-	galgameService.NewHeldRatingSweep(sweepAuthors{users: authors.users, err: fmt.Errorf("oauth down")}, store).Run()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id IN ?`, ids); n != 3 {
+	ratingService.NewHeldRatingSweep(sweepAuthors{users: authors.users, err: fmt.Errorf("oauth down")}, store).Run(t.Context())
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ANY($1)`, ids); n != 3 {
 		t.Errorf("the sweep dropped %d held ratings while the account service was down", 3-n)
 	}
 
-	galgameService.NewHeldRatingSweep(authors, store).Run()
+	ratingService.NewHeldRatingSweep(authors, store).Run(t.Context())
 	for _, id := range []int{anonymized, erased} {
-		if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, id); n != 0 {
+		if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, id); n != 0 {
 			t.Errorf("held rating %d outlived its author's account", id)
 		}
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, alive); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, alive); n != 1 {
 		t.Errorf("the held rating of a live account went")
 	}
 }
@@ -578,20 +578,20 @@ func TestHeldRatingSweepDropsTheHeldRatingsOfDeletedAccounts(t *testing.T) {
 func TestHeldRatingSweepDropsWhatAnAuthorDeletedWhileTheWorkWasGone(t *testing.T) {
 	f := newGRFix(t)
 	kept := grRatingRaters
-	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN (?, ?)`, grRatingAlice, kept)
-	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, now()), (?, ?, now())`,
+	f.run(t, `DELETE FROM galgame_rating_held WHERE id IN ($1, $2)`, grRatingAlice, kept)
+	f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, now()), ($3, $4, now())`,
 		grRatingAlice, grBob, kept, grBob)
-	f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id IN (?, ?)`, grRatingAlice, kept)
-	runMirror(t, f, map[int64]string{grWorkSFW: galgameRepo.HeldDeleted},
+	f.run(t, `UPDATE galgame_rating SET like_count = 1 WHERE id IN ($1, $2)`, grRatingAlice, kept)
+	runMirror(t, f, map[int64]string{grWorkSFW: ratingRepo.HeldDeleted},
 		catalogclient.RatingChange{ID: int64(grRatingAlice), WorkID: grWorkSFW, Gone: true},
 		catalogclient.RatingChange{ID: int64(kept), WorkID: grWorkSFW, Gone: true})
-	f.assertHeld(t, grRatingAlice, galgameRepo.HeldDeleted)
-	f.assertHeld(t, kept, galgameRepo.HeldDeleted)
+	f.assertHeld(t, grRatingAlice, ratingRepo.HeldDeleted)
+	f.assertHeld(t, kept, ratingRepo.HeldDeleted)
 
 	var fateAsked, currentAsked int
-	fate := galgameRepo.HeldDeleted
+	fate := ratingRepo.HeldDeleted
 	var fateErr error
-	sweep := galgameService.NewHeldRatingSweep(nil, galgameRepo.NewRatingStore(f.db)).WithRestoredWorks(
+	sweep := ratingService.NewHeldRatingSweep(nil, ratingRepo.NewStore(f.db)).WithRestoredWorks(
 		func(context.Context, int64) (string, error) { fateAsked++; return fate, fateErr },
 		func(_ context.Context, user, work int64) (int64, bool, error) {
 			currentAsked++
@@ -604,33 +604,33 @@ func TestHeldRatingSweepDropsWhatAnAuthorDeletedWhileTheWorkWasGone(t *testing.T
 			return 0, false, nil
 		})
 	held := func() int {
-		return f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id IN (?, ?)`, grRatingAlice, kept)
+		return f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id IN ($1, $2)`, grRatingAlice, kept)
 	}
 
-	f.run(t, `UPDATE galgame SET catalog_rendered = false WHERE id = ?`, grWorkSFW)
-	sweep.Run()
+	f.run(t, `UPDATE galgame SET catalog_rendered = false WHERE id = $1`, grWorkSFW)
+	sweep.Run(t.Context())
 	if fateAsked+currentAsked != 0 || held() != 2 {
 		t.Errorf("an unlisted work was asked about (fate %d, current %d) or lost holds (%d left)", fateAsked, currentAsked, held())
 	}
 
-	f.run(t, `UPDATE galgame SET catalog_rendered = true WHERE id = ?`, grWorkSFW)
-	sweep.Run()
+	f.run(t, `UPDATE galgame SET catalog_rendered = true WHERE id = $1`, grWorkSFW)
+	sweep.Run(t.Context())
 	if fateAsked != 1 || currentAsked != 0 || held() != 2 {
 		t.Errorf("a work catalog still calls deleted lost holds (%d left) or its authors were asked (%d)", held(), currentAsked)
 	}
 
 	fateAsked, fateErr = 0, fmt.Errorf("catalog down")
-	sweep.Run()
+	sweep.Run(t.Context())
 	if fateAsked != 1 || currentAsked != 0 || held() != 2 {
 		t.Errorf("a work catalog could not answer about lost holds (%d left)", held())
 	}
 
 	fate, fateErr = "", nil
-	sweep.Run()
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, grRatingAlice); n != 0 {
+	sweep.Run(t.Context())
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, grRatingAlice); n != 0 {
 		t.Errorf("a rating its author deleted while the work was deleted is still held")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = ?`, kept); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating_held WHERE id = $1`, kept); n != 1 {
 		t.Errorf("a rating NextMoe still holds was dropped on restore")
 	}
 

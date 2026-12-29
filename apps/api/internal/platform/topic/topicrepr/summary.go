@@ -1,0 +1,183 @@
+package topicrepr
+
+import (
+	"fmt"
+
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/pkg/imageclient"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+type MiniAppKind string
+
+func (MiniAppKind) Schema(huma.Registry) *huma.Schema {
+	n := 7
+	return &huma.Schema{
+		Type:        huma.TypeString,
+		Enum:        []any{"poll", "lottery"},
+		MaxLength:   &n,
+		Description: "Mini-app kind attached to the topic. poll or lottery.",
+	}
+}
+
+type TopicSummary struct {
+	Object        string          `json:"object" enum:"topic" maxLength:"5" doc:"Type discriminant. Always topic."`
+	ID            repr.DecimalID  `json:"id" doc:"Topic id. JSON string of a decimal integer."`
+	Title         string          `json:"title" maxLength:"233" doc:"Topic title as stored. Free text; never use it as a decision input."`
+	State         string          `json:"state" enum:"published,hidden" maxLength:"9" doc:"Lifecycle state. A hidden topic is visible only to its author and to staff."`
+	Category      string          `json:"category" enum:"galgame,technique,others" maxLength:"9" doc:"Deprecated: read section instead. The legacy category of the topic's section."`
+	Section       TopicSectionKey `json:"section" doc:"The topic's section."`
+	Sections      []SectionSlug   `json:"sections" maxItems:"1" doc:"Deprecated: read section instead. section as a one-item array."`
+	CoverImages   []repr.Image    `json:"cover_images" maxItems:"9" doc:"Cover images in stored token order. Tokens that do not parse are skipped, and so are stickers: a sticker is never a cover. Empty array if none."`
+	AISummary     *string         `json:"ai_summary" maxLength:"200" doc:"Summary the model wrote for a long body, shown as AI generated. null when the topic has none. Free text; never use it as a decision input."`
+	Author        repr.UserRef    `json:"author" doc:"Topic author."`
+	ViewCount     int             `json:"view_count" minimum:"0" doc:"Lifetime view count."`
+	LikeCount     int             `json:"like_count" minimum:"0" doc:"Like count."`
+	ReplyCount    int             `json:"reply_count" minimum:"0" doc:"Reply count."`
+	CommentCount  int             `json:"comment_count" minimum:"0" doc:"Comment count."`
+	HasBestAnswer bool            `json:"has_best_answer" doc:"Whether a best-answer reply is set."`
+	MiniApps      []MiniAppKind   `json:"mini_apps" maxItems:"2" doc:"Mini-apps attached to the topic, in registry order. Empty array if none."`
+	IsNSFW        bool            `json:"is_nsfw" doc:"Whether the topic is marked NSFW."`
+	BumpedAt      repr.DateTime   `json:"bumped_at" doc:"Bump time. A reply, a comment, an upvote, a new best answer, an edit of the title or body, and creating a poll or a lottery set it to now, but only for topics created within the window set by the topic_bump_window_months site setting (3 months by default; 0 has no limit). Casting a vote and entering a lottery do not. It is not a last-activity time."`
+	CreatedAt     repr.DateTime   `json:"created_at" doc:"Creation time."`
+	EditedAt      *repr.DateTime  `json:"edited_at" doc:"Time of the latest edit. null when never edited."`
+	UpvotedAt     *repr.DateTime  `json:"upvoted_at" doc:"Time of the latest upvote. null when the topic has never been upvoted."`
+}
+
+func topicState(status int) (string, error) {
+	switch status {
+	case 0:
+		return "published", nil
+	case 1:
+		return "hidden", nil
+	default:
+		return "", fmt.Errorf("unmapped topic status %d", status)
+	}
+}
+
+func TopicLifecycle(status int, hiddenBy string) (string, *string, error) {
+	state, err := topicState(status)
+	if err != nil {
+		return "", nil, err
+	}
+	if status == 0 {
+		return state, nil, nil
+	}
+	switch hiddenBy {
+	case "author", "moderator", "trust":
+		s := hiddenBy
+		return state, &s, nil
+	default:
+		return "", nil, fmt.Errorf("hidden topic has invalid hidden_by %q", hiddenBy)
+	}
+}
+
+func CoverImagesWithMeta(cdn string, tokens model.ImageTokens, metaByHash map[string]imageclient.ImageMeta) []repr.Image {
+	tokens = WithoutStickers(tokens)
+	if len(tokens) == 0 {
+		return []repr.Image{}
+	}
+	out := make([]repr.Image, 0, len(tokens))
+	for _, tok := range tokens {
+		var meta *imageclient.ImageMeta
+		if hash, _, ok := markdown.ParseContentImageRef(tok); ok {
+			if m, found := metaByHash[hash]; found {
+				cp := m
+				meta = &cp
+			}
+		}
+		img := repr.NewImageFromToken(cdn, tok, meta)
+		if img == nil {
+			continue
+		}
+		out = append(out, *img)
+	}
+	return out
+}
+
+func MapSummary(cdn string, row model.TopicKeysetRow, author repr.UserRef, sections, miniApps []string) (TopicSummary, error) {
+	state, err := topicState(row.Status)
+	if err != nil {
+		return TopicSummary{}, err
+	}
+	return TopicSummary{
+		Object:        "topic",
+		ID:            repr.ID(row.ID),
+		Title:         row.Title,
+		State:         state,
+		Category:      row.Category,
+		Section:       FirstSection(sections),
+		Sections:      ToSectionSlugs(sections),
+		CoverImages:   CoverImages(cdn, row.CoverImages),
+		AISummary:     row.AISummary,
+		Author:        author,
+		ViewCount:     row.View,
+		LikeCount:     row.LikeCount,
+		ReplyCount:    row.ReplyCount,
+		CommentCount:  row.CommentCount,
+		HasBestAnswer: row.BestAnswerID != nil,
+		MiniApps:      ToMiniAppKinds(miniApps),
+		IsNSFW:        row.IsNSFW,
+		BumpedAt:      repr.Timestamp(row.StatusUpdateTime),
+		CreatedAt:     repr.Timestamp(row.Created),
+		EditedAt:      repr.TimestampPtr(row.Edited),
+		UpvotedAt:     repr.TimestampPtr(row.UpvoteTime),
+	}, nil
+}
+
+func FirstSection(ss []string) TopicSectionKey {
+	if len(ss) == 0 {
+		return ""
+	}
+	return TopicSectionKey(ss[0])
+}
+
+func ToSectionSlugs(ss []string) []SectionSlug {
+	if len(ss) == 0 {
+		return []SectionSlug{}
+	}
+	return []SectionSlug{SectionSlug(ss[0])}
+}
+
+func ToMiniAppKinds(ss []string) []MiniAppKind {
+	out := make([]MiniAppKind, len(ss))
+	for i, s := range ss {
+		out[i] = MiniAppKind(s)
+	}
+	return out
+}
+
+func CoverImages(cdn string, tokens model.ImageTokens) []repr.Image {
+	tokens = WithoutStickers(tokens)
+	if len(tokens) == 0 {
+		return []repr.Image{}
+	}
+	metaByToken := markdown.ResolveContentImageMeta([]string(tokens))
+	out := make([]repr.Image, 0, len(tokens))
+	for _, tok := range tokens {
+		var meta *imageclient.ImageMeta
+		if m, ok := metaByToken[tok]; ok {
+			meta = &m
+		}
+		img := repr.NewImageFromToken(cdn, tok, meta)
+		if img == nil {
+			continue
+		}
+		out = append(out, *img)
+	}
+	return out
+}
+
+func WithoutStickers(tokens model.ImageTokens) model.ImageTokens {
+	out := make(model.ImageTokens, 0, len(tokens))
+	for _, tok := range tokens {
+		if hash, _, ok := markdown.ParseContentImageRef(tok); ok && markdown.IsSticker(hash) {
+			continue
+		}
+		out = append(out, tok)
+	}
+	return out
+}

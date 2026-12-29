@@ -9,8 +9,8 @@ import (
 func TestV1UserWorksPublishedWalk(t *testing.T) {
 	f := newU3bFix(t)
 	want := f.sqlIDs(t, `SELECT galgame.id::text FROM galgame
-		WHERE galgame.creator_user_id = ? AND galgame.published
-		  AND galgame.id BETWEEN ? AND ?
+		WHERE galgame.creator_user_id = $1 AND galgame.published
+		  AND galgame.id BETWEEN $2 AND $3
 		  AND galgame.content_limit = 'sfw'
 		ORDER BY galgame.created DESC, galgame.id DESC`, u3bOwner, u3bWorkMin, u3bWorkMax)
 	if len(want) < 4 {
@@ -26,8 +26,8 @@ func TestV1UserWorksLikedWalk(t *testing.T) {
 	f := newU3bFix(t)
 	want := f.sqlIDs(t, `SELECT galgame.id::text FROM galgame
 		JOIN galgame_like ON galgame_like.work_id = galgame.id
-		WHERE galgame_like.user_id = ? AND galgame.published
-		  AND galgame.id BETWEEN ? AND ?
+		WHERE galgame_like.user_id = $1 AND galgame.published
+		  AND galgame.id BETWEEN $2 AND $3
 		  AND galgame.content_limit = 'sfw'
 		ORDER BY galgame.created DESC, galgame.id DESC`, u3bOwner, u3bWorkMin, u3bWorkMax)
 	if len(want) < 3 {

@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/trustclient"
 )
 
@@ -52,17 +53,15 @@ func (f *writeFix) seedComments(t *testing.T) {
 	base := time.Date(2026, 6, 2, 9, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed comments: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'role-r1', 1, ?, ?, 0, 0, ?, ?)`, w5ReplyRole, w3UserAlice, w3TopicRole, base, base)
+		VALUES ($1, 'role-r1', 1, $2, $3, 0, 0, $4, $5)`, w5ReplyRole, w3UserAlice, w3TopicRole, base, base)
 
 	ins := func(id, replyID, topicID, user, target int, parent *int, status int, body string, at time.Time) {
 		run(`INSERT INTO topic_comment
 			(id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 			id, body, topicID, replyID, user, target, parent, status, at, at)
 	}
 	// reply w3ReplyMin is bob's, reply w3ReplyMin+1 is alice's.
@@ -110,7 +109,7 @@ func (f *writeFix) getComment(t *testing.T, commentID int, session string) (*htt
 func (f *writeFix) commentRowCount(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Row().Scan(&n); err != nil {
+	if err := f.db.QueryRow(t.Context(), q, args...).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

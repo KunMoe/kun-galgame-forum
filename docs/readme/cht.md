@@ -42,7 +42,7 @@
 
 | 套件       | 職責                                                                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `apps/api` | **Go Fiber v3 BFF 與 REST API** — 持有論壇資料和互動、聚合回應、呼叫共用服務，並執行定時同步工作                                     |
+| `apps/api` | **Go BFF 與 REST API** — 持有論壇資料和互動、聚合回應、呼叫共用服務，並執行定時同步工作                                     |
 | `apps/web` | **Nuxt 4 SSR 前端** — Vue 頁面、元件、Pinia 狀態、驗證、SEO 與瀏覽器互動；Nitro 提供訂閱、網站地圖資料、內容圖片處理及舊路由重新導向 |
 
 論壇持有話題、回覆、訊息、資源、評分、測驗、收藏集、工具集、本地計數器及自身 PostgreSQL schema。以下共用能力仍以 infra 為唯一權威來源：
@@ -69,8 +69,8 @@
 | 編輯器         | `@kungal/editor-nuxt`、Milkdown 與 CodeMirror                                           |
 | 樣式           | [Tailwind CSS 4](https://tailwindcss.com/)                                              |
 | 狀態管理       | [Pinia](https://pinia.vuejs.org/) 與持久化狀態                                          |
-| 後端 API       | [Go 1.26](https://go.dev/) + [Fiber v3](https://gofiber.io/)                            |
-| 資料庫         | PostgreSQL + [GORM](https://gorm.io/)，使用明確的原生 SQL migration，不執行 AutoMigrate |
+| 後端 API       | [Go 1.27](https://go.dev/) `net/http` + [Huma](https://huma.rocks/)，發布 OpenAPI 3.1   |
+| 資料庫         | PostgreSQL 18 + [sqlc](https://sqlc.dev/) / [pgx](https://github.com/jackc/pgx)，[goose](https://github.com/pressly/goose) 遷移 |
 | 快取與工作階段 | Redis                                                                                   |
 | 搜尋           | 論壇內容走 PostgreSQL，遊戲與分類詞表走共享 Catalog 服務                                |
 | 身分驗證       | OAuth 支撐的 BFF 工作階段，90 天滑動有效期                                              |
@@ -84,10 +84,14 @@
 
 ```text
 ├── apps/
-│   ├── api/                 # Go Fiber v3 BFF / REST API
+│   ├── api/                 # Go BFF / REST API（模組化單體）
 │   │   ├── cmd/             # server、migrate 與一次性維護工具
-│   │   ├── internal/        # 領域 handler、service、repository 與 model
-│   │   ├── migrations/      # 明確的 .up.sql / .down.sql migration
+│   │   ├── internal/
+│   │   │   ├── app/            # 把各模組組裝成一個服務
+│   │   │   ├── infrastructure/ # 資料庫、HTTP、快取、定時任務，不含業務規則
+│   │   │   └── platform/       # 論壇的每個部分一個模組
+│   │   ├── migrations/      # goose 遷移，sqlc 也讀取這份 schema
+│   │   ├── openapi/         # 公開的 /api/v1 規範
 │   │   └── pkg/             # 共用用戶端、設定、錯誤、權限與工具
 │   └── web/                 # Nuxt 4 SSR 前端
 │       ├── app/             # 頁面、元件、composable、Pinia store 與樣式
@@ -101,7 +105,7 @@
 
 ## 快速開始
 
-**前置需求：** 帶有 Corepack 的 Node.js 24+、Go 1.26+、PostgreSQL 與 Redis。完整本地功能還需要 `nextmoe-infra` 提供的 OAuth、Catalog、Image、Artifact、Community 與 Trust 服務。
+**前置需求：** 帶有 Corepack 的 Node.js 24+、Go 1.27+、PostgreSQL 與 Redis。完整本地功能還需要 `nextmoe-infra` 提供的 OAuth、Catalog、Image、Artifact、Community 與 Trust 服務。
 
 先啟動本地共用平台：
 
@@ -159,9 +163,9 @@ docker compose up -d kungal-api web
 ## 開發邊界
 
 - `docs/oauth/`、`docs/image_service/` 與 `docs/artifact/` 是生成的唯讀契約鏡像。應在 `nextmoe-infra` 修改來源文件，再透過 `kungal-docs` 同步。
-- 資料庫 schema 變更必須在 `apps/api/migrations/` 中新增編號 migration；API 啟動時不會執行 GORM AutoMigrate。
+- 資料庫 schema 變更必須在 `apps/api/migrations/` 中新增編號的 goose 遷移；API 啟動時不會更改 schema。
 - 前端開發應優先使用 KunUI 元件，而不是建立本地替代品。KunUI 是上游套件，不在本倉庫內修改。
-- 前後端回應結構必須保持一致。Go API 使用穩定的 `{ code, message, data }` 信封。
+- 前後端回應結構必須保持一致。`/api/v1` 直接返回表示，錯誤為 `application/problem+json`，規範見 `apps/api/openapi/kungal-v1.json`。
 
 ## 參與 / 聯絡我們
 

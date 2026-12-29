@@ -6,13 +6,11 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 )
 
 const (
-	spoilerClass    = `class="kun-spoiler text-transparent kun-spoiler-hidden"`
 	spoilerFenceTag = "spoiler"
 )
 
@@ -130,43 +128,11 @@ func matchSpoilerFence(line []byte, lineOffset int) (int, string) {
 	return end - pos, strings.TrimRight(string(line[end:]), " \t\r\n")
 }
 
-type spoilerRenderer struct{}
-
-func (r *spoilerRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
-	reg.Register(KindSpoilerInline, r.renderInline)
-	reg.Register(KindSpoilerBlock, r.renderBlock)
-}
-
-func (r *spoilerRenderer) renderInline(
-	w util.BufWriter, source []byte, n ast.Node, entering bool,
-) (ast.WalkStatus, error) {
-	if entering {
-		_, _ = w.WriteString("<span " + spoilerClass + ">")
-	} else {
-		_, _ = w.WriteString("</span>")
-	}
-	return ast.WalkContinue, nil
-}
-
-func (r *spoilerRenderer) renderBlock(
-	w util.BufWriter, source []byte, n ast.Node, entering bool,
-) (ast.WalkStatus, error) {
-	if entering {
-		_, _ = w.WriteString("<div " + spoilerClass + ">\n")
-	} else {
-		_, _ = w.WriteString("</div>\n")
-	}
-	return ast.WalkContinue, nil
-}
-
 type spoilerExtension struct{}
 
-func (e *spoilerExtension) Extend(m goldmark.Markdown) {
+func (spoilerExtension) Extend(m goldmark.Markdown) {
 	m.Parser().AddOptions(
 		parser.WithBlockParsers(util.Prioritized(&spoilerBlockParser{}, 100)),
 		parser.WithInlineParsers(util.Prioritized(&spoilerInlineParser{}, 500)),
-	)
-	m.Renderer().AddOptions(
-		renderer.WithNodeRenderers(util.Prioritized(&spoilerRenderer{}, 500)),
 	)
 }

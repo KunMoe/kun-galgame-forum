@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -109,7 +110,7 @@ func TestV1QuizzesUserclientFailure(t *testing.T) {
 
 func TestV1GetQuizUnansweredHidesKeyAndWorks(t *testing.T) {
 	f := newQuizFix(t, nil)
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_quiz WHERE id = ?`, g2QMain)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_quiz WHERE id = $1`, g2QMain)
 	resp, body := f.qz(t, http.MethodGet, "/api/v1/quizzes/"+idStr(g2QMain), "/quizzes/{quiz_id}", "", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("detail %d %+v", resp.StatusCode, body)
@@ -131,10 +132,10 @@ func TestV1GetQuizUnansweredHidesKeyAndWorks(t *testing.T) {
 	if asInt(body["view_count"]) != 4 {
 		t.Errorf("view_count %v", body["view_count"])
 	}
-	if n := f.scalar(t, `SELECT view FROM galgame_quiz WHERE id = ?`, g2QMain); n != 4 {
+	if n := f.scalar(t, `SELECT view FROM galgame_quiz WHERE id = $1`, g2QMain); n != 4 {
 		t.Errorf("view %d", n)
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_quiz WHERE id = ?`, g2QMain); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_quiz WHERE id = $1`, g2QMain); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("a view moved updated: %v -> %v", updated, got)
 	}
 	resp, body = f.qz(t, http.MethodGet, "/api/v1/quizzes/"+idStr(g2QJudge), "/quizzes/{quiz_id}", "sess-bob", "", nil)
@@ -226,7 +227,7 @@ func TestV1ListQuizAnswersHidesKey(t *testing.T) {
 func TestV1ListQuizAnswersWalkTiedCreated(t *testing.T) {
 	f := newQuizFix(t, nil)
 	want := f.sqlIDs(t, `SELECT id::text AS id_text FROM galgame_quiz_answer
-		WHERE quiz_id = ? AND role = 'answerer'
+		WHERE quiz_id = $1 AND role = 'answerer'
 		ORDER BY created DESC, id DESC`, g2QMain)
 	if len(want) != 4 {
 		t.Fatalf("answer seed %v", want)
@@ -289,7 +290,7 @@ func TestV1ListMyAnsweredQuizzes(t *testing.T) {
 	}
 	want := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz q
 		JOIN galgame_quiz_answer a ON a.quiz_id = q.id
-		WHERE a.user_id = ? AND a.role = 'answerer' AND q.user_id IN (`+renderableQuizAuthorsSQL()+`)
+		WHERE a.user_id = $1 AND a.role = 'answerer' AND q.user_id IN (`+renderableQuizAuthorsSQL()+`)
 		AND q.id BETWEEN 930003201 AND 930003299`, w3UserOther)
 	if asInt(body["total"]) != want {
 		t.Errorf("total %v want %d", body["total"], want)
@@ -310,9 +311,7 @@ func TestV1QuizHiddenWorksStayHidden(t *testing.T) {
 			t.Error("a quiz that hides its works was listed under its hidden work")
 		}
 	}
-	if err := f.db.Exec(`UPDATE galgame_quiz SET hide_galgame = false WHERE id = ?`, g2QMain).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame_quiz SET hide_galgame = false WHERE id = $1`, g2QMain)
 	_, body = f.qz(t, http.MethodGet, byWork, "/quizzes", "", "", nil)
 	listed := false
 	for _, id := range adminItemIDs(body) {
@@ -322,9 +321,7 @@ func TestV1QuizHiddenWorksStayHidden(t *testing.T) {
 		t.Error("a quiz that shows its works was not listed under them")
 	}
 
-	if err := f.db.Exec(`UPDATE galgame_quiz SET hide_galgame = true WHERE id = ?`, g2QJudge).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame_quiz SET hide_galgame = true WHERE id = $1`, g2QJudge)
 	resp, body = f.qz(t, http.MethodGet, "/api/v1/quizzes/"+idStr(g2QJudge), "/quizzes/{quiz_id}", "", "", nil)
 	if resp.StatusCode != http.StatusOK || body["is_work_hidden"] != false {
 		t.Errorf("hidden flag on a quiz with no works %d %+v", resp.StatusCode, body["is_work_hidden"])

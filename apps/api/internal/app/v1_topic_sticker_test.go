@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/markdown"
 )
 
@@ -89,9 +90,7 @@ func TestV1StickerOnlyTopicHasNoCover(t *testing.T) {
 func TestV1StoredStickerCoversAreSkippedOnRead(t *testing.T) {
 	f := newWriteFix(t, nil)
 	stored := fmt.Sprintf(`["/image/%s","/image/%s","/image/%s"]`, legacySticker(t, 2), w3CoverHash, legacySticker(t, 3))
-	if err := f.db.Exec(`UPDATE topic SET cover_images = ? WHERE id = ?`, stored, w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET cover_images = $1 WHERE id = $2`, stored, w3TopicPub)
 
 	resp, raw := f.doJSON(t, http.MethodGet, fmt.Sprintf("/api/v1/topics/%d", w3TopicPub), "sess-other", "/topics/{topic_id}", "", nil, nil)
 	if resp.StatusCode != http.StatusOK {

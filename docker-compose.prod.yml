@@ -24,11 +24,7 @@
 #   docker compose -f docker-compose.prod.yml up -d      # migrate auto-runs (gated) before kungal-api
 # The migrate service is no longer in the `jobs` profile: a plain `up` runs it
 # first (kungal-api depends_on it: service_completed_successfully) so pending
-# migrations auto-apply and the API never serves an un-migrated schema. Deferred
-# / cross-repo-ordered migrations are still held back by the migrate binary's
-# default `-exclude` list (005/006/007/012/015 today); to add a FUTURE cross-repo
-# migration, append its prefix to that default in cmd/migrate/main.go, then run
-# it manually with `--only=NNN` at the right moment (nextmoe-docs docs/shared/user-migration + 16-data-cutover.md).
+# migrations auto-apply and the API never serves an un-migrated schema.
 name: kungal
 
 # The shared NextMoe image service's public domain (== infra KUN_IMAGE_PUBLIC_BASE_URL).
@@ -253,25 +249,17 @@ services:
 
   # ───────────────────────── schema migrations (auto on `up`) ────────────────
   # Runs on a plain `up` (kungal-api depends_on it) → pending migrations apply
-  # before the API starts. The binary's default `-exclude` still holds back the
-  # deferred/cross-repo migrations (005/006/007/012/015); run those manually with
-  # `--only=NNN` at the right moment. See nextmoe-docs docs/shared/user-migration + 16-data-cutover.md.
+  # before the API starts.
   migrate:
     image: ghcr.io/kunmoe/kungal-migrate:latest
     pull_policy: always
-    # The image bakes migrations at /migrations but its WORKDIR is
-    # /home/nonroot, so the binary's default `-path migrations` (relative)
-    # resolves to a non-existent dir → it silently finds 0 migrations and
-    # exits 0 ("没有待执行的迁移"). Pin CWD to / so `-path migrations` → /migrations.
-    # (Keeps manual `... run --rm migrate --only=NNN` working too, vs hard-coding
-    # the command.) Proper long-term fix is the Dockerfile WORKDIR / COPY path.
-    working_dir: /
+    command: ["up"]
     environment: { <<: *kungal-api-env }
     restart: "no"
 
   # ─────────────────────── one-off jobs (profile: jobs) ──────────────────────
-  # All cmd/* binaries (check-dup-email / backfill-provider-names / migrate --only=…):
-  #   docker compose -f docker-compose.prod.yml --profile jobs run --rm tools backfill-provider-names
+  # All cmd/* binaries (purge-restore / relocate-resources / annual-recap / …):
+  #   docker compose -f docker-compose.prod.yml --profile jobs run --rm tools purge-restore
   tools:
     image: ghcr.io/kunmoe/kungal-tools:latest
     pull_policy: always

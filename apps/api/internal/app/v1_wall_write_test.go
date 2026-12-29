@@ -24,12 +24,12 @@ func TestV1WallCreateOnEachWall(t *testing.T) {
 		anchor  string
 		counter string
 	}{
-		{"galgame", rcGalgame, anchorGame, strconv.Itoa(rcGalgame), "SELECT comment_count FROM galgame WHERE id = ?"},
+		{"galgame", rcGalgame, anchorGame, strconv.Itoa(rcGalgame), "SELECT comment_count FROM galgame WHERE id = $1"},
 		{"galgame_rating", rcRating, anchorRes, resAnchor("rating", rcRating), ""},
-		{"galgame_resource", rcResource, anchorRes, resAnchor("resource", rcResource), "SELECT comment_count FROM galgame_resource WHERE id = ?"},
-		{"galgame_quiz", rcQuizOpen, anchorRes, resAnchor("quiz", rcQuizOpen), "SELECT comment_count FROM galgame_quiz WHERE id = ?"},
-		{"toolset", rcToolsetA, anchorRes, resAnchor("toolset", rcToolsetA), "SELECT comment_count FROM galgame_toolset WHERE id = ?"},
-		{"website", rcWebsite, anchorRes, resAnchor("website", rcWebsite), "SELECT comment_count FROM galgame_website WHERE id = ?"},
+		{"galgame_resource", rcResource, anchorRes, resAnchor("resource", rcResource), "SELECT comment_count FROM galgame_resource WHERE id = $1"},
+		{"galgame_quiz", rcQuizOpen, anchorRes, resAnchor("quiz", rcQuizOpen), "SELECT comment_count FROM galgame_quiz WHERE id = $1"},
+		{"toolset", rcToolsetA, anchorRes, resAnchor("toolset", rcToolsetA), "SELECT comment_count FROM galgame_toolset WHERE id = $1"},
+		{"website", rcWebsite, anchorRes, resAnchor("website", rcWebsite), "SELECT comment_count FROM galgame_website WHERE id = $1"},
 	}
 	posts := map[string]int{}
 	for i, c := range cases {
@@ -53,15 +53,14 @@ func TestV1WallCreateOnEachWall(t *testing.T) {
 				t.Fatalf("%s counter %d", c.typ, n)
 			}
 		}
-		n := f.count(t, `SELECT COUNT(*) FROM feed_activity WHERE source_id = ? AND user_id = ?`, asInt(id), rcAlice)
+		n := f.count(t, `SELECT COUNT(*) FROM feed_activity WHERE source_id = $1 AND user_id = $2`, asInt(id), rcAlice)
 		if n != 1 {
 			t.Fatalf("%s feed rows %d", c.typ, n)
 		}
 	}
 	var link string
 	var nsfw bool
-	if err := f.db.Raw(`SELECT link, is_nsfw FROM feed_activity WHERE type = 'GALGAME_WEBSITE_COMMENT_CREATION' AND user_id = ?`, rcAlice).
-		Row().Scan(&link, &nsfw); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT link, is_nsfw FROM feed_activity WHERE type = 'GALGAME_WEBSITE_COMMENT_CREATION' AND user_id = $1`, rcAlice).Scan(&link, &nsfw); err != nil {
 		t.Fatal(err)
 	}
 	if link != "/website/"+rcWebsiteSlug || !nsfw {
@@ -69,14 +68,14 @@ func TestV1WallCreateOnEachWall(t *testing.T) {
 	}
 	// Toolset, resource and quiz owners hear about top-level comments; rating and
 	// website owners never did.
-	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND sender_id = ? AND type = 'commented'`, rcBob, rcAlice); n != 3 {
+	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND sender_id = $2 AND type = 'commented'`, rcBob, rcAlice); n != 3 {
 		t.Fatalf("owner notifications %d, want 3", n)
 	}
 	wantNotifRefs(t, f.db, []string{
 		notifRef("commented", "community_post", posts["galgame_resource"], "resource", rcResource),
 		notifRef("commented", "community_post", posts["galgame_quiz"], "quiz", rcQuizOpen),
 		notifRef("commented", "community_post", posts["toolset"], "toolset", rcToolsetA),
-	}, "receiver_id = ? AND sender_id = ? AND type = 'commented'", rcBob, rcAlice)
+	}, "receiver_id = $1 AND sender_id = $2 AND type = 'commented'", rcBob, rcAlice)
 }
 
 func TestV1WallCreateRatingAddressesTheRatingAuthor(t *testing.T) {
@@ -221,11 +220,11 @@ func TestV1WallUpdate(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || out["edited_at"] == nil || out["is_edited_by_moderator"] != false {
 		t.Fatalf("author edit %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND type = 'mentioned'`, rcOther); n != 1 {
+	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND type = 'mentioned'`, rcOther); n != 1 {
 		t.Fatalf("newly mentioned notified %d times", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("mentioned", "community_post", int(own), "work", rcGalgame)},
-		"receiver_id = ? AND type = 'mentioned'", rcOther)
+		"receiver_id = $1 AND type = 'mentioned'", rcOther)
 	resp, out = f.onComment(t, http.MethodPatch, "rc-staff", own, "", map[string]any{"content_markdown": "moderated"})
 	if resp.StatusCode != http.StatusOK || out["is_edited_by_moderator"] != true {
 		t.Fatalf("staff edit %d %v", resp.StatusCode, out)
@@ -322,10 +321,10 @@ func TestV1WallDeleteTwiceCountsOnce(t *testing.T) {
 			t.Fatalf("delete #%d %d %v", i, resp.StatusCode, out)
 		}
 	}
-	if n := f.count(t, `SELECT comment_count FROM galgame_resource WHERE id = ?`, rcResource); n != 1 {
+	if n := f.count(t, `SELECT comment_count FROM galgame_resource WHERE id = $1`, rcResource); n != 1 {
 		t.Fatalf("comment_count %d, want 1", n)
 	}
-	if n := f.count(t, `SELECT COUNT(*) FROM feed_activity WHERE source_id = ?`, id); n != 0 {
+	if n := f.count(t, `SELECT COUNT(*) FROM feed_activity WHERE source_id = $1`, id); n != 0 {
 		t.Fatalf("feed row survived the delete")
 	}
 	resp, out = f.onComment(t, http.MethodGet, "", id, "", nil)
@@ -343,9 +342,9 @@ func TestV1WallCreateHeldAndFollowedOwner(t *testing.T) {
 	f.cm.mu.Lock()
 	f.cm.follows[rcBob] = true
 	f.cm.mu.Unlock()
-	before := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ?`, rcBob)
+	before := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1`, rcBob)
 	f.create(t, "rc-other", keyUUID(2), createBody("toolset", rcToolsetA, "followed"))
-	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ?`, rcBob); n != before {
+	if n := f.count(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1`, rcBob); n != before {
 		t.Fatal("an owner who follows the wall is notified by the community service, not twice")
 	}
 }

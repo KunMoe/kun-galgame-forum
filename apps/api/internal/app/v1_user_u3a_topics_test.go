@@ -9,7 +9,7 @@ import (
 
 func TestV1UserTopicsAuthoredWalk(t *testing.T) {
 	f := newU3aFix(t)
-	want := f.u3aIDs(t, `SELECT topic.id::text FROM topic WHERE topic.user_id = ? AND `+sharedTopicSQL(false)+`
+	want := f.u3aIDs(t, `SELECT topic.id::text FROM topic WHERE topic.user_id = $1 AND `+sharedTopicSQL(false)+`
 		ORDER BY topic.created DESC, topic.id DESC`, u3aOwner)
 	if len(want) < 5 {
 		t.Fatalf("authored seed too thin: %v", want)
@@ -24,7 +24,7 @@ func TestV1UserTopicsLikedWalk(t *testing.T) {
 	f := newU3aFix(t)
 	want := f.u3aIDs(t, `SELECT topic.id::text FROM topic
 		JOIN topic_reaction ON topic_reaction.topic_id = topic.id AND topic_reaction.reaction = 'like'
-		WHERE topic_reaction.user_id = ? AND `+sharedTopicSQL(false)+`
+		WHERE topic_reaction.user_id = $1 AND `+sharedTopicSQL(false)+`
 		ORDER BY topic.created DESC, topic.id DESC`, u3aOwner)
 	if len(want) < 4 {
 		t.Fatalf("liked seed too thin: %v", want)

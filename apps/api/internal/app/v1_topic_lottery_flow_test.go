@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1LotteryEnterAndWithdraw(t *testing.T) {
@@ -38,9 +40,7 @@ func TestV1LotteryEnterAndWithdraw(t *testing.T) {
 	if _, body = f.enterLottery(t, id, "sess-bob"); asInt(body["entry_count"]) != 1 {
 		t.Fatalf("re-enter %+v", body)
 	}
-	if err := f.db.Exec(`UPDATE topic_lottery SET deadline = NOW() - interval '1 minute' WHERE id = ?`, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery SET deadline = NOW() - interval '1 minute' WHERE id = $1`, id)
 	resp, body = f.withdrawLottery(t, id, "sess-bob")
 	if resp.StatusCode != http.StatusConflict || body["code"] != "LOTTERY_CLOSED" {
 		t.Errorf("withdraw after closes_at %d %+v", resp.StatusCode, body)
@@ -133,10 +133,8 @@ func TestV1LotteryEntriesWalkTiedTimestamps(t *testing.T) {
 		if i == 6 {
 			at = tie.Add(time.Minute)
 		}
-		if err := f.db.Exec(`INSERT INTO topic_lottery_entry (lottery_id, user_id, created, updated) VALUES (?, ?, ?, ?)`,
-			id, uid, at, at).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO topic_lottery_entry (lottery_id, user_id, created, updated) VALUES ($1, $2, $3, $4)`,
+			id, uid, at, at)
 	}
 
 	resp, prob := f.lotteryCall(t, http.MethodGet, "/api/v1/lotteries/"+id+"/entries", "/lotteries/{lottery_id}/entries", "sess-bob", "", nil)
@@ -145,7 +143,7 @@ func TestV1LotteryEntriesWalkTiedTimestamps(t *testing.T) {
 	}
 
 	var want []string
-	rows, err := f.db.Raw(`SELECT id::text AS id_text FROM topic_lottery_entry WHERE lottery_id = ? ORDER BY created, id`, id).Rows()
+	rows, err := f.db.Query(t.Context(), `SELECT id::text AS id_text FROM topic_lottery_entry WHERE lottery_id = $1 ORDER BY created, id`, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +154,7 @@ func TestV1LotteryEntriesWalkTiedTimestamps(t *testing.T) {
 		}
 		want = append(want, s)
 	}
-	_ = rows.Close()
+	rows.Close()
 	for _, limit := range []int{1, 2, 3} {
 		if got := f.walkEntries(t, id, "sess-alice", limit); fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("limit %d walked %v, want %v", limit, got, want)
@@ -185,10 +183,10 @@ func TestV1LotteryDrawSettlesTheEscrow(t *testing.T) {
 	if winners[0]["rank_key"] == nil || winners[0]["winning_floor"] != nil {
 		t.Errorf("a signup winner has a rank key and no floor: %+v", winners[0])
 	}
-	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = ?`, id); got != 0 {
+	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = $1`, id); got != 0 {
 		t.Errorf("escrow left after the draw: %d", got)
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 990 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 990 {
 		t.Errorf("cached balance %d after paying 30 and getting 20 back, want 990", got)
 	}
 	var refunds []awardCall
@@ -265,7 +263,7 @@ func TestV1LotteryCancelRefundsOnce(t *testing.T) {
 	if refunded != 20 {
 		t.Errorf("20 escrowed, %d refunded across cancel and delete", refunded)
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 1000 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 1000 {
 		t.Errorf("cached balance %d after a full refund", got)
 	}
 
@@ -302,7 +300,7 @@ func TestV1LotteryPatch(t *testing.T) {
 	if fmt.Sprint(deltas) != "[-10 -30 20]" {
 		t.Errorf("escrow moves %v, want [-10 -30 20]", deltas)
 	}
-	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = ?`, id); got != 20 {
+	if got := f.scalar(t, `SELECT point_escrow FROM topic_lottery WHERE id = $1`, id); got != 20 {
 		t.Errorf("point_escrow %d", got)
 	}
 
@@ -375,7 +373,7 @@ func TestV1LotteryCodeReveal(t *testing.T) {
 			t.Fatalf("reveal %d: %d %+v", i, resp.StatusCode, body)
 		}
 	}
-	if got := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery_entry WHERE lottery_id = ? AND fulfillment = 'received'`, id); got != 1 {
+	if got := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery_entry WHERE lottery_id = $1 AND fulfillment = 'received'`, id); got != 1 {
 		t.Errorf("a revealed code is received: %d", got)
 	}
 
@@ -408,9 +406,7 @@ func TestV1LotteryCodeReveal(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict || body["code"] != "INVALID_STATE_TRANSITION" {
 		t.Errorf("a code prize is moved by hand %d %+v", resp.StatusCode, body)
 	}
-	if err := f.db.Exec(`UPDATE topic_lottery_entry SET fulfillment = 'forfeited' WHERE lottery_id = ? AND prize_id > 0`, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery_entry SET fulfillment = 'forfeited' WHERE lottery_id = $1 AND prize_id > 0`, id)
 	resp, body = f.revealCode(t, id, winnerSess)
 	if resp.StatusCode != http.StatusConflict || body["code"] != "REDEMPTION_CODE_FORFEITED" {
 		t.Errorf("reveal a forfeited code %d %+v", resp.StatusCode, body)
@@ -462,11 +458,9 @@ func TestV1LotteryPatchEchoedClosesAt(t *testing.T) {
 	if _, got := f.enterLottery(t, id, "sess-bob"); asInt(got["entry_count"]) != 1 {
 		t.Fatalf("enter %+v", got)
 	}
-	if err := f.db.Exec(`UPDATE topic_lottery SET deadline = NOW() - interval '1 minute' WHERE id = ?`, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery SET deadline = NOW() - interval '1 minute' WHERE id = $1`, id)
 	var stored time.Time
-	if err := f.db.Raw(`SELECT deadline FROM topic_lottery WHERE id = ?`, id).Row().Scan(&stored); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT deadline FROM topic_lottery WHERE id = $1`, id).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	echo := stored.UTC().Format("2006-01-02T15:04:05Z")

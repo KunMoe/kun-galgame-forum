@@ -11,7 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/collect"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/imageclient"
 )
@@ -224,10 +225,8 @@ func TestV1FollowingActivitiesMapsGroupAndItems(t *testing.T) {
 
 func TestV1FollowingActivitiesTopicTimes(t *testing.T) {
 	f := newFollowingFix(t)
-	if err := f.db.Exec(`UPDATE topic SET status_update_time = ?, edited = ? WHERE id = ?`,
-		"2026-09-20T08:00:00Z", "2026-09-19T08:00:00Z", w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET status_update_time = $1, edited = $2 WHERE id = $3`,
+		"2026-09-20T08:00:00Z", "2026-09-19T08:00:00Z", w3TopicPub)
 	withKey := func(it communityclient.ActivityItemView, key string) communityclient.ActivityItemView {
 		it.Key = key
 		return it

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -18,9 +19,7 @@ func TestV1UpdateGalgameResourceVersionLabel(t *testing.T) {
 	}
 	stored := func() string {
 		var v string
-		if err := f.db.Raw(`SELECT version_label FROM galgame_resource WHERE id = ?`, g3ResMain).Scan(&v).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, f.db, &v, `SELECT version_label FROM galgame_resource WHERE id = $1`, g3ResMain)
 		return v
 	}
 
@@ -96,7 +95,7 @@ func TestV1CreateToolsetResourceEd2kLink(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create ed2k link %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE id = ? AND content = ?`, asInt(strID(got["id"])), rlEd2kLink); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE id = $1 AND content = $2`, asInt(strID(got["id"])), rlEd2kLink); n != 1 {
 		t.Error("ed2k link not stored as sent")
 	}
 }

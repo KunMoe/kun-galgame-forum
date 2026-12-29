@@ -1,171 +1,103 @@
+// Command migrate applies the embedded goose migrations.
+//
+//	migrate up       apply everything pending (the default)
+//	migrate down     roll back the last migration
+//	migrate status   list every migration and when it was applied
 package main
 
 import (
-	"flag"
+	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"sort"
-	"strings"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/migrations"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
 	"github.com/joho/godotenv"
+	"github.com/pressly/goose/v3"
 )
 
 func main() {
 	_ = godotenv.Load()
-
-	direction := flag.String("dir", "up", "Migration direction: up or down")
-	step := flag.Int("step", 0, "Number of migrations to run (0 = all)")
-	migrationsDir := flag.String("path", "migrations", "Path to migration files")
-	exclude := flag.String("exclude", "005,006,007,012,015", "Comma-separated migration prefixes to exclude (e.g. '005,006'). Use empty string to include all. Default skips the post-OAuth-migration steps (005 galgame cleanup, 006 resource provider, 007 user identity drop, 012 system_message_read_state, 015 toolset upload-bytes) — these must run explicitly via --only after the OAuth-side migrate-users + galgame service migrations have completed. 012 specifically backfills a per-user cursor from \"user\".id; if it runs before OAuth migrate-users remaps user IDs, the cursor rows end up pointing at stale pre-remap IDs (migrate-users only knows to remap a hard-coded list of dependent tables and is unaware of system_message_read_state). 015 ALTERs kungal_user_state, which is CREATED by 007 — so 015 must run AFTER 007, not in the default first pass. A finished deploy-then-drop migration comes back OUT of this list: 049 / 060 / 073 / 165 sat here until they were applied everywhere, and leaving them was worse than useless — a fresh database would create the retired topic_tag tables, the five frozen comment tables and the per-locale content columns and never drop them, so the bootstrap schema would permanently diverge from production. On a database that already applied one, the entry was a no-op anyway: the runner skips anything recorded in _migrations.A deploy-then-drop must NOT ride the deploy that makes it safe: migrations run before the new container does, so the old binary would meet the changed table. 102 dropped topic_reply.comment_count on 2026-09-22 and is applied everywhere, so it is out of this list again. The next one takes the same four steps, and step three is restarting the API: a dropped column changes the result type of every cached prepared statement, pgx caches them per connection, and live connections answer SQLSTATE 0A000 until they recycle.")
-	only := flag.String("only", "", "Comma-separated migration prefixes to run exclusively (e.g. '005')")
-	flag.Parse()
-
-	excludeSet := map[string]bool{}
-	if *only == "" && *exclude != "" {
-		for _, prefix := range strings.Split(*exclude, ",") {
-			prefix = strings.TrimSpace(prefix)
-			if prefix != "" {
-				excludeSet[prefix] = true
-			}
-		}
+	command := "up"
+	switch len(os.Args) {
+	case 1:
+	case 2:
+		command = os.Args[1]
+	default:
+		usage()
 	}
-	onlySet := map[string]bool{}
-	if *only != "" {
-		for _, prefix := range strings.Split(*only, ",") {
-			prefix = strings.TrimSpace(prefix)
-			if prefix != "" {
-				onlySet[prefix] = true
-			}
-		}
+	if command != "up" && command != "down" && command != "status" {
+		usage()
 	}
 
-	cfg, err := config.Load()
+	db, err := config.LoadDatabase()
 	if err != nil {
-		slog.Error("加载配置失败", "error", err)
+		slog.Error("load configuration", "error", err)
 		os.Exit(1)
 	}
-	logger.Init(cfg.Server.Mode)
-
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
-	sqlDB, err := db.DB()
-	if err != nil {
-		slog.Error("获取数据库连接失败", "error", err)
+	logger.Init(config.Env("SERVER_MODE", "dev"))
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, db, command); err != nil {
+		slog.Error("migrate failed", "command", command, "error", err)
 		os.Exit(1)
 	}
+}
 
-	_, err = sqlDB.Exec(`
-		CREATE TABLE IF NOT EXISTS _migrations (
-			id SERIAL PRIMARY KEY,
-			name VARCHAR(255) NOT NULL UNIQUE,
-			applied_at TIMESTAMP NOT NULL DEFAULT NOW()
-		)
-	`)
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: migrate [up|down|status]")
+	os.Exit(2)
+}
+
+func run(ctx context.Context, cfg config.DatabaseConfig, command string) error {
+	pool, err := database.Open(ctx, cfg)
 	if err != nil {
-		slog.Error("创建迁移跟踪表失败", "error", err)
-		os.Exit(1)
+		return err
 	}
-
-	rows, err := sqlDB.Query("SELECT name FROM _migrations ORDER BY id")
+	defer pool.Close()
+	m, err := database.NewMigrator(pool, migrations.FS)
 	if err != nil {
-		slog.Error("查询已应用迁移失败", "error", err)
-		os.Exit(1)
+		return err
 	}
-	defer rows.Close()
+	defer func() { _ = m.Close() }()
 
-	applied := map[string]bool{}
-	var appliedList []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			slog.Error("读取已应用迁移失败", "error", err)
-			os.Exit(1)
+	switch command {
+	case "up":
+		results, err := m.Up(ctx)
+		for _, r := range results {
+			slog.Info("applied", "migration", r.Source.Path, "took", r.Duration.String())
 		}
-		applied[name] = true
-		appliedList = append(appliedList, name)
-	}
-
-	suffix := "." + *direction + ".sql"
-
-	files, err := filepath.Glob(filepath.Join(*migrationsDir, "*"+suffix))
-	if err != nil {
-		slog.Error("查找迁移文件失败", "error", err)
-		os.Exit(1)
-	}
-	sort.Strings(files)
-
-	if *direction == "down" {
-		for i, j := 0, len(files)-1; i < j; i, j = i+1, j-1 {
-			files[i], files[j] = files[j], files[i]
+		if err == nil && len(results) == 0 {
+			slog.Info("nothing to apply")
 		}
-	}
-
-	ran := 0
-	for _, file := range files {
-		base := filepath.Base(file)
-		name := strings.TrimSuffix(base, suffix)
-
-		prefix := strings.SplitN(name, "_", 2)[0]
-
-		if len(onlySet) > 0 {
-			if !onlySet[prefix] {
-				continue
+		return err
+	case "down":
+		result, err := m.Down(ctx)
+		if errors.Is(err, goose.ErrNoNextVersion) {
+			slog.Info("nothing to roll back")
+			return nil
+		}
+		if err == nil {
+			slog.Info("rolled back", "migration", result.Source.Path, "took", result.Duration.String())
+		}
+		return err
+	default:
+		statuses, err := m.Status(ctx)
+		for _, s := range statuses {
+			applied := "pending"
+			if s.State == goose.StateApplied {
+				applied = s.AppliedAt.UTC().Format(time.RFC3339)
 			}
-		} else if excludeSet[prefix] {
-			slog.Info("跳过迁移 (excluded)", "file", base)
-			continue
+			fmt.Printf("%-55s %s\n", s.Source.Path, applied)
 		}
-
-		if *direction == "up" {
-			if applied[name] {
-				continue
-			}
-		} else {
-			if !applied[name] {
-				continue
-			}
-		}
-
-		if *step > 0 && ran >= *step {
-			break
-		}
-
-		slog.Info("执行迁移", "file", base, "direction", *direction)
-
-		content, err := os.ReadFile(file)
-		if err != nil {
-			slog.Error("读取迁移文件失败", "file", base, "error", err)
-			os.Exit(1)
-		}
-
-		_, err = sqlDB.Exec(string(content))
-		if err != nil {
-			slog.Error("执行迁移失败", "file", base, "error", err)
-			os.Exit(1)
-		}
-
-		if *direction == "up" {
-			_, err = sqlDB.Exec("INSERT INTO _migrations (name) VALUES ($1)", name)
-		} else {
-			_, err = sqlDB.Exec("DELETE FROM _migrations WHERE name = $1", name)
-		}
-		if err != nil {
-			slog.Error("更新迁移记录失败", "file", base, "error", err)
-			os.Exit(1)
-		}
-
-		ran++
-		slog.Info("迁移完成", "file", base)
-	}
-
-	if ran == 0 {
-		fmt.Println("没有待执行的迁移")
-	} else {
-		fmt.Printf("成功执行 %d 个迁移\n", ran)
+		return err
 	}
 }

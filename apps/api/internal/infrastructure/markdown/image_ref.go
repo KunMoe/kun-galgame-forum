@@ -87,7 +87,9 @@ func isImageServiceHost(host string) bool {
 	return ok
 }
 
-func rememberCDNBaseHost(base string) {
+// SetContentImageCDNBase makes the configured image host one whose absolute URLs
+// are folded back into /image/ tokens.
+func SetContentImageCDNBase(base string) {
 	s := strings.TrimRight(base, "/")
 	if i := strings.Index(s, "://"); i >= 0 {
 		s = s[i+3:]
@@ -96,7 +98,6 @@ func rememberCDNBaseHost(base string) {
 		s = s[:j]
 	}
 	addImageServiceHost(s)
-	allowInlineImageHost(strings.ToLower(s))
 }
 
 func ResolveLegacyStickerRefs(source string) string {

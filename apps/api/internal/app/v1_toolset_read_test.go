@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -88,7 +89,7 @@ func TestV1ListUserToolsets(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("user list %d %+v", resp.StatusCode, body)
 	}
-	want := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE user_id = ? AND id BETWEEN 930002201 AND 930002299`, w3UserAlice)
+	want := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE user_id = $1 AND id BETWEEN 930002201 AND 930002299`, w3UserAlice)
 	if asInt(body["total"]) != want {
 		t.Errorf("alice total %v want %d", body["total"], want)
 	}
@@ -100,7 +101,7 @@ func TestV1ListUserToolsets(t *testing.T) {
 
 func TestV1GetToolsetDetail(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = ?`, g1TSMain)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = $1`, g1TSMain)
 	resp, body := f.ts(t, http.MethodGet, "/api/v1/toolsets/"+idStr(g1TSMain), "/toolsets/{toolset_id}", "", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("detail %d %+v", resp.StatusCode, body)
@@ -111,10 +112,10 @@ func TestV1GetToolsetDetail(t *testing.T) {
 	if body["content"] == nil {
 		t.Error("content missing")
 	}
-	if n := f.scalar(t, `SELECT view FROM galgame_toolset WHERE id = ?`, g1TSMain); n != 4 {
+	if n := f.scalar(t, `SELECT view FROM galgame_toolset WHERE id = $1`, g1TSMain); n != 4 {
 		t.Errorf("view %d", n)
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = ?`, g1TSMain); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = $1`, g1TSMain); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("a view moved updated: %v -> %v", updated, got)
 	}
 	aliases, _ := body["aliases"].([]any)
@@ -149,9 +150,7 @@ func TestV1GetToolsetDetail(t *testing.T) {
 
 func TestV1GetToolsetHomepageJSONError(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	if err := f.db.Exec(`UPDATE galgame_toolset SET homepage = '{"url": 1}'::jsonb WHERE id = ?`, g1TSBad).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame_toolset SET homepage = '{"url": 1}'::jsonb WHERE id = $1`, g1TSBad)
 	resp, body := f.ts(t, http.MethodGet, "/api/v1/toolsets/"+idStr(g1TSBad), "/toolsets/{toolset_id}", "", "", nil)
 	wantCode(t, resp, body, http.StatusInternalServerError, problem.CodeInternalError)
 }
@@ -169,7 +168,7 @@ func TestV1GetToolsetResource(t *testing.T) {
 	if _, ok := body["extraction_code"]; ok {
 		t.Errorf("GET leaked extraction_code: %+v", body)
 	}
-	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = ?`, g1ResLink); n != 4 {
+	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = $1`, g1ResLink); n != 4 {
 		t.Errorf("GET counted a download: %d", n)
 	}
 	resp, body = f.ts(t, http.MethodGet, "/api/v1/toolsets/"+idStr(g1TSBob)+"/resources/"+idStr(g1ResLink),

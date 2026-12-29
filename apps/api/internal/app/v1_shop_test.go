@@ -221,7 +221,7 @@ func TestV1ShopOrderReplaysWithoutChargingTwice(t *testing.T) {
 func TestV1ShopOrderMirrorsBalance(t *testing.T) {
 	f := newShopFix(t)
 	f.call(t, http.MethodPost, myShopPath+"/orders", "/me/shop/orders", "sess-alice", keyUUID(4), map[string]any{"offer_id": "7"})
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 400 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 400 {
 		t.Fatalf("cached moemoepoint %d, want 400", got)
 	}
 }
@@ -252,7 +252,7 @@ func TestV1ShopOrderErrorMapping(t *testing.T) {
 			t.Fatalf("MOEMOEPOINT_INSUFFICIENT required %v, want the offer's price 300", body["required"])
 		}
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 30 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 30 {
 		t.Fatalf("a refused purchase moved the cached balance to %d", got)
 	}
 }

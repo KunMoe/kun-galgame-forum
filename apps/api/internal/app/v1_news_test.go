@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
-	newsapiv1 "kun-galgame-api/internal/news/apiv1"
+	"kun-galgame-api/internal/platform/content"
+	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/newsclient"
 )
@@ -224,7 +224,6 @@ func newNewsFix(t *testing.T, configured bool) (*writeFix, *fakeNews) {
 		cfg = newsclient.Config{BaseURL: srv.URL, APIKey: "k"}
 	}
 	f.NewsV1 = newsapiv1.New(newsclient.New(cfg), f.UserClient, news.imageMeta, "https://image.test.example").WithContent(&content.Converter{SiteBase: "https://www.kungal.com"})
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	return f, news
 }

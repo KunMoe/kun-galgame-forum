@@ -4,7 +4,6 @@ import (
 	"kun-galgame-api/pkg/config"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 )
 
 // V1Spec mounts the real route table with no backing services, so the committed
@@ -12,7 +11,7 @@ import (
 func V1Spec() huma.API {
 	cfg := &config.Config{}
 	cfg.CORS.AllowOrigins = "https://www.kungal.com"
-	a := &App{Fiber: fiber.New(), Config: cfg}
+	a := &App{Config: cfg}
 	a.setupRoutes()
 	return a.APIv1
 }

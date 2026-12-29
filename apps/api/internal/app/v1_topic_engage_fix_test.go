@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -65,19 +65,19 @@ const (
 
 type engageVerifier struct{}
 
-func (engageVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (engageVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "staff-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: e1UserStaff, Name: "staff", Roles: []string{"user"},
 			SiteRoles: []string{"moderator"}, ClientID: "kungal-app",
 		}, nil
 	case "bob-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: e1UserBob, Name: "bob", Roles: []string{"user"}, ClientID: "kungal-app",
 		}, nil
 	case "alice-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: e1UserAlice, Name: "alice", Roles: []string{"user"}, ClientID: "kungal-app",
 		}, nil
 	default:
@@ -114,7 +114,7 @@ func (r *awardRecorder) snapshot() []engageAward {
 
 type engageFix struct {
 	*App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	rdb    *redis.Client
 	spec   *specConformance
 	oauth  *httptest.Server
@@ -160,13 +160,12 @@ func newEngageFix(t *testing.T) *engageFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = "https://image.test.example"
 	f.App = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(engageVerifier{}, rdb, nil)),
-		TopicAward: rec.Award,
+		Award:      rec.Award,
 	}
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
@@ -182,9 +181,7 @@ func (f *engageFix) seed(t *testing.T) {
 	old := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	for _, u := range []struct {
 		id, moe int
@@ -193,7 +190,7 @@ func (f *engageFix) seed(t *testing.T) {
 		{e1UserDave, 100}, {e1UserStaff, 100}, {e1UserPoor, 9},
 	} {
 		run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated)
-			VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
+			VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
 			u.id, u.moe, base, base)
 	}
 	insTopic := func(id, user, status int, scope, hiddenBy, title string, created time.Time) {
@@ -202,7 +199,7 @@ func (f *engageFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, upvote_time, hidden_by, edited
-		) VALUES (?, ?, ?, 0, ?, 'galgame', ?, ?, ?, ?, false, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, NULL, ?, NULL)`,
+		) VALUES ($1, $2, $3, 0, $4, 'galgame', $5, $6, $7, $8, false, $9, '', 0, 0, 0, 0, 0, 0, 0, 0, NULL, $10, NULL)`,
 			id, title, title+"-body", status, created, created, created, user, scope, hiddenBy)
 	}
 	insTopic(e1TopicPublic, e1UserAlice, 0, "public", "", "e1-public", base)
@@ -220,7 +217,7 @@ func (f *engageFix) seed(t *testing.T) {
 	insReply := func(id, user, topic, floor, status int, body string) {
 		t.Helper()
 		run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, dislike_count, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?)`, id, body, floor, user, topic, status, base, base)
+			VALUES ($1, $2, $3, $4, $5, $6, 0, 0, $7, $8)`, id, body, floor, user, topic, status, base, base)
 	}
 	insReply(e1ReplyDave, e1UserDave, e1TopicPublic, 1, 0, "dave-reply")
 	insReply(e1ReplyCarol, e1UserCarol, e1TopicPublic, 2, 0, "carol-reply")
@@ -236,31 +233,27 @@ func (f *engageFix) seed(t *testing.T) {
 func (f *engageFix) cleanup(t *testing.T) {
 	t.Helper()
 	for _, q := range []string{
-		"DELETE FROM message WHERE sender_id BETWEEN ? AND ? OR receiver_id BETWEEN ? AND ?",
-		"DELETE FROM topic_upvote WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_favorite WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_reaction WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN ? AND ?",
-		"UPDATE topic SET best_answer_id = NULL, pinned_reply_id = NULL WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic_reply WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic WHERE id BETWEEN ? AND ?",
+		"DELETE FROM message WHERE sender_id BETWEEN $1 AND $2 OR receiver_id BETWEEN $3 AND $4",
+		"DELETE FROM topic_upvote WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_favorite WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reaction WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN $1 AND $2",
+		"UPDATE topic SET best_answer_id = NULL, pinned_reply_id = NULL WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reply WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic WHERE id BETWEEN $1 AND $2",
 	} {
 		a, b := e1TopicMin, e1TopicMax
 		switch {
 		case strings.Contains(q, "message"):
 			a, b = e1UserMin, e1UserMax
-			if err := f.db.Exec(q, a, b, a, b).Error; err != nil {
-				t.Errorf("cleanup %q: %v", q, err)
-			}
+			testdb.Exec(t, f.db, q, a, b, a, b)
 			continue
 		case strings.Contains(q, "topic_reply_reaction") || strings.Contains(q, "DELETE FROM topic_reply"):
 			a, b = e1ReplyMin, e1ReplyMax
 		}
-		if err := f.db.Exec(q, a, b).Error; err != nil {
-			t.Errorf("cleanup %q: %v", q, err)
-		}
+		testdb.Exec(t, f.db, q, a, b)
 	}
-	_ = f.db.Exec("DELETE FROM kungal_user_state WHERE user_id BETWEEN ? AND ?", e1UserMin, e1UserMax).Error
+	testdb.Exec(t, f.db, "DELETE FROM kungal_user_state WHERE user_id BETWEEN $1 AND $2", e1UserMin, e1UserMax)
 }
 
 func (f *engageFix) putSession(t *testing.T, token string, userID int, roles ...string) {
@@ -299,10 +292,7 @@ func (f *engageFix) do(t *testing.T, method, rawURL, session, specPath string, b
 			req.Header.Add(k, v)
 		}
 	}
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 15 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	out, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
@@ -348,61 +338,40 @@ func (f *engageFix) asDave(t *testing.T) string {
 func (f *engageFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, q, args...)
 	return n
 }
 
 func (f *engageFix) runSQL(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("sql: %v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
 func (f *engageFix) topicInt(t *testing.T, id int, col string) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw("SELECT "+col+" FROM topic WHERE id = ?", id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, "SELECT "+col+" FROM topic WHERE id = $1", id)
 	return n
 }
 
 func (f *engageFix) topicNullInt(t *testing.T, id int, col string) *int {
 	t.Helper()
 	var n *int
-	if err := f.db.Raw("SELECT "+col+" FROM topic WHERE id = ?", id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, "SELECT "+col+" FROM topic WHERE id = $1", id)
 	return n
 }
 
 func (f *engageFix) topicTime(t *testing.T, id int, col string) time.Time {
 	t.Helper()
 	var ts time.Time
-	if err := f.db.Raw("SELECT "+col+" FROM topic WHERE id = ?", id).Scan(&ts).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &ts, "SELECT "+col+" FROM topic WHERE id = $1", id)
 	return ts
-}
-
-func (f *engageFix) xmin(t *testing.T, table string, id int) string {
-	t.Helper()
-	var s string
-	if err := f.db.Raw("SELECT xmin::text FROM "+table+" WHERE id = ?", id).Scan(&s).Error; err != nil {
-		t.Fatal(err)
-	}
-	return s
 }
 
 func (f *engageFix) sqlIDs(t *testing.T, q string, args ...any) []string {
 	t.Helper()
 	var ids []int
-	if err := f.db.Raw(q, args...).Scan(&ids).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &ids, q, args...)
 	out := make([]string, len(ids))
 	for i, id := range ids {
 		out[i] = strID(id)
@@ -413,33 +382,27 @@ func (f *engageFix) sqlIDs(t *testing.T, q string, args ...any) []string {
 func (f *engageFix) replyInt(t *testing.T, id int, col string) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw("SELECT "+col+" FROM topic_reply WHERE id = ?", id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, "SELECT "+col+" FROM topic_reply WHERE id = $1", id)
 	return n
 }
 
 func (f *engageFix) reactionRowID(t *testing.T, replyID, userID int, tok string) int {
 	t.Helper()
 	var id int
-	if err := f.db.Raw(
-		`SELECT id FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ? AND reaction = ?`,
+	testdb.Read(t, f.db, &id,
+		`SELECT id FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2 AND reaction = $3`,
 		replyID, userID, tok,
-	).Scan(&id).Error; err != nil {
-		t.Fatal(err)
-	}
+	)
 	return id
 }
 
 func (f *engageFix) favoriteRowID(t *testing.T, topicID, userID int) int {
 	t.Helper()
 	var id int
-	if err := f.db.Raw(
-		`SELECT id FROM topic_favorite WHERE topic_id = ? AND user_id = ?`,
+	testdb.Read(t, f.db, &id,
+		`SELECT id FROM topic_favorite WHERE topic_id = $1 AND user_id = $2`,
 		topicID, userID,
-	).Scan(&id).Error; err != nil {
-		t.Fatal(err)
-	}
+	)
 	return id
 }
 
@@ -451,10 +414,8 @@ func (f *engageFix) messages(t *testing.T, receiver int, typ string) []map[strin
 		Content string
 		Link    string
 	}
-	if err := f.db.Raw(`SELECT type, sender_id AS sender, content, link FROM message
-		WHERE receiver_id = ? AND type = ? ORDER BY id`, receiver, typ).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT type, sender_id AS sender, content, link FROM message
+		WHERE receiver_id = $1 AND type = $2 ORDER BY id`, receiver, typ)
 	out := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, map[string]any{"type": r.Type, "sender": r.Sender, "content": r.Content, "link": r.Link})

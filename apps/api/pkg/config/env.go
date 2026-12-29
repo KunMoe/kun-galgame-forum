@@ -84,21 +84,6 @@ func Vars() []Var {
 	return out
 }
 
-func Snapshot() []Entry {
-	vars := Vars()
-	out := make([]Entry, 0, len(vars))
-	for _, v := range vars {
-		e := Entry{Key: v.Key, Source: v.Source, Set: v.Value != ""}
-		if IsSecret(v.Key) {
-			e.Fingerprint, e.Hint = Fingerprint(v.Value), Hint(v.Value)
-		} else {
-			e.Value, e.Default = v.Value, v.Default
-		}
-		out = append(out, e)
-	}
-	return out
-}
-
 func Fingerprint(value string) string {
 	return FingerprintWith(StoreKey(), value)
 }
