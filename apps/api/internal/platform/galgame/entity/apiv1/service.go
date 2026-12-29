@@ -10,6 +10,7 @@ import (
 	"kun-galgame-api/pkg/errors"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 )
 
 // Catalog is the slice of the catalog client these faces read. Everything here
@@ -49,6 +50,15 @@ type Service struct {
 	series      index[seriesRow]
 	seriesCards index[SeriesSummary]
 	traits      index[traitVocab]
+}
+
+// WithSnapshots keeps the lists that take long to walk in Redis, so a restarted
+// server answers from the last one's rows while it reads new ones.
+func (s *Service) WithSnapshots(rdb *redis.Client) *Service {
+	s.tags.rdb, s.tags.name = rdb, "tags"
+	s.companies.rdb, s.companies.name = rdb, "companies"
+	s.seriesCards.rdb, s.seriesCards.name = rdb, "series"
+	return s
 }
 
 func New(catalog Catalog, pool *pgxpool.Pool, cdn string) *Service {

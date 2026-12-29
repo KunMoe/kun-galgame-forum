@@ -6,73 +6,12 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"kun-galgame-api/pkg/errors"
 
 	"github.com/redis/go-redis/v9"
 )
-
-const briefCacheTTL = 2 * time.Minute
-
-const batchCacheMaxEntries = 4096
-
-type batchCacheKey struct {
-	id  int
-	sfw bool
-}
-
-type batchCacheEntry[T any] struct {
-	found  bool
-	val    T
-	expire time.Time
-}
-
-func cachedBatch[T any](
-	ctx context.Context,
-	mu *sync.RWMutex,
-	cache map[batchCacheKey]batchCacheEntry[T],
-	ids []int,
-	sfw bool,
-	fetch func([]int) (map[int]T, *errors.AppError),
-) (map[int]T, *errors.AppError) {
-	result := make(map[int]T, len(ids))
-	var missing []int
-	now := time.Now()
-	mu.RLock()
-	for _, id := range ids {
-		if e, ok := cache[batchCacheKey{id, sfw}]; ok && now.Before(e.expire) {
-			if e.found {
-				result[id] = e.val
-			}
-		} else {
-			missing = append(missing, id)
-		}
-	}
-	mu.RUnlock()
-	if len(missing) == 0 {
-		return result, nil
-	}
-	fetched, appErr := fetch(missing)
-	if appErr != nil {
-		return nil, appErr
-	}
-	expire := now.Add(briefCacheTTL)
-	mu.Lock()
-	if len(cache) > batchCacheMaxEntries {
-		clear(cache)
-	}
-	for _, id := range missing {
-		v, ok := fetched[id]
-		cache[batchCacheKey{id, sfw}] = batchCacheEntry[T]{found: ok, val: v, expire: expire}
-		if ok {
-			result[id] = v
-		}
-	}
-	mu.Unlock()
-	return result, nil
-}
 
 type GalgameClient struct {
 	origin       string
@@ -82,8 +21,7 @@ type GalgameClient struct {
 	imageMeta    ImageMetaResolver
 	rdb          *redis.Client
 
-	tagFactsMu    sync.RWMutex
-	tagFactsCache map[batchCacheKey]batchCacheEntry[CatalogTagFacts]
+	tagFacts tagFactsCache
 
 	members memberCache
 }
@@ -113,8 +51,7 @@ func New(baseURL, apiKey, imageCDNBase string) *GalgameClient {
 				return http.ErrUseLastResponse
 			},
 		},
-		imageCDNBase:  imageCDNBase,
-		tagFactsCache: map[batchCacheKey]batchCacheEntry[CatalogTagFacts]{},
+		imageCDNBase: imageCDNBase,
 	}
 }
 

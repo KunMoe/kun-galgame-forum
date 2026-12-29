@@ -250,7 +250,7 @@ func (a *App) addAccounts(c *clients, purges *purgeRepo.PurgeRepository) {
 
 func (a *App) addGalgame(c *clients, jobs *jobDeps) {
 	a.Galgame = a.newGalgames(c)
-	a.GalgameEntityV1 = entityapiv1.New(c.works, a.Pool, a.cdn())
+	a.GalgameEntityV1 = entityapiv1.New(c.works, a.Pool, a.cdn()).WithSnapshots(a.Redis)
 	a.GalgameCalendarV1 = calendarapiv1.New(c.works, a.Pool, a.cdn())
 	a.GalgameWalkthroughV1 = walkthroughapiv1.New(c.works)
 	a.GalgameRatingV1 = a.newRatings(c, a.Galgame.Reader.ForgetMyPlaytimes, jobs)

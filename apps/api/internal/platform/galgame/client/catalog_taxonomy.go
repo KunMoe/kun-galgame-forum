@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"time"
 
 	"kun-galgame-api/pkg/errors"
 )
@@ -198,17 +199,51 @@ func (c *GalgameClient) CatalogEntitySearch(ctx context.Context, searchType, key
 	return parsed.Items, parsed.Total, nil
 }
 
+const (
+	tagFactsTTL = 2 * time.Minute
+	tagFactsMax = 4096
+)
+
+type tagFactsCache struct {
+	mu    sync.Mutex
+	known map[int]tagFactsEntry
+}
+
+type tagFactsEntry struct {
+	facts  CatalogTagFacts
+	expire time.Time
+}
+
+// CatalogTagFacts leaves out a tag it could not read, and asks for it again the
+// next time: kept, one failed read made a sexual tag an ordinary one for two
+// minutes.
 func (c *GalgameClient) CatalogTagFacts(ctx context.Context, ids []int) map[int]CatalogTagFacts {
-	facts, appErr := cachedBatch(
-		ctx, &c.tagFactsMu, c.tagFactsCache, ids, false,
-		func(missing []int) (map[int]CatalogTagFacts, *errors.AppError) {
-			return c.fetchTagFacts(ctx, missing), nil
-		},
-	)
-	if appErr != nil {
-		return map[int]CatalogTagFacts{}
+	out := make(map[int]CatalogTagFacts, len(ids))
+	var missing []int
+	now := time.Now()
+	c.tagFacts.mu.Lock()
+	for _, id := range ids {
+		if e, ok := c.tagFacts.known[id]; ok && now.Before(e.expire) {
+			out[id] = e.facts
+		} else {
+			missing = append(missing, id)
+		}
 	}
-	return facts
+	c.tagFacts.mu.Unlock()
+	if len(missing) == 0 {
+		return out
+	}
+	fetched := c.fetchTagFacts(ctx, missing)
+	c.tagFacts.mu.Lock()
+	defer c.tagFacts.mu.Unlock()
+	if c.tagFacts.known == nil || len(c.tagFacts.known) > tagFactsMax {
+		c.tagFacts.known = map[int]tagFactsEntry{}
+	}
+	for id, facts := range fetched {
+		out[id] = facts
+		c.tagFacts.known[id] = tagFactsEntry{facts: facts, expire: now.Add(tagFactsTTL)}
+	}
+	return out
 }
 
 func (c *GalgameClient) fetchTagFacts(ctx context.Context, ids []int) map[int]CatalogTagFacts {
