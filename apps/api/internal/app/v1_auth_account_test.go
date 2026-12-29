@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
@@ -34,9 +34,9 @@ const (
 
 type acctVerifier struct{}
 
-func (acctVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (acctVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if raw == "acct-bearer" {
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: acctBearer, Name: "bearer", Roles: []string{"user"},
 			SiteRoles: []string{"moderator"}, ClientID: "kungal-app",
 		}, nil

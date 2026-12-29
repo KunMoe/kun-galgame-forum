@@ -11,6 +11,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/ai"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -20,12 +21,12 @@ type TopicClassifyRequest struct {
 }
 
 type TopicClassification struct {
-	Object              string          `json:"object" enum:"topic_classification" maxLength:"20" doc:"Type discriminant. Always topic_classification."`
-	Section             TopicSectionKey `json:"section" doc:"The section the topic will be published in."`
-	IsNSFW              bool            `json:"is_nsfw" doc:"Whether the model judges the title and body adult content. When true the topic is published NSFW whatever createTopic's is_nsfw says."`
-	Reason              string          `json:"reason" maxLength:"120" doc:"The model's reason, for the author. Free text; never use it as a decision input."`
-	ClassificationToken string          `json:"classification_token" maxLength:"256" pattern:"^[A-Za-z0-9_-]+$" doc:"Send as createTopic's classification_token with the same title and body to publish in this section without classifying again."`
-	TokenExpiresAt      repr.DateTime   `json:"token_expires_at" doc:"When the token stops being accepted."`
+	Object              string                    `json:"object" enum:"topic_classification" maxLength:"20" doc:"Type discriminant. Always topic_classification."`
+	Section             topicrepr.TopicSectionKey `json:"section" doc:"The section the topic will be published in."`
+	IsNSFW              bool                      `json:"is_nsfw" doc:"Whether the model judges the title and body adult content. When true the topic is published NSFW whatever createTopic's is_nsfw says."`
+	Reason              string                    `json:"reason" maxLength:"120" doc:"The model's reason, for the author. Free text; never use it as a decision input."`
+	ClassificationToken string                    `json:"classification_token" maxLength:"256" pattern:"^[A-Za-z0-9_-]+$" doc:"Send as createTopic's classification_token with the same title and body to publish in this section without classifying again."`
+	TokenExpiresAt      repr.DateTime             `json:"token_expires_at" doc:"When the token stops being accepted."`
 }
 
 type classifyTopicInput struct {
@@ -96,7 +97,7 @@ func (w *Writes) classifyTopic(ctx context.Context, in *classifyTopicInput) (*cl
 	expires := time.Now().Add(ai.ClassificationTTL)
 	return &classifyTopicOutput{Body: TopicClassification{
 		Object:              "topic_classification",
-		Section:             TopicSectionKey(verdict.Section),
+		Section:             topicrepr.TopicSectionKey(verdict.Section),
 		IsNSFW:              verdict.IsNSFW,
 		Reason:              verdict.Reason,
 		ClassificationToken: w.ai.Token(user.ID, title, body, verdict, expires),

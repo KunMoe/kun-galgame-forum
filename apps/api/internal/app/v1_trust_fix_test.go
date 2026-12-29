@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 
@@ -43,12 +43,12 @@ const (
 
 type tsVerifier struct{}
 
-func (tsVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (tsVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "grantee-bearer":
-		return &oauth.AccessClaims{ID: tsUserGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: tsUserGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
 	case "mod-bearer":
-		return &oauth.AccessClaims{ID: tsUserMod, Name: "mod", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: tsUserMod, Name: "mod", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }

@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 )
 
 const (
@@ -92,7 +92,7 @@ func TestMapLiveEveryPushedType(t *testing.T) {
 	note := "publisher note"
 	cover := &repr.Image{Hash: testHash}
 	work := &repr.WorkRef{ID: repr.ID(88), CatalogName: repr.NewCatalogName("Work 88", "", nil), Cover: cover, IsNSFW: false}
-	topic := &topicapiv1.TopicSummary{ID: "123", Title: "Topic title", IsNSFW: false, CoverImages: []repr.Image{*cover}}
+	topic := &topicrepr.TopicSummary{ID: "123", Title: "Topic title", IsNSFW: false, CoverImages: []repr.Image{*cover}}
 	digest := &activityapiv1.TopicDigest{ExcerptMarkdown: "body **md**"}
 	performer := &repr.UserRef{Object: "user", ID: repr.ID(7)}
 	toolset := &activityapiv1.ActivityToolset{Title: "Toolset title"}
@@ -236,7 +236,7 @@ func TestMapLiveEveryPushedType(t *testing.T) {
 func TestMapLiveBackfillClearsNotify(t *testing.T) {
 	a := &activityapiv1.Activity{
 		Performer: &repr.UserRef{ID: repr.ID(7)}, Path: "/topic/1",
-		Topic: &topicapiv1.TopicSummary{Title: "T"}, TopicDigest: &activityapiv1.TopicDigest{},
+		Topic: &topicrepr.TopicSummary{Title: "T"}, TopicDigest: &activityapiv1.TopicDigest{},
 	}
 	item, err := MapLive("TOPIC_CREATION", 1, a, false, true, testOrigin, testRev, occurred)
 	if err != nil {
@@ -250,7 +250,7 @@ func TestMapLiveBackfillClearsNotify(t *testing.T) {
 func TestMapLiveContentLimitAndEmptyTitle(t *testing.T) {
 	a := &activityapiv1.Activity{
 		Performer: &repr.UserRef{ID: repr.ID(7)}, Path: "/topic/1",
-		Topic: &topicapiv1.TopicSummary{Title: "T", IsNSFW: true}, TopicDigest: &activityapiv1.TopicDigest{},
+		Topic: &topicrepr.TopicSummary{Title: "T", IsNSFW: true}, TopicDigest: &activityapiv1.TopicDigest{},
 	}
 	item, err := MapLive("TOPIC_CREATION", 1, a, false, false, testOrigin, testRev, occurred)
 	if err != nil || item.ContentLimit != "nsfw" {
@@ -306,7 +306,7 @@ func TestCutTitleOnRunes(t *testing.T) {
 	long := strings.Repeat("字", 201)
 	a := &activityapiv1.Activity{
 		Performer: &repr.UserRef{ID: repr.ID(7)}, Path: "/topic/1",
-		Topic: &topicapiv1.TopicSummary{Title: long}, TopicDigest: &activityapiv1.TopicDigest{},
+		Topic: &topicrepr.TopicSummary{Title: long}, TopicDigest: &activityapiv1.TopicDigest{},
 	}
 	item, err := MapLive("TOPIC_CREATION", 1, a, false, false, testOrigin, testRev, occurred)
 	if err != nil {
@@ -320,7 +320,7 @@ func TestCutTitleOnRunes(t *testing.T) {
 func TestMapLiveStripsControlCharacters(t *testing.T) {
 	a := &activityapiv1.Activity{
 		Performer: &repr.UserRef{ID: repr.ID(7)}, Path: "/topic/1",
-		Topic:       &topicapiv1.TopicSummary{Title: "line\none\x00two"},
+		Topic:       &topicrepr.TopicSummary{Title: "line\none\x00two"},
 		TopicDigest: &activityapiv1.TopicDigest{ExcerptMarkdown: "a\x08b\r\nc\td"},
 	}
 	item, err := MapLive("TOPIC_CREATION", 1, a, false, false, testOrigin, testRev, occurred)

@@ -12,11 +12,12 @@ import (
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
 func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*createTopicOutput, error) {
-	if !w.ready() || w.state == nil {
+	if !w.ready() || w.accounts == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	user := w.caller(ctx)
@@ -29,7 +30,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	if strings.TrimSpace(in.Body.ContentMarkdown) == "" {
 		fields = append(fields, TooShort("/content_markdown"))
 	}
-	requested, _ := NormalizeSectionKey(string(in.Body.Sections[0]))
+	requested, _ := topicrepr.NormalizeSectionKey(string(in.Body.Sections[0]))
 	access := accessFields{scope: in.Body.AccessScope, roles: in.Body.AccessRoles, users: in.Body.AccessUserIDs}
 	fields = append(fields, accessErrors(access)...)
 	if len(fields) > 0 {
@@ -70,7 +71,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	var awards []pendingAward
 	var topicID int
 	err = w.reads.Topics.InTx(ctx, func(tx *repository.Tx) error {
-		balance, err := w.state.LockBalance(ctx, tx.Conn(), user.ID)
+		balance, err := w.accounts.LockBalance(ctx, tx.Conn(), user.ID)
 		if err != nil {
 			return err
 		}

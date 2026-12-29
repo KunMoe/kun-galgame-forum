@@ -7,18 +7,19 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/access"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
 
 type TopicState struct {
-	Object         string          `json:"object" enum:"topic_state" maxLength:"11" doc:"Type discriminant. Always topic_state."`
-	TopicID        repr.DecimalID  `json:"topic_id" doc:"Id of the topic this state is about."`
-	HasFavorited   bool            `json:"has_favorited" doc:"Whether the caller favorited the topic."`
-	ReactionTokens []ReactionToken `json:"reaction_tokens" maxItems:"64" doc:"The caller's own reaction tokens on the topic, oldest first. Empty array if none. Tokens, not tallies: reactions elsewhere in this API means the per-token summary with counts and reactors."`
+	Object         string                    `json:"object" enum:"topic_state" maxLength:"11" doc:"Type discriminant. Always topic_state."`
+	TopicID        repr.DecimalID            `json:"topic_id" doc:"Id of the topic this state is about."`
+	HasFavorited   bool                      `json:"has_favorited" doc:"Whether the caller favorited the topic."`
+	ReactionTokens []topicrepr.ReactionToken `json:"reaction_tokens" maxItems:"64" doc:"The caller's own reaction tokens on the topic, oldest first. Empty array if none. Tokens, not tallies: reactions elsewhere in this API means the per-token summary with counts and reactors."`
 }
 
 type listTopicStatesInput struct {
@@ -90,10 +91,10 @@ func (s *Service) listTopicStates(ctx context.Context, in *listTopicStatesInput)
 	return &listTopicStatesOutput{Body: repr.NewBatchList(items, missing)}, nil
 }
 
-func toReactionTokens(tokens []string) []ReactionToken {
-	out := make([]ReactionToken, 0, len(tokens))
+func toReactionTokens(tokens []string) []topicrepr.ReactionToken {
+	out := make([]topicrepr.ReactionToken, 0, len(tokens))
 	for _, t := range tokens {
-		out = append(out, ReactionToken(t))
+		out = append(out, topicrepr.ReactionToken(t))
 	}
 	return out
 }

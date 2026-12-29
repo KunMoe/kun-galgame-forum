@@ -8,7 +8,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/galgame/creator"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -40,7 +40,7 @@ func (s *Users) getCreatorStatus(ctx context.Context, _ *struct{}) (*getCreatorS
 	}
 	elig, app, isCreator, err := s.creators.Status(ctx, user.ID, httpapi.AccessToken(ctx))
 	if err != nil {
-		if errors.Is(err, galgameService.ErrAccountUnavailable) {
+		if errors.Is(err, creator.ErrAccountUnavailable) {
 			return nil, unavailable(err)
 		}
 		return nil, problem.Internal(err)
@@ -67,14 +67,14 @@ func (s *Users) createCreatorApplication(ctx context.Context, in *createCreatorA
 	}
 	app, err := s.creators.Apply(ctx, user.ID, httpapi.AccessToken(ctx), in.Body.Statement)
 	if err != nil {
-		if errors.Is(err, galgameService.ErrCreatorIneligible) {
+		if errors.Is(err, creator.ErrIneligible) {
 			return nil, problem.New(problem.CodeCreatorIneligible,
 				"The caller does not meet the conditions to apply for the creator role.")
 		}
 		if userclientCode(err) != 0 {
 			return nil, mapCreatorApplyError(err)
 		}
-		if errors.Is(err, galgameService.ErrAccountUnavailable) {
+		if errors.Is(err, creator.ErrAccountUnavailable) {
 			return nil, unavailable(err)
 		}
 		return nil, problem.Internal(err)
@@ -92,7 +92,7 @@ func (s *Users) createCreatorApplication(ctx context.Context, in *createCreatorA
 	}, nil
 }
 
-func mapEligibility(e *galgameService.CreatorEligibility) CreatorEligibility {
+func mapEligibility(e *creator.Eligibility) CreatorEligibility {
 	if e == nil {
 		return CreatorEligibility{}
 	}

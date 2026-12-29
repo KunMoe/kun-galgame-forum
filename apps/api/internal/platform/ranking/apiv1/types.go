@@ -2,14 +2,14 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 )
 
 type TopicRankingEntry struct {
-	Object      string                   `json:"object" enum:"topic_ranking_entry" maxLength:"19" doc:"Type discriminant. Always topic_ranking_entry."`
-	Rank        int                      `json:"rank" minimum:"1" maximum:"100" doc:"1-based place in this list, numbered after topics whose author cannot be shown were dropped."`
-	MetricValue float64                  `json:"metric_value" minimum:"0" doc:"The value the list is sorted by, such as the view count for views_desc."`
-	Topic       *topicapiv1.TopicSummary `json:"topic" doc:"The ranked topic, as the topic list renders it. Never null in this list."`
+	Object      string                  `json:"object" enum:"topic_ranking_entry" maxLength:"19" doc:"Type discriminant. Always topic_ranking_entry."`
+	Rank        int                     `json:"rank" minimum:"1" maximum:"100" doc:"1-based place in this list, numbered after topics whose author cannot be shown were dropped."`
+	MetricValue float64                 `json:"metric_value" minimum:"0" doc:"The value the list is sorted by, such as the view count for views_desc."`
+	Topic       *topicrepr.TopicSummary `json:"topic" doc:"The ranked topic, as the topic list renders it. Never null in this list."`
 }
 
 type UserRankingEntry struct {

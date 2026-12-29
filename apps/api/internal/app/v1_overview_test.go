@@ -13,10 +13,10 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	overviewapiv1 "kun-galgame-api/internal/platform/overview/apiv1"
 	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/perm"
 
 	"github.com/alicebob/miniredis/v2"
@@ -40,12 +40,12 @@ var ovMetrics = []string{
 
 type ovVerifier struct{}
 
-func (ovVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (ovVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "grantee-bearer":
-		return &oauth.AccessClaims{ID: ovGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: ovGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
 	case "admin-bearer":
-		return &oauth.AccessClaims{ID: ovAdmin, Name: "admin", Roles: []string{"user", "admin"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: ovAdmin, Name: "admin", Roles: []string{"user", "admin"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }

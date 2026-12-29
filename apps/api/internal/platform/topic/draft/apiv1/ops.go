@@ -14,6 +14,7 @@ import (
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	draftModel "kun-galgame-api/internal/platform/topic/draft/model"
 	draftRepo "kun-galgame-api/internal/platform/topic/draft/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -187,7 +188,7 @@ func (d *Drafts) createTopicDraft(ctx context.Context, in *createTopicDraftInput
 	}
 	sections := draftModel.StringSlice{}
 	if len(in.Body.Sections) > 0 {
-		if key, ok := apiv1.NormalizeSectionKey(string(in.Body.Sections[0])); ok {
+		if key, ok := topicrepr.NormalizeSectionKey(string(in.Body.Sections[0])); ok {
 			sections = append(sections, key)
 		}
 	}
@@ -273,9 +274,9 @@ func mapDraft(d *draftModel.TopicDraft) (TopicDraft, error) {
 		c := d.Category
 		category = &c
 	}
-	sections := make([]apiv1.SectionSlug, 0, len(d.Sections))
+	sections := make([]topicrepr.SectionSlug, 0, len(d.Sections))
 	for _, s := range d.Sections {
-		sections = append(sections, apiv1.SectionSlug(s))
+		sections = append(sections, topicrepr.SectionSlug(s))
 	}
 	hashes := make([]apiv1.ImageHash, 0, len(d.CoverImages))
 	for _, token := range d.CoverImages {

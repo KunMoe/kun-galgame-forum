@@ -8,6 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/user/service"
+	"kun-galgame-api/internal/platform/user/userrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -16,7 +17,7 @@ type getUserInput struct {
 }
 
 type getUserOutput struct {
-	Body UserProfile
+	Body userrepr.UserProfile
 }
 
 func (s *Users) getUser(ctx context.Context, in *getUserInput) (*getUserOutput, error) {
@@ -42,21 +43,21 @@ func (s *Users) getUser(ctx context.Context, in *getUserInput) (*getUserOutput, 
 	return &getUserOutput{Body: body}, nil
 }
 
-func mapUserProfile(cdn string, p *service.PublicProfile) UserProfile {
+func mapUserProfile(cdn string, p *service.PublicProfile) userrepr.UserProfile {
 	name := p.Account.Name
 	bio := p.Account.Bio
 	var about *string
 	if html := p.Account.AboutHTML; html != "" {
 		about = &html
 	}
-	roles := make([]UserRole, 0, len(displayRoles))
-	for _, r := range displayRoles {
+	roles := make([]userrepr.UserRole, 0, len(userrepr.DisplayRoles))
+	for _, r := range userrepr.DisplayRoles {
 		if !slices.Contains(p.Account.Roles, r) {
 			continue
 		}
-		roles = append(roles, UserRole(r))
+		roles = append(roles, userrepr.UserRole(r))
 	}
-	return UserProfile{
+	return userrepr.UserProfile{
 		Object:      "user",
 		ID:          repr.ID(p.Account.ID),
 		Name:        &name,
@@ -67,7 +68,7 @@ func mapUserProfile(cdn string, p *service.PublicProfile) UserProfile {
 		Roles:       roles,
 		CreatedAt:   repr.Timestamp(p.CreatedAt),
 		Moemoepoint: p.Moemoepoint,
-		Counts: UserCounts{
+		Counts: userrepr.UserCounts{
 			TopicCount:                 p.Counts.TopicCount,
 			PollCount:                  p.Counts.PollCount,
 			LotteryCount:               p.Counts.LotteryCount,

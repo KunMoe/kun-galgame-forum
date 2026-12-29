@@ -5,7 +5,7 @@ import (
 	"mime"
 	"strconv"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"

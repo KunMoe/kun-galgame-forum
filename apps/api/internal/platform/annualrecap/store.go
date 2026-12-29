@@ -10,7 +10,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/annualrecap/sqlcgen"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/message/notify"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -220,7 +220,7 @@ func (s *Store) Notify(ctx context.Context, year int) (int, error) {
 	}
 	err = database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
 		for _, id := range ids {
-			if err := msgRepo.InsertOnce(ctx, tx, &msgModel.Message{
+			if err := notify.SendOnce(ctx, tx, &msgModel.Message{
 				ReceiverID: id,
 				Type:       "notice",
 				Content:    noticeFor(year),

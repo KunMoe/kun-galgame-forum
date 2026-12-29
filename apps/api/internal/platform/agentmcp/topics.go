@@ -13,10 +13,9 @@ import (
 	"unicode/utf8"
 
 	"kun-galgame-api/internal/platform/content"
-	searchRepo "kun-galgame-api/internal/platform/search/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	searchModel "kun-galgame-api/internal/platform/search/model"
 	"kun-galgame-api/internal/platform/topic/model"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -62,12 +61,12 @@ type searchTopicsInput struct {
 	Sort    string `json:"sort,omitempty"`
 }
 
-var topicSorts = map[string]searchRepo.TopicOrder{
-	"relevance": searchRepo.OrderRelevance,
-	"newest":    searchRepo.OrderNewest,
-	"active":    searchRepo.OrderActive,
-	"views":     searchRepo.OrderViews,
-	"likes":     searchRepo.OrderLikes,
+var topicSorts = map[string]searchModel.TopicOrder{
+	"relevance": searchModel.OrderRelevance,
+	"newest":    searchModel.OrderNewest,
+	"active":    searchModel.OrderActive,
+	"views":     searchModel.OrderViews,
+	"likes":     searchModel.OrderLikes,
 }
 
 type getTopicInput struct {
@@ -89,7 +88,7 @@ func searchTopicsTool() *mcp.Tool {
 	query.MinLength, query.MaxLength = &minLen, &maxLen
 	query.Description = "关键词，用空格分隔，每个词都必须出现在标题或正文里。" +
 		"用话题里会出现的原文写法：作品的中文名、日文名或常用简称，一次一到三个词。"
-	for _, key := range topicapiv1.SectionKeys() {
+	for _, key := range topicrepr.SectionKeys() {
 		section.Enum = append(section.Enum, key)
 	}
 	section.Description = "只搜这个分区，不填搜全部分区。galgame-discussion=Galgame 讨论，galgame-walkthrough=Galgame 攻略，" +
@@ -141,7 +140,7 @@ func (s *server) searchTopics(ctx context.Context, req *mcp.CallToolRequest, in 
 	if len(keywords) == 0 {
 		return nil, Cards{}, errors.New("query 不能为空。")
 	}
-	rows, total, err := s.Search.SearchTopicRowsV1(ctx, searchRepo.V1Query{
+	rows, total, err := s.Search.SearchTopics(ctx, searchModel.Query{
 		Keywords: keywords, Limit: searchLimit, Authenticated: true, IncludeNSFW: v.includeNSFW,
 		Section: in.Section, Order: topicSorts[in.Sort],
 	})
@@ -200,7 +199,7 @@ func (s *server) getTopic(ctx context.Context, req *mcp.CallToolRequest, in getT
 	if topic.IsNSFW && !v.includeNSFW {
 		return nil, Cards{}, fmt.Errorf("话题 #%d 是成人内容，提问用户的内容设置不显示成人内容。", in.TopicID)
 	}
-	items, prob := s.Topics.Summaries(ctx, []topicRepo.TopicKeysetRow{keysetRow(topic)})
+	items, prob := s.Topics.Summaries(ctx, []model.TopicKeysetRow{keysetRow(topic)})
 	if prob != nil {
 		return nil, Cards{}, fail("get topic", prob)
 	}
@@ -251,7 +250,7 @@ func (s *server) getTopic(ctx context.Context, req *mcp.CallToolRequest, in getT
 	return textResult(b.String()), Cards{Cards: []Card{card}}, nil
 }
 
-func (s *server) bodies(ctx context.Context, items []topicapiv1.TopicSummary) (map[string]string, error) {
+func (s *server) bodies(ctx context.Context, items []topicrepr.TopicSummary) (map[string]string, error) {
 	ids := make([]int, 0, len(items))
 	for _, item := range items {
 		if item.AISummary == nil {
@@ -299,8 +298,8 @@ func (s *server) highlights(ctx context.Context, topic *model.Topic) ([]model.To
 	return kept, names, nil
 }
 
-func keysetRow(t *model.Topic) topicRepo.TopicKeysetRow {
-	return topicRepo.TopicKeysetRow{
+func keysetRow(t *model.Topic) model.TopicKeysetRow {
+	return model.TopicKeysetRow{
 		ID: t.ID, Title: t.Title, View: t.View, Status: t.Status, IsNSFW: t.IsNSFW,
 		LikeCount: t.LikeCount, ReplyCount: t.ReplyCount, CommentCount: t.CommentCount,
 		BestAnswerID: t.BestAnswerID, StatusUpdateTime: t.StatusUpdateTime, Created: t.CreatedAt,
@@ -309,7 +308,7 @@ func keysetRow(t *model.Topic) topicRepo.TopicKeysetRow {
 	}
 }
 
-func topicCard(item topicapiv1.TopicSummary, labels map[string]string, created time.Time, summary string) Card {
+func topicCard(item topicrepr.TopicSummary, labels map[string]string, created time.Time, summary string) Card {
 	section := labels[string(item.Section)]
 	if section == "" {
 		section = string(item.Section)
@@ -346,7 +345,7 @@ func topicCard(item topicapiv1.TopicSummary, labels map[string]string, created t
 	return card
 }
 
-func excerpt(item topicapiv1.TopicSummary, body string) string {
+func excerpt(item topicrepr.TopicSummary, body string) string {
 	if item.AISummary != nil && *item.AISummary != "" {
 		return *item.AISummary
 	}

@@ -208,7 +208,7 @@ func (w *Writes) updateComment(ctx context.Context, in *updateCommentInput) (*co
 }
 
 func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}, error) {
-	if !w.ready() || w.state == nil {
+	if !w.ready() || w.accounts == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, _, comment, user, p := w.reads.visibleComment(ctx, in.CommentID)
@@ -234,7 +234,7 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 		// A moderator could not remove a comment whose author was too poor to
 		// pay for it: the balance was a hard gate and the deletion rolled back.
 		// The charge is best effort now, capped at the cached balance.
-		balance, err := w.state.LockBalance(ctx, tx.Conn(), comment.UserID)
+		balance, err := w.accounts.LockBalance(ctx, tx.Conn(), comment.UserID)
 		if err != nil {
 			return err
 		}

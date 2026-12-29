@@ -7,7 +7,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/schedule"
 	activitypush "kun-galgame-api/internal/platform/activity/push"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/galgame/catalogsync"
+	mergeService "kun-galgame-api/internal/platform/galgame/merge/service"
+	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
 	"kun-galgame-api/internal/platform/image/refping"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
@@ -17,7 +19,7 @@ import (
 	"kun-galgame-api/internal/platform/topic/ai"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	pollService "kun-galgame-api/internal/platform/topic/poll/service"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/internal/platform/viewstats"
 	"kun-galgame-api/pkg/imageclient"
 
@@ -31,7 +33,7 @@ type jobDeps struct {
 	settings *setting.Store
 	images   *imageclient.Client
 
-	users     *userRepo.StateRepository
+	users     *state.Store
 	messages  *msgRepo.MessageRepository
 	purges    *purgeRepo.PurgeRepository
 	links     *storelink.Resolver
@@ -40,13 +42,13 @@ type jobDeps struct {
 	lotteries *lotteryService.LotteryDrawer
 	polls     *pollService.Deadlines
 
-	claims       *galgameService.GalgameClaimEventSync
-	revisions    *galgameService.GalgameEditRevisionSync
-	contributors *galgameService.GalgameContributorSync
-	mirror       *galgameService.GalgameCatalogMirror
-	merges       *galgameService.GalgameMergeSync
-	ratings      *galgameService.RatingMirror
-	heldRatings  *galgameService.HeldRatingSweep
+	claims       *catalogsync.ClaimEventSync
+	revisions    *catalogsync.EditRevisionSync
+	contributors *catalogsync.ContributorSync
+	mirror       *catalogsync.Mirror
+	merges       *mergeService.Sync
+	ratings      *ratingService.RatingMirror
+	heldRatings  *ratingService.HeldRatingSweep
 
 	activities *activitypush.Pusher
 	anchors    *activitypush.Presenter

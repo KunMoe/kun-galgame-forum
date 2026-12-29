@@ -8,6 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 )
 
 func TestCoversSkipStickers(t *testing.T) {
@@ -26,8 +27,8 @@ func TestCoversSkipStickers(t *testing.T) {
 		return out
 	}
 	for name, got := range map[string][]repr.Image{
-		"coverImages":         coverImages("https://cdn.example", tokens),
-		"coverImagesWithMeta": coverImagesWithMeta("https://cdn.example", tokens, nil),
+		"coverImages":         topicrepr.CoverImages("https://cdn.example", tokens),
+		"coverImagesWithMeta": topicrepr.CoverImagesWithMeta("https://cdn.example", tokens, nil),
 	} {
 		if h := hashes(got); !slices.Equal(h, []string{upload}) {
 			t.Errorf("%s = %v, want only the upload", name, h)

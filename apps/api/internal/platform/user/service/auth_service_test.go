@@ -4,12 +4,12 @@ import (
 	"slices"
 	"testing"
 
-	"kun-galgame-api/internal/platform/auth/oauth"
 	authService "kun-galgame-api/internal/platform/auth/service"
+	"kun-galgame-api/pkg/oauthclient"
 )
 
 func TestNewLoginUserProfileMergesSiteRoles(t *testing.T) {
-	u := &oauth.UserInfo{
+	u := &oauthclient.UserInfo{
 		ID:        7,
 		Sub:       "uuid-7",
 		Name:      "kun",
@@ -29,7 +29,7 @@ func TestNewLoginUserProfileMergesSiteRoles(t *testing.T) {
 }
 
 func TestNewLoginUserProfilePlainUser(t *testing.T) {
-	got := authService.NewLoginUserProfile(&oauth.UserInfo{ID: 1}, "", 0)
+	got := authService.NewLoginUserProfile(&oauthclient.UserInfo{ID: 1}, "", 0)
 	if len(got.Roles) != 0 {
 		t.Fatalf("plain user roles = %v, want empty", got.Roles)
 	}

@@ -12,11 +12,10 @@ import (
 	"kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
-	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -46,7 +45,7 @@ func (s ids) list() []int {
 }
 
 type batch struct {
-	collections   map[int64]collectionapiv1.CollectionSummary
+	collections   map[int64]collectionrepr.CollectionSummary
 	topicOf       map[int]int
 	topics        map[int]repository.TopicCardRow
 	sections      map[int][]string
@@ -280,7 +279,7 @@ func collectionIDOf(r repository.FeedRow) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-func (s *Service) collectionsOf(ctx context.Context, rows []repository.FeedRow, includeNSFW bool) map[int64]collectionapiv1.CollectionSummary {
+func (s *Service) collectionsOf(ctx context.Context, rows []repository.FeedRow, includeNSFW bool) map[int64]collectionrepr.CollectionSummary {
 	if s.collections == nil {
 		return nil
 	}
@@ -345,7 +344,7 @@ func (s *Service) build(ctx context.Context, r repository.FeedRow, b *batch) *Ac
 		if !ok {
 			return nil
 		}
-		ref := workapiv1.WorkRefOf(ctx, &row, s.cdn)
+		ref := workrepr.Ref(ctx, &row, s.cdn)
 		a.Work = &ref
 	}
 
@@ -508,7 +507,7 @@ func (s *Service) fillTopic(a *Activity, b *batch, tid int) bool {
 	if !ok {
 		return false
 	}
-	summary, err := topicapiv1.MapSummary(s.cdn, t.TopicKeysetRow, *author, b.sections[tid], b.miniApps[tid])
+	summary, err := topicrepr.MapSummary(s.cdn, t.TopicKeysetRow, *author, b.sections[tid], b.miniApps[tid])
 	if err != nil {
 		return false
 	}
@@ -559,16 +558,16 @@ func (s *Service) replyExcerpt(b *batch, m map[int]repository.ReplyExcerptRow, t
 	}
 }
 
-func (s *Service) reactionSummaries(b *batch, tid int) []topicapiv1.ReactionSummary {
-	out := []topicapiv1.ReactionSummary{}
+func (s *Service) reactionSummaries(b *batch, tid int) []topicrepr.ReactionSummary {
+	out := []topicrepr.ReactionSummary{}
 	index := map[string]int{}
 	for _, row := range b.reactions[tid] {
 		i, ok := index[row.Reaction]
 		if !ok {
 			i = len(out)
 			index[row.Reaction] = i
-			out = append(out, topicapiv1.ReactionSummary{
-				Reaction: topicapiv1.ReactionToken(row.Reaction), Count: max(row.Count, 1), Reactors: []repr.UserRef{},
+			out = append(out, topicrepr.ReactionSummary{
+				Reaction: topicrepr.ReactionToken(row.Reaction), Count: max(row.Count, 1), Reactors: []repr.UserRef{},
 			})
 		}
 		if len(out[i].Reactors) >= 3 {

@@ -7,6 +7,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -26,7 +27,7 @@ func Previews(topics *repository.TopicRepository, users *userclient.Client, imag
 				continue
 			}
 			authorIDs = append(authorIDs, r.UserID)
-			for _, tok := range withoutStickers(r.CoverImages) {
+			for _, tok := range topicrepr.WithoutStickers(r.CoverImages) {
 				if h, _, ok := markdown.ParseContentImageRef(tok); ok {
 					hashes = append(hashes, h)
 				}
@@ -53,7 +54,7 @@ func Previews(topics *repository.TopicRepository, users *userclient.Client, imag
 				Object:      "topic",
 				ID:          repr.ID(r.ID),
 				Title:       r.Title,
-				CoverImages: coverImagesWithMeta(cdn, r.CoverImages, meta),
+				CoverImages: topicrepr.CoverImagesWithMeta(cdn, r.CoverImages, meta),
 				Author:      repr.NewUserRef(cdn, author),
 				ViewCount:   r.View,
 				LikeCount:   r.LikeCount,

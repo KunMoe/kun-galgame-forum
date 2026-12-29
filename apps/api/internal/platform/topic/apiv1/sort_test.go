@@ -1,23 +1,27 @@
 package apiv1
 
-import "testing"
+import (
+	"testing"
+
+	"kun-galgame-api/internal/platform/topic/topicrepr"
+)
 
 func TestTopicLifecycle(t *testing.T) {
-	state, by, err := TopicLifecycle(0, "author")
+	state, by, err := topicrepr.TopicLifecycle(0, "author")
 	if err != nil || state != "published" || by != nil {
 		t.Fatalf("published: %q %v %v", state, by, err)
 	}
-	state, by, err = TopicLifecycle(1, "moderator")
+	state, by, err = topicrepr.TopicLifecycle(1, "moderator")
 	if err != nil || state != "hidden" || by == nil || *by != "moderator" {
 		t.Fatalf("hidden: %q %v %v", state, by, err)
 	}
-	if _, _, err := TopicLifecycle(1, ""); err == nil {
+	if _, _, err := topicrepr.TopicLifecycle(1, ""); err == nil {
 		t.Fatal("hidden with empty hidden_by must be a defect")
 	}
-	if _, _, err := TopicLifecycle(1, "spam"); err == nil {
+	if _, _, err := topicrepr.TopicLifecycle(1, "spam"); err == nil {
 		t.Fatal("hidden with unknown hidden_by must be a defect")
 	}
-	if _, _, err := TopicLifecycle(2, "author"); err == nil {
+	if _, _, err := topicrepr.TopicLifecycle(2, "author"); err == nil {
 		t.Fatal("status 2 must be a defect")
 	}
 }
@@ -69,14 +73,14 @@ func TestSortTableHasEighteenTokens(t *testing.T) {
 }
 
 func TestRetiredSectionKeysMapToCurrentOnes(t *testing.T) {
-	if len(legacySectionKeys) != 27 {
-		t.Fatalf("retired keys %d, want 27", len(legacySectionKeys))
+	if len(topicrepr.LegacySectionKeys) != 27 {
+		t.Fatalf("retired keys %d, want 27", len(topicrepr.LegacySectionKeys))
 	}
-	for old, key := range legacySectionKeys {
-		if !IsSectionKey(key) {
+	for old, key := range topicrepr.LegacySectionKeys {
+		if !topicrepr.IsSectionKey(key) {
 			t.Errorf("%s maps to %q, which is not a current key", old, key)
 		}
-		if got, ok := NormalizeSectionKey(old); !ok || got != key {
+		if got, ok := topicrepr.NormalizeSectionKey(old); !ok || got != key {
 			t.Errorf("NormalizeSectionKey(%q) = %q, %v", old, got, ok)
 		}
 	}

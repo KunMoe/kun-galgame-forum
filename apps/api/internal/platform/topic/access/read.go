@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strconv"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/perm"
 )

@@ -5,8 +5,8 @@ import (
 	"log/slog"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -32,7 +32,7 @@ func (s *Users) putNsfwDisplay(ctx context.Context, in *putNsfwDisplayInput) (*p
 	}
 	state, err := s.oauth.PutAuthMeNSFW(httpapi.AccessToken(ctx), in.Body.NsfwDisplay)
 	if err != nil {
-		if oauthCode(err) == oauth.CodePreferencesScopeMissing {
+		if oauthCode(err) == oauthclient.CodePreferencesScopeMissing {
 			return nil, problem.New(problem.CodeScopeRequired, "The credential is valid but lacks the scope this operation needs.")
 		}
 		return nil, unavailable(err)

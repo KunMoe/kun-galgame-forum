@@ -3,24 +3,25 @@ package apiv1
 import (
 	"context"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 )
 
 type wallKey struct {
-	typ SubjectType
+	typ wallrepr.SubjectType
 	id  int
 }
 
 // RenderAuthored renders posts from any mix of walls — the authored and the
 // liked lists alike — and drops each post whose wall the viewer may not read.
-func (s *Service) RenderAuthored(ctx context.Context, viewer *middleware.UserInfo, rows []communityclient.AuthorPostView) ([]WallComment, *problem.Problem) {
+func (s *Service) RenderAuthored(ctx context.Context, viewer *middleware.UserInfo, rows []communityclient.AuthorPostView) ([]wallrepr.WallComment, *problem.Problem) {
 	if !s.ready() || s.galgames == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
 	if len(rows) == 0 {
-		return []WallComment{}, nil
+		return []wallrepr.WallComment{}, nil
 	}
 
 	type resolved struct {
@@ -112,7 +113,7 @@ func (s *Service) RenderAuthored(ctx context.Context, viewer *middleware.UserInf
 		g.idxs = append(g.idxs, i)
 	}
 
-	byIndex := make([]*WallComment, len(rows))
+	byIndex := make([]*wallrepr.WallComment, len(rows))
 	for _, key := range groupOrder {
 		g := groups[key]
 		rendered, p := s.render(ctx, g.sub, g.posts, viewer)
@@ -124,7 +125,7 @@ func (s *Service) RenderAuthored(ctx context.Context, viewer *middleware.UserInf
 		}
 	}
 
-	out := make([]WallComment, 0, len(rows))
+	out := make([]wallrepr.WallComment, 0, len(rows))
 	for i := range rows {
 		if byIndex[i] != nil {
 			out = append(out, *byIndex[i])

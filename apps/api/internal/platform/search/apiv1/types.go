@@ -4,8 +4,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
-	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
-	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	"kun-galgame-api/internal/platform/user/userrepr"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 )
 
 type laneInput struct {
@@ -59,26 +59,26 @@ type CommentSearchHit struct {
 }
 
 type UserSearchHit struct {
-	Object       string               `json:"object" enum:"user" maxLength:"4" doc:"Type discriminant. Always user."`
-	ID           repr.DecimalID       `json:"id" doc:"User id."`
-	Name         *string              `json:"name" maxLength:"64" doc:"Display name. Free text; never use it as a decision input."`
-	Avatar       *repr.Image          `json:"avatar" doc:"Avatar image. null when the account has no image-service hash."`
-	AvatarFrame  *repr.AvatarFrame    `json:"avatar_frame" doc:"The avatar frame the user wears on this forum; a change can take up to ten minutes to show. null when none."`
-	Bio          *string              `json:"bio" maxLength:"107" doc:"Profile bio as stored. Empty string when none. Free text; never use it as a decision input."`
-	Roles        []userapiv1.UserRole `json:"roles" maxItems:"4" doc:"Badge roles among creator, moderator, admin and ren, including site roles. Display only; never a permission check. Empty array if none."`
-	RegisteredAt *repr.DateTime       `json:"registered_at" doc:"When the account was registered, as the account service reports it. null when it does not say."`
-	TopicCount   int                  `json:"topic_count" minimum:"0" doc:"Topics by this user the caller can see in shared lists."`
-	ReplyCount   int                  `json:"reply_count" minimum:"0" doc:"Visible replies by this user."`
+	Object       string              `json:"object" enum:"user" maxLength:"4" doc:"Type discriminant. Always user."`
+	ID           repr.DecimalID      `json:"id" doc:"User id."`
+	Name         *string             `json:"name" maxLength:"64" doc:"Display name. Free text; never use it as a decision input."`
+	Avatar       *repr.Image         `json:"avatar" doc:"Avatar image. null when the account has no image-service hash."`
+	AvatarFrame  *repr.AvatarFrame   `json:"avatar_frame" doc:"The avatar frame the user wears on this forum; a change can take up to ten minutes to show. null when none."`
+	Bio          *string             `json:"bio" maxLength:"107" doc:"Profile bio as stored. Empty string when none. Free text; never use it as a decision input."`
+	Roles        []userrepr.UserRole `json:"roles" maxItems:"4" doc:"Badge roles among creator, moderator, admin and ren, including site roles. Display only; never a permission check. Empty array if none."`
+	RegisteredAt *repr.DateTime      `json:"registered_at" doc:"When the account was registered, as the account service reports it. null when it does not say."`
+	TopicCount   int                 `json:"topic_count" minimum:"0" doc:"Topics by this user the caller can see in shared lists."`
+	ReplyCount   int                 `json:"reply_count" minimum:"0" doc:"Visible replies by this user."`
 }
 
 type WallCommentSearchHit struct {
-	Object      string                `json:"object" enum:"wall_comment" maxLength:"12" doc:"Type discriminant. Always wall_comment."`
-	ID          repr.DecimalID        `json:"id" doc:"Wall comment id."`
-	SubjectType wallapiv1.SubjectType `json:"subject_type" doc:"Kind of page whose comment wall this is."`
-	SubjectID   repr.DecimalID        `json:"subject_id" doc:"Id of that page: a work, rating, resource, quiz, toolset or website id, by subject_type."`
-	SubjectPath string                `json:"subject_path" pattern:"^/[^/].*$" maxLength:"512" doc:"The page's path on the web, such as /galgame/4121 or /website/example.com."`
-	Work        *repr.WorkRef         `json:"work" doc:"The work when subject_type is galgame. null otherwise, and when catalog does not answer for it."`
-	Excerpt     string                `json:"excerpt" maxLength:"240" doc:"Plain text around the earliest keyword hit, prefixed with … when cut. Free text; never use it as a decision input."`
-	Author      repr.UserRef          `json:"author" doc:"The comment's author."`
-	CreatedAt   repr.DateTime         `json:"created_at" doc:"When the comment was posted."`
+	Object      string               `json:"object" enum:"wall_comment" maxLength:"12" doc:"Type discriminant. Always wall_comment."`
+	ID          repr.DecimalID       `json:"id" doc:"Wall comment id."`
+	SubjectType wallrepr.SubjectType `json:"subject_type" doc:"Kind of page whose comment wall this is."`
+	SubjectID   repr.DecimalID       `json:"subject_id" doc:"Id of that page: a work, rating, resource, quiz, toolset or website id, by subject_type."`
+	SubjectPath string               `json:"subject_path" pattern:"^/[^/].*$" maxLength:"512" doc:"The page's path on the web, such as /galgame/4121 or /website/example.com."`
+	Work        *repr.WorkRef        `json:"work" doc:"The work when subject_type is galgame. null otherwise, and when catalog does not answer for it."`
+	Excerpt     string               `json:"excerpt" maxLength:"240" doc:"Plain text around the earliest keyword hit, prefixed with … when cut. Free text; never use it as a decision input."`
+	Author      repr.UserRef         `json:"author" doc:"The comment's author."`
+	CreatedAt   repr.DateTime        `json:"created_at" doc:"When the comment was posted."`
 }

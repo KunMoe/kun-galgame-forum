@@ -18,7 +18,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/community/anchor"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/workrepr"

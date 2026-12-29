@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"

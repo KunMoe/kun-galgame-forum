@@ -4,8 +4,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/galgame/client"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/galgame/creator"
 	"kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/userclient"
 
@@ -13,11 +14,11 @@ import (
 )
 
 type UserService struct {
-	stateRepo     *repository.StateRepository
+	stateRepo     *state.Store
 	userStatsRepo *repository.UserStatsRepository
 	rdb           *redis.Client
 	galgameClient *client.GalgameClient
-	galgameStats  *galgameService.GalgameUserStatsService
+	galgameStats  *creator.StatsReader
 	userClient    *userclient.Client
 	community     *communityclient.Client
 	commentCache  *visiblePostsCache
@@ -25,11 +26,11 @@ type UserService struct {
 }
 
 func NewUserService(
-	stateRepo *repository.StateRepository,
+	stateRepo *state.Store,
 	userStatsRepo *repository.UserStatsRepository,
 	rdb *redis.Client,
 	galgameClient *client.GalgameClient,
-	galgameStats *galgameService.GalgameUserStatsService,
+	galgameStats *creator.StatsReader,
 	userClient *userclient.Client,
 	community *communityclient.Client,
 ) *UserService {
@@ -64,7 +65,7 @@ func (s *UserService) ReplaceStatsRepo(r *repository.UserStatsRepository) {
 	}
 }
 
-func (s *UserService) ReplaceStateRepo(r *repository.StateRepository) {
+func (s *UserService) ReplaceStateRepo(r *state.Store) {
 	if s != nil {
 		s.stateRepo = r
 	}

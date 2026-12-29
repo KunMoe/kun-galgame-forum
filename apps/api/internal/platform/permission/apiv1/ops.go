@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	permissionService "kun-galgame-api/internal/platform/permission/service"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"

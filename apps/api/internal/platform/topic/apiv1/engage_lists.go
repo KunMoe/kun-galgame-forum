@@ -9,6 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -224,7 +225,7 @@ func (x *Interactions) reactionsPage(ctx context.Context, fp string, pg historyP
 		items = append(items, Reaction{
 			Object:    "reaction",
 			ID:        repr.ID(row.ID),
-			Reaction:  ReactionToken(row.Reaction),
+			Reaction:  topicrepr.ReactionToken(row.Reaction),
 			Reactor:   x.userRefOf(users, row.UserID),
 			CreatedAt: repr.Timestamp(row.CreatedAt),
 		})

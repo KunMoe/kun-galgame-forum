@@ -19,8 +19,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/content"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -28,6 +27,7 @@ import (
 	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
 	websiteRepo "kun-galgame-api/internal/platform/website/repository"
 	"kun-galgame-api/pkg/communityclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
@@ -458,9 +458,9 @@ func (c *fakeCommunity) postOp(w http.ResponseWriter, r *http.Request) {
 
 type rcVerifier struct{}
 
-func (rcVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (rcVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if raw == "rc-staff-token" {
-		return &oauth.AccessClaims{ID: rcStaff, Name: "staff", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: rcStaff, Name: "staff", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }

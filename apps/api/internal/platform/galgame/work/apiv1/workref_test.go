@@ -11,7 +11,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/gates"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -40,7 +40,7 @@ func TestWorkRefOf(t *testing.T) {
 			"banner": {"url": "https://img.example/bb/bb/`+bannerHash+`_mini.webp", "width": 1280, "height": 720}
 		}
 	}`)
-	ref := workapiv1.WorkRefOf(context.Background(), it, "https://image.test.example")
+	ref := workrepr.Ref(context.Background(), it, "https://image.test.example")
 	if ref.Object != "work" || ref.ID != "19658" || ref.DisplayName != "紅殻のパンドラ" || ref.Latin == nil || *ref.Latin != "Koukaku no Pandora" {
 		t.Fatalf("identity %+v", ref)
 	}
@@ -63,7 +63,7 @@ func TestWorkRefOf(t *testing.T) {
 
 	sfwClaimOnAdultRating := item(t, `{"id": 7, "display_name": "x", "content_rating": "r18", "content_limit": "sfw",
 		"claim": {"site": "kungal", "state": "live", "content_limit": "sfw"}}`)
-	if ref := workapiv1.WorkRefOf(context.Background(), sfwClaimOnAdultRating, "https://image.test.example"); ref.IsNSFW || ref.Cover != nil {
+	if ref := workrepr.Ref(context.Background(), sfwClaimOnAdultRating, "https://image.test.example"); ref.IsNSFW || ref.Cover != nil {
 		t.Errorf("the editorial axis wins over the age rating, and no portrait means no cover: %+v", ref)
 	}
 }

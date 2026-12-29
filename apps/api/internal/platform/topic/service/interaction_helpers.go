@@ -5,8 +5,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/repository"
 )
@@ -23,12 +22,12 @@ func (InteractionHelpers) CreateTopicMessageWithContent(ctx context.Context,
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(ctx, tx.Conn(), &msgModel.Message{
+	return notify.SendOnce(ctx, tx.Conn(), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
 		Content:    content,
-		Link:       msgService.BuildTopicLink(topicID, replyFloor, commentID),
+		Link:       notify.BuildTopicLink(topicID, replyFloor, commentID),
 		Status:     "unread",
 		Ref:        ref,
 	})
@@ -45,12 +44,12 @@ func (InteractionHelpers) CreateReplyMessage(ctx context.Context,
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.Insert(ctx, tx.Conn(), &msgModel.Message{
+	return notify.Send(ctx, tx.Conn(), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
 		Content:    content,
-		Link:       msgService.BuildTopicLink(topicID, replyFloor, commentID),
+		Link:       notify.BuildTopicLink(topicID, replyFloor, commentID),
 		Status:     "unread",
 		Ref:        ref,
 	})

@@ -16,10 +16,10 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	permissionRepo "kun-galgame-api/internal/platform/permission/repository"
 	permissionService "kun-galgame-api/internal/platform/permission/service"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/userclient"
 
@@ -59,12 +59,12 @@ var pmAccounts = map[int][]string{
 
 type pmVerifier struct{}
 
-func (pmVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (pmVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "pm-grantee-token":
-		return &oauth.AccessClaims{ID: pmGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: pmGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
 	case "pm-admin-token":
-		return &oauth.AccessClaims{ID: pmAdmin, Name: "admin", Roles: []string{"user", "admin"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: pmAdmin, Name: "admin", Roles: []string{"user", "admin"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }

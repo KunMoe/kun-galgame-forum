@@ -18,21 +18,20 @@ import (
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	activityRepo "kun-galgame-api/internal/platform/activity/repository"
-	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/trust/gate"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/artifactclient"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/imageclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/secretbox"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
@@ -75,15 +74,15 @@ const (
 
 type w3Verifier struct{}
 
-func (w3Verifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (w3Verifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "staff-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: w3UserStaff, Name: "staff", Roles: []string{"user"},
 			SiteRoles: []string{"moderator"}, ClientID: "kungal-app",
 		}, nil
 	case "bob-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: w3UserBob, Name: "bob", Roles: []string{"user"}, ClientID: "kungal-app",
 		}, nil
 	default:
@@ -180,7 +179,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 	if checker != nil {
 		trust = gate.NewCheckService(checker)
 	}
-	state := userRepo.NewStateRepository(db)
+	state := state.New(db)
 	f.art = newArtifactFake()
 	artSrv := httptest.NewServer(f.art.handler())
 	t.Cleanup(artSrv.Close)
@@ -194,7 +193,6 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		t.Cleanup(cmSrv.Close)
 		communityCli = communityclient.New(communityclient.Config{BaseURL: cmSrv.URL, ClientID: "c", ClientSecret: "s"})
 	}
-	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
 	f.catalog = &fakeActivityCatalog{items: map[int]client.CatalogWorkListItem{}, adult: map[int]bool{}}
 	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin,
 		Images: func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }, Users: uc.Users}
@@ -209,7 +207,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		Artifact:   artCli,
 		Community:  communityCli,
 		ActivityV1: activityapiv1.New(activityRepo.NewActivityRepository(db), f.catalog, uc, communityCli, convert, "https://image.test.example"),
-		Notifier:   notify,
+		Notifier:   notify.NewNotifier(db),
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(w3Verifier{}, rdb, nil)),
 		ImageMeta: func(hashes []string) map[string]imageclient.ImageMeta {
 			out := map[string]imageclient.ImageMeta{}
@@ -224,7 +222,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		},
 		LotteryService: lotteryService.NewLotteryService(
 			lotteryRepo.NewLotteryRepository(db), state, uc,
-			msgService.NewNotifier(msgRepo.NewMessageRepository(db)), testLotteryBox(t),
+			notify.NewNotifier(db), testLotteryBox(t),
 		),
 	}
 	for _, opt := range opts {

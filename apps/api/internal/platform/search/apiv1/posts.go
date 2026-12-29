@@ -4,14 +4,15 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	searchModel "kun-galgame-api/internal/platform/search/model"
 	"kun-galgame-api/internal/platform/search/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
 
 type topicsOutput struct {
-	Body repr.PageList[topicapiv1.TopicSummary]
+	Body repr.PageList[topicrepr.TopicSummary]
 }
 
 type repliesOutput struct {
@@ -22,18 +23,18 @@ type commentsOutput struct {
 	Body repr.PageList[CommentSearchHit]
 }
 
-func (s *Service) laneQuery(ctx context.Context, in *laneInput) (repository.V1Query, *problem.Problem) {
+func (s *Service) laneQuery(ctx context.Context, in *laneInput) (searchModel.Query, *problem.Problem) {
 	if prob := s.ready(); prob != nil {
-		return repository.V1Query{}, prob
+		return searchModel.Query{}, prob
 	}
 	keywords, prob := keywordsOf(in.Q)
 	if prob != nil {
-		return repository.V1Query{}, prob
+		return searchModel.Query{}, prob
 	}
 	if prob := in.CheckDepth(); prob != nil {
-		return repository.V1Query{}, prob
+		return searchModel.Query{}, prob
 	}
-	return repository.V1Query{
+	return searchModel.Query{
 		Keywords: keywords, Offset: in.Offset(), Limit: in.Limit,
 		Authenticated: authenticated(ctx), IncludeNSFW: in.IncludeNSFW,
 	}, nil
@@ -47,7 +48,7 @@ func (s *Service) searchTopics(ctx context.Context, in *laneInput) (*topicsOutpu
 	if s.topics == nil {
 		return nil, problem.Internal(errUnconfigured)
 	}
-	rows, count, err := s.repo.SearchTopicRowsV1(ctx, q)
+	rows, count, err := s.repo.SearchTopics(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -94,7 +95,7 @@ func (s *Service) searchReplies(ctx context.Context, in *laneInput) (*repliesOut
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.repo.SearchReplyRowsV1(ctx, q)
+	rows, count, err := s.repo.SearchReplies(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -119,7 +120,7 @@ func (s *Service) searchComments(ctx context.Context, in *laneInput) (*commentsO
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.repo.SearchCommentRowsV1(ctx, q)
+	rows, count, err := s.repo.SearchComments(ctx, q)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -5,28 +5,13 @@ import (
 	"strings"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/perm"
-
-	"github.com/danielgtaylor/huma/v2"
 )
 
-type SubjectType string
-
-var subjectTypes = []any{"galgame", "galgame_rating", "galgame_resource", "galgame_quiz", "galgame_walkthrough", "toolset", "website", "collection"}
-
-func (SubjectType) Schema(huma.Registry) *huma.Schema {
-	n := 19
-	return &huma.Schema{
-		Type:        huma.TypeString,
-		Enum:        subjectTypes,
-		MaxLength:   &n,
-		Description: "Kind of page whose comment wall this is.",
-	}
-}
-
 type subjectSpec struct {
-	typ          SubjectType
+	typ          wallrepr.SubjectType
 	anchorKind   int32
 	anchorPrefix string
 	editPerm     perm.Permission
@@ -42,7 +27,7 @@ type subjectSpec struct {
 	rootKind     string
 }
 
-var subjects = map[SubjectType]subjectSpec{
+var subjects = map[wallrepr.SubjectType]subjectSpec{
 	"galgame": {
 		typ: "galgame", anchorKind: communityclient.AnchorSiteGame,
 		editPerm: perm.CommentGalgameEdit, deletePerm: perm.CommentGalgameDelete,
@@ -102,7 +87,7 @@ func (sp subjectSpec) anchorID(id int) string {
 	return sp.anchorPrefix + strconv.Itoa(id)
 }
 
-func SubjectTypeOfAnchor(kind int32, anchorID string) (SubjectType, bool) {
+func (*Service) SubjectTypeOf(kind int32, anchorID string) (wallrepr.SubjectType, bool) {
 	spec, _, ok := subjectFromAnchor(kind, anchorID)
 	return spec.typ, ok
 }

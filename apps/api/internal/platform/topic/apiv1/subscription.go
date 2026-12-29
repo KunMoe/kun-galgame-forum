@@ -11,6 +11,7 @@ import (
 	"kun-galgame-api/internal/platform/topic/access"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -37,13 +38,13 @@ type TopicSubscription struct {
 }
 
 type SubscribedTopic struct {
-	Object           string         `json:"object" enum:"subscribed_topic" maxLength:"16" doc:"Type discriminant. Always subscribed_topic."`
-	ID               repr.DecimalID `json:"id" doc:"The topic id."`
-	Topic            *TopicSummary  `json:"topic" doc:"The topic, shaped as listTopics shapes it. Never null in this list; the schema is nullable because every property named topic in this API shares the nullable TopicSummary."`
-	LastReadFloor    int            `json:"last_read_floor" minimum:"0" doc:"The highest floor recorded as read."`
-	UnreadReplyCount int            `json:"unread_reply_count" minimum:"0" doc:"Visible replies by other users above last_read_floor, counted now."`
-	FirstUnreadFloor *int           `json:"first_unread_floor" minimum:"1" doc:"The lowest of those floors, for a link that opens at the first unread reply. null when unread_reply_count is 0."`
-	LastReplyAt      repr.DateTime  `json:"last_reply_at" doc:"When a reply last landed in this topic since the caller subscribed; the subscription time when none has."`
+	Object           string                  `json:"object" enum:"subscribed_topic" maxLength:"16" doc:"Type discriminant. Always subscribed_topic."`
+	ID               repr.DecimalID          `json:"id" doc:"The topic id."`
+	Topic            *topicrepr.TopicSummary `json:"topic" doc:"The topic, shaped as listTopics shapes it. Never null in this list; the schema is nullable because every property named topic in this API shares the nullable TopicSummary."`
+	LastReadFloor    int                     `json:"last_read_floor" minimum:"0" doc:"The highest floor recorded as read."`
+	UnreadReplyCount int                     `json:"unread_reply_count" minimum:"0" doc:"Visible replies by other users above last_read_floor, counted now."`
+	FirstUnreadFloor *int                    `json:"first_unread_floor" minimum:"1" doc:"The lowest of those floors, for a link that opens at the first unread reply. null when unread_reply_count is 0."`
+	LastReplyAt      repr.DateTime           `json:"last_reply_at" doc:"When a reply last landed in this topic since the caller subscribed; the subscription time when none has."`
 }
 
 type topicSubscriptionInput struct {
@@ -191,7 +192,7 @@ windows:
 		if p != nil {
 			return nil, p
 		}
-		keyset := make([]repository.TopicKeysetRow, 0, len(rows))
+		keyset := make([]model.TopicKeysetRow, 0, len(rows))
 		for i, row := range rows {
 			if readable[i] {
 				keyset = append(keyset, row.TopicKeysetRow)
@@ -262,7 +263,7 @@ func subscribedTopicModel(row repository.SubscribedTopicRow) model.Topic {
 	return model.Topic{ID: row.ID, Status: row.Status, UserID: row.UserID, AccessScope: row.AccessScope, HiddenBy: row.HiddenBy}
 }
 
-func subscribedItem(row repository.SubscribedTopicRow, summary TopicSummary) SubscribedTopic {
+func subscribedItem(row repository.SubscribedTopicRow, summary topicrepr.TopicSummary) SubscribedTopic {
 	return SubscribedTopic{
 		Object:           "subscribed_topic",
 		ID:               repr.ID(row.ID),

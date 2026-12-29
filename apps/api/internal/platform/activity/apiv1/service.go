@@ -13,7 +13,7 @@ import (
 	"kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
-	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/communityclient"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -49,7 +49,7 @@ type Service struct {
 	collections CollectionsFunc
 }
 
-type CollectionsFunc func(ctx context.Context, ids []int64, includeNSFW bool) map[int64]collectionapiv1.CollectionSummary
+type CollectionsFunc func(ctx context.Context, ids []int64, includeNSFW bool) map[int64]collectionrepr.CollectionSummary
 
 func (s *Service) WithCollections(fn CollectionsFunc) *Service {
 	s.collections = fn

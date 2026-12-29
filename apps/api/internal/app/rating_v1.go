@@ -4,9 +4,10 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/rating"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -22,13 +23,12 @@ func newRatingV1(
 	users *userclient.Client,
 	check *gate.CheckService,
 	scan *gate.ScanService,
-	playtime *galgameService.PlaytimeService,
+	playtime *ratingService.PlaytimeService,
 	catalog *catalogclient.Client,
-	mirror *galgameService.RatingMirror,
+	mirror *ratingService.RatingMirror,
 	recordWritten func(ctx context.Context, userID int),
 	cdn string,
 ) *ratingapiv1.Service {
-	helpers := galgameService.InteractionHelpers{}
 	return ratingapiv1.New(ratingapiv1.Deps{
 		Store:         ratingRepo.NewStore(pool),
 		Rows:          galgame,
@@ -37,7 +37,7 @@ func newRatingV1(
 		Check:         check,
 		Scan:          scan,
 		Award:         moemoepoint.Award,
-		Notify:        helpers.CreateRatingLikedMessage,
+		Notify:        rating.NotifyLiked,
 		Sync:          playtime.SyncWorkState,
 		Catalog:       ratingCatalog(catalog),
 		Mirror:        mirror.Row,

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
@@ -19,7 +19,7 @@ func TestDrawLeftoversCountsTheEmptyTail(t *testing.T) {
 	if !ok {
 		t.Fatal("four empty slots must notify the author")
 	}
-	if spec.ReceiverID != 5 || spec.SenderID != 0 || spec.Kind != msgService.NotifyLotteryReturned || spec.TopicID != 9 {
+	if spec.ReceiverID != 5 || spec.SenderID != 0 || spec.Kind != notify.LotteryReturned || spec.TopicID != 9 {
 		t.Fatalf("spec %+v", spec)
 	}
 	for _, want := range []string{"有 4 个名额", "1 个兑换码", "1 份线下奖品", "20 萌萌点"} {

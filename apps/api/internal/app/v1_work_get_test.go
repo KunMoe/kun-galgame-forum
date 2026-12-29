@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -197,7 +197,7 @@ func TestV1GetWorkMergedDeletedAndMissing(t *testing.T) {
 func TestV1WorkRefIsSubsetOfWork(t *testing.T) {
 	f := newWorkFix(t)
 	row := f.cat.rows[g4WorkLive]
-	ref := workapiv1.WorkRefOf(t.Context(), &row, geCDN)
+	ref := workrepr.Ref(t.Context(), &row, geCDN)
 	refRaw, err := json.Marshal(ref)
 	if err != nil {
 		t.Fatal(err)

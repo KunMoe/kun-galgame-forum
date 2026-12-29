@@ -11,6 +11,7 @@ import (
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -65,7 +66,7 @@ func (w *Writes) updateTopic(ctx context.Context, in *updateTopicInput) (*update
 	}
 	storedSection := section
 	if patch.Sections != nil {
-		section, _ = NormalizeSectionKey(string((*patch.Sections)[0]))
+		section, _ = topicrepr.NormalizeSectionKey(string((*patch.Sections)[0]))
 	}
 	if section == "" {
 		return nil, httpapi.ValidationFailed(problem.AtPointer("/sections", problem.ReasonRequired, "the topic has no section yet", nil))

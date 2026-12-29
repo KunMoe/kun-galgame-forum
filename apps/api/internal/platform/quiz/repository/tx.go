@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/quiz/model"
 	"kun-galgame-api/internal/platform/quiz/repository/sqlcgen"
 
@@ -77,7 +77,7 @@ func (tx *Tx) BumpAnswerStats(ctx context.Context, quizID int, correct bool, cut
 }
 
 func (tx *Tx) NotifyAnswered(ctx context.Context, senderID, receiverID int, answer *model.GalgameQuizAnswer, content string) error {
-	return msgRepo.InsertOnce(ctx, tx.conn, &msgModel.Message{
+	return notify.SendOnce(ctx, tx.conn, &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: "quiz-answered", Content: content, Link: "/galgame-quiz/" + strconv.Itoa(answer.QuizID),
 		Ref: msgModel.QuizAnswerRef(answer.ID, answer.QuizID),

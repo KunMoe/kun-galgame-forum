@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"

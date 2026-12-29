@@ -8,8 +8,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
-	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
+	"kun-galgame-api/internal/platform/website/websiterepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -18,7 +19,7 @@ type ReadSyncFunc func(ctx context.Context, userID int, threadID int64, lastRead
 
 type WorkRefsFunc func(ctx context.Context, workIDs []int) (map[int]repr.WorkRef, error)
 
-type WebsitesFunc func(ctx context.Context, websiteIDs []int) (map[int]websiteapiv1.WebsiteSummary, error)
+type WebsitesFunc func(ctx context.Context, websiteIDs []int) (map[int]websiterepr.WebsiteSummary, error)
 
 func (s *Service) WithFollowing(readSync ReadSyncFunc, works WorkRefsFunc, websites WebsitesFunc) *Service {
 	s.readSync, s.works, s.websites = readSync, works, websites
@@ -30,24 +31,24 @@ func (s *Service) followReady() bool {
 }
 
 type WallState struct {
-	Object      string         `json:"object" enum:"wall_state" maxLength:"10" doc:"Type discriminant. Always wall_state."`
-	ID          repr.DecimalID `json:"id" doc:"The wall's subject id, the same value as subject_id."`
-	SubjectType SubjectType    `json:"subject_type"`
-	SubjectID   repr.DecimalID `json:"subject_id" doc:"Id of the page whose wall this is."`
-	IsFollowing bool           `json:"is_following" doc:"Whether the caller gets notified of every new comment on this wall."`
+	Object      string               `json:"object" enum:"wall_state" maxLength:"10" doc:"Type discriminant. Always wall_state."`
+	ID          repr.DecimalID       `json:"id" doc:"The wall's subject id, the same value as subject_id."`
+	SubjectType wallrepr.SubjectType `json:"subject_type"`
+	SubjectID   repr.DecimalID       `json:"subject_id" doc:"Id of the page whose wall this is."`
+	IsFollowing bool                 `json:"is_following" doc:"Whether the caller gets notified of every new comment on this wall."`
 }
 
 type FollowedWall struct {
-	Object      string                       `json:"object" enum:"followed_wall" maxLength:"13" doc:"Type discriminant. Always followed_wall."`
-	SubjectType SubjectType                  `json:"subject_type"`
-	SubjectID   repr.DecimalID               `json:"subject_id" doc:"Id of the page whose wall this is."`
-	Work        *repr.WorkRef                `json:"work" doc:"The work, for a galgame wall. null for every other kind of wall."`
-	Website     *websiteapiv1.WebsiteSummary `json:"website" doc:"The site, for a website wall. null for every other kind of wall, and for a website that no longer exists."`
+	Object      string                      `json:"object" enum:"followed_wall" maxLength:"13" doc:"Type discriminant. Always followed_wall."`
+	SubjectType wallrepr.SubjectType        `json:"subject_type"`
+	SubjectID   repr.DecimalID              `json:"subject_id" doc:"Id of the page whose wall this is."`
+	Work        *repr.WorkRef               `json:"work" doc:"The work, for a galgame wall. null for every other kind of wall."`
+	Website     *websiterepr.WebsiteSummary `json:"website" doc:"The site, for a website wall. null for every other kind of wall, and for a website that no longer exists."`
 }
 
 type wallInput struct {
-	SubjectType SubjectType `path:"subject_type"`
-	SubjectID   string      `path:"subject_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"Id of the page whose wall this is."`
+	SubjectType wallrepr.SubjectType `path:"subject_type"`
+	SubjectID   string               `path:"subject_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"Id of the page whose wall this is."`
 }
 
 type wallStateOutput struct {
@@ -250,7 +251,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 	}
 	var rows []followed
 	var workIDs, websiteIDs []int
-	workTied := map[SubjectType][]int{}
+	workTied := map[wallrepr.SubjectType][]int{}
 	for _, sub := range page.Subscriptions {
 		if sub.NotificationLevel != communityclient.NotificationWatching {
 			continue
@@ -269,7 +270,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 			workTied[spec.typ] = append(workTied[spec.typ], id)
 		}
 	}
-	hidden := map[SubjectType]map[int]bool{}
+	hidden := map[wallrepr.SubjectType]map[int]bool{}
 	for typ, ids := range workTied {
 		if hidden[typ], err = s.store.OnHiddenWorks(ctx, string(typ), ids); err != nil {
 			return nil, problem.Internal(err)
@@ -282,7 +283,7 @@ func (s *Service) listFollowedWalls(ctx context.Context, in *followedWallsInput)
 			return nil, problem.Unavailable(err)
 		}
 	}
-	websites := map[int]websiteapiv1.WebsiteSummary{}
+	websites := map[int]websiterepr.WebsiteSummary{}
 	if len(websiteIDs) > 0 {
 		websites, err = s.websites(ctx, websiteIDs)
 		if err != nil {

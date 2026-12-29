@@ -7,15 +7,15 @@ import (
 	"strings"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 )
 
-func returnedSpec(lottery *lotteryModel.TopicLottery, senderID int, content string) msgService.Spec {
-	return msgService.Spec{
+func returnedSpec(lottery *lotteryModel.TopicLottery, senderID int, content string) notify.Spec {
+	return notify.Spec{
 		SenderID:   senderID,
 		ReceiverID: lottery.UserID,
-		Kind:       msgService.NotifyLotteryReturned,
+		Kind:       notify.LotteryReturned,
 		Content:    content,
 		TopicID:    lottery.TopicID,
 		Ref:        msgModel.LotteryRef(lottery.ID, lottery.TopicID),
@@ -27,9 +27,9 @@ func drawLeftovers(
 	lottery *lotteryModel.TopicLottery,
 	slots []lotteryModel.TopicLotteryPrize,
 	filled, refund int,
-) (msgService.Spec, bool) {
+) (notify.Spec, bool) {
 	if filled >= len(slots) {
-		return msgService.Spec{}, false
+		return notify.Spec{}, false
 	}
 	codes, offline := 0, 0
 	for _, prize := range slots[filled:] {
@@ -51,7 +51,7 @@ func drawLeftovers(
 		parts = append(parts, fmt.Sprintf("%d 萌萌点已退回给您", refund))
 	}
 	if len(parts) == 0 {
-		return msgService.Spec{}, false
+		return notify.Spec{}, false
 	}
 	content := fmt.Sprintf("您的抽奖「%s」有 %d 个名额没有中奖者: %s",
 		lottery.Title, len(slots)-filled, strings.Join(parts, "; "))
@@ -60,7 +60,7 @@ func drawLeftovers(
 
 // The winner is the sender so that each forfeited code gets its own notice:
 // the message table keeps one row per sender, receiver, type and lottery.
-func expiredCodeReturned(lottery *lotteryModel.TopicLottery, winnerID int) msgService.Spec {
+func expiredCodeReturned(lottery *lotteryModel.TopicLottery, winnerID int) notify.Spec {
 	return returnedSpec(lottery, winnerID, fmt.Sprintf(
 		"您的抽奖「%s」中有一个兑换码超过领取期限未被领取, 已退回给您, 可在抽奖中查看", lottery.Title))
 }

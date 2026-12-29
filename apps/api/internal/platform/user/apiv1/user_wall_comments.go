@@ -7,7 +7,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -73,7 +73,7 @@ func (s *Users) listUserWallComments(ctx context.Context, in *listUserWallCommen
 	return &listUserWallCommentsOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func (s *Users) pageAuthored(ctx context.Context, ownerID int, after string, limit int, subjectType wallapiv1.SubjectType) ([]communityclient.AuthorPostView, string, bool, *problem.Problem) {
+func (s *Users) pageAuthored(ctx context.Context, ownerID int, after string, limit int, subjectType wallrepr.SubjectType) ([]communityclient.AuthorPostView, string, bool, *problem.Problem) {
 	anchorKind := -1
 	switch subjectType {
 	case "galgame":
@@ -99,7 +99,7 @@ func (s *Users) pageAuthored(ctx context.Context, ownerID int, after string, lim
 		for i, row := range page.Posts {
 			lastKey = strconv.FormatInt(row.Post.ID, 10)
 			after = lastKey
-			if !matchWallSubject(row, subjectType) {
+			if !s.onWallOf(row, subjectType) {
 				continue
 			}
 			kept = append(kept, row)
@@ -119,7 +119,7 @@ func (s *Users) pageAuthored(ctx context.Context, ownerID int, after string, lim
 	return kept, lastKey, more, nil
 }
 
-func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit int, subjectType wallapiv1.SubjectType) ([]communityclient.AuthorPostView, string, bool, *problem.Problem) {
+func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit int, subjectType wallrepr.SubjectType) ([]communityclient.AuthorPostView, string, bool, *problem.Problem) {
 	var afterID int64
 	if after != "" {
 		n, err := strconv.ParseInt(after, 10, 64)
@@ -156,7 +156,7 @@ func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit 
 			afterID = like.ID
 			lastKey = strconv.FormatInt(like.ID, 10)
 			row, ok := byID[like.PostID]
-			if !ok || !matchWallSubject(row, subjectType) {
+			if !ok || !s.onWallOf(row, subjectType) {
 				continue
 			}
 			kept = append(kept, row)
@@ -174,11 +174,11 @@ func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit 
 	return kept, lastKey, more, nil
 }
 
-func matchWallSubject(row communityclient.AuthorPostView, want wallapiv1.SubjectType) bool {
+func (s *Users) onWallOf(row communityclient.AuthorPostView, want wallrepr.SubjectType) bool {
 	if want == "" {
 		return true
 	}
-	got, ok := wallapiv1.SubjectTypeOfAnchor(row.Thread.AnchorKind, row.Thread.AnchorID)
+	got, ok := s.wall.SubjectTypeOf(row.Thread.AnchorKind, row.Thread.AnchorID)
 	return ok && got == want
 }
 

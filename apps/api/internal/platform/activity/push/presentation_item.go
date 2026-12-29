@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -43,7 +43,7 @@ func (p *Presenter) workRef(ctx context.Context, st *presentationState, workID i
 	if !ok {
 		return repr.WorkRef{}, false
 	}
-	return workapiv1.WorkRefOf(ctx, &row, p.cdn), true
+	return workrepr.Ref(ctx, &row, p.cdn), true
 }
 
 func (p *Presenter) workTiedItem(k presentationKey, path, rawTitle, fallback string, ref repr.WorkRef, rev int64) communityclient.AnchorPresentationItem {

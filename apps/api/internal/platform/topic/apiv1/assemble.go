@@ -4,10 +4,11 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -159,7 +160,7 @@ func (s *Service) mapReplies(
 type replyPack struct {
 	comments map[int][]repository.CommentListRow
 	docs     map[int]content.ContentDocument
-	react    map[int][]ReactionSummary
+	react    map[int][]topicrepr.ReactionSummary
 	mine     map[int]map[string]struct{}
 	likedC   map[int]bool
 	moe      map[int]int
@@ -179,7 +180,7 @@ func (p *replyPack) mapOne(cdn string, topic *model.Topic, row model.TopicReply,
 	rv := replyViewer(topic, &row, viewer, mine)
 	react := p.react[row.ID]
 	if react == nil {
-		react = []ReactionSummary{}
+		react = []topicrepr.ReactionSummary{}
 	}
 	return &Reply{
 		Object:            "reply",

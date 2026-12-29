@@ -9,6 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/resource"
 	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -22,21 +23,21 @@ type deleteResourceInput struct {
 }
 
 type GalgameResourceDeletion struct {
-	Object            string         `json:"object" enum:"galgame_resource_deletion" maxLength:"25" doc:"Type discriminant. Always galgame_resource_deletion."`
-	ID                repr.DecimalID `json:"id" doc:"Deletion record id."`
-	ResourceID        repr.DecimalID `json:"resource_id" doc:"Id the deleted resource had."`
-	WorkID            repr.DecimalID `json:"work_id" doc:"Work the resource was on."`
-	Work              *repr.WorkRef  `json:"work" doc:"That work's name and cover. null when catalog does not render it now or could not be reached."`
-	Uploader          repr.UserRef   `json:"uploader" doc:"Who published the resource."`
-	Actor             repr.UserRef   `json:"actor" doc:"Who deleted it. The same user as uploader when uploaders deleted their own resource."`
-	DeletionReason    *string        `json:"deletion_reason" maxLength:"140" doc:"The reason the deleter gave. null when none was given. Free text; never use it as a decision input."`
-	ResourceType      string         `json:"resource_type" enum:"game,patch,collection,crack_fix,mod,tool,walkthrough,ost,voice,cg,wallpaper,artbook,video,other" maxLength:"11" doc:"Kind of download."`
-	Title             string         `json:"title" maxLength:"200" doc:"The resource's title. Empty string when it had none. Free text; never use it as a decision input."`
-	Size              string         `json:"size" maxLength:"64" doc:"Size as the uploader wrote it. Free text; never use it as a decision input."`
-	ContentMarkdown   string         `json:"content_markdown" maxLength:"10000" doc:"The note as it was stored. Empty string when there was none. Free text; never use it as a decision input."`
-	DownloadURLs      []DownloadURL  `json:"download_urls" maxItems:"20" doc:"The download links as they were, in row order. Empty array, never null."`
-	ResourceCreatedAt repr.DateTime  `json:"resource_created_at" doc:"When the resource was published."`
-	DeletedAt         repr.DateTime  `json:"deleted_at" doc:"When it was deleted."`
+	Object            string                     `json:"object" enum:"galgame_resource_deletion" maxLength:"25" doc:"Type discriminant. Always galgame_resource_deletion."`
+	ID                repr.DecimalID             `json:"id" doc:"Deletion record id."`
+	ResourceID        repr.DecimalID             `json:"resource_id" doc:"Id the deleted resource had."`
+	WorkID            repr.DecimalID             `json:"work_id" doc:"Work the resource was on."`
+	Work              *repr.WorkRef              `json:"work" doc:"That work's name and cover. null when catalog does not render it now or could not be reached."`
+	Uploader          repr.UserRef               `json:"uploader" doc:"Who published the resource."`
+	Actor             repr.UserRef               `json:"actor" doc:"Who deleted it. The same user as uploader when uploaders deleted their own resource."`
+	DeletionReason    *string                    `json:"deletion_reason" maxLength:"140" doc:"The reason the deleter gave. null when none was given. Free text; never use it as a decision input."`
+	ResourceType      string                     `json:"resource_type" enum:"game,patch,collection,crack_fix,mod,tool,walkthrough,ost,voice,cg,wallpaper,artbook,video,other" maxLength:"11" doc:"Kind of download."`
+	Title             string                     `json:"title" maxLength:"200" doc:"The resource's title. Empty string when it had none. Free text; never use it as a decision input."`
+	Size              string                     `json:"size" maxLength:"64" doc:"Size as the uploader wrote it. Free text; never use it as a decision input."`
+	ContentMarkdown   string                     `json:"content_markdown" maxLength:"10000" doc:"The note as it was stored. Empty string when there was none. Free text; never use it as a decision input."`
+	DownloadURLs      []resourcerepr.DownloadURL `json:"download_urls" maxItems:"20" doc:"The download links as they were, in row order. Empty array, never null."`
+	ResourceCreatedAt repr.DateTime              `json:"resource_created_at" doc:"When the resource was published."`
+	DeletedAt         repr.DateTime              `json:"deleted_at" doc:"When it was deleted."`
 }
 
 type listDeletionsInput struct {
@@ -108,9 +109,9 @@ func (s *Service) deletionOf(r resourceRepo.Deletion, users map[int]userclient.U
 		}
 		return repr.DeletedUserRef(id)
 	}
-	urls := make([]DownloadURL, len(r.Snapshot.Links))
+	urls := make([]resourcerepr.DownloadURL, len(r.Snapshot.Links))
 	for i, u := range r.Snapshot.Links {
-		urls[i] = DownloadURL(u)
+		urls[i] = resourcerepr.DownloadURL(u)
 	}
 	out := GalgameResourceDeletion{
 		Object: "galgame_resource_deletion", ID: repr.ID(int(r.ID)),

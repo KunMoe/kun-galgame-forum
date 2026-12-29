@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
-	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/content"
 	searchRepo "kun-galgame-api/internal/platform/search/repository"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -42,18 +42,18 @@ const (
 	replyPlain  = 953000204
 )
 
-type fakeVerifier map[string]*oauth.AccessClaims
+type fakeVerifier map[string]*oauthclient.AccessClaims
 
-func (f fakeVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (f fakeVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if c, ok := f[raw]; ok {
 		return c, nil
 	}
 	return nil, errors.New("bad token")
 }
 
-type fakeProfiles map[string]*oauth.UserInfo
+type fakeProfiles map[string]*oauthclient.UserInfo
 
-func (f fakeProfiles) FetchUserInfo(token string) (*oauth.UserInfo, error) {
+func (f fakeProfiles) FetchUserInfo(token string) (*oauthclient.UserInfo, error) {
 	if u, ok := f[token]; ok {
 		return u, nil
 	}
@@ -96,8 +96,8 @@ func newFixture(t *testing.T) *fixture {
 		ImageCDNBase: "https://image.test.example", HTTPTimeout: 2 * time.Second,
 	})
 
-	claims := func(id int, roles ...string) *oauth.AccessClaims {
-		return &oauth.AccessClaims{ID: id, Name: "n", Roles: append([]string{"user"}, roles...)}
+	claims := func(id int, roles ...string) *oauthclient.AccessClaims {
+		return &oauthclient.AccessClaims{ID: id, Name: "n", Roles: append([]string{"user"}, roles...)}
 	}
 	h := Handler(Deps{
 		Verifier: fakeVerifier{

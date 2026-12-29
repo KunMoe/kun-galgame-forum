@@ -18,16 +18,17 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/playstate"
+	"kun-galgame-api/internal/platform/galgame/rating"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 
@@ -119,9 +120,9 @@ func (s *grScanner) Scan(_ context.Context, req trustclient.ScanRequest) (*trust
 
 type grVerifier struct{}
 
-func (grVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (grVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if raw == "gr-staff-token" {
-		return &oauth.AccessClaims{ID: grStaff, Name: "staff", Roles: []string{"user", "ren"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: grStaff, Name: "staff", Roles: []string{"user", "ren"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }
@@ -205,7 +206,6 @@ func newGRFix(t *testing.T) *grFix {
 		f.cat.rows[w.id] = row
 	}
 
-	helpers := galgameService.InteractionHelpers{}
 	svc := ratingapiv1.New(ratingapiv1.Deps{
 		Store:  ratingRepo.NewStore(db),
 		Rows:   f.cat,
@@ -214,7 +214,7 @@ func newGRFix(t *testing.T) *grFix {
 		Check:  gate.NewCheckService(f.checker),
 		Scan:   gate.NewScanService(f.scanner),
 		Award:  f.recordAward,
-		Notify: helpers.CreateRatingLikedMessage,
+		Notify: rating.NotifyLiked,
 		Sync: func(_ context.Context, workID int, token, play string) {
 			f.plane.setState(token, workID, play)
 			f.mu.Lock()
@@ -222,7 +222,7 @@ func newGRFix(t *testing.T) *grFix {
 			f.syncs = append(f.syncs, grSync{workID, token, play})
 		},
 		Catalog:       f.plane,
-		Mirror:        galgameService.NewRatingMirror(nil, nil, nil, []string{grForumClient}).Row,
+		Mirror:        ratingService.NewRatingMirror(nil, nil, nil, []string{grForumClient}).Row,
 		RecordWritten: func(context.Context, int) { f.recordWrites.Add(1) },
 		CDN:           geCDN,
 	})

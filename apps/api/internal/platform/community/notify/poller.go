@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/platform/community/anchor"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/message/model"
 	"kun-galgame-api/pkg/communityclient"
 
 	"github.com/redis/go-redis/v9"
@@ -22,15 +22,22 @@ const (
 	tickWait      = 2 * time.Minute
 )
 
+// Inbox is the forum's own copy of the notices community sends.
+type Inbox interface {
+	MaxCommunitySeq(ctx context.Context) (int64, error)
+	UpsertCommunityMirror(ctx context.Context, m *model.Message) error
+	DeleteCommunityMirror(ctx context.Context, id, seq int64) error
+}
+
 type Poller struct {
 	community *communityclient.Client
-	messages  *msgRepo.MessageRepository
+	messages  Inbox
 	anchors   *anchor.Resolver
 	rdb       *redis.Client
 	fetchErr  string
 }
 
-func New(community *communityclient.Client, messages *msgRepo.MessageRepository, anchors *anchor.Resolver, rdb *redis.Client) *Poller {
+func New(community *communityclient.Client, messages Inbox, anchors *anchor.Resolver, rdb *redis.Client) *Poller {
 	return &Poller{community: community, messages: messages, anchors: anchors, rdb: rdb}
 }
 

@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"kun-galgame-api/internal/platform/moemoepoint/sqlcgen"
 	"kun-galgame-api/pkg/userclient"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (

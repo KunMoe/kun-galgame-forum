@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
 )
 

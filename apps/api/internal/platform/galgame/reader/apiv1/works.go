@@ -8,10 +8,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/galgame/playstate"
-	"kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -74,7 +73,7 @@ func (s *Service) myLibraries(ctx context.Context, user *middleware.UserInfo, id
 		case errors.Is(err, catalogclient.ErrInsufficientScope) && user.ViaBearer():
 			slog.Debug("me works: bearer token lacks folder:read, library unknown", "user_id", user.ID)
 		case errors.Is(err, catalogclient.ErrInsufficientScope):
-			service.WarnFoldersUnreadable(user.ID)
+			kernel.WarnFoldersUnreadable(user.ID)
 		default:
 			slog.Warn("me works: catalog unreadable, library unknown", "user_id", user.ID, "upstream_status", kernel.UpstreamStatus(err), "err", err)
 		}

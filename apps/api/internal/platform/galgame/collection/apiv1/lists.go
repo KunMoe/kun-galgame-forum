@@ -7,6 +7,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	collectionRepo "kun-galgame-api/internal/platform/galgame/collection/repository"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -20,7 +21,7 @@ type listMyCollectionsInput struct {
 }
 
 type collectionSummaryPageOutput struct {
-	Body repr.PageList[CollectionSummary]
+	Body repr.PageList[collectionrepr.CollectionSummary]
 }
 
 type listUserCollectionsInput struct {

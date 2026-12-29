@@ -9,10 +9,11 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/filesize"
 	"kun-galgame-api/internal/platform/galgame/model"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/storelink"
@@ -186,48 +187,48 @@ func platformsOf(r model.GalgameResource) (plats, runs []string) {
 	return plats, runs
 }
 
-func typedLangs(in []string) []ResourceLanguage {
-	out := make([]ResourceLanguage, len(in))
+func typedLangs(in []string) []resourcerepr.ResourceLanguage {
+	out := make([]resourcerepr.ResourceLanguage, len(in))
 	for i, v := range in {
-		out[i] = ResourceLanguage(v)
+		out[i] = resourcerepr.ResourceLanguage(v)
 	}
 	return out
 }
 
-func typedPlats(in []string) []ResourcePlatform {
-	out := make([]ResourcePlatform, len(in))
+func typedPlats(in []string) []resourcerepr.ResourcePlatform {
+	out := make([]resourcerepr.ResourcePlatform, len(in))
 	for i, v := range in {
-		out[i] = ResourcePlatform(v)
+		out[i] = resourcerepr.ResourcePlatform(v)
 	}
 	return out
 }
 
-func typedRuns(in []string) []ResourceRuntime {
-	out := make([]ResourceRuntime, len(in))
+func typedRuns(in []string) []resourcerepr.ResourceRuntime {
+	out := make([]resourcerepr.ResourceRuntime, len(in))
 	for i, v := range in {
-		out[i] = ResourceRuntime(v)
+		out[i] = resourcerepr.ResourceRuntime(v)
 	}
 	return out
 }
 
-func typedURLs(in []string) []DownloadURL {
+func typedURLs(in []string) []resourcerepr.DownloadURL {
 	if in == nil {
 		in = []string{}
 	}
-	out := make([]DownloadURL, len(in))
+	out := make([]resourcerepr.DownloadURL, len(in))
 	for i, v := range in {
-		out[i] = DownloadURL(v)
+		out[i] = resourcerepr.DownloadURL(v)
 	}
 	return out
 }
 
-func typedProviders(in []string) []ProviderName {
+func typedProviders(in []string) []resourcerepr.ProviderName {
 	if in == nil {
 		in = []string{}
 	}
-	out := make([]ProviderName, len(in))
+	out := make([]resourcerepr.ProviderName, len(in))
 	for i, v := range in {
-		out[i] = ProviderName(v)
+		out[i] = resourcerepr.ProviderName(v)
 	}
 	return out
 }
@@ -290,7 +291,7 @@ func validateSize(raw string, pointer string) (string, []problem.FieldError) {
 	return size, nil
 }
 
-func validateURLs(raw []DownloadURL, required bool) ([]string, []problem.FieldError) {
+func validateURLs(raw []resourcerepr.DownloadURL, required bool) ([]string, []problem.FieldError) {
 	if raw == nil && !required {
 		return nil, nil
 	}
@@ -396,11 +397,11 @@ func linkURLs(links []model.GalgameResourceLink) []string {
 	return out
 }
 
-func expiredURLs(links []model.GalgameResourceLink) []DownloadURL {
-	out := []DownloadURL{}
+func expiredURLs(links []model.GalgameResourceLink) []resourcerepr.DownloadURL {
+	out := []resourcerepr.DownloadURL{}
 	for _, l := range links {
 		if l.ExpiredAt != nil {
-			out = append(out, DownloadURL(l.URL))
+			out = append(out, resourcerepr.DownloadURL(l.URL))
 		}
 	}
 	return out
@@ -424,12 +425,12 @@ func fromRow(
 	providers []string,
 	doc content.ContentDocument,
 	dlsite *workrepr.DlsiteOffer,
-	viewer *GalgameResourceViewer,
+	viewer *resourcerepr.GalgameResourceViewer,
 	cdn string,
-) GalgameResource {
+) resourcerepr.GalgameResource {
 	langs := languagesOf(r)
 	plats, runs := platformsOf(r)
-	out := GalgameResource{
+	out := resourcerepr.GalgameResource{
 		Object: "galgame_resource", ID: repr.ID(r.ID), Work: work,
 		Author:            repr.NewUserRef(cdn, author),
 		ResourceType:      resourcevocab.CompatType(r.Type),
@@ -443,7 +444,7 @@ func fromRow(
 		EditedAt: repr.TimestampPtr(r.Edited), Dlsite: dlsite, Viewer: viewer,
 	}
 	if out.ResourceLanguages == nil {
-		out.ResourceLanguages = []ResourceLanguage{}
+		out.ResourceLanguages = []resourcerepr.ResourceLanguage{}
 	}
 	return out
 }

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	"kun-galgame-api/internal/platform/user/userrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/role"
 	"kun-galgame-api/pkg/userclient"
@@ -64,11 +64,11 @@ func (s *Service) searchUsers(ctx context.Context, in *usersInput) (*usersOutput
 	for _, u := range page {
 		ref := repr.NewUserRef(s.cdn, u)
 		bio := u.Bio
-		roles := make([]userapiv1.UserRole, 0, len(badgeRoles))
+		roles := make([]userrepr.UserRole, 0, len(badgeRoles))
 		held := role.Union(u.Roles, u.SiteRoles)
 		for _, r := range badgeRoles {
 			if slices.Contains(held, r) {
-				roles = append(roles, userapiv1.UserRole(r))
+				roles = append(roles, userrepr.UserRole(r))
 			}
 		}
 		items = append(items, UserSearchHit{

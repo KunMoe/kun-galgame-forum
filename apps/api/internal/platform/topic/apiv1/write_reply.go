@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -80,8 +80,8 @@ func (w *Writes) createReply(ctx context.Context, in *createReplyInput) (*create
 			ReplyID:    row.ID,
 			ReplierID:  user.ID,
 			Preview:    preview,
-			Link:       msgService.BuildTopicLink(topic.ID, row.Floor, 0),
-			NoticeType: string(msgService.NotifySubscribedTopic),
+			Link:       notify.BuildTopicLink(topic.ID, row.Floor, 0),
+			NoticeType: string(notify.SubscribedTopic),
 			Exclude:    append([]int{topic.UserID}, mentioned...),
 			Notify:     fansOutReplies(topic),
 		}); err != nil {
@@ -182,7 +182,7 @@ func (w *Writes) updateReply(ctx context.Context, in *updateReplyInput) (*update
 }
 
 func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct{}, error) {
-	if !w.ready() || w.state == nil {
+	if !w.ready() || w.accounts == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
 	topic, row, user, p := w.reads.visibleReply(ctx, in.ReplyID)
@@ -202,7 +202,7 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 				return err
 			}
 			penalty = 3 * (row.LikeCount + comments + 1)
-			balance, err := w.state.LockBalance(ctx, tx.Conn(), row.UserID)
+			balance, err := w.accounts.LockBalance(ctx, tx.Conn(), row.UserID)
 			if err != nil {
 				return err
 			}

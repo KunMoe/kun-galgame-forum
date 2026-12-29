@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"testing"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
@@ -15,7 +16,7 @@ func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
 	testdb.Exec(t, db, `INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
 		VALUES ($1, true, 'sfw', 2000000000, true, now(), now()), ($2, true, 'sfw', 2000000001, false, now(), now())`, listed, unlisted)
 
-	rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", true, true, true, 2, nil)
+	rows, err := NewRankingRepository(db, noVotes).TopWorks(t.Context(), "views", true, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
 	testdb.Exec(t, db, `INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
 		VALUES ($1, true, 'sfw', 2000000000, true, now(), now()), ($2, true, NULL, 2000000002, true, now(), now())`, safe, unsynced)
 
-	rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", false, true, true, 2, nil)
+	rows, err := NewRankingRepository(db, noVotes).TopWorks(t.Context(), "views", false, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
 		japanese, english, chinese, unsynced)
 
 	got := func(includeAll bool) []int {
-		rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", true, true, includeAll, 4, nil)
+		rows, err := NewRankingRepository(db, noVotes).TopWorks(t.Context(), "views", true, true, includeAll, 4, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +100,7 @@ func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
 
 	value := func() float64 {
 		t.Helper()
-		rows, err := NewRankingRepository(db).TopUsers(t.Context(), "resources", 1_000_000)
+		rows, err := NewRankingRepository(db, noVotes).TopUsers(t.Context(), "resources", 1_000_000)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,3 +119,5 @@ func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
 		t.Errorf("restored resources = %v, want 3", v)
 	}
 }
+
+func noVotes(context.Context) float64 { return 0 }

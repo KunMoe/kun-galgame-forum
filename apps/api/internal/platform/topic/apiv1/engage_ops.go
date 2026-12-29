@@ -6,8 +6,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/problem"
@@ -15,11 +15,11 @@ import (
 
 type Interactions struct {
 	reads  *Service
-	notify msgService.Notifier
+	notify notify.Notifier
 	award  AwardFunc
 }
 
-func NewInteractions(reads *Service, notify msgService.Notifier, award AwardFunc) *Interactions {
+func NewInteractions(reads *Service, notify notify.Notifier, award AwardFunc) *Interactions {
 	if award == nil {
 		award = moemoepoint.Award
 	}

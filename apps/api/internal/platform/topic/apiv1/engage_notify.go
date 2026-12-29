@@ -5,8 +5,7 @@ import (
 
 	"kun-galgame-api/internal/platform/content"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
@@ -36,7 +35,7 @@ func dedupMessage(ctx context.Context, tx *repository.Tx, senderID, receiverID i
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(ctx, tx.Conn(), &msgModel.Message{
+	return notify.SendOnce(ctx, tx.Conn(), &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       msgType,
@@ -48,17 +47,17 @@ func dedupMessage(ctx context.Context, tx *repository.Tx, senderID, receiverID i
 }
 
 func notifyTopicLink(ctx context.Context, tx *repository.Tx, senderID, receiverID int, msgType, content string, topicID, replyFloor int, ref msgModel.Ref) error {
-	return dedupMessage(ctx, tx, senderID, receiverID, msgType, content, msgService.BuildTopicLink(topicID, replyFloor, 0), ref)
+	return dedupMessage(ctx, tx, senderID, receiverID, msgType, content, notify.BuildTopicLink(topicID, replyFloor, 0), ref)
 }
 
 func (x *Interactions) emitSolution(ctx context.Context, tx *repository.Tx, senderID, receiverID int, content string, reply *model.TopicReply) error {
 	if x.notify == nil {
 		return nil
 	}
-	return x.notify.Emit(ctx, tx.Conn(), msgService.Spec{
+	return x.notify.Emit(ctx, tx.Conn(), notify.Spec{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
-		Kind:       msgService.NotifySolution,
+		Kind:       notify.Solution,
 		Content:    content,
 		TopicID:    reply.TopicID,
 		ReplyFloor: reply.Floor,

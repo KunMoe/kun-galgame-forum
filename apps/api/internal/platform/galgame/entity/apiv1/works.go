@@ -9,7 +9,6 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/model"
-	"kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
@@ -173,7 +172,7 @@ func (s *Service) memberPage(
 	ctx context.Context, walk walkFunc, p WorksQuery, keep func(member) bool,
 ) ([]int, map[int]*client.CatalogLabelVia, int, *problem.Problem) {
 	f := p.filter()
-	catalogSort := service.CatalogMemberSort(f)
+	catalogSort := CatalogMemberSort(f)
 	members, appErr := walk(ctx, catalogSort, !p.IncludeNSFW, !p.IncludeAllOriginalLanguages)
 	if appErr != nil {
 		return nil, nil, 0, unavailable(appErr)
@@ -201,7 +200,7 @@ func (s *Service) memberPage(
 		return []int{}, via, 0, nil
 	}
 	f.RestrictIDs = ids
-	if service.EntityUsesLocalList(f) {
+	if EntityUsesLocalList(f) {
 		f.SFWOnly = !p.IncludeNSFW
 		pageIDs, total, err := s.lists.ListIDs(ctx, f)
 		if err != nil {

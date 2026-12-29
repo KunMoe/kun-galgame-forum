@@ -7,15 +7,19 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/platform/auth/oauth"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/galgame/creator"
+	galgameModel "kun-galgame-api/internal/platform/galgame/model"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/purge"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
-	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	"kun-galgame-api/internal/platform/user/state"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
@@ -23,21 +27,31 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// Resources and Wall render what other modules own on a user's page.
+type Resources interface {
+	ListForUser(ctx context.Context, of galgameModel.UserResources, page, limit int) (repr.PageList[resourcerepr.GalgameResource], *problem.Problem)
+}
+
+type Wall interface {
+	RenderAuthored(ctx context.Context, viewer *middleware.UserInfo, rows []communityclient.AuthorPostView) ([]wallrepr.WallComment, *problem.Problem)
+	SubjectTypeOf(anchorKind int32, anchorID string) (wallrepr.SubjectType, bool)
+}
+
 type Users struct {
 	users         *service.UserService
-	creators      *galgameService.CreatorService
-	oauth         *oauth.Client
+	creators      *creator.Service
+	oauth         *oauthclient.Client
 	accounts      *userclient.Client
 	content       *repository.UserContentRepository
 	paths         *repository.MoemoepointPathRepository
 	works         *workrepr.Hydrator
-	resources     *resourceapiv1.Service
+	resources     Resources
 	community     *communityclient.Client
-	wall          *wallapiv1.Service
+	wall          Wall
 	contributed   func(context.Context, int64) ([]int, error)
 	unviewedRecap func(context.Context, int) (*int, error)
 	redis         *redis.Client
-	state         *repository.StateRepository
+	state         *state.Store
 	purge         *purge.PurgeService
 	cdn           string
 
@@ -50,19 +64,19 @@ type Users struct {
 
 type Deps struct {
 	Users         *service.UserService
-	Creators      *galgameService.CreatorService
-	OAuth         *oauth.Client
+	Creators      *creator.Service
+	OAuth         *oauthclient.Client
 	Accounts      *userclient.Client
 	Content       *repository.UserContentRepository
 	Paths         *repository.MoemoepointPathRepository
 	Works         *workrepr.Hydrator
-	Resources     *resourceapiv1.Service
+	Resources     Resources
 	Community     *communityclient.Client
-	Wall          *wallapiv1.Service
+	Wall          Wall
 	Contributed   func(context.Context, int64) ([]int, error)
 	UnviewedRecap func(context.Context, int) (*int, error)
 	Redis         *redis.Client
-	State         *repository.StateRepository
+	State         *state.Store
 	Purge         *purge.PurgeService
 	CDN           string
 

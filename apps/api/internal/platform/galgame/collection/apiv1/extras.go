@@ -6,6 +6,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/problem"
 )
@@ -16,9 +17,9 @@ type listCollectionTagsInput struct {
 }
 
 type CollectionTagCount struct {
-	Object          string        `json:"object" enum:"collection_tag" maxLength:"14" doc:"Type discriminant. Always collection_tag."`
-	Tag             CollectionTag `json:"tag" doc:"The tag; pass it back as tag= on listCollections. Free text; never use it as a decision input."`
-	CollectionCount int           `json:"collection_count" minimum:"0" doc:"Directory collections carrying it."`
+	Object          string                       `json:"object" enum:"collection_tag" maxLength:"14" doc:"Type discriminant. Always collection_tag."`
+	Tag             collectionrepr.CollectionTag `json:"tag" doc:"The tag; pass it back as tag= on listCollections. Free text; never use it as a decision input."`
+	CollectionCount int                          `json:"collection_count" minimum:"0" doc:"Directory collections carrying it."`
 }
 
 type collectionTagListOutput struct {
@@ -35,7 +36,7 @@ func (s *Service) listCollectionTags(ctx context.Context, in *listCollectionTags
 	}
 	items := make([]CollectionTagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, CollectionTagCount{Object: "collection_tag", Tag: CollectionTag(r.Tag), CollectionCount: max(r.FolderCount, 0)})
+		items = append(items, CollectionTagCount{Object: "collection_tag", Tag: collectionrepr.CollectionTag(r.Tag), CollectionCount: max(r.FolderCount, 0)})
 	}
 	return &collectionTagListOutput{Body: repr.NewList(items, nil)}, nil
 }

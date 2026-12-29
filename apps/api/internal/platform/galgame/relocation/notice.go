@@ -9,12 +9,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/message/notifytype"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	topicModel "kun-galgame-api/internal/platform/topic/model"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/announcement"
 )
 
 const (
@@ -102,11 +100,11 @@ func (s *Store) notifyOnce(ctx context.Context, senderID, receiverID int, link s
 		return false, nil
 	}
 	kind := notifytype.ToDB(notifytype.ResourceRelocated)
-	told, err := msgRepo.HasLink(ctx, s.pool, receiverID, kind, link)
+	told, err := notify.HasLink(ctx, s.pool, receiverID, kind, link)
 	if err != nil || told {
 		return false, err
 	}
-	return true, msgRepo.Insert(ctx, s.pool, &msgModel.Message{
+	return true, notify.Send(ctx, s.pool, &msgModel.Message{
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Type:       kind,
@@ -165,49 +163,13 @@ func (s *Store) NotifySummary(ctx context.Context, senderID, topicID int, m Summ
 	return s.notifyOnce(ctx, senderID, m.ReceiverID, "/topic/"+strconv.Itoa(topicID), msgModel.TopicRef(topicID), SummaryNotice(m))
 }
 
-// Announce posts the announcement as an ordinary topic of authorID. It goes
-// around createTopic on purpose: that path spends the author's daily quota and
-// pays a publish reward, and neither belongs to an operator's notice.
+// Announce posts the announcement as an ordinary topic of authorID.
 func (s *Store) Announce(ctx context.Context, authorID int, title, body string) (int, error) {
-	title = strings.TrimSpace(title)
-	body = markdown.NormalizeStoredContent(strings.TrimSpace(body))
-	if title == "" || body == "" {
-		return 0, errors.New("relocation: the announcement needs a title and a body")
-	}
-	topic := topicModel.Topic{
-		AccessScope: "public",
-		Title:       title,
-		Content:     body,
-		Category:    announcementCategory,
-		UserID:      authorID,
-		CoverImages: topicModel.ImageTokens{},
-	}
-	err := topicRepo.NewTopicRepository(s.pool).InTx(ctx, func(tx *topicRepo.Tx) error {
-		existing, err := tx.HasTopicTitled(ctx, authorID, title)
-		if err != nil {
-			return err
-		}
-		if existing {
-			return ErrAnnounced
-		}
-		if err := tx.CreateTopic(ctx, &topic); err != nil {
-			return err
-		}
-		rules, err := tx.FindSectionRules(ctx, []string{announcementSection})
-		if err != nil {
-			return err
-		}
-		section, ok := rules[announcementSection]
-		if !ok {
-			return fmt.Errorf("topic section %q is missing", announcementSection)
-		}
-		if err := tx.ReplaceSectionRelations(ctx, topic.ID, []int{section.ID}); err != nil {
-			return err
-		}
-		return tx.WatchOwnTopic(ctx, authorID, topic.ID)
+	id, err := announcement.Post(ctx, s.pool, announcement.Draft{
+		AuthorID: authorID, Category: announcementCategory, Section: announcementSection, Title: title, Body: body,
 	})
-	if err != nil {
-		return 0, err
+	if errors.Is(err, announcement.ErrPosted) {
+		return 0, ErrAnnounced
 	}
-	return topic.ID, nil
+	return id, err
 }

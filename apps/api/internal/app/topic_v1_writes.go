@@ -3,15 +3,14 @@ package app
 import (
 	"kun-galgame-api/internal/platform/envconfig"
 	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/setting"
 	settingapiv1 "kun-galgame-api/internal/platform/setting/apiv1"
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/trust/gate"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/config"
 )
 
@@ -24,19 +23,19 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 	if scan == nil {
 		scan = gate.NewScanService(nil)
 	}
-	state := a.UserState
-	if state == nil && a.Pool != nil {
-		state = userRepo.NewStateRepository(a.Pool)
+	accounts := a.UserState
+	if accounts == nil && a.Pool != nil {
+		accounts = state.New(a.Pool)
 	}
-	notify := a.Notifier
-	if notify == nil && a.Pool != nil {
-		notify = msgService.NewNotifier(msgRepo.NewMessageRepository(a.Pool))
+	notifier := a.Notifier
+	if notifier == nil && a.Pool != nil {
+		notifier = notify.NewNotifier(a.Pool)
 	}
 	topicAI := a.TopicAI
 	if topicAI == nil && a.Pool != nil {
 		topicAI = ai.NewTopicAI(nil, a.settingsStore(), aiRepo.NewAIRepository(a.Pool))
 	}
-	return topicapiv1.NewWrites(reads, state, check, scan, a.TopicAward, notify, topicAI, a.ImageMeta)
+	return topicapiv1.NewWrites(reads, accounts, check, scan, a.TopicAward, notifier, topicAI, a.ImageMeta)
 }
 
 func (a *App) settingsStore() *setting.Store {

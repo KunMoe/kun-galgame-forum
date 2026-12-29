@@ -11,7 +11,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
-	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	"kun-galgame-api/internal/platform/user/userrepr"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -54,7 +54,7 @@ type ThreadResolver func(ctx context.Context, id int) ([]ThreadPost, error)
 type Threads map[string]ThreadResolver
 
 type Profiles interface {
-	ModerationProfile(ctx context.Context, userID int) (*userapiv1.UserProfile, bool, error)
+	ModerationProfile(ctx context.Context, userID int) (*userrepr.UserProfile, bool, error)
 }
 
 type Converter interface {

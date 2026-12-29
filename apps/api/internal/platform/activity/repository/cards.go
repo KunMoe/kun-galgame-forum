@@ -5,17 +5,17 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/activity/repository/sqlcgen"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/model"
 )
 
 type TopicCardRow struct {
-	topicRepo.TopicKeysetRow
+	model.TopicKeysetRow
 	Excerpt string
 }
 
 func (r *ActivityRepository) TopicCards(ctx context.Context, ids []int) (map[int]TopicCardRow, error) {
 	read := func(ctx context.Context, ids []int) ([]TopicCardRow, error) {
-		return database.Rows[TopicCardRow](ctx, r.pool, `SELECT `+topicRepo.RowColumns(`t`, topicRepo.SortBy{})+`, SUBSTRING(t.content, 1, 300) AS excerpt
+		return database.Rows[TopicCardRow](ctx, r.pool, `SELECT `+model.RowColumns(`t`, model.SortBy{})+`, SUBSTRING(t.content, 1, 300) AS excerpt
 			FROM topic t WHERE t.id = ANY($1::int[])`, ids)
 	}
 	return index(ctx, ids, read, func(row TopicCardRow) (int, TopicCardRow) { return row.ID, row })

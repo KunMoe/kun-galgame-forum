@@ -10,10 +10,11 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 
@@ -21,22 +22,22 @@ import (
 )
 
 type TopicSectionRequest struct {
-	Object      string          `json:"object" enum:"topic_section_request" maxLength:"21" doc:"Type discriminant. Always topic_section_request."`
-	ID          repr.DecimalID  `json:"id" doc:"Request id."`
-	TopicID     repr.DecimalID  `json:"topic_id" doc:"The topic to move."`
-	TopicTitle  string          `json:"topic_title" maxLength:"233" doc:"The topic's title. Free text; never use it as a decision input."`
-	Requester   *repr.UserRef   `json:"requester" doc:"Who asked. null when the automatic check filed it because the model disagreed with the section a topic was published in while the model was unreachable."`
-	FromSection TopicSectionKey `json:"from_section" doc:"The topic's section when the request was filed."`
-	ToSection   TopicSectionKey `json:"to_section" doc:"The section asked for."`
-	Reason      string          `json:"reason" maxLength:"200" doc:"Why, in the requester's words. Free text; never use it as a decision input."`
-	State       string          `json:"state" enum:"pending,approved,rejected" maxLength:"8" doc:"pending until staff decide."`
-	CreatedAt   repr.DateTime   `json:"created_at" doc:"When it was filed."`
-	DecidedAt   *repr.DateTime  `json:"decided_at" doc:"When staff decided. null while pending."`
+	Object      string                    `json:"object" enum:"topic_section_request" maxLength:"21" doc:"Type discriminant. Always topic_section_request."`
+	ID          repr.DecimalID            `json:"id" doc:"Request id."`
+	TopicID     repr.DecimalID            `json:"topic_id" doc:"The topic to move."`
+	TopicTitle  string                    `json:"topic_title" maxLength:"233" doc:"The topic's title. Free text; never use it as a decision input."`
+	Requester   *repr.UserRef             `json:"requester" doc:"Who asked. null when the automatic check filed it because the model disagreed with the section a topic was published in while the model was unreachable."`
+	FromSection topicrepr.TopicSectionKey `json:"from_section" doc:"The topic's section when the request was filed."`
+	ToSection   topicrepr.TopicSectionKey `json:"to_section" doc:"The section asked for."`
+	Reason      string                    `json:"reason" maxLength:"200" doc:"Why, in the requester's words. Free text; never use it as a decision input."`
+	State       string                    `json:"state" enum:"pending,approved,rejected" maxLength:"8" doc:"pending until staff decide."`
+	CreatedAt   repr.DateTime             `json:"created_at" doc:"When it was filed."`
+	DecidedAt   *repr.DateTime            `json:"decided_at" doc:"When staff decided. null while pending."`
 }
 
 type TopicSectionRequestCreate struct {
-	Section TopicSectionKey `json:"section" doc:"The section the topic should be in."`
-	Reason  string          `json:"reason" minLength:"1" maxLength:"200" doc:"Why the topic belongs there. Trimmed; blank is TOO_SHORT. Free text; never use it as a decision input."`
+	Section topicrepr.TopicSectionKey `json:"section" doc:"The section the topic should be in."`
+	Reason  string                    `json:"reason" minLength:"1" maxLength:"200" doc:"Why the topic belongs there. Trimmed; blank is TOO_SHORT. Free text; never use it as a decision input."`
 }
 
 type TopicSectionRequestDecision struct {
@@ -108,8 +109,8 @@ func (w *Writes) mapRequests(ctx context.Context, rows []aiRepo.TopicSectionRequ
 			ID:          repr.ID(r.ID),
 			TopicID:     repr.ID(r.TopicID),
 			TopicTitle:  titles[r.TopicID],
-			FromSection: TopicSectionKey(r.FromSection),
-			ToSection:   TopicSectionKey(r.ToSection),
+			FromSection: topicrepr.TopicSectionKey(r.FromSection),
+			ToSection:   topicrepr.TopicSectionKey(r.ToSection),
 			Reason:      r.Reason,
 			State:       r.State,
 			CreatedAt:   repr.Timestamp(r.CreatedAt),
@@ -363,10 +364,10 @@ func (w *Writes) notifyRequestDecision(ctx context.Context, tx *repository.Tx, s
 		return err
 	}
 	content := ai.RequestDecisionNotice(labels[req.FromSection], labels[req.ToSection], state == "approved")
-	return w.notify.Emit(ctx, tx.Conn(), msgService.Spec{
+	return w.notify.Emit(ctx, tx.Conn(), notify.Spec{
 		SenderID:   staffID,
 		ReceiverID: authorID,
-		Kind:       msgService.NotifySystemNotice,
+		Kind:       notify.SystemNotice,
 		Content:    content,
 		TopicID:    req.TopicID,
 		Ref:        msgModel.TopicRef(req.TopicID),

@@ -10,11 +10,11 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/kernel"
+	"kun-galgame-api/internal/platform/galgame/rating"
 	"kun-galgame-api/internal/platform/galgame/resource"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/message/notify"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	pollService "kun-galgame-api/internal/platform/topic/poll/service"
@@ -99,7 +99,7 @@ func TestNotificationRefsOfClosedPolls(t *testing.T) {
 	testdb.Read(t, f.db, &closed, `SELECT DISTINCT p.id, p.topic_id FROM topic_poll p JOIN topic_poll_vote v ON v.poll_id = p.id
 		WHERE v.user_id = $1 AND p.deadline <= now() AND p.user_id <> v.user_id`, w3UserBob)
 	pool := f.db
-	pollService.NewDeadlines(pollRepo.NewPollRepository(pool), msgService.NewNotifier(msgRepo.NewMessageRepository(pool))).Sweep(t.Context())
+	pollService.NewDeadlines(pollRepo.NewPollRepository(pool), notify.NewNotifier(pool)).Sweep(t.Context())
 
 	want := make([]string, 0, len(closed))
 	for _, p := range closed {
@@ -134,13 +134,12 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 	t.Cleanup(clean)
 
 	pool := db
-	var ratings galgameService.InteractionHelpers
-	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
+	notifier := notify.NewNotifier(db)
 	for range 2 {
 		for _, err := range []error{
 			kernel.NotifyWork(t.Context(), pool, "liked", sender, receiver, "work", work),
 			resource.Notify(t.Context(), pool, sender, receiver, "liked", "resource", work, 501),
-			ratings.CreateRatingLikedMessage(t.Context(), pool, sender, receiver, "rating", work, 601),
+			rating.NotifyLiked(t.Context(), pool, sender, receiver, "rating", work, 601),
 		} {
 			if err != nil {
 				t.Fatal(err)
@@ -148,8 +147,8 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 		}
 	}
 	for _, proposal := range []int64{701, 702, 701} {
-		if err := notifier.Emit(t.Context(), nil, msgService.Spec{
-			SenderID: sender, ReceiverID: receiver, Kind: msgService.NotifyRequested,
+		if err := notifier.Emit(t.Context(), nil, notify.Spec{
+			SenderID: sender, ReceiverID: receiver, Kind: notify.Requested,
 			Content: "same work name", WorkID: work, Ref: msgModel.Of(msgModel.KindEditProposal, proposal).Under(msgModel.KindWork, int64(work)),
 		}); err != nil {
 			t.Fatal(err)

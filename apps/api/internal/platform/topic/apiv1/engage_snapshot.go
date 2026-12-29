@@ -4,8 +4,9 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -34,7 +35,7 @@ func (s *Service) buildTopicEngagement(ctx context.Context, topic *model.Topic, 
 	}
 	react := reactionSummaries(samples, users, s.Cdn, mine, viewer)
 	if react == nil {
-		react = []ReactionSummary{}
+		react = []topicrepr.ReactionSummary{}
 	}
 	return &TopicEngagement{
 		Object:        "topic_engagement",
@@ -79,7 +80,7 @@ func (s *Service) buildReplyEngagement(ctx context.Context, topic *model.Topic, 
 	}
 	react := reactionSummaries(samples, users, s.Cdn, mine, viewer)
 	if react == nil {
-		react = []ReactionSummary{}
+		react = []topicrepr.ReactionSummary{}
 	}
 	return &ReplyEngagement{
 		Object:       "reply_engagement",

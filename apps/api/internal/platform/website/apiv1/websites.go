@@ -13,6 +13,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/website/model"
 	"kun-galgame-api/internal/platform/website/repository"
+	"kun-galgame-api/internal/platform/website/websiterepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -43,7 +44,7 @@ func limitOf(n int) int {
 	return n
 }
 
-func (s *Service) summaries(ctx context.Context, rows []repository.WebsiteRow) ([]WebsiteSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, rows []repository.WebsiteRow) ([]websiterepr.WebsiteSummary, *problem.Problem) {
 	catIDs := make([]int, 0, len(rows))
 	hashes := make([]string, 0, len(rows))
 	for _, r := range rows {
@@ -57,11 +58,11 @@ func (s *Service) summaries(ctx context.Context, rows []repository.WebsiteRow) (
 		return nil, problem.Internal(err)
 	}
 	metas := s.images(hashes)
-	out := make([]WebsiteSummary, 0, len(rows))
+	out := make([]websiterepr.WebsiteSummary, 0, len(rows))
 	for i := range rows {
 		r := &rows[i]
 		icon, external := s.icon(&r.GalgameWebsite, metas)
-		out = append(out, WebsiteSummary{
+		out = append(out, websiterepr.WebsiteSummary{
 			Object: "website", ID: repr.ID(r.ID), Host: r.URL, Title: r.Name, Description: r.Description,
 			Icon: icon, ExternalIconURL: external, WebsiteCategory: categoryRef(cats[r.CategoryID]),
 			IsNSFW: r.AgeLimit != "all", State: r.Status, Score: r.Score,
@@ -152,7 +153,7 @@ func (s *Service) getWebsite(ctx context.Context, in *hostInput) (*websiteOutput
 		Object: sum.Object, ID: sum.ID, Host: sum.Host, Title: sum.Title, Description: sum.Description,
 		Icon: sum.Icon, ExternalIconURL: sum.ExternalIconURL, WebsiteCategory: sum.WebsiteCategory,
 		IsNSFW: sum.IsNSFW, State: sum.State, Score: sum.Score,
-		Language: Language(row.Language), URLs: urlsOf(row.Domain), Founded: row.CreateTime,
+		Language: websiterepr.Language(row.Language), URLs: urlsOf(row.Domain), Founded: row.CreateTime,
 		WebsiteTags: make([]WebsiteTag, 0, len(tags)), ViewCount: row.View, LikeCount: row.LikeCount,
 		FavoriteCount: row.FavoriteCount, CommentCount: row.CommentCount,
 		CreatedAt: repr.Timestamp(row.CreatedAt), UpdatedAt: repr.Timestamp(row.UpdatedAt),
@@ -233,7 +234,7 @@ func (s *Service) adminWebsite(ctx context.Context, id int) (*AdminWebsite, *pro
 	return &AdminWebsite{
 		Object: "admin_website", ID: repr.ID(row.ID), Host: row.URL, Title: row.Name, Description: row.Description,
 		Icon: icon, ExternalIconURL: external, WebsiteCategoryID: repr.ID(row.CategoryID), WebsiteTagIDs: ids,
-		IsNSFW: row.AgeLimit != "all", State: row.Status, Language: Language(row.Language), URLs: urlsOf(row.Domain),
+		IsNSFW: row.AgeLimit != "all", State: row.Status, Language: websiterepr.Language(row.Language), URLs: urlsOf(row.Domain),
 		Founded: row.CreateTime, CreatedAt: repr.Timestamp(row.CreatedAt), UpdatedAt: repr.Timestamp(row.UpdatedAt),
 	}, nil
 }
@@ -516,7 +517,7 @@ func (s *Service) deleteAdminWebsite(ctx context.Context, in *websiteIDInput) (*
 	return &noContentOutput{}, nil
 }
 
-func (s *Service) SummariesByIDs(ctx context.Context, ids []int) (map[int]WebsiteSummary, error) {
+func (s *Service) SummariesByIDs(ctx context.Context, ids []int) (map[int]websiterepr.WebsiteSummary, error) {
 	rows := make([]repository.WebsiteRow, 0, len(ids))
 	for _, id := range ids {
 		row, err := s.store.FindWebsite(ctx, id)
@@ -532,7 +533,7 @@ func (s *Service) SummariesByIDs(ctx context.Context, ids []int) (map[int]Websit
 	if p != nil {
 		return nil, p
 	}
-	out := make(map[int]WebsiteSummary, len(summaries))
+	out := make(map[int]websiterepr.WebsiteSummary, len(summaries))
 	for i, sum := range summaries {
 		out[rows[i].ID] = sum
 	}

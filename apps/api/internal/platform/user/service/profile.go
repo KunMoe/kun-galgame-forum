@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/sitetime"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
+	"kun-galgame-api/internal/platform/galgame/creator"
 	"kun-galgame-api/internal/platform/user/model"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -88,7 +88,7 @@ func (s *UserService) profileOf(ctx context.Context, u userclient.User) (*Public
 		moe = state.Moemoepoint
 	}
 
-	var gs galgameService.GalgameUserStats
+	var gs creator.Stats
 	if s.galgameStats != nil {
 		gs = s.galgameStats.Stats(ctx, int64(userID))
 	}

@@ -7,6 +7,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -67,7 +68,7 @@ func (s *Service) listWallComments(ctx context.Context, in *listInput) (*listOut
 	if p != nil {
 		return nil, p
 	}
-	items := make([]WallComment, 0, len(rendered))
+	items := make([]wallrepr.WallComment, 0, len(rendered))
 	for _, item := range rendered {
 		if item != nil {
 			items = append(items, *item)

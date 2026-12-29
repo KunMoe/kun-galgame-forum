@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	"kun-galgame-api/internal/platform/agent"
 	annualrecapapiv1 "kun-galgame-api/internal/platform/annualrecap/apiv1"
@@ -44,7 +44,7 @@ import (
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
 	updateapiv1 "kun-galgame-api/internal/platform/update/apiv1"
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
 	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
 	"kun-galgame-api/pkg/errors"
@@ -63,7 +63,7 @@ func (a *App) setupRoutes() {
 		deps.Resolver = a.Authn
 	}
 	if a.Pool != nil {
-		deps.ProfileGate = userRepo.NewStateRepository(a.Pool).ProfileSignInRequired
+		deps.ProfileGate = state.New(a.Pool).ProfileSignInRequired
 	}
 	chatRelay := chat.NewRelay(a.Config.Chat.BaseURL, deps.Resolver)
 	a.assistant = agent.NewRelay(a.Config.Agent.APIBase, deps.Resolver)

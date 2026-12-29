@@ -6,8 +6,9 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/database"
+	searchModel "kun-galgame-api/internal/platform/search/model"
 	"kun-galgame-api/internal/platform/topic/access"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/pkg/sqllike"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -53,31 +54,11 @@ func (r *SearchRepository) CountUserPosts(ctx context.Context, userIDs []int, au
 	return topics, replies
 }
 
-type V1Query struct {
-	Keywords      []string
-	Offset        int
-	Limit         int
-	Authenticated bool
-	IncludeNSFW   bool
-	Section       string
-	Order         TopicOrder
-}
-
-type TopicOrder string
-
-const (
-	OrderRelevance TopicOrder = ""
-	OrderNewest    TopicOrder = "newest"
-	OrderActive    TopicOrder = "active"
-	OrderViews     TopicOrder = "views"
-	OrderLikes     TopicOrder = "likes"
-)
-
-var topicOrderColumns = map[TopicOrder]string{
-	OrderNewest: "t.created",
-	OrderActive: "t.status_update_time",
-	OrderViews:  "t.view",
-	OrderLikes:  "t.like_count",
+var topicOrderColumns = map[searchModel.TopicOrder]string{
+	searchModel.OrderNewest: "t.created",
+	searchModel.OrderActive: "t.status_update_time",
+	searchModel.OrderViews:  "t.view",
+	searchModel.OrderLikes:  "t.like_count",
 }
 
 type PostRow struct {
@@ -91,7 +72,7 @@ type PostRow struct {
 	Created     time.Time
 }
 
-func topicVisible(alias string, q V1Query) string {
+func topicVisible(alias string, q searchModel.Query) string {
 	where := alias + ".status != 1 AND " + access.SharedListPredicate(alias, q.Authenticated)
 	if !q.IncludeNSFW {
 		where += " AND " + alias + ".is_nsfw = false"
@@ -99,7 +80,7 @@ func topicVisible(alias string, q V1Query) string {
 	return where
 }
 
-func (r *SearchRepository) SearchTopicRowsV1(ctx context.Context, q V1Query) ([]topicRepo.TopicKeysetRow, int64, error) {
+func (r *SearchRepository) SearchTopics(ctx context.Context, q searchModel.Query) ([]model.TopicKeysetRow, int64, error) {
 	var w database.Where
 	w.And(topicVisible("t", q))
 	for _, kw := range q.Keywords {
@@ -122,12 +103,12 @@ func (r *SearchRepository) SearchTopicRowsV1(ctx context.Context, q V1Query) ([]
 		order = w.Bind(score, args...) + ` DESC, t.status_update_time DESC, t.id DESC`
 	}
 	tail := ` ORDER BY ` + order + w.Bind(` LIMIT ? OFFSET ?`, q.Limit, q.Offset)
-	rows, err := database.Rows[topicRepo.TopicKeysetRow](ctx, r.pool,
-		`SELECT `+topicRepo.RowColumns(`t`, topicRepo.SortBy{})+` FROM topic t`+w.SQL()+tail, w.Args()...)
+	rows, err := database.Rows[model.TopicKeysetRow](ctx, r.pool,
+		`SELECT `+model.RowColumns(`t`, model.SortBy{})+` FROM topic t`+w.SQL()+tail, w.Args()...)
 	return rows, total, err
 }
 
-func (r *SearchRepository) searchPostRowsV1(ctx context.Context, table, alias string, withFloor bool, q V1Query) ([]PostRow, int64, error) {
+func (r *SearchRepository) searchPosts(ctx context.Context, table, alias string, withFloor bool, q searchModel.Query) ([]PostRow, int64, error) {
 	col := alias + ".content"
 	from := table + " " + alias + " JOIN topic t ON t.id = " + alias + ".topic_id"
 	var w database.Where
@@ -153,10 +134,10 @@ func (r *SearchRepository) searchPostRowsV1(ctx context.Context, table, alias st
 	return rows, total, err
 }
 
-func (r *SearchRepository) SearchReplyRowsV1(ctx context.Context, q V1Query) ([]PostRow, int64, error) {
-	return r.searchPostRowsV1(ctx, "topic_reply", "r", true, q)
+func (r *SearchRepository) SearchReplies(ctx context.Context, q searchModel.Query) ([]PostRow, int64, error) {
+	return r.searchPosts(ctx, "topic_reply", "r", true, q)
 }
 
-func (r *SearchRepository) SearchCommentRowsV1(ctx context.Context, q V1Query) ([]PostRow, int64, error) {
-	return r.searchPostRowsV1(ctx, "topic_comment", "c", false, q)
+func (r *SearchRepository) SearchComments(ctx context.Context, q searchModel.Query) ([]PostRow, int64, error) {
+	return r.searchPosts(ctx, "topic_comment", "c", false, q)
 }

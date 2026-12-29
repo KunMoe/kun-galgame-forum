@@ -6,9 +6,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	galgameModel "kun-galgame-api/internal/platform/galgame/model"
-	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/topic/access"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/model"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -17,10 +16,12 @@ const rankingBayesianPriorC = 10.0
 
 type RankingRepository struct {
 	pool *pgxpool.Pool
+	// ratingPrior is the mean every work's score is pulled towards.
+	ratingPrior func(ctx context.Context) float64
 }
 
-func NewRankingRepository(pool *pgxpool.Pool) *RankingRepository {
-	return &RankingRepository{pool: pool}
+func NewRankingRepository(pool *pgxpool.Pool, ratingPrior func(ctx context.Context) float64) *RankingRepository {
+	return &RankingRepository{pool: pool, ratingPrior: ratingPrior}
 }
 
 type RankedRow struct {
@@ -40,7 +41,7 @@ var topicRankingColumns = map[string]string{
 	"favorites": "favorite_count",
 }
 
-func (r *RankingRepository) TopTopics(ctx context.Context, key string, includeNSFW bool, limit int) ([]topicRepo.TopicKeysetRow, error) {
+func (r *RankingRepository) TopTopics(ctx context.Context, key string, includeNSFW bool, limit int) ([]model.TopicKeysetRow, error) {
 	col := `t.` + topicRankingColumns[key]
 	var w database.Where
 	w.And(listedTopic)
@@ -48,8 +49,8 @@ func (r *RankingRepository) TopTopics(ctx context.Context, key string, includeNS
 		w.And(`t.is_nsfw = false`)
 	}
 	tail := w.Bind(` ORDER BY `+col+` DESC, t.id DESC LIMIT ?`, limit)
-	return database.Rows[topicRepo.TopicKeysetRow](ctx, r.pool,
-		`SELECT `+topicRepo.RowColumns(`t`, topicRepo.SortBy{Int: col})+` FROM topic t`+w.SQL()+tail, w.Args()...)
+	return database.Rows[model.TopicKeysetRow](ctx, r.pool,
+		`SELECT `+model.RowColumns(`t`, model.SortBy{Int: col})+` FROM topic t`+w.SQL()+tail, w.Args()...)
 }
 
 var userRankingQueries = map[string]string{
@@ -94,7 +95,7 @@ func (r *RankingRepository) TopWorks(ctx context.Context, key string, includeNSF
 	from, value, order := `galgame g`, `g.`+workRankingColumns[key]+`::float8`, `g.`+workRankingColumns[key]
 	if key == "rating" {
 		c := strconv.FormatFloat(rankingBayesianPriorC, 'f', -1, 64)
-		m := strconv.FormatFloat(galgameRepo.CachedRatingPriorMean(ctx, r.pool), 'f', 6, 64)
+		m := strconv.FormatFloat(r.ratingPrior(ctx), 'f', 6, 64)
 		order = `(` + c + ` * ` + m + ` + rt.rsum) / (` + c + ` + rt.rcnt)`
 		value = `ROUND((` + order + `)::numeric, 2)::float8`
 		from += ` JOIN (SELECT work_id, SUM(overall) AS rsum, COUNT(*) AS rcnt FROM galgame_rating GROUP BY work_id) rt ON rt.work_id = g.id`

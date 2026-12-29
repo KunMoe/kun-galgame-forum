@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	authService "kun-galgame-api/internal/platform/auth/service"
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
 	"kun-galgame-api/pkg/errors"

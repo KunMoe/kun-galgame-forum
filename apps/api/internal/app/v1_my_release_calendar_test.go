@@ -14,7 +14,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/problem"

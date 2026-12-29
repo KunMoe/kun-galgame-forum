@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
-	"kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/errors"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/role"
 	"kun-galgame-api/pkg/userclient"
 
@@ -19,16 +19,16 @@ import (
 )
 
 type AuthService struct {
-	stateRepo   *repository.StateRepository
+	stateRepo   *state.Store
 	rdb         *redis.Client
-	oauthClient *oauth.Client
+	oauthClient *oauthclient.Client
 	userClient  *userclient.Client
 }
 
 func NewAuthService(
-	stateRepo *repository.StateRepository,
+	stateRepo *state.Store,
 	rdb *redis.Client,
-	oauthClient *oauth.Client,
+	oauthClient *oauthclient.Client,
 	userClient *userclient.Client,
 ) *AuthService {
 	return &AuthService{
@@ -45,7 +45,7 @@ func (s *AuthService) OAuthCallback(
 ) (*SessionResponse, *errors.AppError) {
 	tokenResp, err := s.oauthClient.ExchangeCode(req.Code, req.CodeVerifier)
 	if err != nil {
-		if oauth.IsBanned(err) {
+		if oauthclient.IsBanned(err) {
 			return nil, errors.ErrAccountBanned()
 		}
 		return nil, errors.ErrBadRequest(fmt.Sprintf("OAuth 授权码交换失败: %v", err))
@@ -53,7 +53,7 @@ func (s *AuthService) OAuthCallback(
 
 	oauthUser, err := s.oauthClient.FetchUserInfo(tokenResp.AccessToken)
 	if err != nil {
-		if oauth.IsBanned(err) {
+		if oauthclient.IsBanned(err) {
 			return nil, errors.ErrAccountBanned()
 		}
 		return nil, errors.ErrBadRequest(fmt.Sprintf("获取 OAuth 用户信息失败: %v", err))
@@ -113,7 +113,7 @@ func (s *AuthService) OAuthCallback(
 	}, nil
 }
 
-func NewLoginUserProfile(u *oauth.UserInfo, avatar string, moe int) *UserProfile {
+func NewLoginUserProfile(u *oauthclient.UserInfo, avatar string, moe int) *UserProfile {
 	return &UserProfile{
 		ID:             u.ID,
 		Sub:            u.Sub,

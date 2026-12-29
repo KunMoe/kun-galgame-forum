@@ -3,7 +3,7 @@ package apiv1
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
-	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	"kun-galgame-api/internal/platform/user/userrepr"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -115,11 +115,11 @@ type ReviewThreadPost struct {
 }
 
 type ReviewAuthor struct {
-	Object             string                `json:"object" enum:"review_author" maxLength:"13" doc:"Type discriminant. Always review_author."`
-	IsAccountActive    bool                  `json:"is_account_active" doc:"Whether the account service reports the account as usable: neither banned nor deregistered."`
-	Profile            userapiv1.UserProfile `json:"profile" doc:"The author's profile as getUser shows it, also for an account that is not active."`
-	PastActionedCount  *int                  `json:"past_actioned_count" minimum:"0" doc:"How many other review items about this author moderators actioned. Counts only items the trust service attributed to an author. null when the trust service could not be asked."`
-	PastDismissedCount *int                  `json:"past_dismissed_count" minimum:"0" doc:"How many other review items about this author moderators dismissed. Counts only items the trust service attributed to an author. null when the trust service could not be asked."`
+	Object             string               `json:"object" enum:"review_author" maxLength:"13" doc:"Type discriminant. Always review_author."`
+	IsAccountActive    bool                 `json:"is_account_active" doc:"Whether the account service reports the account as usable: neither banned nor deregistered."`
+	Profile            userrepr.UserProfile `json:"profile" doc:"The author's profile as getUser shows it, also for an account that is not active."`
+	PastActionedCount  *int                 `json:"past_actioned_count" minimum:"0" doc:"How many other review items about this author moderators actioned. Counts only items the trust service attributed to an author. null when the trust service could not be asked."`
+	PastDismissedCount *int                 `json:"past_dismissed_count" minimum:"0" doc:"How many other review items about this author moderators dismissed. Counts only items the trust service attributed to an author. null when the trust service could not be asked."`
 }
 
 type ReviewReport struct {

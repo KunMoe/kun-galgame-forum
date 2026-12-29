@@ -13,6 +13,7 @@ import (
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -53,15 +54,15 @@ func New(
 
 type listTopicsInput struct {
 	collect.Page
-	Sort        SortToken   `query:"sort" default:"bumped_desc"`
-	Category    string      `query:"category" enum:"galgame,technique,others" maxLength:"9" doc:"Deprecated: filter by section instead. When set, only topics whose section has this legacy category."`
-	IncludeNSFW bool        `query:"include_nsfw" default:"false" doc:"When true, NSFW topics are included. Default false."`
-	Section     SectionSlug `query:"section" doc:"When set, only topics filed under this section. A retired key filters by its successor. Omitted means every section."`
-	Hidden      string      `query:"hidden_sections" enum:"include,exclude" default:"include" maxLength:"7" doc:"exclude leaves out the sections listSections marks is_hidden_from_feeds (resource-seeking and tech-help), as an all-topics feed does. Default include."`
+	Sort        SortToken             `query:"sort" default:"bumped_desc"`
+	Category    string                `query:"category" enum:"galgame,technique,others" maxLength:"9" doc:"Deprecated: filter by section instead. When set, only topics whose section has this legacy category."`
+	IncludeNSFW bool                  `query:"include_nsfw" default:"false" doc:"When true, NSFW topics are included. Default false."`
+	Section     topicrepr.SectionSlug `query:"section" doc:"When set, only topics filed under this section. A retired key filters by its successor. Omitted means every section."`
+	Hidden      string                `query:"hidden_sections" enum:"include,exclude" default:"include" maxLength:"7" doc:"exclude leaves out the sections listSections marks is_hidden_from_feeds (resource-seeking and tech-help), as an all-topics feed does. Default include."`
 }
 
 type listTopicsOutput struct {
-	Body repr.List[TopicSummary]
+	Body repr.List[topicrepr.TopicSummary]
 }
 
 func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTopicsOutput, error) {
@@ -78,7 +79,7 @@ func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTop
 		)
 	}
 	authenticated := httpapi.User(ctx) != nil
-	section, _ := NormalizeSectionKey(string(in.Section))
+	section, _ := topicrepr.NormalizeSectionKey(string(in.Section))
 	hide := in.Hidden == "exclude"
 	fp := listFingerprint(spec.Token, in.Category, section, in.IncludeNSFW, authenticated)
 	if hide {
@@ -103,9 +104,9 @@ func (s *Service) listTopics(ctx context.Context, in *listTopicsInput) (*listTop
 		Authenticated: authenticated,
 		Pos:           pos,
 	}
-	items := make([]TopicSummary, 0, in.Limit)
+	items := make([]topicrepr.TopicSummary, 0, in.Limit)
 	hasMore := false
-	var last repository.TopicKeysetRow
+	var last model.TopicKeysetRow
 	// Banned authors are dropped after the query. Reading one window per page
 	// returned an empty page with a cursor on dev (views_30d_desc), which stalls
 	// an infinite-scroll client, so read on until the page is full.
@@ -149,7 +150,7 @@ windows:
 	return &listTopicsOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRow) ([]*TopicSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, rows []model.TopicKeysetRow) ([]*topicrepr.TopicSummary, *problem.Problem) {
 	ids := make([]int, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
@@ -165,12 +166,12 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	users, err := s.users.Users(ctx, userclient.CollectIDs(rows, func(r repository.TopicKeysetRow) int { return r.UserID }))
+	users, err := s.users.Users(ctx, userclient.CollectIDs(rows, func(r model.TopicKeysetRow) int { return r.UserID }))
 	if err != nil {
 		return nil, problem.Unavailable(err)
 	}
 
-	out := make([]*TopicSummary, len(rows))
+	out := make([]*topicrepr.TopicSummary, len(rows))
 	for i, row := range rows {
 		author := repr.DeletedUserRef(row.UserID)
 		if u, ok := users[row.UserID]; ok {
@@ -179,7 +180,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 			}
 			author = repr.NewUserRef(s.Cdn, u)
 		}
-		item, err := mapSummary(s.Cdn, row, author, sectionMap[row.ID], miniApps[row.ID])
+		item, err := topicrepr.MapSummary(s.Cdn, row, author, sectionMap[row.ID], miniApps[row.ID])
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -188,7 +189,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 	return out, nil
 }
 
-func positionAfter(row repository.TopicKeysetRow, spec sortSpec) *repository.KeysetPos {
+func positionAfter(row model.TopicKeysetRow, spec sortSpec) *repository.KeysetPos {
 	return &repository.KeysetPos{ID: row.ID, SortInt: row.SortInt, SortTime: row.SortTime, TimeSort: spec.Kind == sortKindTime}
 }
 
@@ -224,7 +225,7 @@ func parseKeysetPos(keys []string, spec sortSpec) (*repository.KeysetPos, *probl
 	return pos, nil
 }
 
-func encodeKeys(row repository.TopicKeysetRow, spec sortSpec) []string {
+func encodeKeys(row model.TopicKeysetRow, spec sortSpec) []string {
 	id := strconv.Itoa(row.ID)
 	if spec.Kind == sortKindTime {
 		return []string{row.SortTime.UTC().Format(time.RFC3339Nano), id}

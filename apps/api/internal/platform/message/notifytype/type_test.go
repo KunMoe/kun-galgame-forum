@@ -3,8 +3,8 @@ package notifytype_test
 import (
 	"testing"
 
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/message/notifytype"
-	"kun-galgame-api/internal/platform/message/service"
 )
 
 func TestV1TokensRoundTripAndMatchLocalNotificationTypes(t *testing.T) {
@@ -33,7 +33,7 @@ func TestV1TokensRoundTripAndMatchLocalNotificationTypes(t *testing.T) {
 		dbSet[db] = struct{}{}
 	}
 	local := map[string]struct{}{}
-	for _, s := range service.LocalNotificationTypes {
+	for _, s := range notify.LocalNotificationTypes {
 		local[s] = struct{}{}
 	}
 	if len(local) != len(dbSet) {

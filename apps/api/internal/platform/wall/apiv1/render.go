@@ -7,7 +7,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -24,15 +25,15 @@ func postState(status int32) string {
 	}
 }
 
-func caps(sub *subject, p communityclient.PostView, viewer *middleware.UserInfo) *WallCommentViewer {
+func caps(sub *subject, p communityclient.PostView, viewer *middleware.UserInfo) *wallrepr.WallCommentViewer {
 	if viewer == nil {
 		return nil
 	}
 	if p.Status == communityclient.PostDeleted {
-		return &WallCommentViewer{}
+		return &wallrepr.WallCommentViewer{}
 	}
 	isAuthor := int64(viewer.ID) == p.AuthorID
-	return &WallCommentViewer{
+	return &wallrepr.WallCommentViewer{
 		CanEdit:   isAuthor || viewer.Can(sub.spec.editPerm),
 		CanDelete: isAuthor || viewer.Can(sub.spec.deletePerm) || (sub.spec.hasOwner && sub.ownerID == viewer.ID),
 		CanLike:   !isAuthor,
@@ -40,8 +41,8 @@ func caps(sub *subject, p communityclient.PostView, viewer *middleware.UserInfo)
 	}
 }
 
-func (s *Service) render(ctx context.Context, sub *subject, posts []communityclient.PostView, viewer *middleware.UserInfo) ([]*WallComment, *problem.Problem) {
-	out := make([]*WallComment, len(posts))
+func (s *Service) render(ctx context.Context, sub *subject, posts []communityclient.PostView, viewer *middleware.UserInfo) ([]*wallrepr.WallComment, *problem.Problem) {
+	out := make([]*wallrepr.WallComment, len(posts))
 	if len(posts) == 0 {
 		return out, nil
 	}
@@ -93,7 +94,7 @@ func (s *Service) render(ctx context.Context, sub *subject, posts []communitycli
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
-		item := &WallComment{
+		item := &wallrepr.WallComment{
 			Object:              "wall_comment",
 			ID:                  repr.DecimalID(strconv.FormatInt(p.ID, 10)),
 			SubjectType:         sub.spec.typ,
@@ -127,7 +128,7 @@ func (s *Service) render(ctx context.Context, sub *subject, posts []communitycli
 	return out, nil
 }
 
-func (s *Service) renderOne(ctx context.Context, sub *subject, p communityclient.PostView, viewer *middleware.UserInfo) (*WallComment, *problem.Problem) {
+func (s *Service) renderOne(ctx context.Context, sub *subject, p communityclient.PostView, viewer *middleware.UserInfo) (*wallrepr.WallComment, *problem.Problem) {
 	items, prob := s.render(ctx, sub, []communityclient.PostView{p}, viewer)
 	if prob != nil {
 		return nil, prob

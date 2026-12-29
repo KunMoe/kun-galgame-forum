@@ -15,7 +15,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/sitetime"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
@@ -238,7 +238,7 @@ func (s *LotteryService) afterDraw(ctx context.Context,
 	refund int,
 ) {
 	won := make(map[int]bool, len(winners))
-	specs := make([]msgService.Spec, 0, len(pool))
+	specs := make([]notify.Spec, 0, len(pool))
 	for i := range winners {
 		prize := slots[i]
 		won[winners[i].UserID] = true
@@ -250,10 +250,10 @@ func (s *LotteryService) afterDraw(ctx context.Context,
 			content += fmt.Sprintf(", 请在 %s 前领取兑换码",
 				winners[i].ClaimDeadline.In(sitetime.Location()).Format("2006-01-02 15:04"))
 		}
-		specs = append(specs, msgService.Spec{
+		specs = append(specs, notify.Spec{
 			SenderID:   lottery.UserID,
 			ReceiverID: winners[i].UserID,
-			Kind:       msgService.NotifyLotteryWon,
+			Kind:       notify.LotteryWon,
 			Content:    content,
 			TopicID:    lottery.TopicID,
 			Ref:        msgModel.LotteryRef(lottery.ID, lottery.TopicID),
@@ -275,10 +275,10 @@ func (s *LotteryService) afterDraw(ctx context.Context,
 		if won[entry.UserID] {
 			continue
 		}
-		specs = append(specs, msgService.Spec{
+		specs = append(specs, notify.Spec{
 			SenderID:   lottery.UserID,
 			ReceiverID: entry.UserID,
-			Kind:       msgService.NotifyLotteryClosed,
+			Kind:       notify.LotteryClosed,
 			Content:    fmt.Sprintf("您参与的抽奖「%s」已经开奖, 很遗憾这次没有中奖", lottery.Title),
 			TopicID:    lottery.TopicID,
 			Ref:        msgModel.LotteryRef(lottery.ID, lottery.TopicID),

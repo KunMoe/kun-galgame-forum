@@ -3,9 +3,9 @@ package apiv1
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
-	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 )
 
 type UserListPage struct {
@@ -80,11 +80,11 @@ type listUserGalgameResourcesInput struct {
 }
 
 type listUserWallCommentsInput struct {
-	UserID      string                `path:"user_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"User id."`
-	Relation    string                `query:"relation" required:"true" enum:"authored,liked" maxLength:"8" doc:"How the listed wall comments relate to the user: authored or liked."`
-	SubjectType wallapiv1.SubjectType `query:"subject_type" required:"false" doc:"Kind of page whose wall the comments are on. Omitted means every wall."`
-	Cursor      string                `query:"cursor" pattern:"^cur_[A-Za-z0-9_-]+$" maxLength:"512" doc:"Opaque keyset cursor from a previous page of this collection."`
-	Limit       int                   `query:"limit" minimum:"1" maximum:"100" default:"24" doc:"Page size. 1–100, default 24. Values above 100 are rejected, not clamped."`
+	UserID      string               `path:"user_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"User id."`
+	Relation    string               `query:"relation" required:"true" enum:"authored,liked" maxLength:"8" doc:"How the listed wall comments relate to the user: authored or liked."`
+	SubjectType wallrepr.SubjectType `query:"subject_type" required:"false" doc:"Kind of page whose wall the comments are on. Omitted means every wall."`
+	Cursor      string               `query:"cursor" pattern:"^cur_[A-Za-z0-9_-]+$" maxLength:"512" doc:"Opaque keyset cursor from a previous page of this collection."`
+	Limit       int                  `query:"limit" minimum:"1" maximum:"100" default:"24" doc:"Page size. 1–100, default 24. Values above 100 are rejected, not clamped."`
 }
 
 type listUserWorksOutput struct {
@@ -92,11 +92,11 @@ type listUserWorksOutput struct {
 }
 
 type listUserGalgameResourcesOutput struct {
-	Body repr.PageList[resourceapiv1.GalgameResource]
+	Body repr.PageList[resourcerepr.GalgameResource]
 }
 
 type listUserWallCommentsOutput struct {
-	Body repr.List[wallapiv1.WallComment]
+	Body repr.List[wallrepr.WallComment]
 }
 
 type UserTopicItem struct {

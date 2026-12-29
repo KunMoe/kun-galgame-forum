@@ -17,7 +17,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	activityRepo "kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/internal/platform/content"

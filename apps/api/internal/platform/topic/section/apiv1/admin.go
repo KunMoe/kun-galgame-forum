@@ -9,9 +9,10 @@ import (
 	"strings"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/section/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -66,12 +67,12 @@ func (BannerImageHash) Schema(huma.Registry) *huma.Schema {
 }
 
 type updateSectionInput struct {
-	Section topicapiv1.TopicSectionKey `path:"section" doc:"The section to edit."`
+	Section topicrepr.TopicSectionKey `path:"section" doc:"The section to edit."`
 	Body    SectionPatch
 }
 
 type SectionOrder struct {
-	Sections []topicapiv1.SectionSlug `json:"sections" minItems:"1" maxItems:"40" uniqueItems:"true" doc:"Every section, in the new order. Current keys only."`
+	Sections []topicrepr.SectionSlug `json:"sections" minItems:"1" maxItems:"40" uniqueItems:"true" doc:"Every section, in the new order. Current keys only."`
 }
 
 type putSectionOrderInput struct {
@@ -171,7 +172,7 @@ func (s *Service) putSectionOrder(ctx context.Context, in *putSectionOrderInput)
 	var fields []problem.FieldError
 	for i, sec := range in.Body.Sections {
 		names[i] = string(sec)
-		if !topicapiv1.IsSectionKey(names[i]) {
+		if !topicrepr.IsSectionKey(names[i]) {
 			fields = append(fields, problem.AtPointer(fmt.Sprintf("/sections/%d", i), problem.ReasonNotAllowedValue, "a retired key", nil))
 		}
 	}

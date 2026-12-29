@@ -2,6 +2,7 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 )
@@ -23,7 +24,7 @@ type listFollowedCollectionsInput struct {
 }
 
 type collectionSummaryListOutput struct {
-	Body repr.List[CollectionSummary]
+	Body repr.List[collectionrepr.CollectionSummary]
 }
 
 type collectionFollowInput struct {

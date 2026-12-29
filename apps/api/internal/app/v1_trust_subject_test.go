@@ -17,20 +17,20 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
-	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
+	"kun-galgame-api/internal/platform/user/userrepr"
 	"kun-galgame-api/pkg/communityclient"
 )
 
 type tsProfiles struct{}
 
-func (tsProfiles) ModerationProfile(_ context.Context, id int) (*userapiv1.UserProfile, bool, error) {
+func (tsProfiles) ModerationProfile(_ context.Context, id int) (*userrepr.UserProfile, bool, error) {
 	if id != tsUserBanned {
 		return nil, false, nil
 	}
 	name, bio := "banned", "bio"
-	return &userapiv1.UserProfile{
-		Object: "user", ID: repr.ID(id), Name: &name, Bio: &bio, Roles: []userapiv1.UserRole{},
-		CreatedAt: repr.Timestamp(tsTime(1)), Moemoepoint: 7, Counts: userapiv1.UserCounts{ReplyCount: 3},
+	return &userrepr.UserProfile{
+		Object: "user", ID: repr.ID(id), Name: &name, Bio: &bio, Roles: []userrepr.UserRole{},
+		CreatedAt: repr.Timestamp(tsTime(1)), Moemoepoint: 7, Counts: userrepr.UserCounts{ReplyCount: 3},
 	}, false, nil
 }
 

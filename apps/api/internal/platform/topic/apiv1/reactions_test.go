@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/userclient"
 )

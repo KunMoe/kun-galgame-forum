@@ -7,8 +7,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
-	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	galgameModel "kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/pkg/problem"
 
@@ -118,17 +118,9 @@ func (s *Users) listUserGalgameResources(ctx context.Context, in *listUserGalgam
 	if prob != nil {
 		return nil, prob
 	}
-	filter := resourceRepo.ListFilter{
-		IncludeNSFW: in.IncludeNSFW,
-		State:       in.State,
-	}
-	switch in.Relation {
-	case "published":
-		filter.UploaderID = ownerID
-	case "liked":
-		filter.LikedBy = ownerID
-	}
-	body, p := s.resources.ListForUser(ctx, filter, page.Page, page.Limit)
+	body, p := s.resources.ListForUser(ctx, galgameModel.UserResources{
+		UserID: ownerID, Relation: in.Relation, State: in.State, IncludeNSFW: in.IncludeNSFW,
+	}, page.Page, page.Limit)
 	if p != nil {
 		return nil, p
 	}

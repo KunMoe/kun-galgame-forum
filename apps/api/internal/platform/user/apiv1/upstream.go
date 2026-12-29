@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
@@ -44,7 +44,7 @@ func unavailable(err error) *problem.Problem {
 }
 
 func oauthCode(err error) int {
-	var oe *oauth.Error
+	var oe *oauthclient.Error
 	if errors.As(err, &oe) {
 		return oe.Code
 	}
@@ -61,11 +61,11 @@ func userclientCode(err error) int {
 
 func mapPreferencesError(err error) *problem.Problem {
 	switch oauthCode(err) {
-	case oauth.CodePreferencesConflict:
+	case oauthclient.CodePreferencesConflict:
 		return problem.New(problem.CodePreconditionFailed, "If-Match did not match the current representation.")
-	case oauth.CodePreferencesScopeMissing:
+	case oauthclient.CodePreferencesScopeMissing:
 		return problem.New(problem.CodeScopeRequired, "The credential is valid but lacks the scope this operation needs.")
-	case oauth.CodePreferencesTooLarge:
+	case oauthclient.CodePreferencesTooLarge:
 		maxLen := 65536
 		return httpapi.ValidationFailed(problem.AtPointer("/doc", problem.ReasonTooLong,
 			"the preference document exceeds 64 KiB after compaction",

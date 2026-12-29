@@ -11,7 +11,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -45,7 +46,7 @@ func (s *Service) viewerFollows(ctx context.Context, user *middleware.UserInfo, 
 	return s.followedAmong(ctx, user, []catalogclient.Folder{folder})[folder.ID]
 }
 
-func (s *Service) summaries(ctx context.Context, folders []catalogclient.Folder, user *middleware.UserInfo, following map[int64]bool, includeNSFW bool) ([]CollectionSummary, *problem.Problem) {
+func (s *Service) summaries(ctx context.Context, folders []catalogclient.Folder, user *middleware.UserInfo, following map[int64]bool, includeNSFW bool) ([]collectionrepr.CollectionSummary, *problem.Problem) {
 	return s.summariesOf(ctx, folders, user, "", func(f catalogclient.Folder) viewerState {
 		return viewerState{following: following[f.ID]}
 	}, includeNSFW)
@@ -225,8 +226,8 @@ func reportPointer(upstream string) (string, bool) {
 
 // CollectionSummariesByID reads public folders one by one: catalog has no ids
 // lane on /v2/folders. A folder that is gone or private is simply absent.
-func (s *Service) CollectionSummariesByID(ctx context.Context, ids []int64, includeNSFW bool) map[int64]CollectionSummary {
-	out := map[int64]CollectionSummary{}
+func (s *Service) CollectionSummariesByID(ctx context.Context, ids []int64, includeNSFW bool) map[int64]collectionrepr.CollectionSummary {
+	out := map[int64]collectionrepr.CollectionSummary{}
 	if s.catalog == nil || len(ids) == 0 {
 		return out
 	}

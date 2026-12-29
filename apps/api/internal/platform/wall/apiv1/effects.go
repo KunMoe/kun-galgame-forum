@@ -2,15 +2,17 @@ package apiv1
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/content"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	msgModel "kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/communityclient"
 )
@@ -135,10 +137,22 @@ func (s *Service) notifyNewMentions(ctx context.Context, editorID, workID int, o
 		return
 	}
 	preview := truncateRunes(markdown.StripReferenceTokens(newBody), 233)
-	var h galgameService.InteractionHelpers
 	for _, id := range added {
-		if err := h.CreateGalgameCommentMention(ctx, s.store.Conn(), editorID, id, preview, workID, postID); err != nil {
+		if err := notifyMention(ctx, s.store.Conn(), editorID, id, preview, workID, postID); err != nil {
 			slog.Warn("wall mention notification failed (best-effort)", "work_id", workID, "post_id", postID, "receiver_id", id, "error", err)
 		}
 	}
+}
+
+func notifyMention(ctx context.Context, conn database.Conn, senderID, receiverID int, content string, workID int, postID int64) error {
+	if senderID == receiverID || receiverID <= 0 {
+		return nil
+	}
+	// `thread` makes CommunityContainer treat `comment` as a legacy id and
+	// resolve it through /comments/locate, so a community post id never scrolls.
+	return notify.SendOnce(ctx, conn, &msgModel.Message{
+		SenderID: senderID, ReceiverID: receiverID,
+		Type: string(notify.Mentioned), Content: content, Link: fmt.Sprintf("/galgame/%d?comment=%d", workID, postID), Status: "unread",
+		Ref: msgModel.CommunityPostRef(postID, msgModel.WorkRef(workID)),
+	})
 }

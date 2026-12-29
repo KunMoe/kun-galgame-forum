@@ -13,8 +13,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/infrastructure/sitetime"
-	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/toolset/model"
 	"kun-galgame-api/internal/platform/toolset/repository"
 	"kun-galgame-api/pkg/perm"

@@ -26,33 +26,6 @@ func (r *MessageRepository) Ready() bool { return r != nil && r.pool != nil }
 // Pool is where a notice goes when it is not part of a caller's transaction.
 func (r *MessageRepository) Pool() database.Conn { return r.pool }
 
-// InsertOnce writes a notice unless the same sender already told the receiver
-// the same thing about the same subject.
-func InsertOnce(ctx context.Context, db database.Conn, m *model.Message) error {
-	var created *time.Time
-	if !m.CreatedAt.IsZero() {
-		created = &m.CreatedAt
-	}
-	return sqlcgen.New(db).InsertOnce(ctx, sqlcgen.InsertOnceParams{
-		SenderID: m.SenderID, ReceiverID: m.ReceiverID, Type: m.Type, Content: m.Content, Link: m.Link,
-		SubjectKind: m.SubjectKind, SubjectID: m.SubjectID, RootKind: m.RootKind, RootID: m.RootID, CreatedAt: created,
-	})
-}
-
-// Insert always adds a row, for a notice the receiver should get every time.
-func Insert(ctx context.Context, db database.Conn, m *model.Message) error {
-	return sqlcgen.New(db).Insert(ctx, sqlcgen.InsertParams{
-		SenderID: m.SenderID, ReceiverID: m.ReceiverID, Type: m.Type, Content: m.Content, Link: m.Link,
-		SubjectKind: m.SubjectKind, SubjectID: m.SubjectID, RootKind: m.RootKind, RootID: m.RootID,
-	})
-}
-
-// HasLink says whether anyone already sent the receiver a notice of this type
-// about link.
-func HasLink(ctx context.Context, db database.Conn, receiverID int, msgType, link string) (bool, error) {
-	return sqlcgen.New(db).HasLink(ctx, sqlcgen.HasLinkParams{ReceiverID: receiverID, Type: msgType, Link: link})
-}
-
 func (r *MessageRepository) UpsertCommunityMirror(ctx context.Context, m *model.Message) error {
 	return r.q.UpsertCommunityMirror(ctx, sqlcgen.UpsertCommunityMirrorParams{
 		Content: m.Content, Link: m.Link, Status: m.Status, Type: m.Type, SenderID: m.SenderID, ReceiverID: m.ReceiverID,

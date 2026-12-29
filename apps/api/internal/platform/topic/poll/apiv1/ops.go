@@ -9,8 +9,8 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/topic/apiv1"
 	"kun-galgame-api/internal/platform/topic/model"
 	pollModel "kun-galgame-api/internal/platform/topic/poll/model"
@@ -24,10 +24,10 @@ type Polls struct {
 	polls  *pollRepo.PollRepository
 	check  *gate.CheckService
 	scan   *gate.ScanService
-	notify msgService.Notifier
+	notify notify.Notifier
 }
 
-func NewPolls(reads *apiv1.Service, polls *pollRepo.PollRepository, check *gate.CheckService, scan *gate.ScanService, notify msgService.Notifier) *Polls {
+func NewPolls(reads *apiv1.Service, polls *pollRepo.PollRepository, check *gate.CheckService, scan *gate.ScanService, notify notify.Notifier) *Polls {
 	if check == nil {
 		check = gate.NewCheckService(nil)
 	}

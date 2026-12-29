@@ -9,8 +9,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/message/notifytype"
 	"kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
@@ -120,7 +121,7 @@ func (s *Service) mutedTypes(ctx context.Context, userID int) ([]string, bool, *
 	if err != nil {
 		return nil, false, problem.Internal(err)
 	}
-	local, chatMuted := msgService.SplitMuted(keys)
+	local, chatMuted := notify.SplitMuted(keys)
 	return local, chatMuted, nil
 }
 

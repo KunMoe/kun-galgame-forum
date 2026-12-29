@@ -171,6 +171,10 @@ sql:
     gen: { go: { <<: *go, out: internal/platform/user/repository/sqlcgen } }
   - engine: postgresql
     schema: migrations
+    queries: internal/platform/user/state/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/user/state/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
     queries: internal/platform/wall/repository/queries.sql
     gen: { go: { <<: *go, out: internal/platform/wall/repository/sqlcgen } }
   - engine: postgresql

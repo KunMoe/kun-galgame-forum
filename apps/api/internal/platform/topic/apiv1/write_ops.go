@@ -1,23 +1,23 @@
 package apiv1
 
 import (
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/ai"
 	"kun-galgame-api/internal/platform/trust/gate"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/imageclient"
 )
 
 type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string)
 
 type Writes struct {
-	reads  *Service
-	state  *userRepo.StateRepository
-	check  *gate.CheckService
-	scan   *gate.ScanService
-	award  AwardFunc
-	notify msgService.Notifier
+	reads    *Service
+	accounts *state.Store
+	check    *gate.CheckService
+	scan     *gate.ScanService
+	award    AwardFunc
+	notify   notify.Notifier
 
 	ai            *ai.TopicAI
 	classifyLimit classifyLimiter
@@ -26,11 +26,11 @@ type Writes struct {
 
 func NewWrites(
 	reads *Service,
-	state *userRepo.StateRepository,
+	accounts *state.Store,
 	check *gate.CheckService,
 	scan *gate.ScanService,
 	award AwardFunc,
-	notify msgService.Notifier,
+	notify notify.Notifier,
 	topicAI *ai.TopicAI,
 	images func(hashes []string) map[string]imageclient.ImageMeta,
 ) *Writes {
@@ -43,10 +43,7 @@ func NewWrites(
 	if award == nil {
 		award = moemoepoint.Award
 	}
-	if state == nil && reads != nil && reads.Topics != nil {
-		state = userRepo.NewStateRepository(reads.Topics.Pool())
-	}
-	return &Writes{reads: reads, state: state, check: check, scan: scan, award: award, notify: notify, ai: topicAI, images: images}
+	return &Writes{reads: reads, accounts: accounts, check: check, scan: scan, award: award, notify: notify, ai: topicAI, images: images}
 }
 
 type createTopicInput struct {

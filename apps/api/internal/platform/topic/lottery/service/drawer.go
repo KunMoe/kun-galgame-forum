@@ -8,7 +8,7 @@ import (
 	"time"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 )
 
 type LotteryDrawer struct {
@@ -69,16 +69,16 @@ func (s *LotteryService) sweepExpiredClaims(ctx context.Context) int {
 	if len(expired) == 0 {
 		return 0
 	}
-	specs := make([]msgService.Spec, 0, len(expired))
+	specs := make([]notify.Spec, 0, len(expired))
 	for _, entry := range expired {
 		lottery, err := s.lotteryRepo.FindByID(ctx, entry.LotteryID)
 		if err != nil {
 			continue
 		}
-		specs = append(specs, msgService.Spec{
+		specs = append(specs, notify.Spec{
 			SenderID:   lottery.UserID,
 			ReceiverID: entry.UserID,
-			Kind:       msgService.NotifyLotteryExpired,
+			Kind:       notify.LotteryExpired,
 			Content: fmt.Sprintf("您在抽奖「%s」中的兑换码超过领取期限未领取, 已作废",
 				lottery.Title),
 			TopicID: lottery.TopicID,

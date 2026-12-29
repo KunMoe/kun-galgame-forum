@@ -20,7 +20,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"

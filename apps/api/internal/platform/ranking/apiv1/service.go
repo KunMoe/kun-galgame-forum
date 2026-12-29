@@ -7,11 +7,10 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/ranking/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -29,7 +28,7 @@ type Works interface {
 }
 
 type Topics interface {
-	Summaries(ctx context.Context, rows []topicRepo.TopicKeysetRow) ([]topicapiv1.TopicSummary, *problem.Problem)
+	Summaries(ctx context.Context, rows []model.TopicKeysetRow) ([]topicrepr.TopicSummary, *problem.Problem)
 }
 
 type Service struct {
@@ -205,7 +204,7 @@ func (s *Service) listWorkRanking(ctx context.Context, in *workRankingInput) (*w
 			ref := repr.NewUserRef(s.cdn, u)
 			creator = &ref
 		}
-		work := workapiv1.WorkRefOf(ctx, &it, s.cdn)
+		work := workrepr.Ref(ctx, &it, s.cdn)
 		items = append(items, WorkRankingEntry{
 			Object:      "work_ranking_entry",
 			Rank:        len(items) + 1,

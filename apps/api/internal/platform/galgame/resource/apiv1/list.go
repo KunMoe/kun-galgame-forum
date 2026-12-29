@@ -8,7 +8,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/galgame/model"
 	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -76,7 +78,7 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 		if hidden {
 			return nil, notFound()
 		}
-		return &listGalgameResourcesOutput{Body: repr.NewPageList([]GalgameResource{}, 0, "eq")}, nil
+		return &listGalgameResourcesOutput{Body: repr.NewPageList([]resourcerepr.GalgameResource{}, 0, "eq")}, nil
 	}
 	pg := pageOf(in.Page, in.Limit)
 	if p := pg.CheckDepth(); p != nil {
@@ -101,14 +103,20 @@ func (s *Service) listWorkResources(ctx context.Context, in *listWorkResourcesIn
 	return &listGalgameResourcesOutput{Body: repr.NewPageList(items, n, "eq")}, nil
 }
 
-func (s *Service) ListForUser(ctx context.Context, filter resourceRepo.ListFilter, page, limit int) (repr.PageList[GalgameResource], *problem.Problem) {
-	var none repr.PageList[GalgameResource]
+func (s *Service) ListForUser(ctx context.Context, of model.UserResources, page, limit int) (repr.PageList[resourcerepr.GalgameResource], *problem.Problem) {
+	var none repr.PageList[resourcerepr.GalgameResource]
 	if p := s.ready(); p != nil {
 		return none, p
 	}
 	pg := pageOf(page, limit)
 	if p := pg.CheckDepth(); p != nil {
 		return none, p
+	}
+	filter := resourceRepo.ListFilter{IncludeNSFW: of.IncludeNSFW, State: of.State}
+	if of.Relation == "liked" {
+		filter.LikedBy = of.UserID
+	} else {
+		filter.UploaderID = of.UserID
 	}
 	authorIDs, n, p := s.countByAuthor(ctx, filter)
 	if p != nil {

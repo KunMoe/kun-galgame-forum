@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/repository"
 	"kun-galgame-api/pkg/problem"
@@ -38,7 +38,7 @@ func (x *Interactions) likeComment(ctx context.Context, in *commentInput) (*comm
 		})
 		preview := truncateRunes(comment.Content, moemoepoint.TextPreviewLength)
 		return dedupMessage(ctx, tx, user.ID, comment.UserID, "liked", preview,
-			msgService.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
+			notify.BuildTopicLink(comment.TopicID, 0, comment.ID), msgModel.TopicCommentRef(comment.ID, comment.TopicID))
 	})
 	if err := x.afterCommit(err, jobs); err != nil {
 		return nil, problem.From(err)

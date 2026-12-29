@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -50,7 +50,7 @@ func (s *Service) listWorkSuggestions(ctx context.Context, in *listWorkSuggestio
 			continue
 		}
 		it := res.Items[i]
-		items = append(items, workapiv1.WorkRefOf(ctx, &it, s.cdn))
+		items = append(items, workrepr.Ref(ctx, &it, s.cdn))
 		if len(items) >= suggestionLimit {
 			break
 		}

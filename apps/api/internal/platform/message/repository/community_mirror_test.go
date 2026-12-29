@@ -7,6 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/message/model"
+	"kun-galgame-api/internal/platform/message/notify"
 )
 
 func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
@@ -171,7 +172,7 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("insert mirrored: %v", err)
 	}
-	if err := InsertOnce(t.Context(), db, &model.Message{
+	if err := notify.SendOnce(t.Context(), db, &model.Message{
 		Link: "/topic/1", Type: "replied", SenderID: 9, ReceiverID: receiver,
 	}); err != nil {
 		t.Fatalf("insert local: %v", err)

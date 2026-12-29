@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"kun-galgame-api/internal/platform/agentmcp"
-	"kun-galgame-api/internal/platform/auth/oauth"
 	searchRepo "kun-galgame-api/internal/platform/search/repository"
 	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/pkg/oauthclient"
 )
 
 func (a *App) newAgentMCP() http.Handler {
@@ -14,7 +14,7 @@ func (a *App) newAgentMCP() http.Handler {
 	// issued to the web client rather than to any App client.
 	clients := append([]string{a.Config.OAuth.ClientID}, a.Config.Bearer.ClientIDs...)
 	return agentmcp.Handler(agentmcp.Deps{
-		Verifier: oauth.NewAccessTokenVerifier(oauth.NewJWKS(a.Config.Bearer.JWKSURL), a.Config.Bearer.Issuer, clients),
+		Verifier: oauthclient.NewAccessTokenVerifier(oauthclient.NewJWKS(a.Config.Bearer.JWKSURL), a.Config.Bearer.Issuer, clients),
 		Profiles: a.OAuthClient,
 		Search:   searchRepo.NewSearchRepository(a.Pool),
 		Topics:   a.newTopicV1(),

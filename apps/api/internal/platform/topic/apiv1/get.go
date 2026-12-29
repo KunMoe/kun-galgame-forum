@@ -5,8 +5,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -38,7 +39,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if s.taxonomy == nil || s.Topics == nil || s.convert == nil {
 		return nil, problem.Internal(ErrUnconfigured)
 	}
-	state, hiddenBy, err := TopicLifecycle(topic.Status, topic.HiddenBy)
+	state, hiddenBy, err := topicrepr.TopicLifecycle(topic.Status, topic.HiddenBy)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -114,10 +115,10 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 		HiddenBy:             hiddenBy,
 		AccessScope:          topic.AccessScope,
 		Category:             topic.Category,
-		Section:              firstSection(sectionMap[topic.ID]),
-		Sections:             toSectionSlugs(sectionMap[topic.ID]),
+		Section:              topicrepr.FirstSection(sectionMap[topic.ID]),
+		Sections:             topicrepr.ToSectionSlugs(sectionMap[topic.ID]),
 		AISummary:            topic.AISummary,
-		CoverImages:          coverImagesWithMeta(s.Cdn, topic.CoverImages, coverMeta),
+		CoverImages:          topicrepr.CoverImagesWithMeta(s.Cdn, topic.CoverImages, coverMeta),
 		IsNSFW:               topic.IsNSFW,
 		IsEntityCoverBlurred: topic.IsEntityCoverBlurred,
 		Author:               author,
@@ -131,7 +132,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 		ReplyCount:           topic.ReplyCount,
 		CommentCount:         topic.CommentCount,
 		Reactions:            reactionSummaries(samples, users, s.Cdn, mine, viewer),
-		MiniApps:             toMiniAppKinds(miniApps[topic.ID]),
+		MiniApps:             topicrepr.ToMiniAppKinds(miniApps[topic.ID]),
 		PinnedReply:          pinned,
 		BestAnswer:           best,
 		CreatedAt:            repr.Timestamp(topic.CreatedAt),

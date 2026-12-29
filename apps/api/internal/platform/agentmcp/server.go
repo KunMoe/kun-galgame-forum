@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"strings"
 
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
-	searchRepo "kun-galgame-api/internal/platform/search/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	searchModel "kun-galgame-api/internal/platform/search/model"
+	topicModel "kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
+	"kun-galgame-api/pkg/oauthclient"
+	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -20,21 +21,43 @@ import (
 const Path = "/mcp"
 
 type Profiles interface {
-	FetchUserInfo(accessToken string) (*oauth.UserInfo, error)
+	FetchUserInfo(accessToken string) (*oauthclient.UserInfo, error)
 }
 
 type Users interface {
 	Users(ctx context.Context, ids []int) (map[int]userclient.User, error)
 }
 
+// Search finds the topics; Topics renders them as the topic list does.
+type Search interface {
+	SearchTopics(ctx context.Context, q searchModel.Query) ([]topicModel.TopicKeysetRow, int64, error)
+}
+
+type Topics interface {
+	Summaries(ctx context.Context, rows []topicModel.TopicKeysetRow) ([]topicrepr.TopicSummary, *problem.Problem)
+	ReadableTopic(ctx context.Context, topicID int, viewer *middleware.UserInfo) (*topicModel.Topic, *problem.Problem)
+}
+
+type Rows interface {
+	FindByIDs(ctx context.Context, ids []int) ([]topicModel.Topic, error)
+}
+
+type Taxonomy interface {
+	SectionLabels(ctx context.Context) (map[string]string, error)
+}
+
+type Replies interface {
+	BestAndMostLikedReplies(ctx context.Context, topicID int, bestID *int, limit int) ([]topicModel.TopicReply, error)
+}
+
 type Deps struct {
 	Verifier middleware.AccessTokenVerifier
 	Profiles Profiles
-	Search   *searchRepo.SearchRepository
-	Topics   *topicapiv1.Service
-	Rows     *topicRepo.TopicRepository
-	Taxonomy *topicRepo.TopicTaxonomyRepository
-	Replies  *topicRepo.ReplyRepository
+	Search   Search
+	Topics   Topics
+	Rows     Rows
+	Taxonomy Taxonomy
+	Replies  Replies
 	Users    Users
 	API      *ForumAPI
 }
@@ -93,7 +116,7 @@ func (s *server) viewer(ctx context.Context, req *mcp.CallToolRequest) (viewer, 
 	}
 	claims, err := s.Verifier.Verify(ctx, token)
 	if err != nil {
-		if errors.Is(err, oauth.ErrKeysUnavailable) {
+		if errors.Is(err, oauthclient.ErrKeysUnavailable) {
 			slog.Error("agent MCP: JWKS unavailable", "error", err)
 			return viewer{}, errUnavailable
 		}

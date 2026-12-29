@@ -5,6 +5,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -73,11 +74,11 @@ func (w *Writes) getTopicSource(ctx context.Context, in *getTopicSourceInput) (*
 		Title:                topic.Title,
 		ContentMarkdown:      topic.Content,
 		Category:             topic.Category,
-		Section:              firstSection(sections),
-		Sections:             toSectionSlugs(sections),
+		Section:              topicrepr.FirstSection(sections),
+		Sections:             topicrepr.ToSectionSlugs(sections),
 		IsNSFW:               topic.IsNSFW,
 		IsEntityCoverBlurred: topic.IsEntityCoverBlurred,
-		CoverImages:          coverImagesWithMeta(w.reads.Cdn, topic.CoverImages, coverMeta),
+		CoverImages:          topicrepr.CoverImagesWithMeta(w.reads.Cdn, topic.CoverImages, coverMeta),
 		AccessScope:          topic.AccessScope,
 		AccessGrants:         access,
 	}}, nil

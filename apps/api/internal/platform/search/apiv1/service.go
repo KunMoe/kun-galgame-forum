@@ -12,7 +12,8 @@ import (
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/search/repository"
-	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
+	topicModel "kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -25,9 +26,14 @@ type Users interface {
 	SearchUsers(ctx context.Context, q string, limit int) ([]userclient.User, error)
 }
 
+// Topics renders rows a search ranked, as the topic list renders them.
+type Topics interface {
+	Summaries(ctx context.Context, rows []topicModel.TopicKeysetRow) ([]topicrepr.TopicSummary, *problem.Problem)
+}
+
 type Service struct {
 	repo      *repository.SearchRepository
-	topics    *topicapiv1.Service
+	topics    Topics
 	users     Users
 	galgame   *client.GalgameClient
 	works     *workrepr.Hydrator
@@ -38,7 +44,7 @@ type Service struct {
 
 type Deps struct {
 	Repo      *repository.SearchRepository
-	Topics    *topicapiv1.Service
+	Topics    Topics
 	Users     Users
 	Galgame   *client.GalgameClient
 	Works     *workrepr.Hydrator

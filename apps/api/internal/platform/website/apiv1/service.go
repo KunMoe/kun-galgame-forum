@@ -8,9 +8,10 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/website/model"
 	"kun-galgame-api/internal/platform/website/repository"
+	"kun-galgame-api/internal/platform/website/websiterepr"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -126,19 +127,19 @@ func (s *Service) icon(w *model.GalgameWebsite, metas map[string]imageclient.Ima
 	return nil, nil
 }
 
-func urlsOf(raw json.RawMessage) []SiteURL {
-	out := []SiteURL{}
+func urlsOf(raw json.RawMessage) []websiterepr.SiteURL {
+	out := []websiterepr.SiteURL{}
 	if len(raw) == 0 {
 		return out
 	}
 	_ = json.Unmarshal(raw, &out)
 	if out == nil {
-		out = []SiteURL{}
+		out = []websiterepr.SiteURL{}
 	}
 	return out
 }
 
-func plainURLs(urls []SiteURL) []string {
+func plainURLs(urls []websiterepr.SiteURL) []string {
 	if urls == nil {
 		return nil
 	}
@@ -149,8 +150,8 @@ func plainURLs(urls []SiteURL) []string {
 	return out
 }
 
-func categoryRef(c model.GalgameWebsiteCategory) WebsiteCategoryRef {
-	return WebsiteCategoryRef{Object: "website_category", ID: repr.ID(c.ID), Slug: c.Name, Label: c.Label}
+func categoryRef(c model.GalgameWebsiteCategory) websiterepr.WebsiteCategoryRef {
+	return websiterepr.WebsiteCategoryRef{Object: "website_category", ID: repr.ID(c.ID), Slug: c.Name, Label: c.Label}
 }
 
 func renderTag(t model.GalgameWebsiteTag) WebsiteTag {

@@ -1,8 +1,7 @@
 package app
 
 import (
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	topicapiv1 "kun-galgame-api/internal/platform/topic/apiv1"
 	pollapiv1 "kun-galgame-api/internal/platform/topic/poll/apiv1"
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
@@ -19,12 +18,12 @@ func (a *App) newTopicV1Polls(reads *topicapiv1.Service) *pollapiv1.Polls {
 		scan = gate.NewScanService(nil)
 	}
 	var polls *pollRepo.PollRepository
-	notify := a.Notifier
+	notifier := a.Notifier
 	if a.Pool != nil {
 		polls = pollRepo.NewPollRepository(a.Pool)
-		if notify == nil {
-			notify = msgService.NewNotifier(msgRepo.NewMessageRepository(a.Pool))
+		if notifier == nil {
+			notifier = notify.NewNotifier(a.Pool)
 		}
 	}
-	return pollapiv1.NewPolls(reads, polls, check, scan, notify)
+	return pollapiv1.NewPolls(reads, polls, check, scan, notifier)
 }

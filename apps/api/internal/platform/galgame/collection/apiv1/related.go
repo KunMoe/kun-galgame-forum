@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/catalogclient"
 
@@ -30,7 +31,7 @@ func (s *Service) listRelatedCollections(ctx context.Context, in *relatedCollect
 	if err != nil {
 		return nil, err
 	}
-	empty := &collectionSummaryListOutput{Body: repr.NewList([]CollectionSummary{}, nil)}
+	empty := &collectionSummaryListOutput{Body: repr.NewList([]collectionrepr.CollectionSummary{}, nil)}
 	if folder.Visibility == catalogclient.FolderVisibilityPrivate {
 		return empty, nil
 	}

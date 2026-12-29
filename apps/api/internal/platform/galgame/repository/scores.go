@@ -40,6 +40,11 @@ func CachedRatingPriorMean(ctx context.Context, db database.Conn) float64 {
 	return ratingPrior.mean
 }
 
+// RatingPriorMean is the mean every work's score is pulled towards.
+func (r *Lists) RatingPriorMean(ctx context.Context) float64 {
+	return CachedRatingPriorMean(ctx, r.pool)
+}
+
 // bayesianExpr is a work's score over the rt columns of ratingAggJoin.
 func (r *Lists) bayesianExpr(ctx context.Context) string {
 	m := CachedRatingPriorMean(ctx, r.pool)

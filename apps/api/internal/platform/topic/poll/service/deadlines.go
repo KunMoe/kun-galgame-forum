@@ -7,7 +7,7 @@ import (
 	"log/slog"
 
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/topic/poll/repository"
 )
 
@@ -15,10 +15,10 @@ const closedBatch = 50
 
 type Deadlines struct {
 	polls  *repository.PollRepository
-	notify msgService.Notifier
+	notify notify.Notifier
 }
 
-func NewDeadlines(polls *repository.PollRepository, notify msgService.Notifier) *Deadlines {
+func NewDeadlines(polls *repository.PollRepository, notify notify.Notifier) *Deadlines {
 	return &Deadlines{polls: polls, notify: notify}
 }
 
@@ -36,12 +36,12 @@ func (d *Deadlines) Sweep(ctx context.Context) int {
 			slog.Warn("获取投票参与者失败", "poll_id", poll.ID, "error", err)
 			continue
 		}
-		specs := make([]msgService.Spec, 0, len(voterIDs))
+		specs := make([]notify.Spec, 0, len(voterIDs))
 		for _, uid := range voterIDs {
-			specs = append(specs, msgService.Spec{
+			specs = append(specs, notify.Spec{
 				SenderID:   poll.UserID,
 				ReceiverID: uid,
-				Kind:       msgService.NotifyPollClosed,
+				Kind:       notify.PollClosed,
 				Content:    fmt.Sprintf("您参与的投票「%s」已经截止, 可以查看结果了", poll.Title),
 				TopicID:    poll.TopicID,
 				Ref:        msgModel.PollRef(poll.ID, poll.TopicID),

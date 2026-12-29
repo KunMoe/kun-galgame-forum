@@ -11,8 +11,9 @@ import (
 	"unicode/utf8"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -66,13 +67,13 @@ type viewerState struct {
 	newItems  int
 }
 
-func (s *Service) collectionViewer(user *middleware.UserInfo, folder catalogclient.Folder, vs viewerState) *CollectionViewer {
+func (s *Service) collectionViewer(user *middleware.UserInfo, folder catalogclient.Folder, vs viewerState) *collectionrepr.CollectionViewer {
 	if user == nil {
 		return nil
 	}
 	ownerID := int(folder.OwnerUID)
 	isOwner := user.ID == ownerID
-	return &CollectionViewer{
+	return &collectionrepr.CollectionViewer{
 		IsOwner:      isOwner,
 		CanEdit:      isOwner || user.Can(perm.CollectionEditAny),
 		CanDelete:    (isOwner && !folder.IsDefault) || (!isOwner && user.Can(perm.CollectionDeleteAny)),
@@ -282,12 +283,12 @@ func (s *Service) toCollection(ctx context.Context, folder catalogclient.Folder,
 	return &col, true, nil
 }
 
-func (s *Service) toSummary(ctx context.Context, folder catalogclient.Folder, user *middleware.UserInfo, vs viewerState, pv folderPreview, views int) (*CollectionSummary, bool, *problem.Problem) {
+func (s *Service) toSummary(ctx context.Context, folder catalogclient.Folder, user *middleware.UserInfo, vs viewerState, pv folderPreview, views int) (*collectionrepr.CollectionSummary, bool, *problem.Problem) {
 	col, ok, p := s.toCollection(ctx, folder, user, vs, pv, views)
 	if p != nil || !ok {
 		return nil, ok, p
 	}
-	sum := CollectionSummary{
+	sum := collectionrepr.CollectionSummary{
 		Object: col.Object, ID: col.ID, Title: col.Title, Description: col.Description,
 		Visibility: col.Visibility, IsDefault: col.IsDefault, ItemCount: col.ItemCount,
 		FollowerCount: col.FollowerCount, ContentRating: col.ContentRating, ViewCount: col.ViewCount,
@@ -298,7 +299,7 @@ func (s *Service) toSummary(ctx context.Context, folder catalogclient.Folder, us
 	return &sum, true, nil
 }
 
-func (s *Service) summariesOf(ctx context.Context, folders []catalogclient.Folder, user *middleware.UserInfo, token string, vsOf func(catalogclient.Folder) viewerState, includeNSFW bool) ([]CollectionSummary, *problem.Problem) {
+func (s *Service) summariesOf(ctx context.Context, folders []catalogclient.Folder, user *middleware.UserInfo, token string, vsOf func(catalogclient.Folder) viewerState, includeNSFW bool) ([]collectionrepr.CollectionSummary, *problem.Problem) {
 	owners := make([]int, 0, len(folders))
 	ids := make([]int64, 0, len(folders))
 	for _, f := range folders {
@@ -310,7 +311,7 @@ func (s *Service) summariesOf(ctx context.Context, folders []catalogclient.Folde
 	}
 	previews := s.previewsOf(ctx, folders, token, includeNSFW)
 	views := s.collectionViews(ctx, ids)
-	items := make([]CollectionSummary, 0, len(folders))
+	items := make([]collectionrepr.CollectionSummary, 0, len(folders))
 	for _, f := range folders {
 		sum, ok, p := s.toSummary(ctx, f, user, vsOf(f), previews[f.ID], views[f.ID])
 		if p != nil {
@@ -659,10 +660,10 @@ func (s *Service) buildFolderPopulation(ctx context.Context, folder *catalogclie
 	return population, nil
 }
 
-func collectionTags(tags []string) []CollectionTag {
-	out := make([]CollectionTag, 0, len(tags))
+func collectionTags(tags []string) []collectionrepr.CollectionTag {
+	out := make([]collectionrepr.CollectionTag, 0, len(tags))
 	for _, t := range tags {
-		out = append(out, CollectionTag(t))
+		out = append(out, collectionrepr.CollectionTag(t))
 	}
 	return out
 }

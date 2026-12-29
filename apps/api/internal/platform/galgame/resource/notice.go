@@ -10,7 +10,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -39,7 +39,7 @@ func Notify(ctx context.Context, conn database.Conn, senderID, receiverID int, m
 	if senderID == receiverID || receiverID <= 0 {
 		return nil
 	}
-	return msgRepo.InsertOnce(ctx, conn, &msgModel.Message{
+	return notify.SendOnce(ctx, conn, &msgModel.Message{
 		SenderID: senderID, ReceiverID: receiverID,
 		Type: msgType, Content: content, Link: "/galgame/" + strconv.Itoa(workID),
 		Ref: msgModel.ResourceRef(resourceID, workID),

@@ -10,9 +10,9 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/community/anchor"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
-	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
+	"kun-galgame-api/internal/platform/wall/wallrepr"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
@@ -20,7 +20,7 @@ import (
 
 const wallCursorSort = "wall_comments"
 
-var wallResourceTypes = map[string]wallapiv1.SubjectType{
+var wallResourceTypes = map[string]wallrepr.SubjectType{
 	"rating":      "galgame_rating",
 	"resource":    "galgame_resource",
 	"quiz":        "galgame_quiz",
@@ -119,7 +119,7 @@ func (s *Service) searchWallComments(ctx context.Context, in *wallInput) (*wallO
 	return &wallOutput{Body: repr.NewList(items, next)}, nil
 }
 
-func wallSubject(ref anchor.Ref) (wallapiv1.SubjectType, string, bool) {
+func wallSubject(ref anchor.Ref) (wallrepr.SubjectType, string, bool) {
 	switch ref.Kind {
 	case communityclient.AnchorSiteGame:
 		return "galgame", ref.ID, true
@@ -145,13 +145,13 @@ func (s *Service) wallWorks(ctx context.Context, targets map[anchor.Ref]anchor.T
 	if len(ids) == 0 {
 		return out, true
 	}
-	rows, appErr := s.galgame.CatalogRowsByWorkIDs(ctx, ids, galgameService.CatalogCardInclude, "all")
+	rows, appErr := s.galgame.CatalogRowsByWorkIDs(ctx, ids, client.CardInclude, "all")
 	if appErr != nil {
 		return out, false
 	}
 	for id := range rows {
 		row := rows[id]
-		out[id] = workapiv1.WorkRefOf(ctx, &row, s.cdn)
+		out[id] = workrepr.Ref(ctx, &row, s.cdn)
 	}
 	return out, true
 }

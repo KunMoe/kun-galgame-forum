@@ -8,13 +8,13 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/repository"
 	resourceRepo "kun-galgame-api/internal/platform/galgame/resource/repository"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/resourcerepr"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/storelink"
@@ -234,7 +234,7 @@ func (s *Service) workRefs(ctx context.Context, rows map[int]client.CatalogWorkL
 			continue
 		}
 		cp := row
-		out[id] = workapiv1.WorkRefOf(ctx, &cp, s.cdn)
+		out[id] = workrepr.Ref(ctx, &cp, s.cdn)
 	}
 	return out
 }
@@ -297,9 +297,9 @@ func (s *Service) visibleResource(ctx context.Context, rawID string) (*model.Gal
 	return row, users, nil
 }
 
-func (s *Service) assemble(ctx context.Context, rows []model.GalgameResource, viewer *middleware.UserInfo) ([]GalgameResource, *problem.Problem) {
+func (s *Service) assemble(ctx context.Context, rows []model.GalgameResource, viewer *middleware.UserInfo) ([]resourcerepr.GalgameResource, *problem.Problem) {
 	if len(rows) == 0 {
-		return []GalgameResource{}, nil
+		return []resourcerepr.GalgameResource{}, nil
 	}
 	ids := make([]int, len(rows))
 	authorIDs := make([]int, 0, len(rows))
@@ -340,7 +340,7 @@ func (s *Service) assemble(ctx context.Context, rows []model.GalgameResource, vi
 	if err != nil {
 		return nil, problem.Unavailable(err)
 	}
-	out := make([]GalgameResource, 0, len(rows))
+	out := make([]resourcerepr.GalgameResource, 0, len(rows))
 	for i, r := range rows {
 		ref, ok := works[r.WorkID]
 		if !ok {
@@ -353,7 +353,7 @@ func (s *Service) assemble(ctx context.Context, rows []model.GalgameResource, vi
 		work := ref
 		item := fromRow(r, author, &work, providers[r.ID], docs[i], s.dlsiteFrom(ctx, catRows, r.WorkID), nil, s.cdn)
 		if viewer != nil {
-			item.Viewer = &GalgameResourceViewer{
+			item.Viewer = &resourcerepr.GalgameResourceViewer{
 				HasLiked:  liked[r.ID],
 				CanEdit:   canEditResource(r.UserID, viewer),
 				CanDelete: canDeleteResource(r.UserID, viewer),
@@ -376,13 +376,13 @@ func (s *Service) dlsiteFrom(ctx context.Context, rows map[int]client.CatalogWor
 	return dlsiteOf(s.storeLinks.Resolve(workID, brief.DlsiteWorkno()))
 }
 
-func (s *Service) one(ctx context.Context, row *model.GalgameResource, viewer *middleware.UserInfo) (GalgameResource, *problem.Problem) {
+func (s *Service) one(ctx context.Context, row *model.GalgameResource, viewer *middleware.UserInfo) (resourcerepr.GalgameResource, *problem.Problem) {
 	items, p := s.assemble(ctx, []model.GalgameResource{*row}, viewer)
 	if p != nil {
-		return GalgameResource{}, p
+		return resourcerepr.GalgameResource{}, p
 	}
 	if len(items) == 0 {
-		return GalgameResource{}, notFound()
+		return resourcerepr.GalgameResource{}, notFound()
 	}
 	return items[0], nil
 }

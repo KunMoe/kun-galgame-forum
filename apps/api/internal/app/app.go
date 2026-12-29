@@ -11,13 +11,12 @@ import (
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/infrastructure/schedule"
-	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	"kun-galgame-api/internal/platform/agent"
 	"kun-galgame-api/internal/platform/annualrecap"
 	authHandler "kun-galgame-api/internal/platform/auth/handler"
-	"kun-galgame-api/internal/platform/auth/oauth"
 	authService "kun-galgame-api/internal/platform/auth/service"
 	"kun-galgame-api/internal/platform/community/anchor"
 	communitynotify "kun-galgame-api/internal/platform/community/notify"
@@ -25,17 +24,21 @@ import (
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	"kun-galgame-api/internal/platform/galgame/catalogsync"
 	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/creator"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
+	mergeService "kun-galgame-api/internal/platform/galgame/merge/service"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
+	ratingService "kun-galgame-api/internal/platform/galgame/rating/service"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
-	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
+	"kun-galgame-api/internal/platform/message/notify"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -69,7 +72,9 @@ import (
 	trustHandler "kun-galgame-api/internal/platform/trust/handler"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
+	"kun-galgame-api/internal/platform/user/state"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	wallService "kun-galgame-api/internal/platform/wall/service"
 	"kun-galgame-api/pkg/aiclient"
 	"kun-galgame-api/pkg/artifactclient"
 	"kun-galgame-api/pkg/catalogclient"
@@ -82,6 +87,7 @@ import (
 	"kun-galgame-api/pkg/linkcheck"
 	"kun-galgame-api/pkg/moyuclient"
 	"kun-galgame-api/pkg/newsclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/platformsettings"
 	"kun-galgame-api/pkg/secretbox"
 	"kun-galgame-api/pkg/stickerclient"
@@ -102,16 +108,16 @@ type App struct {
 	Pool                 *pgxpool.Pool
 	Redis                *redis.Client
 	Config               *config.Config
-	OAuthClient          *oauth.Client
-	UserState            *repository.StateRepository
+	OAuthClient          *oauthclient.Client
+	UserState            *state.Store
 	TopicAward           topicapiv1.AwardFunc
 	TrustCheck           *gate.CheckService
 	TrustScan            *gate.ScanService
-	Notifier             msgService.Notifier
+	Notifier             notify.Notifier
 	Messages             *msgService.MessageService
 	UserClient           *userclient.Client
 	UserService          *service.UserService
-	CreatorService       *galgameService.CreatorService
+	CreatorService       *creator.Service
 	Authn                *middleware.Authenticator
 	ImageMeta            func(hashes []string) map[string]imageclient.ImageMeta
 	Galgame              *galgame.Module
@@ -162,7 +168,7 @@ func New(cfg *config.Config) *App {
 
 	markdown.SetContentImageCDNBase(cfg.NextMoeAPI.ImageCDNBase)
 
-	userStateRepo := repository.NewStateRepository(pool)
+	userStateRepo := state.New(pool)
 	userStatsRepo := repository.NewUserStatsRepository(pool)
 	messageRepository := msgRepo.NewMessageRepository(pool)
 
@@ -212,7 +218,7 @@ func New(cfg *config.Config) *App {
 		slog.Warn("sticker face client NOT configured; /api/v1/sticker-packs returns 503 — set KUN_NEXTMOE_API_KEY or KUN_STICKER_API_KEY")
 	}
 
-	oauthClient := oauth.NewClient(cfg.OAuth)
+	oauthClient := oauthclient.NewClient(cfg.OAuth)
 
 	uc := userclient.New(userclient.Config{
 		BaseURL:      cfg.OAuth.ServerURL,
@@ -343,8 +349,8 @@ func New(cfg *config.Config) *App {
 
 	var bearerVerifier middleware.AccessTokenVerifier
 	if cfg.Bearer.Enabled() {
-		verifier := oauth.NewAccessTokenVerifier(
-			oauth.NewJWKS(cfg.Bearer.JWKSURL), cfg.Bearer.Issuer, cfg.Bearer.ClientIDs,
+		verifier := oauthclient.NewAccessTokenVerifier(
+			oauthclient.NewJWKS(cfg.Bearer.JWKSURL), cfg.Bearer.Issuer, cfg.Bearer.ClientIDs,
 		)
 		bearerVerifier = verifier
 		slog.Info("Bearer 直连已开启", "issuer", cfg.Bearer.Issuer, "clients", cfg.Bearer.ClientIDs)
@@ -377,12 +383,12 @@ func New(cfg *config.Config) *App {
 
 	galgameLocalRepo := galgameRepo.NewWorks(pool)
 	galgameMergeRepo := mergeRepo.NewFolds(pool)
-	galgameUserStatsSvc := galgameService.NewGalgameUserStatsService(catalogCli, gc, galgameLocalRepo)
+	galgameUserStatsSvc := creator.NewStatsReader(catalogCli, gc, galgameLocalRepo)
 
 	authService := authService.NewAuthService(userStateRepo, rdb, oauthClient, uc)
 	userService := service.NewUserService(userStateRepo, userStatsRepo, rdb, gc, galgameUserStatsSvc, uc, communityCli)
 	messageSvc := msgService.NewMessageService(communityCli)
-	notifier := msgService.NewNotifier(messageRepository)
+	notifier := notify.NewNotifier(pool)
 
 	topicRepository := topicRepo.NewTopicRepository(pool)
 	replyRepository := topicRepo.NewReplyRepository(pool)
@@ -402,14 +408,14 @@ func New(cfg *config.Config) *App {
 	pollDeadlines := pollService.NewDeadlines(pollRepo.NewPollRepository(pool), notifier)
 
 	galgameCommunityPostRepo := galgameRepo.NewWorks(pool)
-	creatorSvc := galgameService.NewCreatorService(ratingRepo.NewStore(pool), galgameUserStatsSvc, uc)
+	creatorSvc := creator.New(ratingRepo.NewStore(pool), galgameUserStatsSvc, uc)
 	galgameContributorRepo := galgameRepo.NewWorks(pool)
-	galgamePlaytimeSvc := galgameService.NewPlaytimeService(gc, catalogCli)
-	galgameClaimSync := galgameService.NewGalgameClaimEventSync(catalogCli, galgameLocalRepo, rdb)
-	galgameRevisionSync := galgameService.NewGalgameEditRevisionSync(catalogCli, gc, galgameLocalRepo, rdb)
-	galgameContributorSync := galgameService.NewGalgameContributorSync(catalogCli, galgameContributorRepo, rdb)
-	galgameMergeSync := galgameService.NewGalgameMergeSync(gc, galgameMergeRepo, rdb)
-	galgameCatalogMirror := galgameService.NewGalgameCatalogMirror(gc, galgameLocalRepo, rdb, galgameMergeSync)
+	galgamePlaytimeSvc := ratingService.NewPlaytimeService(gc, catalogCli)
+	galgameClaimSync := catalogsync.NewClaimEventSync(catalogCli, galgameLocalRepo, rdb)
+	galgameRevisionSync := catalogsync.NewEditRevisionSync(catalogCli, gc, galgameLocalRepo, rdb)
+	galgameContributorSync := catalogsync.NewContributorSync(catalogCli, galgameContributorRepo, rdb)
+	galgameMergeSync := mergeService.NewSync(gc, galgameMergeRepo, rdb)
+	galgameCatalogMirror := catalogsync.NewMirror(gc, galgameLocalRepo, rdb, galgameMergeSync)
 	workFate := func(ctx context.Context, workID int64) (string, error) {
 		absence, appErr := gc.WorkAbsence(ctx, workID)
 		switch {
@@ -422,11 +428,11 @@ func New(cfg *config.Config) *App {
 		}
 		return "", nil
 	}
-	ratingMirror := galgameService.NewRatingMirror(catalogCli, ratingRepo.NewStore(pool), rdb,
+	ratingMirror := ratingService.NewRatingMirror(catalogCli, ratingRepo.NewStore(pool), rdb,
 		append([]string{cfg.OAuth.ClientID}, cfg.Bearer.ClientIDs...)).
 		WithWorkFate(workFate).
 		WithCurrentRating(catalogCli.CurrentRating)
-	heldRatingSweep := galgameService.NewHeldRatingSweep(uc, ratingRepo.NewStore(pool)).
+	heldRatingSweep := ratingService.NewHeldRatingSweep(uc, ratingRepo.NewStore(pool)).
 		WithRestoredWorks(workFate, catalogCli.CurrentRating)
 	galgames := galgame.New(galgame.Deps{
 		Works: gc, Votes: catalogCli, Folders: catalogCli, Reader: catalogCli, Claims: catalogCli,
@@ -441,7 +447,7 @@ func New(cfg *config.Config) *App {
 	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(pool)
 	adminPermSync := permissionService.NewPermissionOverrideSync(adminRolePermRepo, adminUserPermRepo)
 
-	galgameCommentEnforcer := galgameService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
+	galgameCommentEnforcer := wallService.NewGalgameCommentEnforcer(communityCli, galgameCommunityPostRepo)
 	trustRegistry := enforce.Registry{
 		"forum_topic": {
 			Hide: func(ctx context.Context, id int) error {
@@ -517,7 +523,7 @@ func New(cfg *config.Config) *App {
 			if catalogCli == nil || !catalogCli.Configured() {
 				return nil
 			}
-			_, err := galgameService.AdoptAndPublish(ctx, catalogCli, token, workID)
+			_, err := catalogsync.AdoptAndPublish(ctx, catalogCli, token, workID)
 			return err
 		},
 		ResourceChecker:    linkChecker,
@@ -559,7 +565,7 @@ func New(cfg *config.Config) *App {
 	}))
 
 	workHydrator := workrepr.NewHydrator(gc, pool, cfg.NextMoeAPI.ImageCDNBase)
-	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(pool), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
+	app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(pool, galgameRepo.NewLists(pool).RatingPriorMean), uc, gc, app.newTopicV1(), cfg.NextMoeAPI.ImageCDNBase).
 		WithRatedWorks(gc, workHydrator)
 	app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
 		Repo: searchRepo.NewSearchRepository(pool), Topics: app.newTopicV1(), Users: uc, Galgame: gc,

@@ -11,7 +11,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/image/repository"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/problem"
@@ -42,7 +42,7 @@ type Service struct {
 	images  *imageclient.Client
 	catalog *catalogclient.Client
 	quota   *repository.ImageRepository
-	states  *userRepo.StateRepository
+	states  *state.Store
 	cdn     string
 }
 
@@ -51,7 +51,7 @@ func New(images *imageclient.Client, catalog *catalogclient.Client, pool *pgxpoo
 		images:  images,
 		catalog: catalog,
 		quota:   repository.NewImageRepository(pool),
-		states:  userRepo.NewStateRepository(pool),
+		states:  state.New(pool),
 		cdn:     cdn,
 	}
 }

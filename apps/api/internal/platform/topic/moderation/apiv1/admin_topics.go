@@ -16,6 +16,7 @@ import (
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 	"kun-galgame-api/internal/platform/topic/repository"
+	"kun-galgame-api/internal/platform/topic/topicrepr"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
 )
@@ -116,7 +117,7 @@ func (a *AdminTopics) listHiddenTopics(ctx context.Context, in *listHiddenTopics
 	}
 	items := make([]HiddenTopicSummary, 0, len(rows))
 	for _, row := range rows {
-		state, hiddenBy, err := apiv1.TopicLifecycle(row.Status, row.HiddenBy)
+		state, hiddenBy, err := topicrepr.TopicLifecycle(row.Status, row.HiddenBy)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -172,7 +173,7 @@ func (a *AdminTopics) getAdminTopic(ctx context.Context, in *adminTopicInput) (*
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	state, hiddenBy, err := apiv1.TopicLifecycle(row.Status, row.HiddenBy)
+	state, hiddenBy, err := topicrepr.TopicLifecycle(row.Status, row.HiddenBy)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

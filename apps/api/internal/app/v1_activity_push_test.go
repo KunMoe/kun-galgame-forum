@@ -8,7 +8,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
-	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -436,7 +436,7 @@ func TestActivityPushReconcileTombstoneLosesToLaterRead(t *testing.T) {
 func TestActivityPushSkipsAssemblingUnpushedRows(t *testing.T) {
 	f := newPushFix(t)
 	var hydrated int
-	f.ActivityV1.WithCollections(func(_ context.Context, ids []int64, _ bool) map[int64]collectionapiv1.CollectionSummary {
+	f.ActivityV1.WithCollections(func(_ context.Context, ids []int64, _ bool) map[int64]collectionrepr.CollectionSummary {
 		hydrated += len(ids)
 		return nil
 	})

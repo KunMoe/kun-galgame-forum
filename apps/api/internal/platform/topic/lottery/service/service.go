@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 	lotteryRepo "kun-galgame-api/internal/platform/topic/lottery/repository"
 	topicModel "kun-galgame-api/internal/platform/topic/model"
-	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 	"kun-galgame-api/pkg/secretbox"
 	"kun-galgame-api/pkg/userclient"
 )
@@ -22,18 +22,18 @@ type AwardFunc func(userID, delta int, reason, ref, key string)
 
 type LotteryService struct {
 	lotteryRepo *lotteryRepo.LotteryRepository
-	stateRepo   *userRepo.StateRepository
+	stateRepo   *state.Store
 	userClient  *userclient.Client
-	notifier    msgService.Notifier
+	notifier    notify.Notifier
 	box         *secretbox.Box
 	award       AwardFunc
 }
 
 func NewLotteryService(
 	lotteryRepo *lotteryRepo.LotteryRepository,
-	stateRepo *userRepo.StateRepository,
+	stateRepo *state.Store,
 	userClient *userclient.Client,
-	notifier msgService.Notifier,
+	notifier notify.Notifier,
 	box *secretbox.Box,
 ) *LotteryService {
 	return &LotteryService{

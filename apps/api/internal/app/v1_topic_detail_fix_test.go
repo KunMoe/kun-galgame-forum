@@ -19,9 +19,9 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/platform/auth/oauth"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/pkg/imageclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
@@ -64,15 +64,15 @@ const (
 
 type detailVerifier struct{}
 
-func (detailVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (detailVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "staff-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: d1UserStaff, Name: "staff", Roles: []string{"user"},
 			SiteRoles: []string{"moderator"}, ClientID: "kungal-app",
 		}, nil
 	case "bob-token":
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: d1UserBob, Name: "bob", Roles: []string{"user"}, ClientID: "kungal-app",
 		}, nil
 	default:

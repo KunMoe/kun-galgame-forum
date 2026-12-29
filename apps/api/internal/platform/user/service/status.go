@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	msgService "kun-galgame-api/internal/platform/message/service"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/pkg/role"
 )
 
@@ -27,7 +27,7 @@ func (s *UserService) Me(ctx context.Context, userID int, countDirectMessages bo
 		return nil, err
 	}
 
-	localMuted, chatMuted := msgService.SplitMuted(state.MutedNotificationTypes)
+	localMuted, chatMuted := notify.SplitMuted(state.MutedNotificationTypes)
 	unreadMessage, err := s.userStatsRepo.CountUnreadMessages(ctx, userID, localMuted)
 	if err != nil {
 		return nil, err

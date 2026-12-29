@@ -8,7 +8,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database"
 	msgModel "kun-galgame-api/internal/platform/message/model"
-	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	"kun-galgame-api/internal/platform/message/notify"
 	"kun-galgame-api/internal/platform/wall/repository/sqlcgen"
 
 	"github.com/jackc/pgx/v5"
@@ -165,7 +165,7 @@ func (s *Store) BumpCount(ctx context.Context, table string, id, delta int) erro
 }
 
 func (s *Store) InsertMessageOnce(ctx context.Context, m *msgModel.Message) error {
-	return msgRepo.InsertOnce(ctx, s.pool, m)
+	return notify.SendOnce(ctx, s.pool, m)
 }
 
 // The feed keys rows by an int4 source id; a community post id beyond it

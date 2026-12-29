@@ -3,7 +3,7 @@ package access
 import (
 	"testing"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/internal/platform/topic/model"
 )
 

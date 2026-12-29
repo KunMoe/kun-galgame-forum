@@ -138,7 +138,7 @@ func (tx *Tx) FanOutReply(ctx context.Context, in ReplyFanOut) error {
 }
 
 type SubscribedTopicRow struct {
-	TopicKeysetRow
+	model.TopicKeysetRow
 	AccessScope      string
 	HiddenBy         string
 	LastReadFloor    int
@@ -176,7 +176,7 @@ func (r *TopicRepository) ListSubscribed(ctx context.Context, q SubscribedQuery)
 		w.And(`(s.activity_at, s.topic_id) < (?, ?)`, q.Pos.ActivityAt, q.Pos.TopicID)
 	}
 	tail := w.Bind(` ORDER BY s.activity_at DESC, s.topic_id DESC LIMIT ?`, q.Limit+1)
-	return database.Rows[SubscribedTopicRow](ctx, r.pool, `SELECT `+RowColumns(`t`, SortBy{})+`, t.access_scope, t.hidden_by,
+	return database.Rows[SubscribedTopicRow](ctx, r.pool, `SELECT `+model.RowColumns(`t`, model.SortBy{})+`, t.access_scope, t.hidden_by,
 		s.last_read_floor, s.activity_at,
 		(SELECT COUNT(*) `+unreadReplies+`) AS unread_count,
 		(SELECT MIN(r.floor) `+unreadReplies+`) AS first_unread_floor

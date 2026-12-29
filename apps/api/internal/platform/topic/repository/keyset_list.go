@@ -23,30 +23,6 @@ func NewTopicListRepository(pool *pgxpool.Pool) *TopicListRepository {
 const view1dExpr = "COALESCE((SELECT SUM(d.count) FROM topic_view_daily d " +
 	"WHERE d.entity_id = topic.id AND d.day = CURRENT_DATE), 0)"
 
-type TopicKeysetRow struct {
-	ID               int
-	Title            string
-	View             int
-	Status           int
-	IsNSFW           bool
-	LikeCount        int
-	ReplyCount       int
-	CommentCount     int
-	BestAnswerID     *int
-	StatusUpdateTime time.Time
-	Created          time.Time
-	UpvoteTime       *time.Time
-	Edited           *time.Time
-	CoverImages      model.ImageTokens
-	UserID           int
-	Category         string
-	FavoriteCount    int
-	UpvoteCount      int
-	AISummary        *string
-	SortInt          int64
-	SortTime         time.Time
-}
-
 type KeysetPos struct {
 	ID       int
 	SortInt  int64
@@ -79,7 +55,7 @@ func keysetExpr(sortKey string) (string, bool, error) {
 	}
 }
 
-func (r *TopicListRepository) FindKeyset(ctx context.Context, q KeysetQuery) ([]TopicKeysetRow, error) {
+func (r *TopicListRepository) FindKeyset(ctx context.Context, q KeysetQuery) ([]model.TopicKeysetRow, error) {
 	dir := q.Direction
 	if dir != "asc" && dir != "desc" {
 		return nil, fmt.Errorf("unsupported sort direction %q", dir)
@@ -88,9 +64,9 @@ func (r *TopicListRepository) FindKeyset(ctx context.Context, q KeysetQuery) ([]
 	if err != nil {
 		return nil, err
 	}
-	by := SortBy{Int: expr}
+	by := model.SortBy{Int: expr}
 	if timeSort {
-		by = SortBy{Time: expr}
+		by = model.SortBy{Time: expr}
 	}
 	var w database.Where
 	w.And(`topic.status != 1`)
@@ -121,5 +97,5 @@ func (r *TopicListRepository) FindKeyset(ctx context.Context, q KeysetQuery) ([]
 		}
 	}
 	tail := w.Bind(` ORDER BY `+expr+` `+dir+`, topic.id `+dir+` LIMIT ?`, q.Limit+1)
-	return database.Rows[TopicKeysetRow](ctx, r.pool, `SELECT `+RowColumns(`topic`, by)+` FROM topic`+w.SQL()+tail, w.Args()...)
+	return database.Rows[model.TopicKeysetRow](ctx, r.pool, `SELECT `+model.RowColumns(`topic`, by)+` FROM topic`+w.SQL()+tail, w.Args()...)
 }

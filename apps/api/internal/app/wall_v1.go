@@ -9,7 +9,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame/client"
-	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
+	"kun-galgame-api/internal/platform/galgame/workrepr"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
@@ -60,7 +60,7 @@ func newWallV1(
 		out := make(map[int]repr.WorkRef, len(rows))
 		for id := range rows {
 			row := rows[id]
-			out[id] = workapiv1.WorkRefOf(ctx, &row, cdn)
+			out[id] = workrepr.Ref(ctx, &row, cdn)
 		}
 		return out, nil
 	}

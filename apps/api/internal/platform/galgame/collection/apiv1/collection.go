@@ -8,7 +8,8 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/galgame/collectionrepr"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
@@ -30,11 +31,11 @@ type createCollectionInput struct {
 }
 
 type collectionCreate struct {
-	Title       string           `json:"title" minLength:"1" maxLength:"100" doc:"Display name. 1–100 characters after trimming. Free text; never use it as a decision input."`
-	Description string           `json:"description" required:"false" maxLength:"500" doc:"Owner's note. Omitted is an empty string. Free text; never use it as a decision input."`
-	Visibility  string           `json:"visibility" enum:"private,unlisted,public" required:"true" maxLength:"8" doc:"Must be sent. There is no default."`
-	IsDefault   *bool            `json:"is_default,omitempty" doc:"When true, this collection becomes the owner's default and the previous default loses the flag. Omitted is false."`
-	Tags        *[]CollectionTag `json:"tag_names,omitempty" maxItems:"5" doc:"Up to 5 tags. Case-insensitive duplicates are dropped."`
+	Title       string                          `json:"title" minLength:"1" maxLength:"100" doc:"Display name. 1–100 characters after trimming. Free text; never use it as a decision input."`
+	Description string                          `json:"description" required:"false" maxLength:"500" doc:"Owner's note. Omitted is an empty string. Free text; never use it as a decision input."`
+	Visibility  string                          `json:"visibility" enum:"private,unlisted,public" required:"true" maxLength:"8" doc:"Must be sent. There is no default."`
+	IsDefault   *bool                           `json:"is_default,omitempty" doc:"When true, this collection becomes the owner's default and the previous default loses the flag. Omitted is false."`
+	Tags        *[]collectionrepr.CollectionTag `json:"tag_names,omitempty" maxItems:"5" doc:"Up to 5 tags. Case-insensitive duplicates are dropped."`
 }
 
 type createCollectionOutput struct {
@@ -48,12 +49,12 @@ type updateCollectionInput struct {
 }
 
 type collectionPatch struct {
-	Title       *string          `json:"title,omitempty" minLength:"1" maxLength:"100" doc:"New display name. Free text; never use it as a decision input."`
-	Description *string          `json:"description,omitempty" maxLength:"500" doc:"New note; an empty string clears it. Free text; never use it as a decision input."`
-	Visibility  *string          `json:"visibility,omitempty" enum:"private,unlisted,public" maxLength:"8" doc:"New visibility."`
-	IsDefault   *bool            `json:"is_default,omitempty" doc:"Only true is accepted. false is refused."`
-	Tags        *[]CollectionTag `json:"tag_names,omitempty" maxItems:"5" doc:"Replaces every tag; an empty array clears them."`
-	CoverWorkID *string          `json:"cover_work_id,omitempty" pattern:"^([1-9][0-9]{0,18})?$" maxLength:"19" doc:"A work this collection holds, as its cover. An empty string clears the pick."`
+	Title       *string                         `json:"title,omitempty" minLength:"1" maxLength:"100" doc:"New display name. Free text; never use it as a decision input."`
+	Description *string                         `json:"description,omitempty" maxLength:"500" doc:"New note; an empty string clears it. Free text; never use it as a decision input."`
+	Visibility  *string                         `json:"visibility,omitempty" enum:"private,unlisted,public" maxLength:"8" doc:"New visibility."`
+	IsDefault   *bool                           `json:"is_default,omitempty" doc:"Only true is accepted. false is refused."`
+	Tags        *[]collectionrepr.CollectionTag `json:"tag_names,omitempty" maxItems:"5" doc:"Replaces every tag; an empty array clears them."`
+	CoverWorkID *string                         `json:"cover_work_id,omitempty" pattern:"^([1-9][0-9]{0,18})?$" maxLength:"19" doc:"A work this collection holds, as its cover. An empty string clears the pick."`
 }
 
 func (s *Service) createCollection(ctx context.Context, in *createCollectionInput) (*createCollectionOutput, error) {
@@ -320,7 +321,7 @@ func derefOr(p *string, fallback string) string {
 	return *p
 }
 
-func tagStrings(tags *[]CollectionTag) *[]string {
+func tagStrings(tags *[]collectionrepr.CollectionTag) *[]string {
 	if tags == nil {
 		return nil
 	}
@@ -331,7 +332,7 @@ func tagStrings(tags *[]CollectionTag) *[]string {
 	return &out
 }
 
-func tagText(tags *[]CollectionTag) string {
+func tagText(tags *[]collectionrepr.CollectionTag) string {
 	if tags == nil {
 		return ""
 	}

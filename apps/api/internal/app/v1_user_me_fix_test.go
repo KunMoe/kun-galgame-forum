@@ -16,6 +16,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 )
 
 const (
@@ -311,7 +312,7 @@ func (f *meFix) deadStats(t *testing.T) {
 
 func (f *meFix) deadState(t *testing.T) {
 	t.Helper()
-	f.UserService.ReplaceStateRepo(userRepo.NewStateRepository(testdb.Broken(t)))
+	f.UserService.ReplaceStateRepo(state.New(testdb.Broken(t)))
 }
 
 func fieldErr(t *testing.T, body map[string]any, locKey, loc, reason string) {

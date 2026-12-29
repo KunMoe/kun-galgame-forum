@@ -4,20 +4,20 @@ import (
 	"context"
 
 	shopapiv1 "kun-galgame-api/internal/platform/shop/apiv1"
-	"kun-galgame-api/internal/platform/user/repository"
+	"kun-galgame-api/internal/platform/user/state"
 )
 
 func (a *App) newShopV1() *shopapiv1.Service {
 	if a.UserClient == nil {
 		return nil
 	}
-	state := a.UserState
-	if state == nil && a.Pool != nil {
-		state = repository.NewStateRepository(a.Pool)
+	accounts := a.UserState
+	if accounts == nil && a.Pool != nil {
+		accounts = state.New(a.Pool)
 	}
 	var mirror func(ctx context.Context, userID, balance int) error
-	if state != nil {
-		mirror = state.SetMoemoepoint
+	if accounts != nil {
+		mirror = accounts.SetMoemoepoint
 	}
 	return shopapiv1.New(a.UserClient, mirror)
 }
