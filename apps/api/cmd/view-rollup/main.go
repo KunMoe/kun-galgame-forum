@@ -23,9 +23,9 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.MustGorm(cfg.Database)
+	ctx := context.Background()
 
-	if err := viewstats.RunRollup(context.Background(), database.PoolOf(db)); err != nil {
+	if err := viewstats.RunRollup(ctx, database.MustOpen(ctx, cfg.Database)); err != nil {
 		slog.Error("浏览量滚动统计失败", "error", err)
 		os.Exit(1)
 	}

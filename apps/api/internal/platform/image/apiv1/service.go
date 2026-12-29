@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -20,7 +19,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humafiber"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const dailyImageLimit = 50
@@ -50,12 +49,12 @@ type Service struct {
 	cdn     string
 }
 
-func New(images *imageclient.Client, catalog *catalogclient.Client, db *gorm.DB, cdn string) *Service {
+func New(images *imageclient.Client, catalog *catalogclient.Client, pool *pgxpool.Pool, cdn string) *Service {
 	return &Service{
 		images:  images,
 		catalog: catalog,
-		quota:   repository.NewImageRepository(database.PoolOf(db)),
-		states:  userRepo.NewStateRepository(database.PoolOf(db)),
+		quota:   repository.NewImageRepository(pool),
+		states:  userRepo.NewStateRepository(pool),
 		cdn:     cdn,
 	}
 }

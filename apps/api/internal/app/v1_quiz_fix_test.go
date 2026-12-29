@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/trust/gate"
 )
@@ -102,7 +103,7 @@ func (f *quizFix) cleanupQuizzes(t *testing.T) {
 		`DELETE FROM galgame WHERE id BETWEEN 942000001 AND 942000010`,
 		`DELETE FROM kungal_user_state WHERE user_id IN (930003101, 930003102)`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -110,17 +111,15 @@ func (f *quizFix) seedQuizzes(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("quiz seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	tied := time.Date(2026, 9, 10, 8, 0, 0, 0, time.UTC)
 	ansTime := time.Date(2026, 9, 11, 9, 0, 0, 0, time.UTC)
-	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, 7, ?, ?), (?, 7, ?, ?)
+	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, 7, $2, $3), ($4, 7, $5, $6)
 		ON CONFLICT (user_id) DO NOTHING`, g2HiddenA, base, base, g2HiddenB, base, base)
 	run(`INSERT INTO galgame (id, view, created, updated, published, content_limit, resource_update_time)
-		VALUES (?, 0, ?, ?, true, 'sfw', ?), (?, 0, ?, ?, true, 'nsfw', ?)`,
+		VALUES ($1, 0, $2, $3, true, 'sfw', $4), ($5, 0, $6, $7, true, 'nsfw', $8)`,
 		g2WorkSFW, base, base, base, g2WorkNSFW, base, base, base)
 
 	authors := []int{w3UserAlice, w3UserBob, w3UserOther, w3UserGrant, w3UserStaff, g2HiddenA, g2HiddenB}
@@ -128,59 +127,59 @@ func (f *quizFix) seedQuizzes(t *testing.T) {
 	for i := 0; i < 7; i++ {
 		id := g2QTied + i
 		run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-			VALUES (?, ?, 'plot', 'single', 3, 'none', ?, '', ?::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?)`,
+			VALUES ($1, $2, 'plot', 'single', 3, 'none', $3, '', $4::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, $5, $6, $7)`,
 			id, authors[i], fmt.Sprintf("Tied %d", id), single, tied, tied, tied)
-		run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+		run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 			id, authors[i], tied, tied)
 	}
 
 	run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-		VALUES (?, ?, 'character', 'single', 5, 'portion', ?, 'A **desc**', ?::jsonb, 'Because **reasons**', true, 3, 4, 1, 0, 0, 0, 0, ?, ?, ?)`,
+		VALUES ($1, $2, 'character', 'single', 5, 'portion', $3, 'A **desc**', $4::jsonb, 'Because **reasons**', true, 3, 4, 1, 0, 0, 0, 0, $5, $6, $7)`,
 		g2QMain, w3UserAlice, "What is ||the secret||?\nSecond line", single, base.Add(time.Hour), base, base)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 		g2QMain, w3UserAlice, base, base)
-	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, g2QMain, g2WorkSFW)
+	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, g2QMain, g2WorkSFW)
 
 	run(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{"value":0}'::jsonb, false, ?, ?)`,
+		VALUES ($1, $2, $3, 'answerer', '{"value":0}'::jsonb, false, $4, $5)`,
 		g2AnsBob, g2QMain, w3UserBob, ansTime, ansTime)
 	run(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{"value":1}'::jsonb, true, ?, ?)`,
+		VALUES ($1, $2, $3, 'answerer', '{"value":1}'::jsonb, true, $4, $5)`,
 		g2AnsOther, g2QMain, w3UserOther, ansTime, ansTime)
 	run(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{"value":0}'::jsonb, false, ?, ?)`,
+		VALUES ($1, $2, $3, 'answerer', '{"value":0}'::jsonb, false, $4, $5)`,
 		g2AnsGrant, g2QMain, w3UserGrant, ansTime.Add(time.Second), ansTime)
 	run(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{"value":2}'::jsonb, false, ?, ?)`,
+		VALUES ($1, $2, $3, 'answerer', '{"value":2}'::jsonb, false, $4, $5)`,
 		g2AnsStaff, g2QMain, w3UserStaff, ansTime.Add(2*time.Second), ansTime)
 
 	run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-		VALUES (?, ?, 'trivia', 'single', 2, 'none', 'Regrade me', '', ?::jsonb, '', false, 0, 1, 0, 0, 0, 0, 0, ?, ?, ?)`,
+		VALUES ($1, $2, 'trivia', 'single', 2, 'none', 'Regrade me', '', $3::jsonb, '', false, 0, 1, 0, 0, 0, 0, 0, $4, $5, $6)`,
 		g2QRegrade, w3UserAlice, single, base, base, base)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 		g2QRegrade, w3UserAlice, base, base)
 	run(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{"value":0}'::jsonb, false, ?, ?)`,
+		VALUES ($1, $2, $3, 'answerer', '{"value":0}'::jsonb, false, $4, $5)`,
 		g2AnsRegrade, g2QRegrade, w3UserOther, ansTime, ansTime)
 
 	run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-		VALUES (?, ?, 'plot', 'single', 1, 'none', 'NSFW linked', '', ?::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?)`,
+		VALUES ($1, $2, 'plot', 'single', 1, 'none', 'NSFW linked', '', $3::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, $4, $5, $6)`,
 		g2QNSFW, w3UserBob, single, base.Add(-time.Hour), base, base)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 		g2QNSFW, w3UserBob, base, base)
-	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, g2QNSFW, g2WorkNSFW)
+	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, g2QNSFW, g2WorkNSFW)
 
 	run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-		VALUES (?, ?, 'other', 'single', 1, 'none', 'Orphan link', '', ?::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?)`,
+		VALUES ($1, $2, 'other', 'single', 1, 'none', 'Orphan link', '', $3::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, $4, $5, $6)`,
 		g2QOrphan, w3UserOther, single, base.Add(-2*time.Hour), base, base)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 		g2QOrphan, w3UserOther, base, base)
-	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, g2QOrphan, g2WorkOrphan)
+	run(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, g2QOrphan, g2WorkOrphan)
 
 	run(`INSERT INTO galgame_quiz (id, user_id, category, type, difficulty, spoiler_level, question, description, content, explanation, hide_galgame, view, answer_count, correct_count, favorite_count, quality_sum, quality_count, comment_count, status_update_time, created, updated)
-		VALUES (?, ?, 'system', 'judge', 4, 'none', 'True or false', '', '{"answer":true}'::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?)`,
+		VALUES ($1, $2, 'system', 'judge', 4, 'none', 'True or false', '', '{"answer":true}'::jsonb, '', false, 0, 0, 0, 0, 0, 0, 0, $3, $4, $5)`,
 		g2QJudge, w3UserGrant, base.Add(-3*time.Hour), base, base)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES (?, ?, 'author', ?, ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role, created, updated) VALUES ($1, $2, 'author', $3, $4)`,
 		g2QJudge, w3UserGrant, base, base)
 }
 

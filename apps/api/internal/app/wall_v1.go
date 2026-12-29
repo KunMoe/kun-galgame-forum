@@ -5,7 +5,6 @@ import (
 	"errors"
 	"strconv"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/content"
@@ -22,11 +21,11 @@ import (
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/userclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func newWallV1(
-	db *gorm.DB,
+	pool *pgxpool.Pool,
 	community *communityclient.Client,
 	users *userclient.Client,
 	galgame *client.GalgameClient,
@@ -89,9 +88,9 @@ func newWallV1(
 		}
 		return int(folder.OwnerUID), folder.ContentRating == "r18", true, nil
 	}
-	return wallapiv1.New(wallRepo.NewStore(database.PoolOf(db)), community, users, convert, resolve, exist, moemoepoint.Award, cdn).
+	return wallapiv1.New(wallRepo.NewStore(pool), community, users, convert, resolve, exist, moemoepoint.Award, cdn).
 		WithWalkthroughs(walkthrough).
 		WithCollections(collection).
-		WithFollowing(msgRepo.NewMessageRepository(database.PoolOf(db)).MarkCommunityThreadRead, works,
-			websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), users, images, cdn).SummariesByIDs)
+		WithFollowing(msgRepo.NewMessageRepository(pool).MarkCommunityThreadRead, works,
+			websiteapiv1.New(websiteRepo.NewStore(pool), users, images, cdn).SummariesByIDs)
 }

@@ -3,22 +3,19 @@ package repository
 import (
 	"testing"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const listed, unlisted = 2_000_330_000, 2_000_330_001
-	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", listed, unlisted) }
+	cleanup := func() { testdb.Exec(t, db, "DELETE FROM galgame WHERE id IN ($1, $2)", listed, unlisted) }
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := db.Exec(`INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
-		VALUES (?, true, 'sfw', 2000000000, true, now(), now()), (?, true, 'sfw', 2000000001, false, now(), now())`, listed, unlisted).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
+		VALUES ($1, true, 'sfw', 2000000000, true, now(), now()), ($2, true, 'sfw', 2000000001, false, now(), now())`, listed, unlisted)
 
-	rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", true, true, true, 2, nil)
+	rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", true, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,17 +30,15 @@ func TestTopWorksSkipsWorksCatalogWillNotRender(t *testing.T) {
 }
 
 func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const safe, unsynced = 2_000_331_000, 2_000_331_001
-	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", safe, unsynced) }
+	cleanup := func() { testdb.Exec(t, db, "DELETE FROM galgame WHERE id IN ($1, $2)", safe, unsynced) }
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := db.Exec(`INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
-		VALUES (?, true, 'sfw', 2000000000, true, now(), now()), (?, true, NULL, 2000000002, true, now(), now())`, safe, unsynced).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, created, updated)
+		VALUES ($1, true, 'sfw', 2000000000, true, now(), now()), ($2, true, NULL, 2000000002, true, now(), now())`, safe, unsynced)
 
-	rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", false, true, true, 2, nil)
+	rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", false, true, true, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,21 +53,19 @@ func TestTopWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
 }
 
 func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const japanese, english, chinese, unsynced = 2_000_332_000, 2_000_332_001, 2_000_332_002, 2_000_332_003
 	ids := []int{japanese, english, chinese, unsynced}
-	cleanup := func() { db.Exec("DELETE FROM galgame WHERE id IN ?", ids) }
+	cleanup := func() { testdb.Exec(t, db, "DELETE FROM galgame WHERE id = ANY($1)", ids) }
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := db.Exec(`INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, original_language, created, updated)
-		VALUES (?, true, 'sfw', 2000000000, true, 'ja', now(), now()), (?, true, 'sfw', 2000000003, true, 'en', now(), now()),
-		       (?, true, 'sfw', 2000000002, true, 'zh-Hant', now(), now()), (?, true, 'sfw', 2000000001, true, NULL, now(), now())`,
-		japanese, english, chinese, unsynced).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, published, content_limit, view, catalog_rendered, original_language, created, updated)
+		VALUES ($1, true, 'sfw', 2000000000, true, 'ja', now(), now()), ($2, true, 'sfw', 2000000003, true, 'en', now(), now()),
+		       ($3, true, 'sfw', 2000000002, true, 'zh-Hant', now(), now()), ($4, true, 'sfw', 2000000001, true, NULL, now(), now())`,
+		japanese, english, chinese, unsynced)
 
 	got := func(includeAll bool) []int {
-		rows, err := NewRankingRepository(database.PoolOf(db)).TopWorks(t.Context(), "views", true, true, includeAll, 4, nil)
+		rows, err := NewRankingRepository(db).TopWorks(t.Context(), "views", true, true, includeAll, 4, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,26 +84,22 @@ func TestTopWorksLeavesOutOtherOriginalLanguages(t *testing.T) {
 }
 
 func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const uploader, listed, unlisted = 2_000_333_999, 2_000_333_000, 2_000_333_001
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_resource WHERE user_id = ?", uploader)
-		db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", listed, unlisted)
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE user_id = $1", uploader)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id IN ($1, $2)", listed, unlisted)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := db.Exec(`INSERT INTO galgame (id, published, catalog_rendered, created, updated)
-		VALUES (?, true, true, now(), now()), (?, true, false, now(), now())`, listed, unlisted).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Exec(`INSERT INTO galgame_resource (work_id, user_id, status, updated)
-		SELECT CASE WHEN n = 1 THEN ?::int ELSE ?::int END, ?, 0, now() FROM generate_series(1, 3) n`, listed, unlisted, uploader).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `INSERT INTO galgame (id, published, catalog_rendered, created, updated)
+		VALUES ($1, true, true, now(), now()), ($2, true, false, now(), now())`, listed, unlisted)
+	testdb.Exec(t, db, `INSERT INTO galgame_resource (work_id, user_id, status, updated)
+		SELECT CASE WHEN n = 1 THEN $1::int ELSE $2::int END, $3, 0, now() FROM generate_series(1, 3) n`, listed, unlisted, uploader)
 
 	value := func() float64 {
 		t.Helper()
-		rows, err := NewRankingRepository(database.PoolOf(db)).TopUsers(t.Context(), "resources", 1_000_000)
+		rows, err := NewRankingRepository(db).TopUsers(t.Context(), "resources", 1_000_000)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,9 +113,7 @@ func TestTopUsersByResourcesSkipsWorksCatalogWillNotRender(t *testing.T) {
 	if v := value(); v != 1 {
 		t.Errorf("resources = %v, want 1: the two on an unlisted work do not count", v)
 	}
-	if err := db.Exec("UPDATE galgame SET catalog_rendered = true WHERE id = ?", unlisted).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, "UPDATE galgame SET catalog_rendered = true WHERE id = $1", unlisted)
 	if v := value(); v != 3 {
 		t.Errorf("restored resources = %v, want 3", v)
 	}

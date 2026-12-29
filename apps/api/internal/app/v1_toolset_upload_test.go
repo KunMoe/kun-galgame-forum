@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	toolsetrepo "kun-galgame-api/internal/platform/toolset/repository"
 	"kun-galgame-api/pkg/problem"
 )
@@ -59,15 +58,15 @@ func TestV1UploadQuotaExceeded(t *testing.T) {
 
 func TestV1CompleteUploadOwnershipAndQuotaOnce(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	before := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
+	before := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice)
 	path := "/api/v1/toolsets/" + idStr(g1TSMain) + "/uploads/" + g1UpPend
 	spec := "/toolsets/{toolset_id}/uploads/{upload_id}"
 	resp, got := f.ts(t, http.MethodPatch, path, spec, "sess-bob", "", map[string]any{"state": "completed"})
 	wantCode(t, resp, got, http.StatusNotFound, problem.CodeNotFound)
-	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); n != before {
+	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); n != before {
 		t.Errorf("bob complete moved quota %d -> %d", before, n)
 	}
-	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserBob); n != 0 {
+	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserBob); n != 0 {
 		t.Errorf("bob quota %d", n)
 	}
 
@@ -78,7 +77,7 @@ func TestV1CompleteUploadOwnershipAndQuotaOnce(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || got["state"] != "completed" {
 		t.Fatalf("complete %d %+v", resp.StatusCode, got)
 	}
-	mid := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
+	mid := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice)
 	if mid != before+1024 {
 		t.Errorf("quota after first complete %d, want %d", mid, before+1024)
 	}
@@ -86,7 +85,7 @@ func TestV1CompleteUploadOwnershipAndQuotaOnce(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("second complete %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); n != mid {
+	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); n != mid {
 		t.Errorf("second complete counted quota again: %d", n)
 	}
 }
@@ -102,7 +101,7 @@ func TestV1AbortUpload(t *testing.T) {
 	path = "/api/v1/toolsets/" + idStr(g1TSMain) + "/uploads/" + g1UpPend
 	resp, got = f.ts(t, http.MethodDelete, path, spec, "sess-alice", "", nil)
 	wantCode(t, resp, got, http.StatusServiceUnavailable, problem.CodeServiceUnavailable)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM toolset_upload WHERE artifact_uuid = ?`, g1UpPend); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM toolset_upload WHERE artifact_uuid = $1`, g1UpPend); n != 1 {
 		t.Error("abort deleted the row after artifact failure")
 	}
 
@@ -111,7 +110,7 @@ func TestV1AbortUpload(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("abort %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM toolset_upload WHERE artifact_uuid = ?`, g1UpPend); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM toolset_upload WHERE artifact_uuid = $1`, g1UpPend); n != 0 {
 		t.Error("abort left the row")
 	}
 }
@@ -133,8 +132,8 @@ func TestV1GetToolsetUpload(t *testing.T) {
 // second one from adding the bytes again.
 func TestV1CompleteUploadStoreCountsQuotaOnce(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	store := toolsetrepo.NewStore(database.PoolOf(f.db))
-	before := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
+	store := toolsetrepo.NewStore(f.db)
+	before := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice)
 	first, err := store.CompleteUpload(t.Context(), g1UpPend, w3UserAlice, 1024)
 	if err != nil || !first {
 		t.Fatalf("first completion first=%v err=%v", first, err)
@@ -143,7 +142,7 @@ func TestV1CompleteUploadStoreCountsQuotaOnce(t *testing.T) {
 	if err != nil || again {
 		t.Fatalf("second completion first=%v err=%v", again, err)
 	}
-	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); n != before+1024 {
+	if n := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); n != before+1024 {
 		t.Errorf("quota %d, want %d", n, before+1024)
 	}
 }

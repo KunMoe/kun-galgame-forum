@@ -11,9 +11,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/toolset/model"
 	"kun-galgame-api/internal/platform/toolset/repository"
@@ -210,7 +210,7 @@ func nilIface(v any) bool {
 }
 
 func secondsUntilDailyReset() int {
-	loc := cron.ScheduleLocation()
+	loc := sitetime.Location()
 	now := time.Now().In(loc)
 	next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, loc)
 	sec := int(next.Sub(now).Seconds())

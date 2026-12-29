@@ -4,16 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestApplyIdempotentAndRoutes(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	const dispID int64 = 2_000_000_777
-	db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID)
-	defer db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID)
+	testdb.Exec(t, db, "DELETE FROM trust_disposition_applied WHERE disposition_id = $1", dispID)
+	defer testdb.Exec(t, db, "DELETE FROM trust_disposition_applied WHERE disposition_id = $1", dispID)
 
 	var hideCalls, removeCalls int
 	reg := Registry{
@@ -23,7 +22,7 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 			AuthorID: func(_ context.Context, _ int) (int, error) { return 0, nil },
 		},
 	}
-	svc := NewService(database.PoolOf(db), reg, nil)
+	svc := NewService(db, reg, nil)
 
 	cb := TrustCallback{DispositionID: dispID, SubjectKind: "forum_reply", SubjectID: "123", Action: ActionHide}
 
@@ -34,7 +33,7 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 		t.Fatalf("expected 1 hide call, got %d", hideCalls)
 	}
 	var recorded bool
-	db.Raw("SELECT EXISTS(SELECT 1 FROM trust_disposition_applied WHERE disposition_id = ?)", dispID).Scan(&recorded)
+	testdb.Read(t, db, &recorded, "SELECT EXISTS(SELECT 1 FROM trust_disposition_applied WHERE disposition_id = $1)", dispID)
 	if !recorded {
 		t.Fatal("disposition not recorded")
 	}
@@ -47,8 +46,8 @@ func TestApplyIdempotentAndRoutes(t *testing.T) {
 	}
 
 	const dispID2 int64 = 2_000_000_778
-	db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID2)
-	defer db.Exec("DELETE FROM trust_disposition_applied WHERE disposition_id = ?", dispID2)
+	testdb.Exec(t, db, "DELETE FROM trust_disposition_applied WHERE disposition_id = $1", dispID2)
+	defer testdb.Exec(t, db, "DELETE FROM trust_disposition_applied WHERE disposition_id = $1", dispID2)
 	if err := svc.Apply(context.Background(), TrustCallback{DispositionID: dispID2, SubjectKind: "user", SubjectID: "5", Action: ActionRemove}); err != nil {
 		t.Fatalf("no-adapter apply: %v", err)
 	}

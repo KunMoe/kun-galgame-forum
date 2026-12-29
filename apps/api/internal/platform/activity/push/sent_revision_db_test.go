@@ -4,16 +4,17 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 )
 
 func TestSentRowsNeverMoveBackToAnOlderRevision(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const source = 960209901
 	key := Key{Type: "TOPIC_CREATION", SourceID: source}
 	anchor := presentationKey{Kind: 2, ID: "resource:960209901"}
 	clean := func() {
-		_ = db.Exec(`DELETE FROM activity_push_sent WHERE type = ? AND source_id = ?`, key.Type, key.SourceID).Error
-		_ = db.Exec(`DELETE FROM anchor_presentation_sent WHERE anchor_kind = ? AND anchor_id = ?`, anchor.Kind, anchor.ID).Error
+		testdb.Exec(t, db, `DELETE FROM activity_push_sent WHERE type = $1 AND source_id = $2`, key.Type, key.SourceID)
+		testdb.Exec(t, db, `DELETE FROM anchor_presentation_sent WHERE anchor_kind = $1 AND anchor_id = $2`, anchor.Kind, anchor.ID)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -22,18 +23,17 @@ func TestSentRowsNeverMoveBackToAnOlderRevision(t *testing.T) {
 		Revision int64
 		Removed  bool
 	}
-	p := &Pusher{db: db}
-	pr := &Presenter{db: db}
+	outbox := pushRepo.NewStore(db)
 	writers := []struct {
 		name  string
 		write func(rev int64, removed bool) error
 		read  string
 		args  []any
 	}{
-		{"activity", func(rev int64, removed bool) error { return p.upsertSent(key, 7, rev, removed) },
-			`SELECT revision, removed FROM activity_push_sent WHERE type = ? AND source_id = ?`, []any{key.Type, key.SourceID}},
-		{"presentation", func(rev int64, removed bool) error { return pr.upsertPresentationSent(anchor, rev, removed) },
-			`SELECT revision, removed FROM anchor_presentation_sent WHERE anchor_kind = ? AND anchor_id = ?`, []any{anchor.Kind, anchor.ID}},
+		{"activity", func(rev int64, removed bool) error { return outbox.SaveSent(t.Context(), key, 7, rev, removed) },
+			`SELECT revision, removed FROM activity_push_sent WHERE type = $1 AND source_id = $2`, []any{key.Type, key.SourceID}},
+		{"presentation", func(rev int64, removed bool) error { return outbox.SaveSentAnchor(t.Context(), anchor, rev, removed) },
+			`SELECT revision, removed FROM anchor_presentation_sent WHERE anchor_kind = $1 AND anchor_id = $2`, []any{anchor.Kind, anchor.ID}},
 	}
 	for _, w := range writers {
 		for _, step := range []struct {
@@ -49,9 +49,7 @@ func TestSentRowsNeverMoveBackToAnOlderRevision(t *testing.T) {
 				t.Fatal(err)
 			}
 			var got row
-			if err := db.Raw(w.read, w.args...).Scan(&got).Error; err != nil {
-				t.Fatal(err)
-			}
+			testdb.Read(t, db, &got, w.read, w.args...)
 			if got != step.want {
 				t.Fatalf("%s sent after writing revision %d = %+v, want %+v", w.name, step.rev, got, step.want)
 			}

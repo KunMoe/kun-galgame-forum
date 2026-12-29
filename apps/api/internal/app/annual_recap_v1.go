@@ -7,7 +7,7 @@ import (
 )
 
 func (a *App) newAnnualRecapV1() *annualrecapapiv1.Service {
-	if a.DB == nil || a.UserClient == nil {
+	if a.Pool == nil || a.UserClient == nil {
 		return nil
 	}
 	cdn := ""
@@ -20,7 +20,7 @@ func (a *App) newAnnualRecapV1() *annualrecapapiv1.Service {
 		}
 		return moemoepoint.AwardSync(userID, delta, reason, ref, key)
 	}
-	return annualrecapapiv1.New(annualrecap.NewStore(a.DB), a.UserClient, func() annualrecapapiv1.Works {
+	return annualrecapapiv1.New(annualrecap.NewStore(a.Pool), a.UserClient, func() annualrecapapiv1.Works {
 		if a.QuizCatalog == nil {
 			return nil
 		}

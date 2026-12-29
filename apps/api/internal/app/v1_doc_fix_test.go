@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -53,12 +55,8 @@ func newDocFix(t *testing.T) *writeFix {
 	f.alice(t)
 	f.putSession(t, "sess-admin", w3UserStaff, "user", "admin")
 	wipe := func() {
-		if err := f.db.Exec(`DELETE FROM doc_article`).Error; err != nil {
-			t.Fatal(err)
-		}
-		if err := f.db.Exec(`DELETE FROM doc_category WHERE slug NOT IN ('galgame', 'notice', 'kun', 'other')`).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `DELETE FROM doc_article`)
+		testdb.Exec(t, f.db, `DELETE FROM doc_category WHERE slug NOT IN ('galgame', 'notice', 'kun', 'other')`)
 	}
 	wipe()
 	t.Cleanup(wipe)
@@ -71,15 +69,13 @@ func newDocFix(t *testing.T) *writeFix {
 		if d.id == docSeedMin+1 {
 			edited = d.published.Add(time.Hour)
 		}
-		if err := f.db.Exec(`INSERT INTO doc_article (
+		testdb.Exec(t, f.db, `INSERT INTO doc_article (
 			id, title, slug, path, description, banner, banner_image_hash, status, is_pin, view,
 			published_time, edited_time, content_markdown, category_id, author_id, created, updated, sort_order
-		) VALUES (?, ?, ?, ?, 'desc', '/content/legacy/banner.avif', ?, 1, ?, ?, ?, ?, ?,
-			(SELECT id FROM doc_category WHERE slug = ?), ?, ?, ?, ?)`,
+		) VALUES ($1, $2, $3, $4, 'desc', '/content/legacy/banner.avif', $5, 1, $6, $7, $8, $9, $10,
+			(SELECT id FROM doc_category WHERE slug = $11), $12, $13, $14, $15)`,
 			d.id, fmt.Sprintf("doc %d", d.id), docSlug(d.id), "/doc/"+docSlug(d.id), banner, d.pinned, d.view,
-			d.published, edited, docBody, d.category, w3UserStaff, d.published, d.published, d.sortOrder).Error; err != nil {
-			t.Fatal(err)
-		}
+			d.published, edited, docBody, d.category, w3UserStaff, d.published, d.published, d.sortOrder)
 	}
 	return f
 }

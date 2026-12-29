@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/client"
 	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
@@ -14,11 +13,11 @@ import (
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/userclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func newRatingV1(
-	db *gorm.DB,
+	pool *pgxpool.Pool,
 	galgame *client.GalgameClient,
 	users *userclient.Client,
 	check *gate.CheckService,
@@ -31,9 +30,9 @@ func newRatingV1(
 ) *ratingapiv1.Service {
 	helpers := galgameService.InteractionHelpers{}
 	return ratingapiv1.New(ratingapiv1.Deps{
-		Store:         ratingRepo.NewStore(database.PoolOf(db)),
+		Store:         ratingRepo.NewStore(pool),
 		Rows:          galgame,
-		Works:         workrepr.NewHydrator(galgame, database.PoolOf(db), cdn),
+		Works:         workrepr.NewHydrator(galgame, pool, cdn),
 		Users:         users,
 		Check:         check,
 		Scan:          scan,

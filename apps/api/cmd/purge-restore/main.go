@@ -48,13 +48,13 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Init(cfg.Server.Mode)
-	db := database.MustGorm(cfg.Database)
+	pool := database.MustOpen(context.Background(), cfg.Database)
 
 	community := communityclient.New(communityclient.Config{
 		BaseURL: cfg.Community.BaseURL, ClientID: cfg.Community.ClientID, ClientSecret: cfg.Community.ClientSecret,
 	})
 
-	svc := purge.NewPurgeService(purgeRepo.NewPurgeRepository(db), nil, community, nil)
+	svc := purge.NewPurgeService(purgeRepo.NewPurgeRepository(pool), nil, community, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	report, err := svc.Restore(ctx, purgeID, *commit)

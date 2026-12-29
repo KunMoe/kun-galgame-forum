@@ -20,7 +20,7 @@ func (p *Presenter) sendPresentations(ctx context.Context, items []communityclie
 		}
 		return nil, err
 	}
-	return p.applyPresentationOutcomes(out, pending)
+	return p.applyPresentationOutcomes(ctx, out, pending)
 }
 
 func (p *Presenter) bisectPresentations(ctx context.Context, items []communityclient.AnchorPresentationItem, pending []preparedPresentation, cause error) ([]presentationClaim, error) {
@@ -41,7 +41,7 @@ func (p *Presenter) bisectPresentations(ctx context.Context, items []communitycl
 	return append(left, right...), nil
 }
 
-func (p *Presenter) applyPresentationOutcomes(resp *communityclient.AnchorPresentationWriteResponse, pending []preparedPresentation) ([]presentationClaim, error) {
+func (p *Presenter) applyPresentationOutcomes(ctx context.Context, resp *communityclient.AnchorPresentationWriteResponse, pending []preparedPresentation) ([]presentationClaim, error) {
 	if resp == nil {
 		return nil, errors.New("anchor presentations: empty write response")
 	}
@@ -54,7 +54,7 @@ func (p *Presenter) applyPresentationOutcomes(resp *communityclient.AnchorPresen
 		r := resp.Results[i]
 		switch r.Outcome {
 		case "created", "updated", "removed", "restored":
-			if err := p.upsertPresentationSent(prep.claim.key(), prep.item.Revision, prep.item.Removed); err != nil {
+			if err := p.outbox.SaveSentAnchor(ctx, claimKey(prep.claim), prep.item.Revision, prep.item.Removed); err != nil {
 				return nil, err
 			}
 		case "stale":

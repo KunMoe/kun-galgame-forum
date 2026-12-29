@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/trust/gate"
 )
 
@@ -39,20 +40,18 @@ func newUpdateFix(t *testing.T, checker gate.Checker) *writeFix {
 
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
 	tie := time.Date(2026, 5, 2, 9, 0, 0, 123456000, time.UTC)
 	types := []string{"feat", "perf", "fix", "style", "mod", "chore", "sec", "refactor", "docs", "test"}
 	for i := 0; i < 5; i++ {
 		at := base.Add(time.Duration(i) * time.Hour)
-		run(`INSERT INTO update_log (id, type, version, content, user_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		run(`INSERT INTO update_log (id, type, version, content, user_id, created, updated) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			upLogMin+i, types[i], fmt.Sprintf("4.0.%d", i), fmt.Sprintf("log %d\nsecond line", i), w3UserStaff, at, at)
 	}
 	for i := 0; i < 7; i++ {
-		run(`INSERT INTO update_log (id, type, version, content, user_id, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		run(`INSERT INTO update_log (id, type, version, content, user_id, created, updated) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			upLogTie+i, types[5+i%5], "4.1.0", fmt.Sprintf("tied %d", i), w3UserStaff, tie, tie)
 	}
 
@@ -60,7 +59,7 @@ func newUpdateFix(t *testing.T, checker gate.Checker) *writeFix {
 	todo := func(id, author, status int, typ string, claimedBy *int, completed *time.Time, at time.Time) {
 		t.Helper()
 		run(`INSERT INTO todo (id, type, status, content, completed_time, claimed_user_id, user_id, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, typ, status, fmt.Sprintf("todo %d", id), completed, claimedBy, author, at, at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, typ, status, fmt.Sprintf("todo %d", id), completed, claimedBy, author, at, at)
 	}
 	done := base.Add(48 * time.Hour)
 	todo(upTodoPending, w3UserAlice, 0, "forum", nil, nil, base)
@@ -77,8 +76,8 @@ func newUpdateFix(t *testing.T, checker gate.Checker) *writeFix {
 
 func (f *writeFix) cleanupUpdate(t *testing.T) {
 	t.Helper()
-	_ = f.db.Exec(`DELETE FROM todo WHERE user_id BETWEEN 930000001 AND 930000999 OR id BETWEEN ? AND ?`, upTodoMin, upTodoMax).Error
-	_ = f.db.Exec(`DELETE FROM update_log WHERE user_id BETWEEN 930000001 AND 930000999 OR id BETWEEN ? AND ?`, upLogMin, upLogMax).Error
+	testdb.Exec(t, f.db, `DELETE FROM todo WHERE user_id BETWEEN 930000001 AND 930000999 OR id BETWEEN $1 AND $2`, upTodoMin, upTodoMax)
+	testdb.Exec(t, f.db, `DELETE FROM update_log WHERE user_id BETWEEN 930000001 AND 930000999 OR id BETWEEN $1 AND $2`, upLogMin, upLogMax)
 }
 
 func (f *writeFix) up(t *testing.T, method, rawURL, specPath, session string, hdr http.Header, idem string, payload any) (*http.Response, map[string]any) {
@@ -106,12 +105,12 @@ func (f *writeFix) getTodo(t *testing.T, id int, session string, hdr http.Header
 
 func (f *writeFix) todoStatus(t *testing.T, id int) int {
 	t.Helper()
-	return f.scalar(t, `SELECT status FROM todo WHERE id = ?`, id)
+	return f.scalar(t, `SELECT status FROM todo WHERE id = $1`, id)
 }
 
 func (f *writeFix) todoClaimer(t *testing.T, id int) int {
 	t.Helper()
-	return f.scalar(t, `SELECT COALESCE(claimed_user_id, 0) FROM todo WHERE id = ?`, id)
+	return f.scalar(t, `SELECT COALESCE(claimed_user_id, 0) FROM todo WHERE id = $1`, id)
 }
 
 func (f *writeFix) walkIDs(t *testing.T, base, spec, session string, limit int) []string {

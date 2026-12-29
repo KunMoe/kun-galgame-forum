@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
@@ -41,7 +40,7 @@ type myCalFix struct {
 
 func newMyCalFix(t *testing.T) *myCalFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -72,10 +71,10 @@ func newMyCalFix(t *testing.T) *myCalFix {
 	f.app = &App{
 		Fiber:  newFiber(),
 		Config: cfg,
-		DB:     db,
+		Pool:   db,
 		Redis:  rdb,
 		Authn:  middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(w3Verifier{}, rdb, nil)),
-		GalgameCalendarV1: calendarapiv1.New(gc, database.PoolOf(db), geCDN).WithClock(func() time.Time {
+		GalgameCalendarV1: calendarapiv1.New(gc, db, geCDN).WithClock(func() time.Time {
 			return time.Date(2026, 9, 23, 12, 0, 0, 0, loc)
 		}),
 	}

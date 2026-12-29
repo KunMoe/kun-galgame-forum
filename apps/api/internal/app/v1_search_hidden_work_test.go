@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -26,7 +28,7 @@ func (f *searchFix) seedWorkTiedWalls(t *testing.T) {
 			`DELETE FROM galgame_resource WHERE id IN (952000501, 952000502)`,
 			`DELETE FROM galgame WHERE id IN (952000401, 952000402)`,
 		} {
-			_ = f.db.Exec(q).Error
+			testdb.Exec(t, f.db, q)
 		}
 	}
 	cleanup()
@@ -35,19 +37,17 @@ func (f *searchFix) seedWorkTiedWalls(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO galgame (id, updated, catalog_rendered) VALUES (?, now(), false), (?, now(), true)`, []any{srHiddenWork, srShownWork}},
-		{`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES (?, ?, ?, now()), (?, ?, ?, now())`,
+		{`INSERT INTO galgame (id, updated, catalog_rendered) VALUES ($1, now(), false), ($2, now(), true)`, []any{srHiddenWork, srShownWork}},
+		{`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES ($1, $2, $3, now()), ($4, $5, $6, now())`,
 			[]any{srHiddenRes, srHiddenWork, srUserBob, srShownRes, srShownWork, srUserBob}},
-		{`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES (?, ?, ?, 'yes', 8, now())`,
+		{`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES ($1, $2, $3, 'yes', 8, now())`,
 			[]any{srHiddenRating, srHiddenWork, srUserBob}},
-		{`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES (?, ?, 'single', 'q', 'none')`,
+		{`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES ($1, $2, 'single', 'q', 'none')`,
 			[]any{srHiddenQuiz, srUserBob}},
-		{`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?), (?, ?)`,
+		{`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2), ($3, $4)`,
 			[]any{srHiddenQuiz, srShownWork, srHiddenQuiz, srHiddenWork}},
 	} {
-		if err := f.db.Exec(q.sql, q.args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q.sql)
-		}
+		testdb.Exec(t, f.db, q.sql, q.args...)
 	}
 }
 
@@ -79,9 +79,7 @@ func TestV1SearchWallCommentsDropsUnrenderedWorks(t *testing.T) {
 		t.Errorf("hits %s, want only the walls of shown works", got)
 	}
 
-	if err := f.db.Exec(`UPDATE galgame SET catalog_rendered = true WHERE id = ?`, srHiddenWork).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET catalog_rendered = true WHERE id = $1`, srHiddenWork)
 	if got := fmt.Sprint(search()); got != "[903 904 905 906 907]" {
 		t.Errorf("restored hits %s; the work wall stays out while catalog does not show it", got)
 	}

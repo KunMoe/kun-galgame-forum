@@ -62,10 +62,10 @@ func TestV1RatingsCreate(t *testing.T) {
 	if out["play_status"] != "done_main" {
 		t.Errorf("play_status %v, want the state written before the rating", out["play_status"])
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND written_here AND client_id = ?`, id, grForumClient); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND written_here AND client_id = $2`, id, grForumClient); n != 1 {
 		t.Errorf("the rating NextMoe answered was not mirrored as written here")
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame WHERE id = ?`, grWorkFresh); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame WHERE id = $1`, grWorkFresh); n != 0 {
 		t.Errorf("rating a work created its local row: %d", n)
 	}
 	wantAward := awardCall{grAlice, moemoepoint.RatingRewardLow, moemoepoint.ReasonContentApproved, grRatingRef(id), ""}
@@ -88,7 +88,7 @@ func TestV1RatingsCreate(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict || grCode(out) != "ALREADY_EXISTS" {
 		t.Errorf("second rating of the work: %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE user_id = ? AND work_id = ?`, grAlice, grWorkFresh); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE user_id = $1 AND work_id = $2`, grAlice, grWorkFresh); n != 1 {
 		t.Errorf("%d ratings of one work by one user", n)
 	}
 
@@ -102,7 +102,7 @@ func TestV1RatingsCreate(t *testing.T) {
 	if got := f.takeAwards(); len(got) != 0 {
 		t.Errorf("replacing another site's rating paid %v", got)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND NOT written_here`, elsewhere.ID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND NOT written_here`, elsewhere.ID); n != 1 {
 		t.Errorf("another site's rating became written here")
 	}
 	f.takeSyncs()
@@ -131,7 +131,7 @@ func TestV1RatingsCreate(t *testing.T) {
 	if resp, _ := f.create(t, "gr-bob", grKey4, bad); resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("aspect_scores without voice: %d", resp.StatusCode)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE user_id IN (?, ?)`, grBob, grBanned); n != 2 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE user_id IN ($1, $2)`, grBob, grBanned); n != 2 {
 		t.Errorf("refused creates wrote rows: %d (the banned user's seeded rating and bob's replaced one are the two)", n)
 	}
 
@@ -206,7 +206,7 @@ func TestV1RatingsUpdate(t *testing.T) {
 	if s := out["aspect_scores"].(map[string]any); resp.StatusCode != http.StatusOK || s["art"] != nil || s["replay_value"] != 4.0 {
 		t.Errorf("aspect_scores replace: %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT art FROM galgame_rating WHERE id = ?`, grRatingAlice); n != 0 {
+	if n := f.count(t, `SELECT art FROM galgame_rating WHERE id = $1`, grRatingAlice); n != 0 {
 		t.Errorf("null art stored as %d", n)
 	}
 
@@ -219,7 +219,7 @@ func TestV1RatingsUpdate(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || out["play_status"] != "doing" {
 		t.Errorf("state-only patch: %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ? AND author_state = 'doing'`, grRatingAlice); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1 AND author_state = 'doing'`, grRatingAlice); n != 1 {
 		t.Errorf("a state-only patch did not reach the mirror")
 	}
 
@@ -255,7 +255,7 @@ func TestV1RatingsDelete(t *testing.T) {
 	if resp, out := del("gr-staff", alsoSFW); resp.StatusCode != http.StatusForbidden || grCode(out) != "CATALOG_MODERATION_REQUIRED" {
 		t.Errorf("staff NextMoe refuses: %d %v", resp.StatusCode, out)
 	}
-	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = ?`, alsoSFW); n != 1 || len(f.takeAwards()) != 0 {
+	if n := f.count(t, `SELECT count(*) FROM galgame_rating WHERE id = $1`, alsoSFW); n != 1 || len(f.takeAwards()) != 0 {
 		t.Errorf("a refused staff delete dropped the rating or moved points")
 	}
 	f.plane.moderators["access-gr-staff"] = true
@@ -286,7 +286,7 @@ func TestV1RatingsDelete(t *testing.T) {
 		f.plane.mu.Unlock()
 	}
 
-	f.run(t, `UPDATE galgame_rating SET written_here = false, client_id = 'letmoe-client' WHERE id = ?`, onSFW2)
+	f.run(t, `UPDATE galgame_rating SET written_here = false, client_id = 'letmoe-client' WHERE id = $1`, onSFW2)
 	f.plane.mu.Lock()
 	f.plane.ratings[grKey{grRater + 1, grWorkSFW2}].ClientID = "letmoe-client"
 	f.plane.mu.Unlock()
@@ -313,7 +313,7 @@ func TestV1RatingsLike(t *testing.T) {
 		}
 		awards := f.takeAwards()
 		if i == 0 {
-			likeID = f.count(t, `SELECT id FROM galgame_rating_like WHERE galgame_rating_id = ? AND user_id = ?`, grRatingAlice, grBob)
+			likeID = f.count(t, `SELECT id FROM galgame_rating_like WHERE galgame_rating_id = $1 AND user_id = $2`, grRatingAlice, grBob)
 			want := awardCall{grAlice, 1, moemoepoint.ReasonLiked, grRatingRef(grRatingAlice), moemoepoint.Key("liked", "galgame_rating_like_"+strconv.Itoa(likeID))}
 			if !slices.Equal(awards, []awardCall{want}) {
 				t.Errorf("first like: awards %v, want %v", awards, want)
@@ -322,11 +322,11 @@ func TestV1RatingsLike(t *testing.T) {
 			t.Errorf("replayed like moved points: %v", awards)
 		}
 	}
-	if n := f.count(t, `SELECT count(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'liked'`, grBob, grAlice); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'liked'`, grBob, grAlice); n != 1 {
 		t.Errorf("%d like notifications, want 1", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("liked", "rating", grRatingAlice, "work", grWorkSFW)},
-		"sender_id = ? AND receiver_id = ? AND type = 'liked'", grBob, grAlice)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'liked'", grBob, grAlice)
 	_, out := f.onRating(t, http.MethodGet, "gr-bob", grRatingAlice, "", nil)
 	if out["viewer"].(map[string]any)["has_liked"] != true || len(out["likers"].([]any)) != 1 {
 		t.Errorf("detail after like: %v", out)

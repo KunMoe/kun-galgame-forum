@@ -5,69 +5,25 @@ import (
 	"strconv"
 	"strings"
 
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/userclient"
 )
 
-type resRow struct {
-	ID     int `gorm:"column:id"`
-	WorkID int `gorm:"column:work_id"`
-	UserID int `gorm:"column:user_id"`
-}
-
-type ratingRow struct {
-	ID     int `gorm:"column:id"`
-	WorkID int `gorm:"column:work_id"`
-	UserID int `gorm:"column:user_id"`
-}
-
-type quizRow struct {
-	ID          int64  `gorm:"column:id"`
-	UserID      int    `gorm:"column:user_id"`
-	Question    string `gorm:"column:question"`
-	HideGalgame bool   `gorm:"column:hide_galgame"`
-}
-
-type toolRow struct {
-	ID     int    `gorm:"column:id"`
-	Name   string `gorm:"column:name"`
-	Status int    `gorm:"column:status"`
-	UserID int    `gorm:"column:user_id"`
-}
-
-type siteRow struct {
-	ID       int    `gorm:"column:id"`
-	Name     string `gorm:"column:name"`
-	URL      string `gorm:"column:url"`
-	AgeLimit string `gorm:"column:age_limit"`
-}
-
 type presentationState struct {
 	published    map[int]bool
-	resources    map[int]resRow
-	ratings      map[int]ratingRow
-	quizzes      map[int64]quizRow
+	resources    map[int]pushRepo.ResourceRow
+	ratings      map[int]pushRepo.RatingRow
+	quizzes      map[int64]pushRepo.QuizRow
 	quizWorks    map[int64][]int
 	walkthroughs map[int64]int
-	toolsets     map[int]toolRow
-	websites     map[int]siteRow
+	toolsets     map[int]pushRepo.ToolsetRow
+	websites     map[int]pushRepo.WebsiteRow
 	users        map[int]userclient.User
 	catalog      map[int]client.CatalogWorkListItem
 }
 
 func (p *Presenter) loadPresentationState(ctx context.Context, keys []presentationKey) (*presentationState, error) {
-	st := &presentationState{
-		published:    map[int]bool{},
-		resources:    map[int]resRow{},
-		ratings:      map[int]ratingRow{},
-		quizzes:      map[int64]quizRow{},
-		quizWorks:    map[int64][]int{},
-		walkthroughs: map[int64]int{},
-		toolsets:     map[int]toolRow{},
-		websites:     map[int]siteRow{},
-		users:        map[int]userclient.User{},
-		catalog:      map[int]client.CatalogWorkListItem{},
-	}
 	var workIDs, resIDs, ratingIDs, toolIDs, siteIDs, userIDs []int
 	var quizIDs, walkthroughIDs []int64
 	for _, k := range keys {
@@ -102,81 +58,49 @@ func (p *Presenter) loadPresentationState(ctx context.Context, keys []presentati
 			}
 		}
 	}
-	var resources []resRow
-	if err := scanIntMap(p.db, `SELECT id, work_id, user_id FROM galgame_resource WHERE id IN ?`, resIDs, &resources); err != nil {
+	st := &presentationState{users: map[int]userclient.User{}, catalog: map[int]client.CatalogWorkListItem{}}
+	var err error
+	if st.resources, err = p.outbox.Resources(ctx, resIDs); err != nil {
 		return nil, err
 	}
-	for _, r := range resources {
-		st.resources[r.ID] = r
-		workIDs = append(workIDs, r.WorkID)
+	for _, r := range st.resources {
+		workIDs, userIDs = append(workIDs, r.WorkID), append(userIDs, r.UserID)
+	}
+	if st.ratings, err = p.outbox.Ratings(ctx, ratingIDs); err != nil {
+		return nil, err
+	}
+	for _, r := range st.ratings {
+		workIDs, userIDs = append(workIDs, r.WorkID), append(userIDs, r.UserID)
+	}
+	if st.quizzes, err = p.outbox.Quizzes(ctx, quizIDs); err != nil {
+		return nil, err
+	}
+	for _, r := range st.quizzes {
 		userIDs = append(userIDs, r.UserID)
 	}
-	var ratings []ratingRow
-	if err := scanIntMap(p.db, `SELECT id, work_id, user_id FROM galgame_rating WHERE id IN ?`, ratingIDs, &ratings); err != nil {
+	if st.quizWorks, err = p.outbox.QuizWorks(ctx, quizIDs); err != nil {
 		return nil, err
 	}
-	for _, r := range ratings {
-		st.ratings[r.ID] = r
-		workIDs = append(workIDs, r.WorkID)
+	for _, works := range st.quizWorks {
+		workIDs = append(workIDs, works...)
+	}
+	if st.walkthroughs, err = p.outbox.WalkthroughWorks(ctx, walkthroughIDs); err != nil {
+		return nil, err
+	}
+	for _, workID := range st.walkthroughs {
+		workIDs = append(workIDs, workID)
+	}
+	if st.toolsets, err = p.outbox.Toolsets(ctx, toolIDs); err != nil {
+		return nil, err
+	}
+	for _, r := range st.toolsets {
 		userIDs = append(userIDs, r.UserID)
 	}
-	var quizzes []quizRow
-	if err := scanIntMap(p.db, `SELECT id, user_id, question, hide_galgame FROM galgame_quiz WHERE id IN ?`, quizIDs, &quizzes); err != nil {
+	if st.websites, err = p.outbox.Websites(ctx, siteIDs); err != nil {
 		return nil, err
 	}
-	for _, r := range quizzes {
-		st.quizzes[r.ID] = r
-		userIDs = append(userIDs, r.UserID)
-	}
-	var links []struct {
-		QuizID int64 `gorm:"column:quiz_id"`
-		WorkID int   `gorm:"column:work_id"`
-	}
-	if err := scanIntMap(p.db, `SELECT quiz_id, work_id FROM galgame_quiz_galgame WHERE quiz_id IN ?`, quizIDs, &links); err != nil {
+	if st.published, err = p.outbox.PublishedWorks(ctx, uniqInts(workIDs)); err != nil {
 		return nil, err
-	}
-	for _, r := range links {
-		st.quizWorks[r.QuizID] = append(st.quizWorks[r.QuizID], r.WorkID)
-		workIDs = append(workIDs, r.WorkID)
-	}
-	var walkthroughWorks []struct {
-		ID     int64 `gorm:"column:id"`
-		WorkID int   `gorm:"column:work_id"`
-	}
-	if err := scanIntMap(p.db, `SELECT DISTINCT ON (t.id) t.id, t.work_id FROM (
-			SELECT substring(link FROM '^/galgame-walkthrough/([0-9]{1,18})$')::bigint AS id, work_id, created
-			FROM feed_activity WHERE type = 'GALGAME_WALKTHROUGH_COMMENT_CREATION' AND work_id > 0
-		) t WHERE t.id IN ? ORDER BY t.id, t.created DESC`, walkthroughIDs, &walkthroughWorks); err != nil {
-		return nil, err
-	}
-	for _, r := range walkthroughWorks {
-		st.walkthroughs[r.ID] = r.WorkID
-		workIDs = append(workIDs, r.WorkID)
-	}
-	var tools []toolRow
-	if err := scanIntMap(p.db, `SELECT id, name, status, user_id FROM galgame_toolset WHERE id IN ?`, toolIDs, &tools); err != nil {
-		return nil, err
-	}
-	for _, r := range tools {
-		st.toolsets[r.ID] = r
-		userIDs = append(userIDs, r.UserID)
-	}
-	var sites []siteRow
-	if err := scanIntMap(p.db, `SELECT id, name, url, age_limit FROM galgame_website WHERE id IN ?`, siteIDs, &sites); err != nil {
-		return nil, err
-	}
-	for _, r := range sites {
-		st.websites[r.ID] = r
-	}
-	var pubs []struct {
-		ID        int  `gorm:"column:id"`
-		Published bool `gorm:"column:published"`
-	}
-	if err := scanIntMap(p.db, `SELECT id, published FROM galgame WHERE id IN ?`, uniqInts(workIDs), &pubs); err != nil {
-		return nil, err
-	}
-	for _, r := range pubs {
-		st.published[r.ID] = r.Published
 	}
 	catIDs := uniqInts(workIDs)
 	if len(catIDs) > 0 {

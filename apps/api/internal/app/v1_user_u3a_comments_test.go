@@ -12,7 +12,7 @@ func TestV1UserCommentsAuthoredWalk(t *testing.T) {
 	f := newU3aFix(t)
 	want := f.u3aIDs(t, `SELECT topic_comment.id::text FROM topic_comment
 		JOIN topic ON topic.id = topic_comment.topic_id
-		WHERE topic_comment.user_id = ? AND topic_comment.status = 0 AND `+sharedTopicSQL(false)+`
+		WHERE topic_comment.user_id = $1 AND topic_comment.status = 0 AND `+sharedTopicSQL(false)+`
 		ORDER BY topic_comment.created DESC, topic_comment.id DESC`, u3aOwner)
 	if len(want) < 5 {
 		t.Fatalf("authored comments seed too thin: %v", want)

@@ -7,7 +7,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -44,7 +44,7 @@ const (
 	bfMsgMax = 971199999
 )
 
-func bfClean(db *gorm.DB) {
+func bfClean(t *testing.T, db *pgxpool.Pool) {
 	for _, q := range []string{
 		`DELETE FROM feed_activity WHERE source_id BETWEEN 971100000 AND 971199999 AND type LIKE 'MESSAGE_%'`,
 		`DELETE FROM message WHERE id BETWEEN 971100000 AND 971199999`,
@@ -67,31 +67,29 @@ func bfClean(db *gorm.DB) {
 		`DELETE FROM galgame_website WHERE id = 971001001`,
 		`DELETE FROM galgame_website_category WHERE id = 971001101`,
 	} {
-		_ = db.Exec(q).Error
+		testdb.Exec(t, db, q)
 	}
 }
 
 func TestMessageBackfillRefs(t *testing.T) {
-	db := testdb.Gorm(t)
-	bfClean(db)
-	t.Cleanup(func() { bfClean(db) })
+	db := testdb.Open(t)
+	bfClean(t, db)
+	t.Cleanup(func() { bfClean(t, db) })
 
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, db, q, args...)
 	}
 	for _, id := range []int{bfTopic, bfTopicOne, bfTopicMany, bfTopicTwice} {
-		run(`INSERT INTO topic (id, title, content, category, user_id, created, updated) VALUES (?, 't', 'b', 'galgame', ?, ?, ?)`,
+		run(`INSERT INTO topic (id, title, content, category, user_id, created, updated) VALUES ($1, 't', 'b', 'galgame', $2, $3, $4)`,
 			id, bfUserA, base, base)
 	}
-	run(`INSERT INTO topic_reply (id, topic_id, floor, user_id, content, created, updated) VALUES (?, ?, 3, ?, 'r3', ?, ?), (?, ?, 5, ?, 'r5', ?, ?)`,
+	run(`INSERT INTO topic_reply (id, topic_id, floor, user_id, content, created, updated) VALUES ($1, $2, 3, $3, 'r3', $4, $5), ($6, $7, 5, $8, 'r5', $9, $10)`,
 		bfReplyFloor3, bfTopic, bfUserB, base, base,
 		bfReplyFloor5, bfTopic, bfUserC, base.Add(time.Hour), base.Add(time.Hour))
 	lottery := func(id, topic int) {
-		run(`INSERT INTO topic_lottery (id, topic_id, user_id, title) VALUES (?, ?, ?, 'l')`, id, topic, bfUserA)
+		run(`INSERT INTO topic_lottery (id, topic_id, user_id, title) VALUES ($1, $2, $3, 'l')`, id, topic, bfUserA)
 	}
 	lottery(bfLotteryOne, bfTopicOne)
 	lottery(bfLotteryA, bfTopicMany)
@@ -99,35 +97,34 @@ func TestMessageBackfillRefs(t *testing.T) {
 	lottery(bfLotteryC, bfTopicTwice)
 	lottery(bfLotteryD, bfTopicTwice)
 	for _, l := range []int{bfLotteryB, bfLotteryC, bfLotteryD} {
-		run(`INSERT INTO topic_lottery_entry (lottery_id, user_id) VALUES (?, ?)`, l, bfUserB)
+		run(`INSERT INTO topic_lottery_entry (lottery_id, user_id) VALUES ($1, $2)`, l, bfUserB)
 	}
 	poll := func(id, topic int, voter int) {
-		run(`INSERT INTO topic_poll (id, title, topic_id, user_id, updated) VALUES (?, 'p', ?, ?, ?)`, id, topic, bfUserA, base)
-		run(`INSERT INTO topic_poll_option (id, text, poll_id, updated) VALUES (?, 'o', ?, ?)`, id, id, base)
+		run(`INSERT INTO topic_poll (id, title, topic_id, user_id, updated) VALUES ($1, 'p', $2, $3, $4)`, id, topic, bfUserA, base)
+		run(`INSERT INTO topic_poll_option (id, text, poll_id, updated) VALUES ($1, 'o', $2, $3)`, id, id, base)
 		if voter > 0 {
-			run(`INSERT INTO topic_poll_vote (poll_id, option_id, user_id, updated) VALUES (?, ?, ?, ?)`, id, id, voter, base)
+			run(`INSERT INTO topic_poll_vote (poll_id, option_id, user_id, updated) VALUES ($1, $2, $3, $4)`, id, id, voter, base)
 		}
 	}
 	poll(bfPollOne, bfTopicOne, 0)
 	poll(bfPollA, bfTopicMany, bfUserB)
 	poll(bfPollB, bfTopicMany, 0)
 
-	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES (?, ?, ?), (?, ?, NULL)`, bfWork, base, bfUserA, bfWorkMoved, base)
-	run(`INSERT INTO galgame_resource (id, work_id, user_id, status, updated) VALUES (?, ?, ?, 1, ?)`, bfResource, bfWork, bfUserA, base)
-	run(`INSERT INTO galgame_resource_relocation (resource_id, work_id, uploader_id, payload) VALUES (?, ?, ?, '{}')`, bfResMoved, bfWorkMoved, bfUserA)
-	run(`INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES (?, 'yes', 8, ?, ?, ?)`, bfRating, bfUserA, bfWork, base)
-	run(`INSERT INTO galgame_resource_like (galgame_resource_id, user_id, updated) VALUES (?, ?, ?)`, bfResource, bfUserB, base)
-	run(`INSERT INTO galgame_like (work_id, user_id, updated) VALUES (?, ?, ?)`, bfWork, bfUserC, base)
-	run(`INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES (?, ?, ?), (?, ?, ?)`,
+	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES ($1, $2, $3), ($4, $5, NULL)`, bfWork, base, bfUserA, bfWorkMoved, base)
+	run(`INSERT INTO galgame_resource (id, work_id, user_id, status, updated) VALUES ($1, $2, $3, 1, $4)`, bfResource, bfWork, bfUserA, base)
+	run(`INSERT INTO galgame_resource_relocation (resource_id, work_id, uploader_id, payload) VALUES ($1, $2, $3, '{}')`, bfResMoved, bfWorkMoved, bfUserA)
+	run(`INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES ($1, 'yes', 8, $2, $3, $4)`, bfRating, bfUserA, bfWork, base)
+	run(`INSERT INTO galgame_resource_like (galgame_resource_id, user_id, updated) VALUES ($1, $2, $3)`, bfResource, bfUserB, base)
+	run(`INSERT INTO galgame_like (work_id, user_id, updated) VALUES ($1, $2, $3)`, bfWork, bfUserC, base)
+	run(`INSERT INTO galgame_rating_like (galgame_rating_id, user_id, updated) VALUES ($1, $2, $3), ($4, $5, $6)`,
 		bfRating, bfUserC, base, bfRating, bfUserD, base)
-	run(`INSERT INTO galgame_quiz (id, user_id, type, question) VALUES (?, ?, 'single', 'q')`, bfQuiz, bfUserA)
+	run(`INSERT INTO galgame_quiz (id, user_id, type, question) VALUES ($1, $2, 'single', 'q')`, bfQuiz, bfUserA)
 	var answerID int
-	if err := db.Raw(`INSERT INTO galgame_quiz_answer (quiz_id, user_id, role) VALUES (?, ?, 'answerer') RETURNING id`, bfQuiz, bfUserB).
-		Row().Scan(&answerID); err != nil {
+	if err := db.QueryRow(t.Context(), `INSERT INTO galgame_quiz_answer (quiz_id, user_id, role) VALUES ($1, $2, 'answerer') RETURNING id`, bfQuiz, bfUserB).Scan(&answerID); err != nil {
 		t.Fatal(err)
 	}
-	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES (?, 'bf', ?)`, bfCategory, base)
-	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, updated) VALUES (?, 'bf', 'bf.example.org', '2020', ?, ?)`,
+	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES ($1, 'bf', $2)`, bfCategory, base)
+	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, updated) VALUES ($1, 'bf', 'bf.example.org', '2020', $2, $3)`,
 		bfWebsite, bfCategory, base)
 
 	type row struct {
@@ -179,17 +176,17 @@ func TestMessageBackfillRefs(t *testing.T) {
 		}
 		created := base.Add(time.Duration(r.created) * time.Minute)
 		run(`INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, community_notification_id)
-			VALUES (?, 'c', ?, 'read', ?, ?, ?, ?, ?, ?)`,
+			VALUES ($1, 'c', $2, 'read', $3, $4, $5, $6, $7, $8)`,
 			bfMsgMin+i, r.link, r.typ, r.sender, receiver, created, created, community)
 	}
 	placedID := bfMsgMin + len(rows)
 	run(`INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, subject_kind, subject_id, root_kind, root_id)
-		VALUES (?, 'c', ?, 'read', 'liked', ?, ?, ?, ?, 'topic_comment', 1, 'topic', 2)`,
+		VALUES ($1, 'c', $2, 'read', 'liked', $3, $4, $5, $6, 'topic_comment', 1, 'topic', 2)`,
 		placedID, fmt.Sprintf("/topic/%d", bfTopic), bfUserB, bfUserA, base, base)
-	run(`UPDATE feed_activity SET content = 'sentinel' WHERE type = 'MESSAGE_UPVOTE' AND source_id = ?`, bfMsgMin)
+	run(`UPDATE feed_activity SET content = 'sentinel' WHERE type = 'MESSAGE_UPVOTE' AND source_id = $1`, bfMsgMin)
 
 	var placed int64
-	if err := db.Raw(`SELECT message_backfill_refs()`).Row().Scan(&placed); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT message_backfill_refs()`).Scan(&placed); err != nil {
 		t.Fatal(err)
 	}
 
@@ -198,11 +195,9 @@ func TestMessageBackfillRefs(t *testing.T) {
 		ID  int
 		Ref string
 	}
-	if err := db.Raw(`SELECT id, COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
+	testdb.Read(t, db, &out, `SELECT id, COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
 		|| ' ' || COALESCE(root_kind, '-') || ':' || COALESCE(root_id::text, '-') AS ref
-		FROM message WHERE id BETWEEN ? AND ?`, bfMsgMin, bfMsgMax).Scan(&out).Error; err != nil {
-		t.Fatal(err)
-	}
+		FROM message WHERE id BETWEEN $1 AND $2`, bfMsgMin, bfMsgMax)
 	for _, o := range out {
 		got[o.ID] = o.Ref
 	}
@@ -223,8 +218,7 @@ func TestMessageBackfillRefs(t *testing.T) {
 	}
 
 	var content string
-	if err := db.Raw(`SELECT content FROM feed_activity WHERE type = 'MESSAGE_UPVOTE' AND source_id = ?`, bfMsgMin).
-		Row().Scan(&content); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT content FROM feed_activity WHERE type = 'MESSAGE_UPVOTE' AND source_id = $1`, bfMsgMin).Scan(&content); err != nil {
 		t.Fatal(err)
 	}
 	if content != "sentinel" {
@@ -232,12 +226,11 @@ func TestMessageBackfillRefs(t *testing.T) {
 	}
 
 	var again int64
-	if err := db.Raw(`SELECT message_backfill_refs()`).Row().Scan(&again); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT message_backfill_refs()`).Scan(&again); err != nil {
 		t.Fatal(err)
 	}
 	var stillNull int64
-	if err := db.Raw(`SELECT count(*) FROM message WHERE id BETWEEN ? AND ? AND subject_kind IS NULL`, bfMsgMin, bfMsgMax).
-		Row().Scan(&stillNull); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT count(*) FROM message WHERE id BETWEEN $1 AND $2 AND subject_kind IS NULL`, bfMsgMin, bfMsgMax).Scan(&stillNull); err != nil {
 		t.Fatal(err)
 	}
 	if stillNull != 3 {

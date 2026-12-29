@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestActivityPushWithdrawsWallComments(t *testing.T) {
@@ -11,29 +13,21 @@ func TestActivityPushWithdrawsWallComments(t *testing.T) {
 	const live, neverSent, gone, fresh = 940100370, 940100371, 940100372, 940100373
 	at := time.Now().UTC().Add(-time.Hour)
 	for _, id := range []int{live, neverSent, gone} {
-		if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
-			VALUES ('GALGAME_COMMENT_CREATION', ?, ?, 'wall', '/galgame/1', ?)`, id, w3UserOther, at).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
+			VALUES ('GALGAME_COMMENT_CREATION', $1, $2, 'wall', '/galgame/1', $3)`, id, w3UserOther, at)
 	}
 	f.resetQueue(t)
-	if err := f.db.Exec(`INSERT INTO activity_push_sent (type, source_id, actor_id, revision, removed) VALUES
-		('GALGAME_COMMENT_CREATION', ?, ?, 1, false), ('GALGAME_COMMENT_CREATION', ?, ?, 1, true)`,
-		live, w3UserOther, gone, w3UserOther).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id)
+	testdb.Exec(t, f.db, `INSERT INTO activity_push_sent (type, source_id, actor_id, revision, removed) VALUES
+		('GALGAME_COMMENT_CREATION', $1, $2, 1, false), ('GALGAME_COMMENT_CREATION', $3, $4, 1, true)`,
+		live, w3UserOther, gone, w3UserOther)
+	testdb.Exec(t, f.db, `INSERT INTO activity_push_queue (type, source_id)
 		SELECT type, source_id FROM activity_push_sent WHERE NOT removed AND type = 'GALGAME_COMMENT_CREATION'
-		ON CONFLICT (type, source_id) DO UPDATE SET enqueued = clock_timestamp()`).Error; err != nil {
-		t.Fatal(err)
-	}
+		ON CONFLICT (type, source_id) DO UPDATE SET enqueued = clock_timestamp()`)
 	if _, ok := f.queueRow(t, "GALGAME_COMMENT_CREATION", live); !ok || f.queueCount(t) != 1 {
 		t.Fatalf("withdrawing queued %d rows, want only the live accepted key", f.queueCount(t))
 	}
-	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id) VALUES
-		('GALGAME_COMMENT_CREATION', ?), ('GALGAME_COMMENT_CREATION', ?)`, neverSent, gone).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO activity_push_queue (type, source_id) VALUES
+		('GALGAME_COMMENT_CREATION', $1), ('GALGAME_COMMENT_CREATION', $2)`, neverSent, gone)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -52,10 +46,8 @@ func TestActivityPushWithdrawsWallComments(t *testing.T) {
 		t.Fatalf("queue = %d after the drain", f.queueCount(t))
 	}
 
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
-		VALUES ('GALGAME_COMMENT_CREATION', ?, ?, 'new wall comment', '/galgame/1', now())`, fresh, w3UserOther).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
+		VALUES ('GALGAME_COMMENT_CREATION', $1, $2, 'new wall comment', '/galgame/1', now())`, fresh, w3UserOther)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}

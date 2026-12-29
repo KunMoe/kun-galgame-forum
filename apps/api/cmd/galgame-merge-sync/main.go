@@ -34,7 +34,6 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.MustGorm(cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 
@@ -46,5 +45,5 @@ func main() {
 		slog.Info("已清除合并游标, 本次将重放全部合并历史")
 	}
 
-	service.NewGalgameMergeSync(gc, mergeRepo.NewFolds(database.PoolOf(db)), rdb).Run(context.Background())
+	service.NewGalgameMergeSync(gc, mergeRepo.NewFolds(database.MustOpen(context.Background(), cfg.Database)), rdb).Run(context.Background())
 }

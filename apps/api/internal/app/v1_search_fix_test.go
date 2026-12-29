@@ -16,7 +16,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/community/anchor"
@@ -29,8 +28,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -62,7 +61,7 @@ const (
 
 type searchFix struct {
 	app   *App
-	db    *gorm.DB
+	db    *pgxpool.Pool
 	rdb   *redis.Client
 	spec  *specConformance
 	oauth struct {
@@ -96,7 +95,7 @@ func srUsers() map[int]map[string]any {
 
 func newSearchFix(t *testing.T) *searchFix {
 	t.Helper()
-	f := &searchFix{db: testdb.Gorm(t)}
+	f := &searchFix{db: testdb.Open(t)}
 	mr := miniredis.RunT(t)
 	f.rdb = redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = f.rdb.Close() })
@@ -180,15 +179,15 @@ func newSearchFix(t *testing.T) *searchFix {
 	f.app = &App{
 		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         f.db,
+		Pool:       f.db,
 		Redis:      f.rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(f.rdb, nil, middleware.NewBearer(w3Verifier{}, f.rdb, nil)),
 	}
 	f.app.SearchV1 = searchapiv1.New(searchapiv1.Deps{
-		Repo: searchRepo.NewSearchRepository(database.PoolOf(f.db)), Topics: f.app.newTopicV1(), Users: uc, Galgame: gc,
-		Works:     workrepr.NewHydrator(gc, database.PoolOf(f.db), "https://image.test.example"),
-		Community: cc, Anchors: anchor.New(database.PoolOf(f.db), gc), CDN: "https://image.test.example",
+		Repo: searchRepo.NewSearchRepository(f.db), Topics: f.app.newTopicV1(), Users: uc, Galgame: gc,
+		Works:     workrepr.NewHydrator(gc, f.db, "https://image.test.example"),
+		Community: cc, Anchors: anchor.New(f.db, gc), CDN: "https://image.test.example",
 	})
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
@@ -212,21 +211,20 @@ func (f *searchFix) putSession(t *testing.T, token string, uid int) {
 	}
 }
 
-func (f *searchFix) cleanup() {
-	_ = f.db.Exec(`DELETE FROM topic_comment WHERE id BETWEEN 952000001 AND 952000999`).Error
-	_ = f.db.Exec(`DELETE FROM topic_reply WHERE id BETWEEN 952000001 AND 952000999`).Error
-	_ = f.db.Exec(`DELETE FROM topic WHERE id BETWEEN 952000001 AND 952000999`).Error
+func (f *searchFix) cleanup(t *testing.T) {
+	t.Helper()
+	testdb.Exec(t, f.db, `DELETE FROM topic_comment WHERE id BETWEEN 952000001 AND 952000999`)
+	testdb.Exec(t, f.db, `DELETE FROM topic_reply WHERE id BETWEEN 952000001 AND 952000999`)
+	testdb.Exec(t, f.db, `DELETE FROM topic WHERE id BETWEEN 952000001 AND 952000999`)
 }
 
 func (f *searchFix) seed(t *testing.T) {
 	t.Helper()
-	f.cleanup()
-	t.Cleanup(f.cleanup)
+	f.cleanup(t)
+	t.Cleanup(func() { f.cleanup(t) })
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 8, 1, 12, 0, 0, 0, time.UTC)
 	topic := func(id, user, status int, scope string, nsfw bool, title, body string, bumped time.Time) {
@@ -235,7 +233,7 @@ func (f *searchFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, ?, 0, ?, 'galgame', ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
+		) VALUES ($1, $2, $3, 0, $4, 'galgame', $5, $6, $7, $8, $9, $10, '', 0, 0, 0, 0, 0, 0, 0, 0, $11, 0)`,
 			id, title, body, status, bumped, bumped, bumped, user, nsfw, scope, map[bool]string{true: "author", false: ""}[status == 1])
 	}
 	topic(srTopicTitle, srUserAlice, 0, "public", false, "xsrchalpha in the title", "body", base)
@@ -254,7 +252,7 @@ func (f *searchFix) seed(t *testing.T) {
 	reply := func(id, topicID, user, floor int, body string, at time.Time) {
 		t.Helper()
 		run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)`, id, body, floor, user, topicID, at, at)
+			VALUES ($1, $2, $3, $4, $5, 0, 0, $6, $7)`, id, body, floor, user, topicID, at, at)
 	}
 	long := strings.Repeat("填充文字", 80)
 	reply(srReplyMin, srTopicTitle, srUserBob, 1, "**xsrchreply** bold ![](/image/"+srImageHash+") "+long, base)
@@ -269,7 +267,7 @@ func (f *searchFix) seed(t *testing.T) {
 	comment := func(id, topicID, user int, body string) {
 		t.Helper()
 		run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)`, id, body, topicID, srReplyMin, user, srUserBob, base, base)
+			VALUES ($1, $2, $3, $4, $5, $6, NULL, 0, $7, $8)`, id, body, topicID, srReplyMin, user, srUserBob, base, base)
 	}
 	comment(srCommentMin, srTopicTitle, srUserBob, "a xsrchcomm comment")
 	comment(srCommentMin+1, srTopicHidden, srUserBob, "xsrchcomm under hidden")

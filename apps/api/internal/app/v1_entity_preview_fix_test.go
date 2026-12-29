@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/content"
 )
 
@@ -60,9 +61,7 @@ func TestTopicBodyLinksBecomeEntityNodes(t *testing.T) {
 	f := newDetailFix(t)
 	body := "https://www.kungal.com/topic/" + strconv.Itoa(d1TopicPublic) +
 		"\n\n见 https://kungal.com/topic/" + strconv.Itoa(d1TopicHidden) + " 和 [这里](https://www.kungal.com/topic/" + strconv.Itoa(d1TopicPublic) + ")"
-	if err := f.db.Exec(`UPDATE topic SET content = ? WHERE id = ?`, body, d1TopicList).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET content = $1 WHERE id = $2`, body, d1TopicList)
 	resp, raw := f.do(t, http.MethodGet, "/api/v1/topics/"+strconv.Itoa(d1TopicList), "", "/topics/{topic_id}", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status %d: %s", resp.StatusCode, raw)

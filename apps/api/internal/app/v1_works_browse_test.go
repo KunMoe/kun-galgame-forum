@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/repository"
 )
 
@@ -238,12 +239,8 @@ func TestV1WorksQueryURLValues(t *testing.T) {
 
 func TestV1WorksLeaveOutOtherOriginalLanguages(t *testing.T) {
 	f := newG5Fix(t)
-	if err := f.db.Exec("UPDATE galgame SET original_language = 'en' WHERE id = ?", g5TieLo).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec("UPDATE galgame SET original_language = 'zh-Hans' WHERE id = ?", g5TieHi).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, "UPDATE galgame SET original_language = 'en' WHERE id = $1", g5TieLo)
+	testdb.Exec(t, f.db, "UPDATE galgame SET original_language = 'zh-Hans' WHERE id = $1", g5TieHi)
 	_, narrow := f.get(t, "/api/v1/works?limit=100", "/works")
 	if g5HasID(narrow, g5TieLo) {
 		t.Fatalf("the default page holds an English-original work: %v", geItemIDs(narrow))

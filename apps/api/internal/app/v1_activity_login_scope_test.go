@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 )
 
@@ -39,19 +40,19 @@ func (f *activityFix) seedLoginTopic(t *testing.T) {
 		id, title, content, view, status, category, status_update_time, created, updated,
 		user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 		favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-	) VALUES (?, 'members', 'members body', 0, 0, 'galgame', ?, ?, ?, ?, false, 'login', '', 0, 0, 1, 1, 0, 1, 0, 0, '', 0)`,
+	) VALUES ($1, 'members', 'members body', 0, 0, 'galgame', $2, $3, $4, $5, false, 'login', '', 0, 0, 1, 1, 0, 1, 0, 0, '', 0)`,
 		acTopicLogin, at, at, at, acUserAlice)
-	f.run(t, `INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	f.run(t, `INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		acTopicLogin, sectionID(t, f.db, "galgame-discussion"), at, at)
 	f.run(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'members reply', 1, ?, ?, 0, 0, ?, ?)`, acReplyLogin, acUserBob, acTopicLogin, at, at)
+		VALUES ($1, 'members reply', 1, $2, $3, 0, 0, $4, $5)`, acReplyLogin, acUserBob, acTopicLogin, at, at)
 	f.run(t, `INSERT INTO topic_comment (id, topic_id, topic_reply_id, user_id, target_user_id, content, status, created, updated)
-		VALUES (?, ?, ?, ?, ?, 'members comment', 0, ?, ?)`, acCommentLogin, acTopicLogin, acReplyLogin, acUserAlice, acUserBob, at, at)
-	f.run(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated) VALUES (?, ?, ?, 'members push', ?, ?)`,
+		VALUES ($1, $2, $3, $4, $5, 'members comment', 0, $6, $7)`, acCommentLogin, acTopicLogin, acReplyLogin, acUserAlice, acUserBob, at, at)
+	f.run(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated) VALUES ($1, $2, $3, 'members push', $4, $5)`,
 		acUpvoteLogin, acTopicLogin, acUserBob, at, at)
-	f.run(t, `UPDATE topic SET best_answer_id = ? WHERE id = ?`, acReplyLogin, acTopicLogin)
+	f.run(t, `UPDATE topic SET best_answer_id = $1 WHERE id = $2`, acReplyLogin, acTopicLogin)
 	f.run(t, `INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, is_nsfw, created, access_scope)
-		VALUES ('MESSAGE_SOLUTION', ?, ?, 0, 'members reply', ?, false, ?, 'login')`,
+		VALUES ('MESSAGE_SOLUTION', $1, $2, 0, 'members reply', $3, false, $4, 'login')`,
 		acMsgLogin, acUserAlice, fmt.Sprintf("/topic/%d?reply=1", acTopicLogin), at)
 }
 
@@ -76,10 +77,7 @@ func (f *activityFix) feedScopes(t *testing.T, keys []feedKey) map[feedKey]strin
 	out := map[feedKey]string{}
 	for _, k := range keys {
 		var scopes []string
-		if err := f.db.Raw(`SELECT access_scope FROM feed_activity WHERE type = ? AND source_id = ?`, k.typ, k.source).
-			Scan(&scopes).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, f.db, &scopes, `SELECT access_scope FROM feed_activity WHERE type = $1 AND source_id = $2`, k.typ, k.source)
 		if len(scopes) == 1 {
 			out[k] = scopes[0]
 		}
@@ -99,7 +97,7 @@ func (f *activityFix) wantScopes(t *testing.T, keys []feedKey, want string) {
 
 func (f *activityFix) setScope(t *testing.T, scope string) {
 	t.Helper()
-	f.run(t, `UPDATE topic SET access_scope = ? WHERE id = ?`, scope, acTopicLogin)
+	f.run(t, `UPDATE topic SET access_scope = $1 WHERE id = $2`, scope, acTopicLogin)
 }
 
 func (f *activityFix) loginRowIDs(t *testing.T) map[string]bool {
@@ -133,10 +131,10 @@ func TestV1ActivityLoginScopeTriggers(t *testing.T) {
 	f.wantScopes(t, loginTopicRows[:4], "login")
 
 	f.run(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'late reply', 2, ?, ?, 0, 0, ?, ?)`, acReplyLogin+1, acUserAlice, acTopicLogin, acTie, acTie)
+		VALUES ($1, 'late reply', 2, $2, $3, 0, 0, $4, $5)`, acReplyLogin+1, acUserAlice, acTopicLogin, acTie, acTie)
 	f.wantScopes(t, []feedKey{{"TOPIC_REPLY_CREATION", acReplyLogin + 1}}, "login")
 
-	f.run(t, `UPDATE topic SET status = 1 WHERE id = ?`, acTopicLogin)
+	f.run(t, `UPDATE topic SET status = 1 WHERE id = $1`, acTopicLogin)
 	if got := f.feedScopes(t, loginTopicRows[:4]); len(got) != 0 {
 		t.Fatalf("hidden topic kept feed rows: %v", got)
 	}

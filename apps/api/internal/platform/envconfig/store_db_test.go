@@ -13,16 +13,16 @@ import (
 )
 
 func TestStoreSealsAuditsAndDeletes(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	clean := func() {
-		db.Exec(`DELETE FROM config_secret WHERE key LIKE 'KUN_ENVTEST_%'`)
-		db.Exec(`DELETE FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%'`)
+		testdb.Exec(t, db, `DELETE FROM config_secret WHERE key LIKE 'KUN_ENVTEST_%'`)
+		testdb.Exec(t, db, `DELETE FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%'`)
 	}
 	clean()
 	t.Cleanup(clean)
 	ctx := context.Background()
 	key := bytes.Repeat([]byte{7}, 32)
-	s := New(database.PoolOf(db), key)
+	s := New(db, key)
 	uid := 42
 
 	if changed, err := s.Set(ctx, "KUN_ENVTEST_API_KEY", "nmk_live_first", "", ActionSet, &uid); err != nil || !changed {
@@ -39,7 +39,7 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 	}
 
 	var cipher []byte
-	db.Raw(`SELECT cipher FROM config_secret WHERE key = 'KUN_ENVTEST_API_KEY'`).Scan(&cipher)
+	testdb.Read(t, db, &cipher, `SELECT cipher FROM config_secret WHERE key = 'KUN_ENVTEST_API_KEY'`)
 	if bytes.Contains(cipher, []byte("nmk_live_second")) {
 		t.Fatal("the stored value is in the clear")
 	}
@@ -62,7 +62,7 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 		t.Fatalf("deleting nothing = %v, %v", deleted, err)
 	}
 
-	rows, err := database.Rows[AuditRow](ctx, database.PoolOf(db), `SELECT * FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%' ORDER BY id`)
+	rows, err := database.Rows[AuditRow](ctx, db, `SELECT * FROM config_secret_audit WHERE key LIKE 'KUN_ENVTEST_%' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestStoreSealsAuditsAndDeletes(t *testing.T) {
 		t.Errorf("delete audit %+v", del)
 	}
 
-	if _, err := New(database.PoolOf(db), nil).Set(ctx, "KUN_ENVTEST_API_KEY", "x", "", ActionSet, &uid); err != ErrStoreOff {
+	if _, err := New(db, nil).Set(ctx, "KUN_ENVTEST_API_KEY", "x", "", ActionSet, &uid); err != ErrStoreOff {
 		t.Errorf("a store without a key wrote: %v", err)
 	}
 }

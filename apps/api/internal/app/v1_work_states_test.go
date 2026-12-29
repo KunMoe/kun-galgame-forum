@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -178,12 +179,8 @@ func TestV1WorkRefJSONKeysAppearOnWork(t *testing.T) {
 
 func TestV1WorkResourcePublishBanReasonOnlyWhileBanned(t *testing.T) {
 	f := newWorkFix(t)
-	if err := f.db.Exec(`UPDATE galgame SET resource_publish_banned = true, resource_publish_ban_reason = '版权方通知' WHERE id = ?`, g4WorkLive).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE galgame SET resource_publish_banned = false, resource_publish_ban_reason = 'stale' WHERE id = ?`, g4WorkNoOwner).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET resource_publish_banned = true, resource_publish_ban_reason = '版权方通知' WHERE id = $1`, g4WorkLive)
+	testdb.Exec(t, f.db, `UPDATE galgame SET resource_publish_banned = false, resource_publish_ban_reason = 'stale' WHERE id = $1`, g4WorkNoOwner)
 	for _, c := range []struct {
 		work int
 		want any

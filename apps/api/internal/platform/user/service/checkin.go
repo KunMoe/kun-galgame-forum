@@ -7,7 +7,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 
-	"kun-galgame-api/internal/infrastructure/cron"
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -25,7 +25,7 @@ type CheckInResult struct {
 
 func (s *UserService) CheckIn(ctx context.Context, userID int) (CheckInResult, error) {
 	// Check-in date is the Asia/Shanghai calendar day; UTC keys missed ~20% of daily check-ins.
-	date := s.now().In(cron.ScheduleLocation()).Format("2006-01-02")
+	date := s.now().In(sitetime.Location()).Format("2006-01-02")
 	key := moemoepoint.Key("daily_checkin", fmt.Sprintf("%d_%s", userID, date))
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(key))

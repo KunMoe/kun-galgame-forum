@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/internal/platform/topic/model"
@@ -64,7 +65,7 @@ func TestV1TopicFavoriteSetRepeatRemove(t *testing.T) {
 	if jsonObj(t, body)["favorite_count"] != float64(1) {
 		t.Fatalf("set count %s", body)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob) != 1 {
 		t.Fatal("favorite row missing")
 	}
 	if f.topicInt(t, e1TopicPublic, "favorite_count") != 1 {
@@ -84,7 +85,7 @@ func TestV1TopicFavoriteSetRepeatRemove(t *testing.T) {
 		t.Fatalf("favorite message %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("favorite", "topic", e1TopicPublic, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'favorite'", e1UserAlice)
+		"receiver_id = $1 AND type = 'favorite'", e1UserAlice)
 
 	resp, body = f.do(t, http.MethodPut, path, sess, spec, nil, nil)
 	if resp.StatusCode != 200 {
@@ -129,7 +130,7 @@ func TestV1TopicFavoriteOwnNoAward(t *testing.T) {
 	if jsonObj(t, body)["favorite_count"] != float64(1) {
 		t.Fatalf("%s", body)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserAlice) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserAlice) != 1 {
 		t.Fatal("own favorite row missing")
 	}
 	if len(f.awards.snapshot()) != 0 {
@@ -164,7 +165,7 @@ func TestV1TopicConcurrentFavoritesOneRow(t *testing.T) {
 			t.Fatal("concurrent favorite returned 500")
 		}
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = ? AND user_id = ?`, e1TopicConcurrent, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_favorite WHERE topic_id = $1 AND user_id = $2`, e1TopicConcurrent, e1UserBob) != 1 {
 		t.Fatal("want one favorite row")
 	}
 	if f.topicInt(t, e1TopicConcurrent, "favorite_count") != 1 {
@@ -198,9 +199,7 @@ func TestV1TopicUpvoteCreatesRowAwardsAndMessage(t *testing.T) {
 		t.Fatalf("identity %+v", obj)
 	}
 	var rowID int
-	if err := f.db.Raw(`SELECT id FROM topic_upvote WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob).Scan(&rowID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rowID, `SELECT id FROM topic_upvote WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob)
 	if obj["id"] != strID(rowID) {
 		t.Fatalf("id %v want %s", obj["id"], strID(rowID))
 	}
@@ -217,7 +216,7 @@ func TestV1TopicUpvoteCreatesRowAwardsAndMessage(t *testing.T) {
 	if f.topicInt(t, e1TopicPublic, "upvote_count") != 1 {
 		t.Fatalf("upvote_count %d", f.topicInt(t, e1TopicPublic, "upvote_count"))
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic WHERE id = ? AND upvote_time IS NOT NULL`, e1TopicPublic) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic WHERE id = $1 AND upvote_time IS NOT NULL`, e1TopicPublic) != 1 {
 		t.Fatal("upvote_time unset")
 	}
 	resp, got := f.do(t, http.MethodGet, "/api/v1/topics/"+strID(e1TopicPublic), sess, "/topics/{topic_id}", nil, nil)
@@ -246,7 +245,7 @@ func TestV1TopicUpvoteCreatesRowAwardsAndMessage(t *testing.T) {
 		t.Fatalf("upvoted message %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("upvoted", "topic", e1TopicPublic, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'upvoted'", e1UserAlice)
+		"receiver_id = $1 AND type = 'upvoted'", e1UserAlice)
 }
 
 func TestV1TopicUpvoteRepeatableAndNoteRules(t *testing.T) {
@@ -267,7 +266,7 @@ func TestV1TopicUpvoteRepeatableAndNoteRules(t *testing.T) {
 	if jsonObj(t, body)["id"] == firstID {
 		t.Fatal("second upvote reused id")
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob) != 2 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob) != 2 {
 		t.Fatal("want two upvote rows")
 	}
 	if f.topicInt(t, e1TopicPublic, "upvote_count") != 2 {
@@ -340,7 +339,7 @@ func TestV1TopicUpvoteForbiddenAndIdempotency(t *testing.T) {
 	if obj["required"] != float64(10) {
 		t.Fatalf("required %v", obj["required"])
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE user_id = ?`, e1UserPoor) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE user_id = $1`, e1UserPoor) != 0 {
 		t.Fatal("poor wrote a row")
 	}
 	if len(f.awards.snapshot()) != 0 {
@@ -375,7 +374,7 @@ func TestV1TopicUpvoteForbiddenAndIdempotency(t *testing.T) {
 	if string(first) != string(again) {
 		t.Fatalf("replay body %s != %s", again, first)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE topic_id = ? AND user_id = ?`, e1TopicPublic, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_upvote WHERE topic_id = $1 AND user_id = $2`, e1TopicPublic, e1UserBob) != 1 {
 		t.Fatal("replay wrote a second row")
 	}
 }
@@ -384,11 +383,9 @@ func TestV1TopicUpvoteBumpWindowFromSettings(t *testing.T) {
 	for _, months := range []string{"24", "0"} {
 		t.Run(months, func(t *testing.T) {
 			f := newEngageFix(t)
-			if err := f.db.Exec(`INSERT INTO site_setting (key, value, updated) VALUES (?, ?, now())
-				ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, setting.TopicBumpWindowMonths, months).Error; err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = f.db.Exec(`DELETE FROM site_setting WHERE key = ?`, setting.TopicBumpWindowMonths).Error })
+			testdb.Exec(t, f.db, `INSERT INTO site_setting (key, value, updated) VALUES ($1, $2, now())
+				ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, setting.TopicBumpWindowMonths, months)
+			t.Cleanup(func() { testdb.Exec(t, f.db, `DELETE FROM site_setting WHERE key = $1`, setting.TopicBumpWindowMonths) })
 			sess := f.asBob(t)
 			before := f.topicTime(t, e1TopicOld, "status_update_time")
 			resp, body := f.do(t, http.MethodPost, "/api/v1/topics/"+strID(e1TopicOld)+"/upvotes", sess, "/topics/{topic_id}/upvotes", upvoteJSON(nil), idemKey("00000000-0000-4000-8000-000000000032"))
@@ -465,7 +462,7 @@ func TestV1BestAnswerSetRepeatReplaceClear(t *testing.T) {
 		t.Fatalf("solution %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("solution", "reply", e1ReplyDave, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'solution'", e1UserDave)
+		"receiver_id = $1 AND type = 'solution'", e1UserDave)
 
 	resp, body = f.do(t, http.MethodPut, path, sess, spec, replyChoice(e1ReplyDave), nil)
 	if resp.StatusCode != 200 {
@@ -618,7 +615,7 @@ func TestV1PinReplyReplaceUnpinAndOwn(t *testing.T) {
 		t.Fatalf("pin-reply %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("pin-reply", "reply", e1ReplyDave, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'pin-reply'", e1UserDave)
+		"receiver_id = $1 AND type = 'pin-reply'", e1UserDave)
 
 	resp, body = f.do(t, http.MethodPut, path, sess, spec, replyChoice(e1ReplyDave), nil)
 	if resp.StatusCode != 200 {

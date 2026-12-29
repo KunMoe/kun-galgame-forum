@@ -16,7 +16,7 @@ func TestV1CreateQuizAnswerSelfForbidden(t *testing.T) {
 		"/quizzes/{quiz_id}/answers", "sess-grant", keyUUID(20),
 		map[string]any{"choice_indexes": []int{}, "is_statement_true": true})
 	wantCode(t, resp, got, http.StatusForbidden, problem.CodeSelfAnswerForbidden)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = ? AND role = 'answerer'`, g2QJudge); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = $1 AND role = 'answerer'`, g2QJudge); n != 0 {
 		t.Error("author answerer row written")
 	}
 }
@@ -27,7 +27,7 @@ func TestV1CreateQuizAnswerAlreadyExists(t *testing.T) {
 		"/quizzes/{quiz_id}/answers", "sess-bob", keyUUID(21),
 		map[string]any{"choice_indexes": []int{0}, "is_statement_true": nil})
 	wantCode(t, resp, got, http.StatusConflict, problem.CodeAlreadyExists)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = ? AND user_id = ? AND role = 'answerer'`,
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = $1 AND user_id = $2 AND role = 'answerer'`,
 		g2QMain, w3UserBob); n != 1 {
 		t.Errorf("second row %d", n)
 	}
@@ -66,7 +66,7 @@ func TestV1CreateQuizAnswerConcurrentUnique(t *testing.T) {
 	if ok+conflict != 2 || ok == 0 {
 		t.Errorf("concurrent answers %v", got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = ? AND role = 'answerer'`, g2QJudge); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = $1 AND role = 'answerer'`, g2QJudge); n != 1 {
 		t.Errorf("answerer rows %d", n)
 	}
 }
@@ -92,16 +92,16 @@ func TestV1CreateQuizAnswerOK(t *testing.T) {
 	if got["solution"] == nil {
 		t.Error("missing solution")
 	}
-	if n := f.scalar(t, `SELECT answer_count FROM galgame_quiz WHERE id = ?`, g2QJudge); n != 1 {
+	if n := f.scalar(t, `SELECT answer_count FROM galgame_quiz WHERE id = $1`, g2QJudge); n != 1 {
 		t.Errorf("answer_count %d", n)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = ? AND receiver_id = ? AND type = 'quiz-answered'
-		AND link = ? AND content = '选择「正确」，回答正确'`, w3UserBob, w3UserGrant, "/galgame-quiz/"+idStr(g2QJudge)); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE sender_id = $1 AND receiver_id = $2 AND type = 'quiz-answered'
+		AND link = $3 AND content = '选择「正确」，回答正确'`, w3UserBob, w3UserGrant, "/galgame-quiz/"+idStr(g2QJudge)); n != 1 {
 		t.Errorf("the author was not told about the answer: %d quiz-answered rows", n)
 	}
-	answerID := f.scalar(t, `SELECT id FROM galgame_quiz_answer WHERE quiz_id = ? AND user_id = ?`, g2QJudge, w3UserBob)
+	answerID := f.scalar(t, `SELECT id FROM galgame_quiz_answer WHERE quiz_id = $1 AND user_id = $2`, g2QJudge, w3UserBob)
 	wantNotifRefs(t, f.db, []string{notifRef("quiz-answered", "quiz_answer", answerID, "quiz", g2QJudge)},
-		"sender_id = ? AND receiver_id = ? AND type = 'quiz-answered'", w3UserBob, w3UserGrant)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'quiz-answered'", w3UserBob, w3UserGrant)
 }
 
 func TestV1PutDeleteQuizFavorite(t *testing.T) {
@@ -173,7 +173,7 @@ func TestV1PutQuizQualityRating(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || asInt(got["quality_count"]) != 1 {
 		t.Errorf("replace %d %+v", resp.StatusCode, got)
 	}
-	sum := f.scalar(t, `SELECT quality_sum FROM galgame_quiz WHERE id = ?`, g2QMain)
+	sum := f.scalar(t, `SELECT quality_sum FROM galgame_quiz WHERE id = $1`, g2QMain)
 	if sum != 4 {
 		t.Errorf("sum %d", sum)
 	}
@@ -226,11 +226,11 @@ func TestV1PutQuizQualityRatingConcurrentRerates(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if n := f.scalar(t, `SELECT quality_count FROM galgame_quiz WHERE id = ?`, g2QMain); n != 1 {
+	if n := f.scalar(t, `SELECT quality_count FROM galgame_quiz WHERE id = $1`, g2QMain); n != 1 {
 		t.Errorf("quality_count %d after one answerer re-rated, want 1", n)
 	}
 	if n := f.scalar(t, `SELECT (q.quality_sum = a.quality_rating)::int FROM galgame_quiz q
-		JOIN galgame_quiz_answer a ON a.quiz_id = q.id AND a.id = ? WHERE q.id = ?`, g2AnsBob, g2QMain); n != 1 {
+		JOIN galgame_quiz_answer a ON a.quiz_id = q.id AND a.id = $1 WHERE q.id = $2`, g2AnsBob, g2QMain); n != 1 {
 		t.Error("quality_sum drifted from the only rating")
 	}
 }

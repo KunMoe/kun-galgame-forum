@@ -3,21 +3,23 @@ package push
 import (
 	"context"
 	"log/slog"
-	"sync"
-	"time"
 
-	cronpkg "kun-galgame-api/internal/infrastructure/cron"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	"kun-galgame-api/pkg/communityclient"
-
-	"github.com/robfig/cron/v3"
-	"gorm.io/gorm"
 )
 
-const presentationReconcileSpec = "0 5 * * *"
+type (
+	presentationKey   = pushRepo.Anchor
+	presentationClaim = pushRepo.AnchorClaim
+)
+
+func claimKey(c presentationClaim) presentationKey {
+	return presentationKey{Kind: c.AnchorKind, ID: c.AnchorID}
+}
 
 type Presenter struct {
-	db        *gorm.DB
+	outbox    *pushRepo.Store
 	community *communityclient.Client
 	users     activityapiv1.Users
 	catalog   activityapiv1.Catalog
@@ -25,14 +27,14 @@ type Presenter struct {
 	origin    string
 }
 
-func NewPresenter(db *gorm.DB, community *communityclient.Client, users activityapiv1.Users, catalog activityapiv1.Catalog, cdn, origin string) *Presenter {
-	return &Presenter{db: db, community: community, users: users, catalog: catalog, cdn: cdn, origin: origin}
+func NewPresenter(outbox *pushRepo.Store, community *communityclient.Client, users activityapiv1.Users, catalog activityapiv1.Catalog, cdn, origin string) *Presenter {
+	return &Presenter{outbox: outbox, community: community, users: users, catalog: catalog, cdn: cdn, origin: origin}
 }
 
 func (p *Presenter) Ready() bool { return p.ready() }
 
 func (p *Presenter) ready() bool {
-	return p != nil && p.db != nil && p.users != nil && p.catalog != nil &&
+	return p != nil && p.outbox.Ready() && p.users != nil && p.catalog != nil &&
 		p.community != nil && p.community.Configured() && originReady(p.origin)
 }
 
@@ -44,61 +46,13 @@ func (p *Presenter) Start() func() {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	var wg sync.WaitGroup
-	wg.Go(func() { p.drainLoop(ctx) })
-	wg.Go(func() { p.reconcileLoop(ctx) })
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		drainLoop(ctx, p.RunOnce)
+	}()
 	return func() {
 		cancel()
-		wg.Wait()
+		<-done
 	}
-}
-
-func (p *Presenter) drainLoop(ctx context.Context) {
-	had, err := p.runTick(ctx)
-	backoff := time.Duration(0)
-	for {
-		wait := idlePoll
-		if err != nil {
-			if backoff == 0 {
-				backoff = backoffStart
-			} else {
-				backoff *= 2
-				if backoff > backoffCap {
-					backoff = backoffCap
-				}
-			}
-			wait = backoff
-		} else {
-			backoff = 0
-			if had {
-				wait = busyPause
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(wait):
-		}
-		had, err = p.runTick(ctx)
-	}
-}
-
-func (p *Presenter) runTick(ctx context.Context) (bool, error) {
-	runCtx, cancel := context.WithTimeout(ctx, tickWait)
-	defer cancel()
-	return p.RunOnce(runCtx)
-}
-
-func (p *Presenter) reconcileLoop(ctx context.Context) {
-	c := cron.New(cron.WithLocation(cronpkg.ScheduleLocation()))
-	if _, err := c.AddFunc(presentationReconcileSpec, func() {
-		p.Reconcile(context.Background())
-	}); err != nil {
-		slog.Error("anchor presentations: reconcile schedule failed", "error", err)
-		return
-	}
-	c.Start()
-	<-ctx.Done()
-	stop := c.Stop()
-	<-stop.Done()
 }

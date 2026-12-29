@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/client"
 	rankingapiv1 "kun-galgame-api/internal/platform/ranking/apiv1"
@@ -24,8 +23,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -98,7 +97,7 @@ func (w *rkWorks) CatalogRowsByWorkIDs(_ context.Context, ids []int, _, contentL
 
 type rkFix struct {
 	app    *App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	spec   *specConformance
 	works  *rkWorks
 	failOA atomic.Bool
@@ -106,7 +105,7 @@ type rkFix struct {
 
 func newRankingFix(t *testing.T) *rkFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	f := &rkFix{db: db, works: &rkWorks{nsfw: map[int]bool{rkWorkNSFW: true}}}
 
 	oauth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -142,11 +141,11 @@ func newRankingFix(t *testing.T) *rkFix {
 	f.app = &App{
 		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 	}
-	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(database.PoolOf(db)), uc, f.works, f.app.newTopicV1(), "https://image.test.example")
+	f.app.RankingV1 = rankingapiv1.New(rankingRepo.NewRankingRepository(db), uc, f.works, f.app.newTopicV1(), "https://image.test.example")
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	f.seed(t)
@@ -155,33 +154,32 @@ func newRankingFix(t *testing.T) *rkFix {
 
 func (f *rkFix) sql(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("seed: %v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
-func (f *rkFix) cleanup() {
+func (f *rkFix) cleanup(t *testing.T) {
+	t.Helper()
 	for _, q := range []string{
-		`DELETE FROM galgame_rating WHERE work_id BETWEEN ? AND ?`,
-		`DELETE FROM galgame_resource WHERE work_id BETWEEN ? AND ?`,
-		`DELETE FROM galgame WHERE id BETWEEN ? AND ?`,
+		`DELETE FROM galgame_rating WHERE work_id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame_resource WHERE work_id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame WHERE id BETWEEN $1 AND $2`,
 	} {
-		_ = f.db.Exec(q, rkWorkMin, rkWorkMax).Error
+		testdb.Exec(t, f.db, q, rkWorkMin, rkWorkMax)
 	}
 	for _, q := range []string{
-		`DELETE FROM topic_comment WHERE topic_id BETWEEN ? AND ?`,
-		`DELETE FROM topic_reply WHERE topic_id BETWEEN ? AND ?`,
-		`DELETE FROM topic WHERE id BETWEEN ? AND ?`,
+		`DELETE FROM topic_comment WHERE topic_id BETWEEN $1 AND $2`,
+		`DELETE FROM topic_reply WHERE topic_id BETWEEN $1 AND $2`,
+		`DELETE FROM topic WHERE id BETWEEN $1 AND $2`,
 	} {
-		_ = f.db.Exec(q, rkTopicMin, rkTopicMax).Error
+		testdb.Exec(t, f.db, q, rkTopicMin, rkTopicMax)
 	}
-	_ = f.db.Exec(`DELETE FROM kungal_user_state WHERE user_id BETWEEN ? AND ?`, rkUserA, rkUserMissing).Error
+	testdb.Exec(t, f.db, `DELETE FROM kungal_user_state WHERE user_id BETWEEN $1 AND $2`, rkUserA, rkUserMissing)
 }
 
 func (f *rkFix) seed(t *testing.T) {
 	t.Helper()
-	f.cleanup()
-	t.Cleanup(f.cleanup)
+	f.cleanup(t)
+	t.Cleanup(func() { f.cleanup(t) })
 	now := time.Now().Add(-48 * time.Hour)
 
 	topic := func(id, author, status int, scope string, nsfw bool, view int) {
@@ -189,7 +187,7 @@ func (f *rkFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, 'body', ?, ?, 'galgame', ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, $2, 'body', $3, $4, 'galgame', $5, $6, $7, $8, $9, $10, '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 			id, fmt.Sprintf("topic %d", id), view, status, now, now, now, author, nsfw, scope)
 	}
 	// Three topics share one view count so the id tie-break decides their order.
@@ -207,7 +205,7 @@ func (f *rkFix) seed(t *testing.T) {
 	reply := func(topicID, author, status int) {
 		floor++
 		f.sql(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, 'r', ?, ?, ?, ?, 0, ?, ?)`, replyID, floor, author, topicID, status, now, now)
+			VALUES ($1, 'r', $2, $3, $4, $5, 0, $6, $7)`, replyID, floor, author, topicID, status, now, now)
 		replyID++
 	}
 	for range 3 {
@@ -226,14 +224,14 @@ func (f *rkFix) seed(t *testing.T) {
 		{rkUserA, 2000000003}, {rkUserB, 2000000002}, {rkUserC, 2000000001},
 		{rkUserBanned, 2000000010}, {rkUserMissing, 2000000009},
 	} {
-		f.sql(t, `INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, ?, ?, ?)`, s.uid, s.moe, now, now)
+		f.sql(t, `INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, $2, $3, $4)`, s.uid, s.moe, now, now)
 	}
 
 	work := func(id int, published bool, limit string, creator *int, view int, resources int) {
 		f.sql(t, `INSERT INTO galgame (id, view, updated, published, content_limit, creator_user_id, resource_count)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, id, view, now, published, limit, creator, resources)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)`, id, view, now, published, limit, creator, resources)
 		for range resources {
-			f.sql(t, `INSERT INTO galgame_resource (work_id, user_id, updated) VALUES (?, ?, ?)`, id, rkUserA, now)
+			f.sql(t, `INSERT INTO galgame_resource (work_id, user_id, updated) VALUES ($1, $2, $3)`, id, rkUserA, now)
 		}
 	}
 	a, banned := rkUserA, rkUserBanned
@@ -246,7 +244,7 @@ func (f *rkFix) seed(t *testing.T) {
 
 	// Identical ratings on two works tie on the weighted score.
 	for _, w := range []int{rkWorkTop, rkWorkNoCreator} {
-		f.sql(t, `INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES (nextval('galgame_rating_id_seq'), 'yes', 10, ?, ?, ?)`, rkUserA, w, now)
+		f.sql(t, `INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES (nextval('galgame_rating_id_seq'), 'yes', 10, $1, $2, $3)`, rkUserA, w, now)
 	}
 }
 

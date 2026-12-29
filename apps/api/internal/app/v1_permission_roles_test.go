@@ -85,10 +85,10 @@ func TestV1PermMatrixWrite(t *testing.T) {
 	if !pmHas(pmLayer(t, body, "creator")["effective"], perm.TopicHide) || pmHas(pmLayer(t, body, "moderator")["effective"], perm.DocEdit) {
 		t.Errorf("matrix after write %+v", body)
 	}
-	if n := f.count(t, `SELECT count(*) FROM role_permission_override WHERE updated_by = ?`, pmAdmin); n != 2 {
+	if n := f.count(t, `SELECT count(*) FROM role_permission_override WHERE updated_by = $1`, pmAdmin); n != 2 {
 		t.Errorf("%d rows stamped by the operator, want 2", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = ? AND subject_kind = 'role'`, pmAdmin); n != 2 {
+	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = $1 AND subject_kind = 'role'`, pmAdmin); n != 2 {
 		t.Errorf("%d audit rows, want one per role", n)
 	}
 	if !perm.Can([]string{"creator"}, perm.TopicHide) {
@@ -99,7 +99,7 @@ func TestV1PermMatrixWrite(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || pmHas(pmLayer(t, body, "creator")["effective"], perm.TopicHide) {
 		t.Fatalf("reset %d %+v", resp.StatusCode, body)
 	}
-	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = ? AND subject = 'creator' AND action = 'reset'`, pmAdmin); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = $1 AND subject = 'creator' AND action = 'reset'`, pmAdmin); n != 1 {
 		t.Errorf("%d reset audit rows", n)
 	}
 }
@@ -156,7 +156,7 @@ func TestV1PermMatrixAtomic(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM role_permission_override`); n != 0 {
 		t.Errorf("a refused patch wrote %d override rows", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = ?`, pmRen); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = $1`, pmRen); n != 0 {
 		t.Errorf("a refused patch wrote %d audit rows", n)
 	}
 }
@@ -197,7 +197,7 @@ func TestV1PermMatrixShapeErrors(t *testing.T) {
 	if resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Errorf("a string body: %d %+v", resp.StatusCode, body)
 	}
-	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = ?`, pmAdmin); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM permission_audit_log WHERE operator_id = $1`, pmAdmin); n != 0 {
 		t.Errorf("refused patches wrote %d audit rows", n)
 	}
 	if slices.Contains(perm.Baseline("creator"), perm.TopicHide) {

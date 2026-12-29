@@ -12,7 +12,7 @@ func TestV1UserRepliesAuthoredWalk(t *testing.T) {
 	f := newU3aFix(t)
 	want := f.u3aIDs(t, `SELECT topic_reply.id::text FROM topic_reply
 		JOIN topic ON topic.id = topic_reply.topic_id
-		WHERE topic_reply.user_id = ? AND topic_reply.status = 0 AND `+sharedTopicSQL(false)+`
+		WHERE topic_reply.user_id = $1 AND topic_reply.status = 0 AND `+sharedTopicSQL(false)+`
 		ORDER BY topic_reply.created DESC, topic_reply.id DESC`, u3aOwner)
 	if len(want) < 5 {
 		t.Fatalf("authored replies seed too thin: %v", want)

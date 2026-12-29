@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/artifactclient/gen"
 )
@@ -187,7 +188,7 @@ func (f *writeFix) cleanupToolsets(t *testing.T) {
 		`DELETE FROM galgame_toolset WHERE id IN (` + owned + `)`,
 		`DELETE FROM kungal_user_state WHERE user_id IN (930002101, 930002102)`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -195,56 +196,54 @@ func (f *writeFix) seedToolsets(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("toolset seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	tied := time.Date(2026, 9, 10, 8, 0, 0, 0, time.UTC)
-	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, 7, ?, ?), (?, 7, ?, ?)
+	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, 7, $2, $3), ($4, 7, $5, $6)
 		ON CONFLICT (user_id) DO NOTHING`, g1HiddenA, base, base, g1HiddenB, base, base)
 
 	authors := []int{w3UserAlice, w3UserBob, w3UserOther, w3UserGrant, w3UserStaff, g1HiddenA, g1HiddenB}
 	for i := 0; i < 7; i++ {
 		id := g1TSTied + i
 		run(`INSERT INTO galgame_toolset (id, name, description, type, language, platform, version, homepage, user_id, view, comment_count, created, updated, resource_update_time)
-			VALUES (?, ?, '', 'extractor', 'zh-cn', 'windows', 'stable', '[]', ?, ?, 0, ?, ?, ?)`,
+			VALUES ($1, $2, '', 'extractor', 'zh-cn', 'windows', 'stable', '[]', $3, $4, 0, $5, $6, $7)`,
 			id, fmt.Sprintf("Tied %d", id), authors[i], 10-i, tied, tied, tied)
 	}
 
 	run(`INSERT INTO galgame_toolset (id, name, description, type, language, platform, version, homepage, user_id, view, comment_count, created, updated, resource_update_time)
-		VALUES (?, 'Main tool', 'hello world', 'extractor', 'zh-cn', 'windows', 'stable', '["https://example.com"]', ?, 3, 0, ?, ?, ?)`,
+		VALUES ($1, 'Main tool', 'hello world', 'extractor', 'zh-cn', 'windows', 'stable', '["https://example.com"]', $2, 3, 0, $3, $4, $5)`,
 		g1TSMain, w3UserAlice, base, base, base)
-	run(`INSERT INTO galgame_toolset_alias (name, toolset_id, created, updated) VALUES ('alias-a', ?, ?, ?)`, g1TSMain, base, base)
-	run(`INSERT INTO galgame_toolset_contributor (toolset_id, user_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_toolset_alias (name, toolset_id, created, updated) VALUES ('alias-a', $1, $2, $3)`, g1TSMain, base, base)
+	run(`INSERT INTO galgame_toolset_contributor (toolset_id, user_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		g1TSMain, w3UserAlice, base, base, g1TSMain, w3UserBob, base, base)
 
 	run(`INSERT INTO galgame_toolset (id, name, description, type, language, platform, version, homepage, user_id, view, comment_count, created, updated, resource_update_time)
-		VALUES (?, 'Bob tool', '', 'launcher', 'en-us', 'mac', 'beta', '[]', ?, 0, 0, ?, ?, ?)`,
+		VALUES ($1, 'Bob tool', '', 'launcher', 'en-us', 'mac', 'beta', '[]', $2, 0, 0, $3, $4, $5)`,
 		g1TSBob, w3UserBob, base.Add(-time.Hour), base, base)
 	run(`INSERT INTO galgame_toolset (id, name, description, type, language, platform, version, homepage, user_id, view, comment_count, created, updated, resource_update_time)
-		VALUES (?, 'Bad homepage', '', 'others', 'ja-jp', 'linux', 'alpha', '[]', ?, 0, 0, ?, ?, ?)`,
+		VALUES ($1, 'Bad homepage', '', 'others', 'ja-jp', 'linux', 'alpha', '[]', $2, 0, 0, $3, $4, $5)`,
 		g1TSBad, w3UserAlice, base.Add(-2*time.Hour), base, base)
 
 	run(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, 'https://files.example/a.zip', 'user', '', 'ex1', 'pw1', '10mb', 'a note', 4, ?, ?, ?, ?)`,
+		VALUES ($1, 'https://files.example/a.zip', 'user', '', 'ex1', 'pw1', '10mb', 'a note', 4, $2, $3, $4, $5)`,
 		g1ResLink, g1TSMain, w3UserAlice, base, base)
 	run(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, '', 's3', ?, '', 'pw2', '2048', 'file note', 2, ?, ?, ?, ?)`,
+		VALUES ($1, '', 's3', $2, '', 'pw2', '2048', 'file note', 2, $3, $4, $5, $6)`,
 		g1ResFile, g1UpAliceA, g1TSMain, w3UserAlice, base.Add(time.Minute), base)
 	run(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, '', 's3', '', 'legacy-key', '', '', '', 0, ?, ?, ?, ?)`,
+		VALUES ($1, '', 's3', '', 'legacy-key', '', '', '', 0, $2, $3, $4, $5)`,
 		g1ResEmpty, g1TSMain, w3UserAlice, base.Add(2*time.Minute), base)
 	run(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, 'https://files.example/bob.zip', 'user', '', '', '', '1mb', '', 1, ?, ?, ?, ?)`,
+		VALUES ($1, 'https://files.example/bob.zip', 'user', '', '', '', '1mb', '', 1, $2, $3, $4, $5)`,
 		g1ResBob, g1TSMain, w3UserBob, base.Add(3*time.Minute), base)
 	run(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, 'https://files.example/other.zip', 'user', '', '', '', '2mb', '', 0, ?, ?, ?, ?)`,
+		VALUES ($1, 'https://files.example/other.zip', 'user', '', '', '', '2mb', '', 0, $2, $3, $4, $5)`,
 		g1ResOther, g1TSBob, w3UserBob, base, base)
 
 	run(`INSERT INTO toolset_upload (artifact_uuid, toolset_id, user_id, filename, file_size, created, completed_at)
-		VALUES (?, ?, ?, 'a.zip', 2048, ?, ?), (?, ?, ?, 'b.zip', 4096, ?, ?), (?, ?, ?, 'p.zip', 1024, ?, NULL),
-		(?, ?, ?, 'bob.zip', 512, ?, ?), (?, ?, ?, 'other.zip', 256, ?, ?)`,
+		VALUES ($1, $2, $3, 'a.zip', 2048, $4, $5), ($6, $7, $8, 'b.zip', 4096, $9, $10), ($11, $12, $13, 'p.zip', 1024, $14, NULL),
+		($15, $16, $17, 'bob.zip', 512, $18, $19), ($20, $21, $22, 'other.zip', 256, $23, $24)`,
 		g1UpAliceA, g1TSMain, w3UserAlice, base, base,
 		g1UpAliceB, g1TSMain, w3UserAlice, base, base,
 		g1UpPend, g1TSMain, w3UserAlice, base,
@@ -252,7 +251,7 @@ func (f *writeFix) seedToolsets(t *testing.T) {
 		g1UpOther, g1TSBob, w3UserAlice, base, base)
 
 	run(`INSERT INTO galgame_toolset_practicality (rate, user_id, toolset_id, created, updated)
-		VALUES (5, ?, ?, ?, ?), (4, ?, ?, ?, ?)`,
+		VALUES (5, $1, $2, $3, $4), (4, $5, $6, $7, $8)`,
 		w3UserAlice, g1TSMain, base, base, w3UserBob, g1TSMain, base, base)
 
 	f.art.seed(g1UpAliceA, 2048, true)

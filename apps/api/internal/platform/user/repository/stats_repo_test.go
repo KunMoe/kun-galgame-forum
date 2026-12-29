@@ -4,17 +4,18 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const owner, listed, unlisted, unmirrored = 2_000_342_999, 2_000_342_000, 2_000_342_001, 2_000_342_002
 	cleanup := func() {
-		db.Exec("DELETE FROM galgame_rating WHERE user_id = ?", owner)
-		db.Exec("DELETE FROM galgame_resource WHERE user_id = ?", owner)
-		db.Exec("DELETE FROM galgame WHERE id IN (?, ?)", listed, unlisted)
+		testdb.Exec(t, db, "DELETE FROM galgame_rating WHERE user_id = $1", owner)
+		testdb.Exec(t, db, "DELETE FROM galgame_resource WHERE user_id = $1", owner)
+		testdb.Exec(t, db, "DELETE FROM galgame WHERE id IN ($1, $2)", listed, unlisted)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -27,12 +28,10 @@ func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
 			       (nextval('galgame_rating_id_seq'), @unlisted, @owner, 'yes', 8, now()),
 			       (nextval('galgame_rating_id_seq'), @unmirrored, @owner, 'yes', 8, now())`,
 	} {
-		if err := db.Exec(q, map[string]any{"listed": listed, "unlisted": unlisted, "unmirrored": unmirrored, "owner": owner}).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, db, q, pgx.NamedArgs{"listed": listed, "unlisted": unlisted, "unmirrored": unmirrored, "owner": owner})
 	}
 
-	counts, err := NewUserStatsRepository(database.PoolOf(db)).ProfileCounts(t.Context(), owner, time.Now())
+	counts, err := NewUserStatsRepository(db).ProfileCounts(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,10 +40,8 @@ func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
 			counts.GalgameRatingCount, counts.GalgameResourceCount)
 	}
 
-	if err := db.Exec("UPDATE galgame SET catalog_rendered = true WHERE id = ?", unlisted).Error; err != nil {
-		t.Fatal(err)
-	}
-	counts, err = NewUserStatsRepository(database.PoolOf(db)).ProfileCounts(t.Context(), owner, time.Now())
+	testdb.Exec(t, db, "UPDATE galgame SET catalog_rendered = true WHERE id = $1", unlisted)
+	counts, err = NewUserStatsRepository(db).ProfileCounts(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

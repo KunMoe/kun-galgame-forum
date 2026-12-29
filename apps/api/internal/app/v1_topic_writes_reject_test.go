@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -77,9 +78,7 @@ func TestV1CreateTopicRejections(t *testing.T) {
 func TestV1CreateTopicDailyLimit(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
-	if err := f.db.Exec(`UPDATE kungal_user_state SET moemoepoint = -16 WHERE user_id = ?`, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET moemoepoint = -16 WHERE user_id = $1`, w3UserAlice)
 	resp, raw := f.doJSON(t, http.MethodPost, "/api/v1/topics", "sess-alice", "/topics", keyUUID(40), nil, map[string]any{
 		"title": "x", "content_markdown": "y", "category": "galgame",
 		"sections": []string{"news"}, "is_nsfw": false, "access_scope": "public",
@@ -96,12 +95,8 @@ func TestV1CreateTopicDailyLimit(t *testing.T) {
 func TestV1CreateTopicDailyLimitBeatsPaid(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
-	if err := f.db.Exec(`UPDATE kungal_user_state SET moemoepoint = 5 WHERE user_id = ?`, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE topic SET created = NOW() WHERE user_id = ?`, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET moemoepoint = 5 WHERE user_id = $1`, w3UserAlice)
+	testdb.Exec(t, f.db, `UPDATE topic SET created = NOW() WHERE user_id = $1`, w3UserAlice)
 	resp, raw := f.doJSON(t, http.MethodPost, "/api/v1/topics", "sess-alice", "/topics", keyUUID(41), nil, map[string]any{
 		"title": "x", "content_markdown": "y", "category": "galgame",
 		"sections": []string{"resource-seeking"}, "is_nsfw": false, "access_scope": "public",
@@ -135,7 +130,7 @@ func TestV1CreateTopicTrustDeny(t *testing.T) {
 	f := newWriteFix(t, denyChecker{})
 	f.alice(t)
 	var before int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic WHERE user_id = ?`, w3UserAlice).Scan(&before)
+	testdb.Read(t, f.db, &before, `SELECT COUNT(*) FROM topic WHERE user_id = $1`, w3UserAlice)
 	resp, raw := f.doJSON(t, http.MethodPost, "/api/v1/topics", "sess-alice", "/topics", keyUUID(43), nil, map[string]any{
 		"title": "x", "content_markdown": "y", "category": "galgame",
 		"sections": []string{"news"}, "is_nsfw": false, "access_scope": "public",
@@ -147,7 +142,7 @@ func TestV1CreateTopicTrustDeny(t *testing.T) {
 		t.Fatalf("%s", raw)
 	}
 	var after int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic WHERE user_id = ?`, w3UserAlice).Scan(&after)
+	testdb.Read(t, f.db, &after, `SELECT COUNT(*) FROM topic WHERE user_id = $1`, w3UserAlice)
 	if after != before {
 		t.Fatalf("wrote %d -> %d", before, after)
 	}

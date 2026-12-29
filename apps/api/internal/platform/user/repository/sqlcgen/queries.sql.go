@@ -328,6 +328,20 @@ func (q *Queries) MuteType(ctx context.Context, arg MuteTypeParams) ([]string, e
 	return muted_notification_types, err
 }
 
+const resetDaily = `-- name: ResetDaily :execrows
+UPDATE kungal_user_state SET
+	daily_check_in = 0, daily_image_count = 0, daily_toolset_upload_count = 0, daily_toolset_upload_bytes = 0
+WHERE daily_check_in <> 0 OR daily_image_count <> 0 OR daily_toolset_upload_count <> 0 OR daily_toolset_upload_bytes <> 0
+`
+
+func (q *Queries) ResetDaily(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, resetDaily)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const resetDailyCheckIn = `-- name: ResetDailyCheckIn :exec
 UPDATE kungal_user_state SET daily_check_in = 0, updated = now() WHERE user_id = $1
 `

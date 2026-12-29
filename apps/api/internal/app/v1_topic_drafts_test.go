@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -35,12 +37,10 @@ func (f *writeFix) seedDrafts(t *testing.T) {
 	base := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
 	run := func(id, userID int, title, content string, at time.Time) {
 		t.Helper()
-		if err := f.db.Exec(`INSERT INTO topic_draft
+		testdb.Exec(t, f.db, `INSERT INTO topic_draft
 			(id, user_id, title, content, category, sections, cover_images, is_nsfw, created, updated)
-			VALUES (?, ?, ?, ?, '', '', '', false, ?, ?)`,
-			id, userID, title, content, at, at).Error; err != nil {
-			t.Fatalf("seed drafts: %v", err)
-		}
+			VALUES ($1, $2, $3, $4, '', '', '', false, $5, $6)`,
+			id, userID, title, content, at, at)
 	}
 	for i := 0; i < 4; i++ {
 		run(w5cDraftBase+i, w3UserAlice,
@@ -238,11 +238,11 @@ func TestV1TopicDraftKeepsMiniAppsWithoutCodes(t *testing.T) {
 		t.Errorf("prize read back %+v", prize)
 	}
 
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_draft WHERE id = ? AND lotteries::text LIKE '%AAAA-BBBB%'`, id); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_draft WHERE id = $1 AND lotteries::text LIKE '%AAAA-BBBB%'`, id); n != 0 {
 		t.Fatal("a redemption code was stored in the draft")
 	}
 	// The reference ping reads prize_image_hashes, not the nested lotteries.
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_draft WHERE id = ? AND prize_image_hashes = ?::jsonb`, id, `["`+image+`"]`); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_draft WHERE id = $1 AND prize_image_hashes = $2::jsonb`, id, `["`+image+`"]`); n != 1 {
 		t.Fatal("prize_image_hashes does not hold the drafted prize image")
 	}
 }
@@ -250,7 +250,7 @@ func TestV1TopicDraftKeepsMiniAppsWithoutCodes(t *testing.T) {
 func TestV1CreateTopicDraftNeedsSomething(t *testing.T) {
 	f := newDraftFix(t)
 
-	before := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice)
+	before := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice)
 	resp, body := f.postDraft(t, "sess-alice", keyUUID(702), map[string]any{
 		"title": "   ", "content_markdown": "  \n\t ",
 	})
@@ -265,7 +265,7 @@ func TestV1CreateTopicDraftNeedsSomething(t *testing.T) {
 	if e["pointer"] != "/content_markdown" || e["reason"] != "REQUIRED" {
 		t.Fatalf("field error %+v", e)
 	}
-	if after := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice); after != before {
+	if after := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice); after != before {
 		t.Fatalf("a refused draft was persisted: %d -> %d", before, after)
 	}
 }
@@ -394,7 +394,7 @@ func TestV1TopicDraftIsPrivate(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("deleting bob's draft %d %+v", resp.StatusCode, body)
 	}
-	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE id = ?`, w5cDraftBob); n != 1 {
+	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE id = $1`, w5cDraftBob); n != 1 {
 		t.Fatalf("bob's draft is gone: %d rows", n)
 	}
 }
@@ -407,7 +407,7 @@ func TestV1DeleteTopicDraft(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE id = ?`, w5cDraftBase); n != 0 {
+	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE id = $1`, w5cDraftBase); n != 0 {
 		t.Fatalf("still there: %d rows", n)
 	}
 	resp, body := f.doJSONMap(t, http.MethodDelete, path, "sess-alice", "/me/topic-drafts/{draft_id}")
@@ -428,7 +428,7 @@ func TestV1TopicDraftCap(t *testing.T) {
 			t.Fatalf("filler %d: %d %+v", i, resp.StatusCode, body)
 		}
 	}
-	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice); n != 30 {
+	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice); n != 30 {
 		t.Fatalf("expected 30 drafts before the cap test, got %d", n)
 	}
 
@@ -441,7 +441,7 @@ func TestV1TopicDraftCap(t *testing.T) {
 	if asInt(body["limit"]) != 30 {
 		t.Errorf("limit extension %v", body["limit"])
 	}
-	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice); n != 30 {
+	if n := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice); n != 30 {
 		t.Fatalf("the refused draft was persisted: %d rows", n)
 	}
 	// The cap is the caller's own, not the table's.
@@ -484,7 +484,7 @@ func TestV1TopicDraftRequirements(t *testing.T) {
 func TestV1CreateTopicDraftIdempotency(t *testing.T) {
 	f := newDraftFix(t)
 
-	before := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice)
+	before := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice)
 	key := keyUUID(903)
 	payload := map[string]any{"content_markdown": "replayed"}
 
@@ -499,7 +499,7 @@ func TestV1CreateTopicDraftIdempotency(t *testing.T) {
 	if strID(first["id"]) != strID(second["id"]) {
 		t.Fatalf("a replay minted a second draft: %v vs %v", first["id"], second["id"])
 	}
-	if after := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = ?`, w3UserAlice); after != before+1 {
+	if after := f.draftRowCount(t, `SELECT COUNT(*) FROM topic_draft WHERE user_id = $1`, w3UserAlice); after != before+1 {
 		t.Fatalf("a replay wrote a row: %d -> %d", before, after)
 	}
 }

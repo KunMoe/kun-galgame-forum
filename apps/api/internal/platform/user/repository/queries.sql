@@ -84,3 +84,8 @@ WHERE cm.sender_id != @user_id
 SELECT id, post_id FROM galgame_post_like
 WHERE user_id = @user_id AND (@before_id::bigint = 0 OR id < @before_id::bigint)
 ORDER BY id DESC LIMIT @page_limit::int;
+
+-- name: ResetDaily :execrows
+UPDATE kungal_user_state SET
+	daily_check_in = 0, daily_image_count = 0, daily_toolset_upload_count = 0, daily_toolset_upload_bytes = 0
+WHERE daily_check_in <> 0 OR daily_image_count <> 0 OR daily_toolset_upload_count <> 0 OR daily_toolset_upload_bytes <> 0;

@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -9,9 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -42,17 +44,17 @@ const (
 )
 
 type purgeWorld struct {
-	db   *gorm.DB
+	db   *pgxpool.Pool
 	seed *seeder
 	repo *PurgeRepository
 }
 
 func newPurgeWorld(t *testing.T) *purgeWorld {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	clean := func() {
-		_ = db.Exec(`DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`).Error
-		_ = db.Exec(`DELETE FROM feed_activity WHERE user_id BETWEEN 930400000 AND 930400999`).Error
+		testdb.Exec(t, db, `DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`)
+		testdb.Exec(t, db, `DELETE FROM feed_activity WHERE user_id BETWEEN 930400000 AND 930400999`)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -97,8 +99,8 @@ func (w *purgeWorld) populate(t *testing.T) {
 	reply(pwReplyOT, pwOther, pwTopicT, 1)
 	reply(pwReplyTT, pwTarget, pwTopicT, 2)
 	reply(pwReplyOO, pwOther, pwTopicO, 2)
-	s.run(`UPDATE topic SET reply_count = 2, best_answer_id = ?, pinned_reply_id = ? WHERE id = ?`, pwReplyTO, pwReplyTO, pwTopicO)
-	s.run(`UPDATE topic SET reply_count = 2 WHERE id = ?`, pwTopicT)
+	s.run(`UPDATE topic SET reply_count = 2, best_answer_id = $1, pinned_reply_id = $2 WHERE id = $3`, pwReplyTO, pwReplyTO, pwTopicO)
+	s.run(`UPDATE topic SET reply_count = 2 WHERE id = $1`, pwTopicT)
 
 	comment := func(id, user, replyID, topicID int, parent any) {
 		s.insert("topic_comment", map[string]any{
@@ -108,22 +110,22 @@ func (w *purgeWorld) populate(t *testing.T) {
 	}
 	comment(pwCommT, pwTarget, pwReplyOO, pwTopicO, nil)
 	comment(pwCommO, pwOther, pwReplyOO, pwTopicO, pwCommT)
-	s.run(`UPDATE topic SET comment_count = 2 WHERE id = ?`, pwTopicO)
+	s.run(`UPDATE topic SET comment_count = 2 WHERE id = $1`, pwTopicO)
 	s.insert("topic_comment_like", map[string]any{"topic_comment_id": pwCommT, "user_id": pwOther, "created": at, "updated": at})
 	s.insert("topic_comment_like", map[string]any{"topic_comment_id": pwCommO, "user_id": pwTarget, "created": at, "updated": at})
 
 	s.insert("topic_reaction", map[string]any{"topic_id": pwTopicO, "user_id": pwTarget, "reaction": "like", "created": at})
 	s.insert("topic_reaction", map[string]any{"topic_id": pwTopicO, "user_id": pwThird, "reaction": "like", "created": at})
 	s.insert("topic_reaction", map[string]any{"topic_id": pwTopicT, "user_id": pwOther, "reaction": "like", "created": at})
-	s.run(`UPDATE topic SET like_count = 2 WHERE id = ?`, pwTopicO)
+	s.run(`UPDATE topic SET like_count = 2 WHERE id = $1`, pwTopicO)
 	s.insert("topic_reply_reaction", map[string]any{"topic_reply_id": pwReplyTO, "user_id": pwOther, "reaction": "like", "created": at})
 	s.insert("topic_reply_reaction", map[string]any{"topic_reply_id": pwReplyOO, "user_id": pwTarget, "reaction": "like", "created": at})
-	s.run(`UPDATE topic_reply SET like_count = 1 WHERE id IN (?, ?)`, pwReplyTO, pwReplyOO)
+	s.run(`UPDATE topic_reply SET like_count = 1 WHERE id IN ($1, $2)`, pwReplyTO, pwReplyOO)
 	s.insert("topic_favorite", map[string]any{"topic_id": pwTopicO, "user_id": pwTarget, "created": at, "updated": at})
 	s.insert("topic_favorite", map[string]any{"topic_id": pwTopicO, "user_id": pwThird, "created": at, "updated": at})
-	s.run(`UPDATE topic SET favorite_count = 2 WHERE id = ?`, pwTopicO)
+	s.run(`UPDATE topic SET favorite_count = 2 WHERE id = $1`, pwTopicO)
 	s.insert("topic_upvote", map[string]any{"topic_id": pwTopicO, "user_id": pwTarget, "created": at, "updated": at})
-	s.run(`UPDATE topic SET upvote_count = 1 WHERE id = ?`, pwTopicO)
+	s.run(`UPDATE topic SET upvote_count = 1 WHERE id = $1`, pwTopicO)
 
 	pollT := s.insert("topic_poll", map[string]any{"topic_id": pwTopicT, "user_id": pwTarget, "title": "pw poll", "created": at, "updated": at})
 	optT := s.insert("topic_poll_option", map[string]any{"poll_id": pollT["id"], "text": "a", "vote_count": 1, "created": at, "updated": at})
@@ -159,7 +161,7 @@ func (w *purgeWorld) populate(t *testing.T) {
 	s.insert("galgame_resource_like", map[string]any{"galgame_resource_id": resO["id"], "user_id": pwTarget, "created": at, "updated": at})
 	s.insert("galgame_resource_deletion", map[string]any{"resource_id": 930400901, "work_id": pwGalgame, "uploader_id": pwTarget, "actor_id": pwAdmin, "snapshot": `{"links": []}`, "created_at": at})
 	s.insert("galgame_resource_deletion", map[string]any{"resource_id": 930400902, "work_id": pwGalgame, "uploader_id": pwOther, "actor_id": pwTarget, "snapshot": `{"links": []}`, "created_at": at})
-	s.run(`UPDATE galgame SET like_count = 2, rating_count = 2, resource_count = 2, favorite_count = 1 WHERE id = ?`, pwGalgame)
+	s.run(`UPDATE galgame SET like_count = 2, rating_count = 2, resource_count = 2, favorite_count = 1 WHERE id = $1`, pwGalgame)
 
 	cat := s.insert("galgame_website_category", map[string]any{"name": "pw-category", "created": at, "updated": at})
 	website := func(id, user int, likes int) {
@@ -171,7 +173,7 @@ func (w *purgeWorld) populate(t *testing.T) {
 	website(pwWebsiteO, pwOther, 0)
 	s.insert("galgame_website_like", map[string]any{"website_id": pwWebsiteT, "user_id": pwOther, "created": at, "updated": at})
 	s.insert("galgame_website_favorite", map[string]any{"website_id": pwWebsiteO, "user_id": pwTarget, "created": at, "updated": at})
-	s.run(`UPDATE galgame_website SET favorite_count = 1 WHERE id = ?`, pwWebsiteO)
+	s.run(`UPDATE galgame_website SET favorite_count = 1 WHERE id = $1`, pwWebsiteO)
 
 	toolset := func(id, user int) {
 		s.insert("galgame_toolset", map[string]any{"id": id, "name": fmt.Sprintf("pw tool %d", id), "user_id": user, "created": at, "updated": at})
@@ -186,8 +188,8 @@ func (w *purgeWorld) populate(t *testing.T) {
 	s.insert("galgame_toolset_favorite", map[string]any{"toolset_id": pwToolsetO, "user_id": pwTarget, "created": at})
 	s.insert("galgame_toolset_favorite", map[string]any{"toolset_id": pwToolsetO, "user_id": pwThird, "created": at})
 	s.insert("galgame_toolset_favorite", map[string]any{"toolset_id": pwToolsetT, "user_id": pwOther, "created": at})
-	s.run(`UPDATE galgame_toolset SET favorite_count = 2 WHERE id = ?`, pwToolsetO)
-	s.run(`UPDATE galgame_toolset SET favorite_count = 1 WHERE id = ?`, pwToolsetT)
+	s.run(`UPDATE galgame_toolset SET favorite_count = 2 WHERE id = $1`, pwToolsetO)
+	s.run(`UPDATE galgame_toolset SET favorite_count = 1 WHERE id = $1`, pwToolsetT)
 
 	s.insert("galgame_collection", map[string]any{"user_id": pwTarget, "name": "pw col", "visibility": "public", "item_count": 1, "created": at, "updated": at})
 	s.insert("galgame_collection", map[string]any{"user_id": pwOther, "name": "pw col o", "visibility": "public", "item_count": 1, "created": at, "updated": at})
@@ -202,8 +204,8 @@ func (w *purgeWorld) populate(t *testing.T) {
 	quizO := quiz(pwOther)
 	s.insert("galgame_quiz_answer", map[string]any{"quiz_id": quizO["id"], "user_id": pwTarget, "role": "answerer", "is_correct": true, "quality_rating": 7, "created": at, "updated": at})
 	s.insert("galgame_quiz_favorite", map[string]any{"quiz_id": quizO["id"], "user_id": pwTarget, "created": at})
-	s.run(`UPDATE galgame_quiz SET answer_count = 1, correct_count = 1, quality_sum = 7, quality_count = 1, favorite_count = 1 WHERE id = ?`, quizO["id"])
-	s.run(`UPDATE galgame_quiz SET answer_count = 1, quality_sum = 5, quality_count = 1 WHERE id = ?`, quizT["id"])
+	s.run(`UPDATE galgame_quiz SET answer_count = 1, correct_count = 1, quality_sum = 7, quality_count = 1, favorite_count = 1 WHERE id = $1`, quizO["id"])
+	s.run(`UPDATE galgame_quiz SET answer_count = 1, quality_sum = 5, quality_count = 1 WHERE id = $1`, quizT["id"])
 
 	s.insert("galgame_post_like", map[string]any{"post_id": 930400991, "user_id": pwTarget, "created": at})
 	s.insert("galgame_activity", map[string]any{"work_id": pwGalgame, "user_id": pwTarget, "created": at})
@@ -228,16 +230,12 @@ func (w *purgeWorld) populate(t *testing.T) {
 func (w *purgeWorld) scalar(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := w.db.Raw(q, args...).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, w.db, &n, q, args...)
 	return n
 }
 
 func (w *purgeWorld) restore(id any) ([]restoreReport, error) {
-	var out []restoreReport
-	err := w.db.Raw(`SELECT * FROM user_purge_restore(?)`, id).Scan(&out).Error
-	return out, err
+	return database.Rows[restoreReport](context.Background(), w.db, `SELECT * FROM user_purge_restore($1)`, id)
 }
 
 type restoreReport struct {
@@ -251,10 +249,10 @@ func TestPurgeArchiveRoundTrip(t *testing.T) {
 	w := newPurgeWorld(t)
 	// A feed row the purge's own hand-over recreates: the website's new owner
 	// fires feed_sync_galgame_website, so an INSERT must be archived and undone too.
-	w.seed.run(`DELETE FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = ?`, pwWebsiteT)
+	w.seed.run(`DELETE FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = $1`, pwWebsiteT)
 	before := snapshot(t, w.db)
 
-	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	receipt, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +260,7 @@ func TestPurgeArchiveRoundTrip(t *testing.T) {
 		if c.Handling != HandlingDelete && c.Handling != HandlingTransfer {
 			continue
 		}
-		if n := w.scalar(t, fmt.Sprintf(`SELECT count(*) FROM %q WHERE %q = ?`, c.Table, c.Column), pwTarget); n != 0 {
+		if n := w.scalar(t, fmt.Sprintf(`SELECT count(*) FROM %q WHERE %q = $1`, c.Table, c.Column), pwTarget); n != 0 {
 			t.Errorf("after the purge %s.%s still has %d rows of the target", c.Table, c.Column, n)
 		}
 	}
@@ -286,10 +284,8 @@ func TestPurgeArchiveRoundTrip(t *testing.T) {
 		RowData   string
 		RowPK     string
 	}
-	if err := w.db.Raw(`SELECT table_name, row_data::text AS row_data, row_pk::text AS row_pk
-		FROM user_purge_archive WHERE purge_id = ?`, receipt.PurgeID).Scan(&archived).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, w.db, &archived, `SELECT table_name, row_data::text AS row_data, row_pk::text AS row_pk
+		FROM user_purge_archive WHERE purge_id = $1`, receipt.PurgeID)
 	images, keys := map[string]bool{}, map[string]bool{}
 	for _, a := range archived {
 		images[a.TableName+" "+a.RowData] = true
@@ -332,104 +328,102 @@ func TestPurgeArchiveRoundTrip(t *testing.T) {
 	for tbl, rows := range added {
 		t.Errorf("after restore %s has %d extra rows, first %s", tbl, len(rows), rows[0])
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE purge_id = ? AND restored_at IS NULL`, receipt.PurgeID); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE purge_id = $1 AND restored_at IS NULL`, receipt.PurgeID); n != 0 {
 		t.Errorf("%d archive rows are not marked restored", n)
 	}
 }
 
-func pkOf(t *testing.T, db *gorm.DB, table, row string) string {
+func pkOf(t *testing.T, db *pgxpool.Pool, table, row string) string {
 	t.Helper()
 	cols := primaryKey(t, db, table)
 	var out string
-	if err := db.Raw(`SELECT jsonb_object_agg(k, ?::jsonb -> k)::text FROM unnest(?::text[]) k`,
-		row, "{"+strings.Join(cols, ",")+"}").Scan(&out).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &out, `SELECT jsonb_object_agg(k, $1::jsonb -> k)::text FROM unnest($2::text[]) k`,
+		row, "{"+strings.Join(cols, ",")+"}")
 	return out
 }
 
 func TestPurgeRestoreKeepsLaterCounterChanges(t *testing.T) {
 	w := newPurgeWorld(t)
-	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	receipt, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := w.scalar(t, `SELECT favorite_count FROM topic WHERE id = ?`, pwTopicO); n != 1 {
+	if n := w.scalar(t, `SELECT favorite_count FROM topic WHERE id = $1`, pwTopicO); n != 1 {
 		t.Fatalf("the purge left favorite_count %d, want 1", n)
 	}
 	w.seed.insert("topic_favorite", map[string]any{"topic_id": pwTopicO, "user_id": pwAdmin, "created": time.Now(), "updated": time.Now()})
-	w.seed.run(`UPDATE topic SET favorite_count = favorite_count + 1 WHERE id = ?`, pwTopicO)
+	w.seed.run(`UPDATE topic SET favorite_count = favorite_count + 1 WHERE id = $1`, pwTopicO)
 
 	if _, err := w.restore(receipt.PurgeID); err != nil {
 		t.Fatal(err)
 	}
-	if n := w.scalar(t, `SELECT favorite_count FROM topic WHERE id = ?`, pwTopicO); n != 3 {
+	if n := w.scalar(t, `SELECT favorite_count FROM topic WHERE id = $1`, pwTopicO); n != 3 {
 		t.Errorf("favorite_count after restore %d, want 3: the two before the purge and the one added since", n)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic_favorite WHERE topic_id = ?`, pwTopicO); n != 3 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic_favorite WHERE topic_id = $1`, pwTopicO); n != 3 {
 		t.Errorf("topic_favorite rows after restore %d, want 3", n)
 	}
 }
 
 func TestPurgeRestoreAbortsOnAMissingParent(t *testing.T) {
 	w := newPurgeWorld(t)
-	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	receipt, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.seed.run(`DELETE FROM topic WHERE id = ?`, pwTopicO)
+	w.seed.run(`DELETE FROM topic WHERE id = $1`, pwTopicO)
 
 	if _, err := w.restore(receipt.PurgeID); err == nil || !strings.Contains(err.Error(), "point at a missing") {
 		t.Fatalf("restore over a deleted parent: %v, want it to abort", err)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic_reply WHERE user_id = ?`, pwTarget); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic_reply WHERE user_id = $1`, pwTarget); n != 0 {
 		t.Errorf("an aborted restore left %d of the target's replies", n)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = ?`, pwTopicT); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = $1`, pwTopicT); n != 0 {
 		t.Error("an aborted restore brought back the target's topic")
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE purge_id = ? AND restored_at IS NOT NULL`, receipt.PurgeID); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE purge_id = $1 AND restored_at IS NOT NULL`, receipt.PurgeID); n != 0 {
 		t.Errorf("an aborted restore marked %d archive rows restored", n)
 	}
 }
 
 func TestPurgeRestoreFillsColumnsAddedSinceThePurge(t *testing.T) {
 	w := newPurgeWorld(t)
-	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	receipt, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.seed.run(`UPDATE user_purge_archive SET row_data = row_data - 'ai_summary_drift' - 'ai_summary_model'
-		WHERE purge_id = ? AND table_name = 'topic' AND operation = 'delete'`, receipt.PurgeID)
+		WHERE purge_id = $1 AND table_name = 'topic' AND operation = 'delete'`, receipt.PurgeID)
 	w.seed.run(`UPDATE user_purge_archive SET row_data = row_data - 'position'
-		WHERE purge_id = ? AND table_name = 'topic_poll_option' AND operation = 'delete'`, receipt.PurgeID)
+		WHERE purge_id = $1 AND table_name = 'topic_poll_option' AND operation = 'delete'`, receipt.PurgeID)
 
 	if _, err := w.restore(receipt.PurgeID); err != nil {
 		t.Fatalf("restoring an archive older than a NOT NULL column: %v", err)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = ? AND ai_summary_drift = 0 AND ai_summary_model = ''`, pwTopicT); n != 1 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = $1 AND ai_summary_drift = 0 AND ai_summary_model = ''`, pwTopicT); n != 1 {
 		t.Error("the restored topic did not take the new columns' defaults")
 	}
 	if n := w.scalar(t, `SELECT count(*) FROM topic_poll_option o JOIN topic_poll p ON p.id = o.poll_id
-		WHERE p.topic_id = ? AND o.position = 0`, pwTopicT); n != 1 {
+		WHERE p.topic_id = $1 AND o.position = 0`, pwTopicT); n != 1 {
 		t.Errorf("restored options at position 0: %d, want 1", n)
 	}
 }
 
 func TestPurgeRestoreRunsOnce(t *testing.T) {
 	w := newPurgeWorld(t)
-	receipt, err := w.repo.PurgeUserContent(pwTarget, pwAdmin)
+	receipt, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.restore(receipt.PurgeID); err != nil {
 		t.Fatal(err)
 	}
-	likes := w.scalar(t, `SELECT like_count FROM topic WHERE id = ?`, pwTopicO)
+	likes := w.scalar(t, `SELECT like_count FROM topic WHERE id = $1`, pwTopicO)
 	if _, err := w.restore(receipt.PurgeID); err == nil {
 		t.Error("a second restore of the same purge succeeded")
 	}
-	if n := w.scalar(t, `SELECT like_count FROM topic WHERE id = ?`, pwTopicO); n != likes {
+	if n := w.scalar(t, `SELECT like_count FROM topic WHERE id = $1`, pwTopicO); n != likes {
 		t.Errorf("a second restore moved like_count %d -> %d", likes, n)
 	}
 }
@@ -442,20 +436,20 @@ func TestPurgeFailureLeavesNothing(t *testing.T) {
 		FOR EACH ROW WHEN (OLD.sender_id = 930400001 OR OLD.receiver_id = 930400001)
 		EXECUTE FUNCTION pw_refuse_message_delete()`)
 	t.Cleanup(func() {
-		_ = w.db.Exec(`DROP TRIGGER IF EXISTS pw_refuse_message_delete ON message`).Error
-		_ = w.db.Exec(`DROP FUNCTION IF EXISTS pw_refuse_message_delete()`).Error
+		testdb.Exec(t, w.db, `DROP TRIGGER IF EXISTS pw_refuse_message_delete ON message`)
+		testdb.Exec(t, w.db, `DROP FUNCTION IF EXISTS pw_refuse_message_delete()`)
 	})
 
-	if _, err := w.repo.PurgeUserContent(pwTarget, pwAdmin); err == nil || !strings.Contains(err.Error(), "injected failure") {
+	if _, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin); err == nil || !strings.Contains(err.Error(), "injected failure") {
 		t.Fatalf("purge with a failing step: %v", err)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = ?`, pwTopicT); n != 1 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE id = $1`, pwTopicT); n != 1 {
 		t.Error("a failed purge deleted the target's topic")
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic_reply WHERE user_id = ?`, pwTarget); n != 2 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic_reply WHERE user_id = $1`, pwTarget); n != 2 {
 		t.Errorf("a failed purge left %d of the target's 2 replies", n)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = ?`, pwTarget); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = $1`, pwTarget); n != 0 {
 		t.Errorf("a failed purge left %d archive rows", n)
 	}
 }
@@ -464,40 +458,42 @@ func TestPurgeSettingsEndWithTheTransaction(t *testing.T) {
 	w := newPurgeWorld(t)
 	stray := w.seed.insert("topic_upvote", map[string]any{"topic_id": pwTopicO, "user_id": pwThird,
 		"created": time.Now(), "updated": time.Now()})
-	err := w.db.Connection(func(conn *gorm.DB) error {
-		if _, err := NewPurgeRepository(conn).PurgeUserContent(pwTarget, pwAdmin); err != nil {
-			return err
-		}
-		return conn.Exec(`DELETE FROM topic_upvote WHERE id = ?`, stray["id"]).Error
-	})
+	cfg := w.db.Config()
+	cfg.MaxConns = 1
+	one, err := pgxpool.NewWithConfig(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer one.Close()
+	if _, err := NewPurgeRepository(one).PurgeUserContent(t.Context(), pwTarget, pwAdmin); err != nil {
+		t.Fatal(err)
+	}
+	testdb.Exec(t, one, `DELETE FROM topic_upvote WHERE id = $1`, stray["id"])
 	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive
-		WHERE table_name = 'topic_upvote' AND (row_pk ->> 'id')::int = ?`, stray["id"]); n != 0 {
+		WHERE table_name = 'topic_upvote' AND (row_pk ->> 'id')::int = $1`, stray["id"]); n != 0 {
 		t.Error("a delete after the purge, on the purge's connection, was archived")
 	}
 }
 
 func TestPurgeRefusesADrawingLottery(t *testing.T) {
 	w := newPurgeWorld(t)
-	w.seed.run(`UPDATE topic_lottery SET status = 'drawing' WHERE id = ?`, pwLottT)
+	w.seed.run(`UPDATE topic_lottery SET status = 'drawing' WHERE id = $1`, pwLottT)
 
-	if _, err := w.repo.PurgeUserContent(pwTarget, pwAdmin); !errors.Is(err, ErrLotteryDrawing) {
+	if _, err := w.repo.PurgeUserContent(t.Context(), pwTarget, pwAdmin); !errors.Is(err, ErrLotteryDrawing) {
 		t.Fatalf("purge during a draw: %v", err)
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE user_id = ?`, pwTarget); n != 1 {
+	if n := w.scalar(t, `SELECT count(*) FROM topic WHERE user_id = $1`, pwTarget); n != 1 {
 		t.Error("the purge deleted the topic whose lottery is being drawn")
 	}
-	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = ?`, pwTarget); n != 0 {
+	if n := w.scalar(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = $1`, pwTarget); n != 0 {
 		t.Errorf("a refused purge left %d archive rows", n)
 	}
 }
 
 func TestPurgeArchiveExpiry(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	clean := func() {
-		_ = db.Exec(`DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`).Error
+		testdb.Exec(t, db, `DELETE FROM user_purge_archive WHERE target_user_id BETWEEN 930400000 AND 930400999`)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -509,12 +505,10 @@ func TestPurgeArchiveExpiry(t *testing.T) {
 			restoredAt = now.Add(-time.Hour)
 		}
 		for range n {
-			if err := db.Exec(`INSERT INTO user_purge_archive
+			testdb.Exec(t, db, `INSERT INTO user_purge_archive
 				(purge_id, target_user_id, operator_id, table_name, operation, row_pk, row_data, created_at, restored_at)
-				VALUES (?, 930400001, 930400009, 'topic', 'delete', '{"id": 1}', '{"id": 1}', ?, ?)`,
-				purge, now.Add(-age), restoredAt).Error; err != nil {
-				t.Fatal(err)
-			}
+				VALUES ($1, 930400001, 930400009, 'topic', 'delete', '{"id": 1}', '{"id": 1}', $2, $3)`,
+				purge, now.Add(-age), restoredAt)
 		}
 	}
 	day := 24 * time.Hour
@@ -522,7 +516,7 @@ func TestPurgeArchiveExpiry(t *testing.T) {
 	add("00000000-0000-4000-8000-930400000002", 29*day, false, 3)
 	add("00000000-0000-4000-8000-930400000003", 10*day, true, 2)
 
-	n, err := NewPurgeRepository(db).ExpireArchive(now.Add(-ArchiveRetention), 2)
+	n, err := NewPurgeRepository(db).ExpireArchive(t.Context(), now.Add(-ArchiveRetention), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,9 +524,7 @@ func TestPurgeArchiveExpiry(t *testing.T) {
 		t.Errorf("expired %d rows, want the 5 of the 31-day-old purge", n)
 	}
 	var left []string
-	if err := db.Raw(`SELECT DISTINCT purge_id::text FROM user_purge_archive WHERE target_user_id = 930400001 ORDER BY 1`).Scan(&left).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &left, `SELECT DISTINCT purge_id::text FROM user_purge_archive WHERE target_user_id = 930400001 ORDER BY 1`)
 	if !slices.Equal(left, []string{"00000000-0000-4000-8000-930400000002", "00000000-0000-4000-8000-930400000003"}) {
 		t.Errorf("purges left %v, want the 29-day-old one and the restored 10-day-old one", left)
 	}
@@ -541,27 +533,23 @@ func TestPurgeArchiveExpiry(t *testing.T) {
 var userColumn = regexp.MustCompile(`(^|_)(user|sender|receiver|follower|followed|friend|author|operator|owner|actor|voter|winner|uploader|creator)_id$|^(claimed|updated|created|deleted|banned)_by$`)
 
 func TestPurgeCoverage(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	var untriggered []string
-	if err := db.Raw(`SELECT c.relname FROM pg_class c
+	testdb.Read(t, db, &untriggered, `SELECT c.relname FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relispartition
 		  AND c.relname NOT IN ('user_purge_archive', '_migrations', 'goose_db_version')
 		  AND NOT EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = c.oid AND g.tgname = 'trg_user_purge_archive')
-		ORDER BY 1`).Scan(&untriggered).Error; err != nil {
-		t.Fatal(err)
-	}
+		ORDER BY 1`)
 	if len(untriggered) > 0 {
 		t.Errorf("tables without the purge-archive trigger: %v; end the migration that creates a table with SELECT user_purge_archive_attach();", untriggered)
 	}
 
 	var keyless []string
-	if err := db.Raw(`SELECT c.relname FROM pg_class c
+	testdb.Read(t, db, &keyless, `SELECT c.relname FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
 		  AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)
-		ORDER BY 1`).Scan(&keyless).Error; err != nil {
-		t.Fatal(err)
-	}
+		ORDER BY 1`)
 	if len(keyless) > 0 {
 		t.Errorf("tables without a primary key, which the archive needs to address a row: %v", keyless)
 	}
@@ -570,13 +558,11 @@ func TestPurgeCoverage(t *testing.T) {
 		TableName  string
 		ColumnName string
 	}
-	if err := db.Raw(`SELECT c.table_name, c.column_name FROM information_schema.columns c
+	testdb.Read(t, db, &cols, `SELECT c.table_name, c.column_name FROM information_schema.columns c
 		JOIN information_schema.tables t USING (table_schema, table_name)
 		WHERE c.table_schema = 'public' AND t.table_type = 'BASE TABLE'
 		  AND c.data_type IN ('integer', 'bigint')
-		ORDER BY 1, 2`).Scan(&cols).Error; err != nil {
-		t.Fatal(err)
-	}
+		ORDER BY 1, 2`)
 	known := map[string]UserColumn{}
 	for _, c := range UserColumns {
 		if c.Handling == HandlingKeep && c.Why == "" {

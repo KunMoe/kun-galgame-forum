@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -59,14 +61,12 @@ func (f *writeFix) seedMessages(t *testing.T) {
 	base := time.Date(2026, 8, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed messages: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	insertNotif := func(id, sender, receiver int, typ, status, content string, at time.Time) {
 		t.Helper()
 		run(`INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, item_count, actor_count)
-			VALUES (?, ?, '/topic/1', ?, ?, ?, ?, ?, ?, 1, 1)`,
+			VALUES ($1, $2, '/topic/1', $3, $4, $5, $6, $7, $8, 1, 1)`,
 			id, content, status, typ, sender, receiver, at, at)
 	}
 
@@ -94,7 +94,7 @@ func (f *writeFix) seedMessages(t *testing.T) {
 	insertNotif(mNotifBobOwn, w3UserAlice, w3UserBob, "liked", "unread", "bob's", base)
 	insertNotif(mNotifAliceDel, w3UserBob, w3UserAlice, "commented", "unread", "delete me", base.Add(5*time.Hour))
 	run(`INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, item_count, actor_count, community_notification_id)
-		VALUES (?, 'mirror', '/topic/2', 'unread', 'replied', ?, ?, ?, ?, 1, 1, ?)`,
+		VALUES ($1, 'mirror', '/topic/2', 'unread', 'replied', $2, $3, $4, $5, 1, 1, $6)`,
 		mNotifMirror, w3UserBob, w3UserAlice, base.Add(6*time.Hour), base.Add(6*time.Hour), int64(960000001))
 	insertNotif(mNotifUnknown, w3UserBob, w3UserAlice, "admin", "unread", "unknown type", base.Add(7*time.Hour))
 
@@ -104,17 +104,17 @@ func (f *writeFix) seedMessages(t *testing.T) {
 func (f *writeFix) cleanupMessageDomain(t *testing.T) {
 	t.Helper()
 	u0, u1 := 930000001, 930000999
-	_ = f.db.Exec(`DELETE FROM chat_message_read_by WHERE user_id BETWEEN ? AND ? OR chat_message_id BETWEEN ? AND ?`,
-		u0, u1, mChatMin, mChatMax).Error
-	_ = f.db.Exec(`DELETE FROM chat_message WHERE id BETWEEN ? AND ? OR sender_id BETWEEN ? AND ? OR receiver_id BETWEEN ? AND ?
-		OR chat_room_id BETWEEN ? AND ? OR chat_room_id IN (SELECT id FROM chat_room WHERE name LIKE '930000%')`,
-		mChatMin, mChatMax, u0, u1, u0, u1, mRoomMin, mRoomMax).Error
-	_ = f.db.Exec(`DELETE FROM chat_room_participant WHERE user_id BETWEEN ? AND ? OR chat_room_id BETWEEN ? AND ?
+	testdb.Exec(t, f.db, `DELETE FROM chat_message_read_by WHERE user_id BETWEEN $1 AND $2 OR chat_message_id BETWEEN $3 AND $4`,
+		u0, u1, mChatMin, mChatMax)
+	testdb.Exec(t, f.db, `DELETE FROM chat_message WHERE id BETWEEN $1 AND $2 OR sender_id BETWEEN $3 AND $4 OR receiver_id BETWEEN $5 AND $6
+		OR chat_room_id BETWEEN $7 AND $8 OR chat_room_id IN (SELECT id FROM chat_room WHERE name LIKE '930000%')`,
+		mChatMin, mChatMax, u0, u1, u0, u1, mRoomMin, mRoomMax)
+	testdb.Exec(t, f.db, `DELETE FROM chat_room_participant WHERE user_id BETWEEN $1 AND $2 OR chat_room_id BETWEEN $3 AND $4
 		OR chat_room_id IN (SELECT id FROM chat_room WHERE name LIKE '930000%')`,
-		u0, u1, mRoomMin, mRoomMax).Error
-	_ = f.db.Exec(`DELETE FROM chat_room WHERE id BETWEEN ? AND ? OR name LIKE '930000%'`, mRoomMin, mRoomMax).Error
-	_ = f.db.Exec(`DELETE FROM message WHERE id BETWEEN ? AND ? OR receiver_id BETWEEN ? AND ? OR sender_id BETWEEN ? AND ?`,
-		mNotifMin, mNotifMax, u0, u1, u0, u1).Error
+		u0, u1, mRoomMin, mRoomMax)
+	testdb.Exec(t, f.db, `DELETE FROM chat_room WHERE id BETWEEN $1 AND $2 OR name LIKE '930000%'`, mRoomMin, mRoomMax)
+	testdb.Exec(t, f.db, `DELETE FROM message WHERE id BETWEEN $1 AND $2 OR receiver_id BETWEEN $3 AND $4 OR sender_id BETWEEN $5 AND $6`,
+		mNotifMin, mNotifMax, u0, u1, u0, u1)
 }
 
 func (f *writeFix) notifList(t *testing.T, session, query string) (*http.Response, map[string]any) {
@@ -136,12 +136,10 @@ func listIDs(t *testing.T, body map[string]any) []string {
 
 func (f *writeFix) muteAlice(t *testing.T, dbTypes string) {
 	t.Helper()
-	if err := f.db.Exec(
-		`UPDATE kungal_user_state SET muted_notification_types = ?::jsonb WHERE user_id = ?`,
+	testdb.Exec(t, f.db,
+		`UPDATE kungal_user_state SET muted_notification_types = $1::jsonb WHERE user_id = $2`,
 		dbTypes, w3UserAlice,
-	).Error; err != nil {
-		t.Fatal(err)
-	}
+	)
 }
 
 func TestV1Notifications_M1_TieBreakTraversal(t *testing.T) {
@@ -150,24 +148,18 @@ func TestV1Notifications_M1_TieBreakTraversal(t *testing.T) {
 	// scans it and ties come out in id order anyway, so dropping the id
 	// tie-breaker from ORDER BY survived this test. Without the index the plan
 	// sorts, and only the tie-breaker orders the ties.
-	if err := f.db.Exec(`DROP INDEX IF EXISTS idx_message_receiver_created_id`).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DROP INDEX IF EXISTS idx_message_receiver_created_id`)
 	t.Cleanup(func() {
-		if err := f.db.Exec(`CREATE INDEX IF NOT EXISTS idx_message_receiver_created_id
-			ON message (receiver_id, created DESC, id DESC)`).Error; err != nil {
-			t.Errorf("restore index: %v", err)
-		}
+		testdb.Exec(t, f.db, `CREATE INDEX IF NOT EXISTS idx_message_receiver_created_id
+			ON message (receiver_id, created DESC, id DESC)`)
 	})
 
 	var wantIDs []int
-	if err := f.db.Raw(
-		`SELECT id FROM message WHERE receiver_id = ? AND type <> 'admin' AND sender_id <> ?
+	testdb.Read(t, f.db, &wantIDs,
+		`SELECT id FROM message WHERE receiver_id = $1 AND type <> 'admin' AND sender_id <> $2
 		 ORDER BY created DESC, id DESC`,
 		w3UserAlice, w3UserBanned,
-	).Scan(&wantIDs).Error; err != nil {
-		t.Fatal(err)
-	}
+	)
 	want := make([]string, len(wantIDs))
 	for i, id := range wantIDs {
 		want[i] = strconv.Itoa(id)
@@ -302,7 +294,7 @@ func TestV1Notifications_M5_ReadMarkerRespectsMuted(t *testing.T) {
 	f := newMessageFix(t)
 	f.muteAlice(t, `["liked"]`)
 
-	mutedUnread := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread' AND type = 'liked'`, w3UserAlice)
+	mutedUnread := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND status = 'unread' AND type = 'liked'`, w3UserAlice)
 	resp, raw := f.doJSON(t, http.MethodPut, notificationsPath+"/read-marker", "sess-alice",
 		"/me/notifications/read-marker", "", nil,
 		map[string]any{"up_to_id": strconv.Itoa(mNotifHigh), "is_muted": false})
@@ -310,7 +302,7 @@ func TestV1Notifications_M5_ReadMarkerRespectsMuted(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || body["object"] != "notification_read_marker" {
 		t.Fatalf("mark %d %+v", resp.StatusCode, body)
 	}
-	after := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread' AND type = 'liked'`, w3UserAlice)
+	after := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND status = 'unread' AND type = 'liked'`, w3UserAlice)
 	if after != mutedUnread {
 		t.Fatalf("muted partition unread changed: %d -> %d", mutedUnread, after)
 	}
@@ -326,10 +318,10 @@ func TestV1Notifications_M6_ReadMarkerRespectsUpToID(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("mark %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = ? AND status = 'unread'`, mNotifHigh); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = $1 AND status = 'unread'`, mNotifHigh); n != 1 {
 		t.Fatalf("id > up_to_id must stay unread, status rows=%d", n)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = ? AND status = 'unread'`, mNotifLow); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = $1 AND status = 'unread'`, mNotifLow); n != 0 {
 		t.Fatalf("up_to_id itself must be marked, unread rows=%d", n)
 	}
 }
@@ -343,7 +335,7 @@ func TestV1Notifications_M7_DeleteForeignIs404(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound || body["code"] != "NOT_FOUND" {
 		t.Fatalf("delete bob's notification %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = ?`, mNotifBobOwn); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = $1`, mNotifBobOwn); n != 1 {
 		t.Fatalf("bob's notification is gone: %d rows", n)
 	}
 }
@@ -356,7 +348,7 @@ func TestV1NotificationsDeleteOwn(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete own %d %s", resp.StatusCode, raw)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = ?`, mNotifAliceDel); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM message WHERE id = $1`, mNotifAliceDel); n != 0 {
 		t.Fatalf("still there: %d", n)
 	}
 }
@@ -365,8 +357,8 @@ func TestV1NotificationsSummary(t *testing.T) {
 	f := newMessageFix(t)
 	f.muteAlice(t, `["liked"]`)
 
-	unmuted := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread' AND type <> 'liked'`, w3UserAlice)
-	muted := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread' AND type = 'liked'`, w3UserAlice)
+	unmuted := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND status = 'unread' AND type <> 'liked'`, w3UserAlice)
+	muted := f.scalar(t, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND status = 'unread' AND type = 'liked'`, w3UserAlice)
 
 	resp, raw := f.doJSON(t, http.MethodGet, notificationsPath+"/summary", "sess-alice",
 		"/me/notifications/summary", "", nil, nil)
@@ -392,9 +384,9 @@ func TestV1NotificationsSummary(t *testing.T) {
 	}
 
 	unreadDM := `SELECT COUNT(*) FROM chat_message cm
-		JOIN chat_room_participant me ON me.chat_room_id = cm.chat_room_id AND me.user_id = ?
-		WHERE cm.sender_id <> ? AND cm.chat_room_id <> ?
-		  AND NOT EXISTS (SELECT 1 FROM chat_message_read_by rb WHERE rb.chat_message_id = cm.id AND rb.user_id = ?)`
+		JOIN chat_room_participant me ON me.chat_room_id = cm.chat_room_id AND me.user_id = $1
+		WHERE cm.sender_id <> $2 AND cm.chat_room_id <> $3
+		  AND NOT EXISTS (SELECT 1 FROM chat_message_read_by rb WHERE rb.chat_message_id = cm.id AND rb.user_id = $4)`
 	allDM := f.scalar(t, unreadDM, w3UserAlice, w3UserAlice, 0, w3UserAlice)
 	wantDM := f.scalar(t, unreadDM, w3UserAlice, w3UserAlice, mRoomBanned, w3UserAlice)
 	if wantDM < 1 || allDM == wantDM {
@@ -505,15 +497,13 @@ func TestV1NotificationsFolloweeActivityPublished(t *testing.T) {
 	f := newMessageFix(t)
 	const id = 960000170
 	t.Cleanup(func() {
-		_ = f.db.Exec(`DELETE FROM message WHERE id = ?`, id).Error
-		_ = f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice).Error
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE id = $1`, id)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
 	at := time.Date(2026, 9, 26, 12, 0, 0, 0, time.UTC)
-	if err := f.db.Exec(`INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, item_count, actor_count, community_notification_id)
-		VALUES (?, 'Hello topic', '/topic/12', 'unread', 'followee-activity', ?, ?, ?, ?, 4, 1, ?)`,
-		id, w3UserBob, w3UserAlice, at, at, int64(960000002)).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO message (id, content, link, status, type, sender_id, receiver_id, created, updated, item_count, actor_count, community_notification_id)
+		VALUES ($1, 'Hello topic', '/topic/12', 'unread', 'followee-activity', $2, $3, $4, $5, 4, 1, $6)`,
+		id, w3UserBob, w3UserAlice, at, at, int64(960000002))
 
 	resp, body := f.notifList(t, "sess-alice", "?notification_type=followee_activity_published")
 	if resp.StatusCode != http.StatusOK {

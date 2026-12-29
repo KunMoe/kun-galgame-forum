@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -35,19 +37,19 @@ func (f *writeFix) seedConversations(t *testing.T, run func(string, ...any), bas
 	insertRoom := func(id int, name string, at time.Time) {
 		t.Helper()
 		run(`INSERT INTO chat_room (id, name, type, last_message_content, last_message_time, last_message_sender_id, last_message_sender_name, created, updated)
-			VALUES (?, ?, 'private', 'SHOULD_NOT_READ', ?, 0, 'x', ?, ?)`,
+			VALUES ($1, $2, 'private', 'SHOULD_NOT_READ', $3, 0, 'x', $4, $5)`,
 			id, name, at, at, at)
 	}
 	insertPart := func(roomID, userID int) {
 		t.Helper()
-		run(`INSERT INTO chat_room_participant (chat_room_id, user_id, created, updated) VALUES (?, ?, ?, ?)`,
+		run(`INSERT INTO chat_room_participant (chat_room_id, user_id, created, updated) VALUES ($1, $2, $3, $4)`,
 			roomID, userID, now, now)
 	}
 	insertMsg := func(id, roomID, sender, receiver int, content string, at time.Time) {
 		t.Helper()
 		name := fmt.Sprintf("%d-%d", minInt(sender, receiver), maxInt(sender, receiver))
 		run(`INSERT INTO chat_message (id, chat_room_id, chatroom_name, sender_id, receiver_id, content, is_recall, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, false, ?, ?)`,
+			VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8)`,
 			id, roomID, name, sender, receiver, content, at, at)
 	}
 
@@ -208,7 +210,7 @@ func TestV1Conversations_M9_RecallPeerIs403(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden || body["code"] != "PERMISSION_REQUIRED" {
 		t.Fatalf("recall peer %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE id = ? AND is_recall = false`, mMsgBobPeer); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE id = $1 AND is_recall = false`, mMsgBobPeer); n != 1 {
 		t.Fatalf("peer's message was recalled: unread/sent rows=%d", n)
 	}
 }
@@ -231,7 +233,7 @@ func TestV1Conversations_M10_RecalledContentIsEmpty(t *testing.T) {
 	if body["recalled_at"] == nil {
 		t.Fatal("recalled_at is null")
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM chat_room WHERE id = ? AND last_message_content = ''`, mRoomBob); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM chat_room WHERE id = $1 AND last_message_content = ''`, mRoomBob); n != 1 {
 		t.Fatalf("latest recall did not clear last_message_content")
 	}
 
@@ -296,12 +298,10 @@ func TestV1Conversations_M13_ExistingRoomNameIs201(t *testing.T) {
 
 	name := fmt.Sprintf("%d-%d", w3UserAlice, w3UserGrant)
 	now := time.Now().UTC()
-	if err := f.db.Exec(
-		`INSERT INTO chat_room (id, name, type, last_message_content, created, updated) VALUES (?, ?, 'private', '', ?, ?)`,
+	testdb.Exec(t, f.db,
+		`INSERT INTO chat_room (id, name, type, last_message_content, created, updated) VALUES ($1, $2, 'private', '', $3, $4)`,
 		960000204, name, now, now,
-	).Error; err != nil {
-		t.Fatal(err)
-	}
+	)
 
 	resp, body := f.sendDM(t, "sess-alice", strconv.Itoa(w3UserGrant), keyUUID(9602), map[string]any{
 		"content_markdown": "first to grant",
@@ -392,7 +392,7 @@ func TestV1DirectMessageSendValidation(t *testing.T) {
 func TestV1DirectMessageSendIdempotent(t *testing.T) {
 	f := newMessageFix(t)
 	peer := strconv.Itoa(w3UserOther)
-	before := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE sender_id = ?`, w3UserAlice)
+	before := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE sender_id = $1`, w3UserAlice)
 	key := keyUUID(9620)
 	payload := map[string]any{"content_markdown": "replayed hello"}
 
@@ -407,7 +407,7 @@ func TestV1DirectMessageSendIdempotent(t *testing.T) {
 	if strID(first["id"]) != strID(second["id"]) {
 		t.Fatalf("replay minted a second message: %v vs %v", first["id"], second["id"])
 	}
-	after := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE sender_id = ?`, w3UserAlice)
+	after := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE sender_id = $1`, w3UserAlice)
 	if after != before+1 {
 		t.Fatalf("replay wrote a row: %d -> %d", before, after)
 	}

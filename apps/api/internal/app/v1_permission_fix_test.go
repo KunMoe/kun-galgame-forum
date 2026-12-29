@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -25,8 +24,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -72,7 +71,7 @@ func (pmVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, er
 
 type permFix struct {
 	*App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	rdb    *redis.Client
 	spec   *specConformance
 	oaDown atomic.Bool
@@ -80,7 +79,7 @@ type permFix struct {
 
 func newPermFix(t *testing.T) *permFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -111,7 +110,7 @@ func newPermFix(t *testing.T) *permFix {
 	f.App = &App{
 		Fiber:  newFiber(),
 		Config: cfg,
-		DB:     db,
+		Pool:   db,
 		Redis:  rdb,
 		UserClient: userclient.New(userclient.Config{
 			BaseURL: upstream.URL, ClientID: "test-client", ClientSecret: "test-secret",
@@ -137,16 +136,14 @@ func (f *permFix) clean(t *testing.T) {
 	t.Helper()
 	for _, q := range []string{
 		`DELETE FROM role_permission_override`,
-		`DELETE FROM user_permission_override WHERE user_id BETWEEN ? AND ?`,
-		`DELETE FROM permission_audit_log WHERE operator_id BETWEEN ? AND ?`,
+		`DELETE FROM user_permission_override WHERE user_id BETWEEN $1 AND $2`,
+		`DELETE FROM permission_audit_log WHERE operator_id BETWEEN $1 AND $2`,
 	} {
 		args := []any{}
-		if strings.Contains(q, "?") {
+		if strings.Contains(q, "$1") {
 			args = []any{pmUserMin, pmUserMax}
 		}
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	perm.SetOverrides(nil)
 	perm.SetUserOverrides(nil)
@@ -172,9 +169,9 @@ func (f *permFix) seedOverride(t *testing.T, subject any, p perm.Permission, eff
 	var err error
 	switch s := subject.(type) {
 	case string:
-		err = f.db.Exec(`INSERT INTO role_permission_override (role, permission, effect) VALUES (?, ?, ?)`, s, string(p), effect).Error
+		_, err = f.db.Exec(t.Context(), `INSERT INTO role_permission_override (role, permission, effect) VALUES ($1, $2, $3)`, s, string(p), effect)
 	case int:
-		err = f.db.Exec(`INSERT INTO user_permission_override (user_id, permission, effect) VALUES (?, ?, ?)`, s, string(p), effect).Error
+		_, err = f.db.Exec(t.Context(), `INSERT INTO user_permission_override (user_id, permission, effect) VALUES ($1, $2, $3)`, s, string(p), effect)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +181,7 @@ func (f *permFix) seedOverride(t *testing.T, subject any, p perm.Permission, eff
 
 func (f *permFix) reloadPerm(t *testing.T) {
 	t.Helper()
-	sync := permissionService.NewPermissionOverrideSync(permissionRepo.NewRolePermissionRepository(database.PoolOf(f.db)), permissionRepo.NewUserPermissionRepository(database.PoolOf(f.db)))
+	sync := permissionService.NewPermissionOverrideSync(permissionRepo.NewRolePermissionRepository(f.db), permissionRepo.NewUserPermissionRepository(f.db))
 	if err := sync.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -291,8 +288,6 @@ func pmRefused(t *testing.T, resp *http.Response, body map[string]any, locKey, l
 func (f *permFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, q, args...)
 	return n
 }

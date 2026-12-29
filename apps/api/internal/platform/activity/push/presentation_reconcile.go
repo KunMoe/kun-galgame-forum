@@ -9,6 +9,8 @@ import (
 	"kun-galgame-api/pkg/communityclient"
 )
 
+const presentationLocalPage = 500
+
 func (p *Presenter) Reconcile(ctx context.Context) {
 	start := time.Now()
 	// Revision is the read time: stamp orphanRev before listing stored, and each page's rev before that page's state read.
@@ -24,7 +26,7 @@ func (p *Presenter) Reconcile(ctx context.Context) {
 	var after *presentationKey
 	for {
 		rev := time.Now().UnixMicro()
-		keys, err := p.pageLocalPresentations(after, presentationLocalPage)
+		keys, err := p.outbox.PageAnchors(ctx, after, presentationLocalPage)
 		if err != nil {
 			slog.Warn("anchor presentations: reconcile local page failed", "error", err)
 			return
@@ -71,7 +73,7 @@ func (p *Presenter) loadStoredPresentations(ctx context.Context) (map[presentati
 			return out, nil
 		}
 		for _, v := range page.Presentations {
-			out[presentationKey{Kind: int16(v.AnchorKind), ID: v.AnchorID}] = v
+			out[presentationKey{Kind: int(v.AnchorKind), ID: v.AnchorID}] = v
 		}
 		if page.NextCursor == "" || page.NextCursor == cursor {
 			return out, nil
@@ -97,7 +99,7 @@ func (p *Presenter) reconcilePresentationPage(ctx context.Context, keys []presen
 			continue
 		}
 		if !isStored || presentationDiffers(item, view) {
-			if err := p.enqueuePresentation(k); err != nil {
+			if err := p.outbox.EnqueueAnchor(ctx, k); err != nil {
 				return n, err
 			}
 			n++
@@ -125,7 +127,7 @@ func (p *Presenter) sendPresentationTombstones(ctx context.Context, tombs []comm
 			switch r.Outcome {
 			case "created", "updated", "removed", "restored":
 				it := batch[i]
-				if err := p.upsertPresentationSent(presentationKey{Kind: int16(it.AnchorKind), ID: it.AnchorID}, it.Revision, true); err != nil {
+				if err := p.outbox.SaveSentAnchor(ctx, presentationKey{Kind: int(it.AnchorKind), ID: it.AnchorID}, it.Revision, true); err != nil {
 					return removed, stale, err
 				}
 				if r.Outcome == "removed" {

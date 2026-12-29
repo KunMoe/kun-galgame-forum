@@ -9,15 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/problem"
 )
 
 func (f *wallFix) setRendered(t *testing.T, workID int, rendered bool) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE galgame SET catalog_rendered = ? WHERE id = ?`, rendered, workID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET catalog_rendered = $1 WHERE id = $2`, rendered, workID)
 }
 
 func (f *wallFix) followedKeys(t *testing.T, session string) []string {
@@ -38,9 +37,7 @@ func (f *wallFix) followedKeys(t *testing.T, session string) []string {
 
 func TestV1WallsOnUnrenderedWorkHide(t *testing.T) {
 	f := newWallFix(t)
-	if err := f.db.Exec(`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, rcQuizOpen, rcGalgame).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, rcQuizOpen, rcGalgame)
 	now := time.Now()
 	walls := []struct {
 		typ    string

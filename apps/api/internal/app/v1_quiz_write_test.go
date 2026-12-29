@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
@@ -27,7 +28,7 @@ func TestV1CreateQuiz(t *testing.T) {
 		aw[0].key != moemoepoint.Key("quiz_create", id) {
 		t.Errorf("award %+v", aw)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = ? AND role = 'author'`, asInt(id)); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = $1 AND role = 'author'`, asInt(id)); n != 1 {
 		t.Errorf("author row %d", n)
 	}
 
@@ -123,7 +124,7 @@ func TestV1UpdateQuizTrustOnlyChangedText(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || got["quiz_category"] != "trivia" {
 		t.Fatalf("category-only patch %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = ? AND category = 'trivia'`, g2QMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = $1 AND category = 'trivia'`, g2QMain); n != 1 {
 		t.Error("category was not written")
 	}
 	resp, got = f.qz(t, http.MethodPatch, "/api/v1/quizzes/"+idStr(g2QMain), "/quizzes/{quiz_id}", "sess-alice", "",
@@ -139,7 +140,7 @@ func TestV1UpdateQuizTypeImmutable(t *testing.T) {
 	if e := errorAt(got, "/quiz_type"); e == nil || e["reason"] != "IMMUTABLE" {
 		t.Errorf("immutable %+v", got["errors"])
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = ? AND type = 'single'`, g2QMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = $1 AND type = 'single'`, g2QMain); n != 1 {
 		t.Error("type changed")
 	}
 }
@@ -151,7 +152,7 @@ func TestV1UpdateQuizRegradeBothDirections(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("regrade to 0 %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = ? AND is_correct`, g2AnsRegrade); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = $1 AND is_correct`, g2AnsRegrade); n != 1 {
 		t.Error("wrong→right did not flip")
 	}
 	resp, got = f.qz(t, http.MethodPatch, "/api/v1/quizzes/"+idStr(g2QRegrade), "/quizzes/{quiz_id}", "sess-alice", "",
@@ -159,11 +160,11 @@ func TestV1UpdateQuizRegradeBothDirections(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("regrade away %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = ? AND is_correct`, g2AnsRegrade); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = $1 AND is_correct`, g2AnsRegrade); n != 0 {
 		t.Error("right→wrong did not flip")
 	}
-	correct := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = ? AND role = 'answerer' AND is_correct`, g2QRegrade)
-	stored := f.scalar(t, `SELECT correct_count FROM galgame_quiz WHERE id = ?`, g2QRegrade)
+	correct := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE quiz_id = $1 AND role = 'answerer' AND is_correct`, g2QRegrade)
+	stored := f.scalar(t, `SELECT correct_count FROM galgame_quiz WHERE id = $1`, g2QRegrade)
 	if stored != correct {
 		t.Errorf("correct_count %d, sql %d", stored, correct)
 	}
@@ -189,7 +190,7 @@ func TestV1DeleteQuiz(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = ?`, g2QJudge); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz WHERE id = $1`, g2QJudge); n != 0 {
 		t.Error("row remained")
 	}
 	aw := f.snapshotAwards()
@@ -215,16 +216,14 @@ func TestV1CreateQuizCatalogDown(t *testing.T) {
 func TestV1LegacyEmptySubmissionIsNoChoice(t *testing.T) {
 	f := newQuizFix(t, nil)
 	const legacy = 930003411
-	if err := f.db.Exec(`INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
-		VALUES (?, ?, ?, 'answerer', '{}'::jsonb, false, now(), now())`, legacy, g2QRegrade, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame_quiz_answer (id, quiz_id, user_id, role, submitted, is_correct, created, updated)
+		VALUES ($1, $2, $3, 'answerer', '{}'::jsonb, false, now(), now())`, legacy, g2QRegrade, w3UserBob)
 	resp, got := f.qz(t, http.MethodPatch, "/api/v1/quizzes/"+idStr(g2QRegrade), "/quizzes/{quiz_id}", "sess-alice", "",
 		map[string]any{"correct_choice_indexes": []int{0}})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("regrade to 0 %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = ? AND is_correct`, legacy); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_quiz_answer WHERE id = $1 AND is_correct`, legacy); n != 0 {
 		t.Error("an answer stored without a choice was regraded as choosing option 0")
 	}
 	resp, got = f.qz(t, http.MethodGet, "/api/v1/quizzes/"+idStr(g2QRegrade)+"/answers", "/quizzes/{quiz_id}/answers", "sess-alice", "", nil)

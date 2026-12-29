@@ -8,10 +8,10 @@ version: '2'
 sql:
   - engine: postgresql
     schema: migrations
-    queries: internal/platform/community/anchor/queries.sql
+    queries: internal/platform/activity/push/repository/queries.sql
     gen:
       go: &go
-        out: internal/platform/community/anchor/sqlcgen
+        out: internal/platform/activity/push/repository/sqlcgen
         package: sqlcgen
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
@@ -53,6 +53,18 @@ sql:
           - { column: topic_draft.prize_image_hashes, go_type: { type: string, slice: true } }
           - { column: topic_lottery_prize.image_hashes, go_type: { type: string, slice: true } }
           - { column: topic_lottery_prize.nsfw_hashes, go_type: { type: string, slice: true } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/activity/repository/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/activity/repository/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/annualrecap/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/annualrecap/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/community/anchor/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/community/anchor/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/community/trust/queries.sql
@@ -109,6 +121,10 @@ sql:
     schema: migrations
     queries: internal/platform/setting/queries.sql
     gen: { go: { <<: *go, out: internal/platform/setting/sqlcgen } }
+  - engine: postgresql
+    schema: migrations
+    queries: internal/platform/storelink/queries.sql
+    gen: { go: { <<: *go, out: internal/platform/storelink/sqlcgen } }
   - engine: postgresql
     schema: migrations
     queries: internal/platform/toolset/repository/queries.sql

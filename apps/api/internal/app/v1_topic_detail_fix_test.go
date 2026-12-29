@@ -24,9 +24,9 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"gorm.io/gorm"
 )
 
 const (
@@ -81,7 +81,7 @@ func (detailVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims
 
 type detailFix struct {
 	*App
-	db         *gorm.DB
+	db         *pgxpool.Pool
 	rdb        *redis.Client
 	spec       *specConformance
 	oauth      *httptest.Server
@@ -91,10 +91,10 @@ type detailFix struct {
 
 func newDetailFix(t *testing.T) *detailFix {
 	t.Helper()
-	return newDetailFixOn(t, testdb.Gorm(t))
+	return newDetailFixOn(t, testdb.Open(t))
 }
 
-func newDetailFixOn(t *testing.T, db *gorm.DB) *detailFix {
+func newDetailFixOn(t *testing.T, db *pgxpool.Pool) *detailFix {
 	t.Helper()
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
@@ -137,7 +137,7 @@ func newDetailFixOn(t *testing.T, db *gorm.DB) *detailFix {
 	f.App = &App{
 		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(detailVerifier{}, rdb, nil)),
@@ -164,13 +164,11 @@ func (f *detailFix) seed(t *testing.T) {
 	base := time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 
 	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated)
-		VALUES (?, -16, ?, ?) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
+		VALUES ($1, -16, $2, $3) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
 		d1UserAlice, base, base)
 
 	insTopic := func(id, user, view, like, dislike, fav, up, replies, comments, status int, cat, scope, hiddenBy, cover, title, body string, edited *time.Time) {
@@ -179,7 +177,7 @@ func (f *detailFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, upvote_time, hidden_by, edited
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, false, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11, $12, $13, $14, $15, $16, $17, $18, 0, 0, $19, $20, $21)`,
 			id, title, body, view, status, cat, base.Add(3*time.Hour), base, base,
 			user, scope, cover, like, dislike, replies, comments, fav, up, &base, hiddenBy, edited)
 	}
@@ -203,61 +201,61 @@ func (f *detailFix) seed(t *testing.T) {
 	insTopic(d1TopicFill, d1UserAlice, 1, 0, 0, 0, 0, 0, 0, 0, "galgame", "public", "",
 		"", "d1-fill", "fill-body", nil)
 
-	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		d1TopicPublic, sectionID(t, f.db, "news"), base, base)
 	fileUnsectionedTopics(t, f.db, d1TopicMin, d1TopicMax)
-	run(`INSERT INTO topic_poll (title, topic_id, user_id, created, updated) VALUES ('p', ?, ?, ?, ?)`,
+	run(`INSERT INTO topic_poll (title, topic_id, user_id, created, updated) VALUES ('p', $1, $2, $3, $4)`,
 		d1TopicPublic, d1UserAlice, base, base)
-	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES (?, 'role', 'creator')`, d1TopicRole)
-	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES (?, 'user', ?)`,
+	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES ($1, 'role', 'creator')`, d1TopicRole)
+	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES ($1, 'user', $2)`,
 		d1TopicUsers, strconv.Itoa(d1UserBob))
 
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, dislike_count, created, updated)
-		VALUES (?, 'pin-hi', 2, ?, ?, 0, 1, 1, ?, ?)`, d1ReplyPinned, d1UserBob, d1TopicPublic, base, base)
+		VALUES ($1, 'pin-hi', 2, $2, $3, 0, 1, 1, $4, $5)`, d1ReplyPinned, d1UserBob, d1TopicPublic, base, base)
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, dislike_count, created, updated)
-		VALUES (?, 'best-hi', 5, ?, ?, 0, 0, 0, ?, ?)`, d1ReplyBest, d1UserAlice, d1TopicPublic, base.Add(time.Second), base)
-	run(`UPDATE topic SET pinned_reply_id = ?, best_answer_id = ? WHERE id = ?`, d1ReplyPinned, d1ReplyBest, d1TopicPublic)
+		VALUES ($1, 'best-hi', 5, $2, $3, 0, 0, 0, $4, $5)`, d1ReplyBest, d1UserAlice, d1TopicPublic, base.Add(time.Second), base)
+	run(`UPDATE topic SET pinned_reply_id = $1, best_answer_id = $2 WHERE id = $3`, d1ReplyPinned, d1ReplyBest, d1TopicPublic)
 
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'hidden-reply', 9, ?, ?, 1, ?, ?)`, d1ReplyHidden, d1UserAlice, d1TopicPublic, base, base)
+		VALUES ($1, 'hidden-reply', 9, $2, $3, 1, $4, $5)`, d1ReplyHidden, d1UserAlice, d1TopicPublic, base, base)
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'banned-reply', 1, ?, ?, 0, ?, ?)`, d1ReplyBanGet, d1UserBanned, d1TopicPublic, base, base)
+		VALUES ($1, 'banned-reply', 1, $2, $3, 0, $4, $5)`, d1ReplyBanGet, d1UserBanned, d1TopicPublic, base, base)
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'on-hidden', 1, ?, ?, 0, ?, ?)`, d1ReplyOnHid, d1UserAlice, d1TopicHidden, base, base)
+		VALUES ($1, 'on-hidden', 1, $2, $3, 0, $4, $5)`, d1ReplyOnHid, d1UserAlice, d1TopicHidden, base, base)
 
 	parent, bannedC, orphan, child := 920000401, 920000403, 920000404, 920000402
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-		VALUES (?, 'parent-text', ?, ?, ?, ?, NULL, 0, ?, ?)`,
+		VALUES ($1, 'parent-text', $2, $3, $4, $5, NULL, 0, $6, $7)`,
 		parent, d1TopicPublic, d1ReplyPinned, d1UserAlice, d1UserBob, base, base)
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-		VALUES (?, 'banned-text', ?, ?, ?, ?, NULL, 0, ?, ?)`,
+		VALUES ($1, 'banned-text', $2, $3, $4, $5, NULL, 0, $6, $7)`,
 		bannedC, d1TopicPublic, d1ReplyPinned, d1UserBanned, d1UserBob, base.Add(time.Second), base)
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-		VALUES (?, 'orphan-text', ?, ?, ?, ?, ?, 0, ?, ?)`,
+		VALUES ($1, 'orphan-text', $2, $3, $4, $5, $6, 0, $7, $8)`,
 		orphan, d1TopicPublic, d1ReplyPinned, d1UserCarol, d1UserBanned, bannedC, base.Add(2*time.Second), base)
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-		VALUES (?, 'child-text', ?, ?, ?, ?, ?, 0, ?, ?)`,
+		VALUES ($1, 'child-text', $2, $3, $4, $5, $6, 0, $7, $8)`,
 		child, d1TopicPublic, d1ReplyPinned, d1UserBob, d1UserAlice, parent, base.Add(3*time.Second), base)
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-		VALUES (?, 'gone-target', ?, ?, ?, ?, NULL, 0, ?, ?)`,
+		VALUES ($1, 'gone-target', $2, $3, $4, $5, NULL, 0, $6, $7)`,
 		920000405, d1TopicPublic, d1ReplyPinned, d1UserAlice, d1UserGone, base.Add(4*time.Second), base)
-	run(`INSERT INTO topic_comment_like (topic_comment_id, user_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_comment_like (topic_comment_id, user_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		parent, d1UserAlice, base, base, parent, d1UserBob, base, base)
 
 	tLike := base
 	run(`INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES
-		(?, ?, 'like', ?), (?, ?, 'like', ?), (?, ?, 'like', ?), (?, ?, 'like', ?), (?, ?, 'heart', ?)`,
+		($1, $2, 'like', $3), ($4, $5, 'like', $6), ($7, $8, 'like', $9), ($10, $11, 'like', $12), ($13, $14, 'heart', $15)`,
 		d1TopicPublic, d1UserAlice, tLike,
 		d1TopicPublic, d1UserBanned, tLike.Add(time.Second),
 		d1TopicPublic, d1UserBob, tLike.Add(2*time.Second),
 		d1TopicPublic, d1UserCarol, tLike.Add(3*time.Second),
 		d1TopicPublic, d1UserBob, tLike.Add(4*time.Second))
-	run(`INSERT INTO topic_favorite (user_id, topic_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_favorite (user_id, topic_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		d1UserAlice, d1TopicPublic, base, base)
-	run(`INSERT INTO topic_upvote (user_id, topic_id, description, created, updated) VALUES (?, ?, '', ?, ?)`,
+	run(`INSERT INTO topic_upvote (user_id, topic_id, description, created, updated) VALUES ($1, $2, '', $3, $4)`,
 		d1UserAlice, d1TopicPublic, base, base)
 	run(`INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES
-		(?, ?, 'like', ?), (?, ?, 'dislike', ?)`,
+		($1, $2, 'like', $3), ($4, $5, 'dislike', $6)`,
 		d1ReplyPinned, d1UserAlice, tLike, d1ReplyPinned, d1UserBob, tLike.Add(time.Second))
 
 	listReplies := []struct {
@@ -276,36 +274,36 @@ func (f *detailFix) seed(t *testing.T) {
 	}
 	for i, r := range listReplies {
 		run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			r.id, r.body, r.floor, r.user, d1TopicList, r.status, base.Add(time.Duration(i)*time.Second), base)
 	}
 	for i := range 6 {
 		run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-			VALUES (?, 'ban', ?, ?, ?, 0, ?, ?)`,
+			VALUES ($1, 'ban', $2, $3, $4, 0, $5, $6)`,
 			920000380+i, i+1, d1UserBanned, d1TopicFill, base.Add(time.Duration(i)*time.Second), base)
 	}
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'keep', 7, ?, ?, 0, ?, ?)`, 920000386, d1UserAlice, d1TopicFill, base.Add(10*time.Second), base)
+		VALUES ($1, 'keep', 7, $2, $3, 0, $4, $5)`, 920000386, d1UserAlice, d1TopicFill, base.Add(10*time.Second), base)
 
-	run(`INSERT INTO topic_view_daily (entity_id, day, count) VALUES (?, CURRENT_DATE, 4)`, d1TopicPublic)
+	run(`INSERT INTO topic_view_daily (entity_id, day, count) VALUES ($1, CURRENT_DATE, 4)`, d1TopicPublic)
 }
 
 func (f *detailFix) cleanup(t *testing.T) {
 	t.Helper()
 	for _, q := range []string{
-		"DELETE FROM topic_comment_like WHERE topic_comment_id BETWEEN ? AND ?",
-		"DELETE FROM topic_comment WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN ? AND ?",
-		"DELETE FROM topic_reaction WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_favorite WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_upvote WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_access_grant WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_view_daily WHERE entity_id BETWEEN ? AND ?",
-		"DELETE FROM topic_poll WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_section_relation WHERE topic_id BETWEEN ? AND ?",
-		"UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic_reply WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic WHERE id BETWEEN ? AND ?",
+		"DELETE FROM topic_comment_like WHERE topic_comment_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_comment WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reply_reaction WHERE topic_reply_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reaction WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_favorite WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_upvote WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_access_grant WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_view_daily WHERE entity_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_poll WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_section_relation WHERE topic_id BETWEEN $1 AND $2",
+		"UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reply WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic WHERE id BETWEEN $1 AND $2",
 	} {
 		a, b := d1TopicMin, d1TopicMax
 		switch {
@@ -314,11 +312,9 @@ func (f *detailFix) cleanup(t *testing.T) {
 		case strings.Contains(q, "topic_reply_reaction") || strings.Contains(q, "DELETE FROM topic_reply"):
 			a, b = d1ReplyMin, d1ReplyMax
 		}
-		if err := f.db.Exec(q, a, b).Error; err != nil {
-			t.Errorf("cleanup %q: %v", q, err)
-		}
+		testdb.Exec(t, f.db, q, a, b)
 	}
-	_ = f.db.Exec("DELETE FROM kungal_user_state WHERE user_id BETWEEN ? AND ?", d1UserAlice, d1UserStaff).Error
+	testdb.Exec(t, f.db, "DELETE FROM kungal_user_state WHERE user_id BETWEEN $1 AND $2", d1UserAlice, d1UserStaff)
 }
 
 func (f *detailFix) putSession(t *testing.T, token string, userID int, roles ...string) {

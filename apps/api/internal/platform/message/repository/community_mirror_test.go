@@ -5,13 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/message/model"
 )
 
 func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	for _, stmt := range []string{
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_notification_id bigint NULL`,
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_seq bigint NULL`,
@@ -21,16 +20,14 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS actor_count integer NOT NULL DEFAULT 1`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS message_community_notification_id_key ON message (community_notification_id) WHERE community_notification_id IS NOT NULL`,
 	} {
-		if err := db.Exec(stmt).Error; err != nil {
-			t.Fatalf("ensure schema: %v", err)
-		}
+		testdb.Exec(t, db, stmt)
 	}
-	repo := NewMessageRepository(database.PoolOf(db))
+	repo := NewMessageRepository(db)
 
 	const nid int64 = 9_000_000_101
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	t.Cleanup(func() {
-		db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+		testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	})
 
 	id := nid
@@ -64,12 +61,11 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 		Content      string
 		CommunitySeq *int64
 	}
-	reload := func() error {
-		return db.Raw(`SELECT status, content, community_seq FROM message WHERE community_notification_id = ?`, nid).Scan(&row).Error
+	reload := func() {
+		t.Helper()
+		testdb.Read(t, db, &row, `SELECT status, content, community_seq FROM message WHERE community_notification_id = $1`, nid)
 	}
-	if err := reload(); err != nil {
-		t.Fatalf("reload: %v", err)
-	}
+	reload()
 	if row.Status != "unread" || row.Content != "hello" || row.CommunitySeq == nil || *row.CommunitySeq != 10 {
 		t.Fatalf("older seq overwrote the row: %+v", row)
 	}
@@ -80,9 +76,7 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 	if err := repo.UpsertCommunityMirror(t.Context(), &replay); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
-	if err := reload(); err != nil {
-		t.Fatalf("reload after replay: %v", err)
-	}
+	reload()
 	if row.Status != "unread" || row.CommunitySeq == nil || *row.CommunitySeq != 10 {
 		t.Fatalf("replay mutated the row: %+v", row)
 	}
@@ -94,16 +88,14 @@ func TestUpsertCommunityMirrorSeqGuard(t *testing.T) {
 	if err := repo.UpsertCommunityMirror(t.Context(), &read); err != nil {
 		t.Fatalf("newer seq: %v", err)
 	}
-	if err := reload(); err != nil {
-		t.Fatalf("reload after newer: %v", err)
-	}
+	reload()
 	if row.Status != "read" {
 		t.Fatalf("newer seq did not map read: %+v", row)
 	}
 }
 
 func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	for _, stmt := range []string{
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_notification_id bigint NULL`,
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_seq bigint NULL`,
@@ -113,16 +105,14 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS actor_count integer NOT NULL DEFAULT 1`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS message_community_notification_id_key ON message (community_notification_id) WHERE community_notification_id IS NOT NULL`,
 	} {
-		if err := db.Exec(stmt).Error; err != nil {
-			t.Fatalf("ensure schema: %v", err)
-		}
+		testdb.Exec(t, db, stmt)
 	}
-	repo := NewMessageRepository(database.PoolOf(db))
+	repo := NewMessageRepository(db)
 
 	const nid int64 = 9_000_000_201
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	t.Cleanup(func() {
-		db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+		testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	})
 
 	id, seq20 := nid, int64(20)
@@ -137,7 +127,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 		t.Fatalf("older seq: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 1 {
 		t.Fatalf("older seq deleted the row, count=%d", n)
 	}
@@ -145,7 +135,7 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 	if err := repo.DeleteCommunityMirror(t.Context(), nid, 30); err != nil {
 		t.Fatalf("newer seq: %v", err)
 	}
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 0 {
 		t.Fatalf("newer seq left %d rows", n)
 	}
@@ -157,21 +147,21 @@ func TestDeleteCommunityMirrorSeqGuard(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("reinsert: %v", err)
 	}
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 1 {
 		t.Fatalf("reinsert count=%d", n)
 	}
 }
 
 func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
-	db := testdb.Gorm(t)
-	repo := NewMessageRepository(database.PoolOf(db))
+	db := testdb.Open(t)
+	repo := NewMessageRepository(db)
 
 	const receiver = 900_000_101
 	const nid int64 = 9_000_000_102
-	db.Exec("DELETE FROM message WHERE receiver_id = ?", receiver)
+	testdb.Exec(t, db, "DELETE FROM message WHERE receiver_id = $1", receiver)
 	t.Cleanup(func() {
-		db.Exec("DELETE FROM message WHERE receiver_id = ?", receiver)
+		testdb.Exec(t, db, "DELETE FROM message WHERE receiver_id = $1", receiver)
 	})
 
 	id, seq := nid, int64(1)
@@ -181,7 +171,7 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("insert mirrored: %v", err)
 	}
-	if err := InsertOnce(t.Context(), database.PoolOf(db), &model.Message{
+	if err := InsertOnce(t.Context(), db, &model.Message{
 		Link: "/topic/1", Type: "replied", SenderID: 9, ReceiverID: receiver,
 	}); err != nil {
 		t.Fatalf("insert local: %v", err)
@@ -198,19 +188,19 @@ func TestMarkReadUpToReturnsMirroredIDs(t *testing.T) {
 		t.Fatalf("ids = %v, want [%d]", ids, nid)
 	}
 	var unread int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE receiver_id = ? AND status = 'unread'`, receiver).Scan(&unread)
+	testdb.Read(t, db, &unread, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND status = 'unread'`, receiver)
 	if unread != 0 {
 		t.Fatalf("unread = %d, want 0", unread)
 	}
 }
 
 func TestUpsertCommunityMirrorRefs(t *testing.T) {
-	db := testdb.Gorm(t)
-	repo := NewMessageRepository(database.PoolOf(db))
+	db := testdb.Open(t)
+	repo := NewMessageRepository(db)
 	const nid int64 = 9_000_000_301
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	t.Cleanup(func() {
-		db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
+		testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
 	})
 
 	upsert := func(seq int64, ref model.Ref) {
@@ -227,9 +217,9 @@ func TestUpsertCommunityMirrorRefs(t *testing.T) {
 	refs := func() string {
 		t.Helper()
 		var s string
-		if err := db.Raw(`SELECT COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
+		if err := db.QueryRow(t.Context(), `SELECT COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
 			|| ' ' || COALESCE(root_kind, '-') || ':' || COALESCE(root_id::text, '-')
-			FROM message WHERE community_notification_id = ?`, nid).Row().Scan(&s); err != nil {
+			FROM message WHERE community_notification_id = $1`, nid).Scan(&s); err != nil {
 			t.Fatal(err)
 		}
 		return s

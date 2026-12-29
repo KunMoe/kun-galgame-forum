@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -32,8 +31,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -468,7 +467,7 @@ func (rcVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, er
 
 type wallFix struct {
 	app    *App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	rdb    *redis.Client
 	spec   *specConformance
 	cm     *fakeCommunity
@@ -496,7 +495,7 @@ func (f *wallFix) workRefs(_ context.Context, ids []int) (map[int]repr.WorkRef, 
 
 func newWallFix(t *testing.T) *wallFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -563,14 +562,14 @@ func newWallFix(t *testing.T) *wallFix {
 	f.app = &App{
 		Fiber:      newFiber(),
 		Config:     testConfig(),
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Community:  community,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(rcVerifier{}, rdb, nil)),
-		WallV1: wallapiv1.New(wallRepo.NewStore(database.PoolOf(db)), community, uc, convert, resolve, exist, f.recordAward, "https://image.test.example").
-			WithFollowing(msgRepo.NewMessageRepository(database.PoolOf(db)).MarkCommunityThreadRead, f.workRefs,
-				websiteapiv1.New(websiteRepo.NewStore(database.PoolOf(db)), uc, nil, "https://image.test.example").SummariesByIDs),
+		WallV1: wallapiv1.New(wallRepo.NewStore(db), community, uc, convert, resolve, exist, f.recordAward, "https://image.test.example").
+			WithFollowing(msgRepo.NewMessageRepository(db).MarkCommunityThreadRead, f.workRefs,
+				websiteapiv1.New(websiteRepo.NewStore(db), uc, nil, "https://image.test.example").SummariesByIDs),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
@@ -619,21 +618,19 @@ func (f *wallFix) seed(t *testing.T) {
 	t.Cleanup(func() { f.cleanup(t) })
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	now := time.Now()
-	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES (?, ?, ?)`, rcGalgame, now, rcCreator)
-	run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES (?, ?, ?, 'yes', 8, ?), (?, ?, ?, 'yes', 8, ?)`,
+	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES ($1, $2, $3)`, rcGalgame, now, rcCreator)
+	run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES ($1, $2, $3, 'yes', 8, $4), ($5, $6, $7, 'yes', 8, $8)`,
 		rcRating, rcGalgame, rcBob, now, rcRatingBanned, rcGalgame, rcBanned, now)
-	run(`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES (?, ?, ?, ?)`, rcResource, rcGalgame, rcBob, now)
-	run(`INSERT INTO galgame_toolset (id, user_id, updated) VALUES (?, ?, ?), (?, ?, ?)`, rcToolsetA, rcBob, now, rcToolsetB, rcOther, now)
-	run(`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES (?, ?, 'single', 'q', 'none'), (?, ?, 'single', 'q', 'serious')`,
+	run(`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES ($1, $2, $3, $4)`, rcResource, rcGalgame, rcBob, now)
+	run(`INSERT INTO galgame_toolset (id, user_id, updated) VALUES ($1, $2, $3), ($4, $5, $6)`, rcToolsetA, rcBob, now, rcToolsetB, rcOther, now)
+	run(`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES ($1, $2, 'single', 'q', 'none'), ($3, $4, 'single', 'q', 'serious')`,
 		rcQuizOpen, rcBob, rcQuizSpoiler, rcBob)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id) VALUES (?, ?)`, rcQuizSpoiler, rcCarol)
-	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES (?, 'rc', ?)`, rcCategory, now)
-	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES (?, 'rc', ?, '2020', ?, 'r18', ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id) VALUES ($1, $2)`, rcQuizSpoiler, rcCarol)
+	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES ($1, 'rc', $2)`, rcCategory, now)
+	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES ($1, 'rc', $2, '2020', $3, 'r18', $4)`,
 		rcWebsite, rcWebsiteSlug, rcCategory, now)
 }
 
@@ -652,9 +649,7 @@ func (f *wallFix) cleanup(t *testing.T) {
 		`DELETE FROM galgame_website_category WHERE id BETWEEN 950000701 AND 950000799`,
 		`DELETE FROM galgame WHERE id BETWEEN 950000101 AND 950000199`,
 	} {
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Fatalf("cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -721,7 +716,7 @@ func (f *wallFix) onComment(t *testing.T, method, session string, id int64, suff
 func (f *wallFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Row().Scan(&n); err != nil {
+	if err := f.db.QueryRow(t.Context(), q, args...).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

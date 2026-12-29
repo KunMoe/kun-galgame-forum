@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	anchorKindGame     int16 = 1
-	anchorKindResource int16 = 2
+	anchorKindGame     int = 1
+	anchorKindResource int = 2
 
 	prefixResource    = "resource:"
 	prefixRating      = "rating:"

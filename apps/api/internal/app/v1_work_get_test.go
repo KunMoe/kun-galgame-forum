@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	workapiv1 "kun-galgame-api/internal/platform/galgame/work/apiv1"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
@@ -57,9 +58,7 @@ func TestV1GetWorkDropsUnrenderablePeople(t *testing.T) {
 
 func TestV1GetWorkCreatorUnrenderableIsNull(t *testing.T) {
 	f := newWorkFix(t)
-	if err := f.db.Exec(`UPDATE galgame SET creator_user_id = ? WHERE id = ?`, g4UserGoneA, g4WorkLive).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET creator_user_id = $1 WHERE id = $2`, g4UserGoneA, g4WorkLive)
 	resp, body := f.wk(t, http.MethodGet, g4WorkPath(g4WorkLive), "/works/{work_id}", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get %d %+v", resp.StatusCode, body)
@@ -72,11 +71,9 @@ func TestV1GetWorkCreatorUnrenderableIsNull(t *testing.T) {
 func TestV1GetWorkIncrementsViewWithoutTouchingUpdated(t *testing.T) {
 	f := newWorkFix(t)
 	var before time.Time
-	if err := f.db.Raw(`SELECT updated FROM galgame WHERE id = ?`, g4WorkLive).Scan(&before).Error; err != nil {
-		t.Fatal(err)
-	}
-	view := f.scalar(t, `SELECT view FROM galgame WHERE id = ?`, g4WorkLive)
-	daily := `SELECT COALESCE(SUM(count), 0) FROM galgame_view_daily WHERE entity_id = ? AND day = CURRENT_DATE`
+	testdb.Read(t, f.db, &before, `SELECT updated FROM galgame WHERE id = $1`, g4WorkLive)
+	view := f.scalar(t, `SELECT view FROM galgame WHERE id = $1`, g4WorkLive)
+	daily := `SELECT COALESCE(SUM(count), 0) FROM galgame_view_daily WHERE entity_id = $1 AND day = CURRENT_DATE`
 	today := f.scalar(t, daily, g4WorkLive)
 	resp, body := f.wk(t, http.MethodGet, g4WorkPath(g4WorkLive), "/works/{work_id}", "", nil)
 	if resp.StatusCode != http.StatusOK {
@@ -86,9 +83,7 @@ func TestV1GetWorkIncrementsViewWithoutTouchingUpdated(t *testing.T) {
 		t.Errorf("view_count %v want %d", body["view_count"], view+1)
 	}
 	var after time.Time
-	if err := f.db.Raw(`SELECT updated FROM galgame WHERE id = ?`, g4WorkLive).Scan(&after).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &after, `SELECT updated FROM galgame WHERE id = $1`, g4WorkLive)
 	if !after.Equal(before) {
 		t.Errorf("updated moved %s -> %s", before, after)
 	}

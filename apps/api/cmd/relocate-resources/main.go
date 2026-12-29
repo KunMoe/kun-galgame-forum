@@ -81,20 +81,20 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Init(cfg.Server.Mode)
-	db := database.MustGorm(cfg.Database)
-	store := relocation.NewStore(database.PoolOf(db))
 	ctx := context.Background()
+	pool := database.MustOpen(ctx, cfg.Database)
+	store := relocation.NewStore(pool)
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 
 	switch flag.Arg(0) {
 	case "classify":
 		err = classify(ctx, store, gc, *out)
 	case "census":
-		if err = settleLanguages(ctx, store, repository.NewWorks(database.PoolOf(db)), gc); err == nil {
+		if err = settleLanguages(ctx, store, repository.NewWorks(pool), gc); err == nil {
 			err = census(ctx, store, sel)
 		}
 	case "snapshot":
-		if err = settleLanguages(ctx, store, repository.NewWorks(database.PoolOf(db)), gc); err != nil {
+		if err = settleLanguages(ctx, store, repository.NewWorks(pool), gc); err != nil {
 			break
 		}
 		uc := userclient.New(userclient.Config{

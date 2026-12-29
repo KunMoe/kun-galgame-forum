@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/cache"
-	cronPkg "kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/infrastructure/schedule"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
 	"kun-galgame-api/internal/platform/annualrecap"
@@ -92,13 +92,13 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/recover"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 type App struct {
 	Fiber                *fiber.App
-	DB                   *gorm.DB
+	Pool                 *pgxpool.Pool
 	Redis                *redis.Client
 	Config               *config.Config
 	OAuthClient          *oauth.Client
@@ -141,7 +141,7 @@ type App struct {
 	ImagesV1               *imageapiv1.Service
 	StickersV1             *stickerapiv1.Service
 	Artifact               *artifactclient.Client
-	CronStop               func()
+	StopJobs               func(context.Context)
 	RolePermStop           func()
 	StoreLinkStop          func()
 	CommunityNotifyStop    func()
@@ -160,8 +160,7 @@ type App struct {
 }
 
 func New(cfg *config.Config) *App {
-	db := database.MustGorm(cfg.Database)
-	pool := database.PoolOf(db)
+	pool := database.MustOpen(context.Background(), cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
 	settings := setting.NewStore(pool)
 	platform := platformsettings.New(cfg.OAuth.ServerURL, cfg.OAuth.ClientID, cfg.OAuth.ClientSecret)
@@ -335,7 +334,7 @@ func New(cfg *config.Config) *App {
 		})
 	}
 	storeLinks := storelink.New(storelink.Options{
-		DB:           db,
+		Pool:         pool,
 		Client:       storeCli,
 		LinkTemplate: func() string { return settings.String(setting.DlsiteLinkTemplate) },
 		StaticCoupon: func() string { return settings.String(setting.DlsiteCouponURL) },
@@ -441,7 +440,7 @@ func New(cfg *config.Config) *App {
 	})
 
 	adminOverviewRepo := overviewRepo.NewOverviewRepository(pool)
-	adminPurgeRepo := purgeRepo.NewPurgeRepository(db)
+	adminPurgeRepo := purgeRepo.NewPurgeRepository(pool)
 	adminPurgeSvc := purge.NewPurgeService(adminPurgeRepo, uc, communityCli, catalogCli)
 	adminRolePermRepo := permissionRepo.NewRolePermissionRepository(pool)
 	adminUserPermRepo := permissionRepo.NewUserPermissionRepository(pool)
@@ -495,15 +494,11 @@ func New(cfg *config.Config) *App {
 	trustEnforce := enforce.NewService(pool, trustRegistry, nil)
 
 	stickersV1 := stickerapiv1.New(stickerCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase)
-	var stickerPackRefresh func(context.Context)
-	if stickerCli.Configured() {
-		stickerPackRefresh = stickersV1.Refresh
-	}
 
 	topicAI := ai.NewTopicAI(aiclient.New(cfg.AI.BaseURL, cfg.AI.Token), settings, aiRepo.NewAIRepository(pool))
 
 	app := &App{
-		DB: db, Redis: rdb, Config: cfg, OAuthClient: oauthClient,
+		Pool: pool, Redis: rdb, Config: cfg, OAuthClient: oauthClient,
 		Settings:             settings,
 		TopicAI:              topicAI,
 		UserState:            userStateRepo,
@@ -520,7 +515,7 @@ func New(cfg *config.Config) *App {
 		GalgameEntityV1:      entityapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
 		GalgameCalendarV1:    calendarapiv1.New(gc, pool, cfg.NextMoeAPI.ImageCDNBase),
 		GalgameWalkthroughV1: walkthroughapiv1.New(gc),
-		GalgameRatingV1:      newRatingV1(db, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameRatingV1:      newRatingV1(pool, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
 		QuizCatalog:          gc,
 		ResourceCatalog:      gc,
 		ResourceClaim: func(ctx context.Context, token string, workID int64) *errors.AppError {
@@ -530,39 +525,22 @@ func New(cfg *config.Config) *App {
 			_, err := galgameService.AdoptAndPublish(ctx, catalogCli, token, workID)
 			return err
 		},
-		ResourceChecker:    linkChecker,
-		StoreLinks:         storeLinks,
-		TrustV1:            trustapiv1.New(trustCli, uc, cfg.Trust.Site, cfg.NextMoeAPI.ImageCDNBase),
-		WallV1:             newWallV1(db, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
-		Community:          communityCli,
-		ContributedWorkIDs: galgameUserStatsSvc.ContributedWorkIDs,
-		ActivityV1:         newActivityV1(db, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
-		OAuthHandler:       authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
-		LotteryService:     lotterySvc,
-		OverviewV1:         overviewapiv1.New(adminOverviewRepo, nil),
-		AdminPurge:         adminPurgeSvc,
-		TrustHandler:       trustHandler.NewTrustHandler(trustEnforce, cfg.Trust.CallbackSecret),
-		NewsV1:             newsapiv1.New(newsCli, uc, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithContent(&content.Converter{CDNBase: cfg.NextMoeAPI.ImageCDNBase, SiteBase: httpapi.SiteOrigin, Images: imageMetaResolve(imageMeta)}).WithSubmissions(catalogCli, trustCheck),
-		ImagesV1:           imageapiv1.New(imgCli, catalogCli, db, cfg.NextMoeAPI.ImageCDNBase),
-		StickersV1:         stickersV1,
-		Artifact:           artCli,
-		CronStop: cronPkg.Start(db, rdb, imgCli, cronPkg.Jobs{
-			GalgameClaimSync:           galgameClaimSync.Run,
-			GalgameRevisionSync:        galgameRevisionSync.Run,
-			GalgameContributorSync:     galgameContributorSync.Run,
-			GalgameCatalogMirror:       galgameCatalogMirror.RunMirror,
-			GalgameCatalogMirrorVerify: galgameCatalogMirror.RunVerify,
-			GalgameMergeSync:           galgameMergeSync.Run,
-			RatingMirror:               ratingMirror.Run,
-			HeldRatingSweep:            heldRatingSweep.Run,
-			DlsiteCampaignRefresh:      storeLinks.RefreshCampaign,
-			LotteryDeadlines:           lotteryDrawer.Run,
-			PollDeadlines:              func(ctx context.Context) { pollDeadlines.Sweep(ctx) },
-			UserPurgeArchiveExpiry:     expirePurgeArchive(adminPurgeRepo),
-			StickerPackRefresh:         stickerPackRefresh,
-			NotificationRetention:      expireReadNotifications(messageRepository, func() int { return settings.Int(setting.NotificationRetentionDays) }),
-			TopicAISweep:               topicAI.Sweep,
-		}),
+		ResourceChecker:     linkChecker,
+		StoreLinks:          storeLinks,
+		TrustV1:             trustapiv1.New(trustCli, uc, cfg.Trust.Site, cfg.NextMoeAPI.ImageCDNBase),
+		WallV1:              newWallV1(pool, communityCli, uc, gc, catalogCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase),
+		Community:           communityCli,
+		ContributedWorkIDs:  galgameUserStatsSvc.ContributedWorkIDs,
+		ActivityV1:          newActivityV1(pool, gc, uc, communityCli, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithCollections(galgames.Collections.CollectionSummariesByID),
+		OAuthHandler:        authHandler.NewOAuthHandler(authService, cfg.Server.Mode == "prod", communityBooster),
+		LotteryService:      lotterySvc,
+		OverviewV1:          overviewapiv1.New(adminOverviewRepo, nil),
+		AdminPurge:          adminPurgeSvc,
+		TrustHandler:        trustHandler.NewTrustHandler(trustEnforce, cfg.Trust.CallbackSecret),
+		NewsV1:              newsapiv1.New(newsCli, uc, imageMetaResolve(imageMeta), cfg.NextMoeAPI.ImageCDNBase).WithContent(&content.Converter{CDNBase: cfg.NextMoeAPI.ImageCDNBase, SiteBase: httpapi.SiteOrigin, Images: imageMetaResolve(imageMeta)}).WithSubmissions(catalogCli, trustCheck),
+		ImagesV1:            imageapiv1.New(imgCli, catalogCli, pool, cfg.NextMoeAPI.ImageCDNBase),
+		StickersV1:          stickersV1,
+		Artifact:            artCli,
 		StoreLinkStop:       storeLinks.Start(),
 		Platform:            platform,
 		PlatformStop:        platform.Start(),
@@ -570,13 +548,21 @@ func New(cfg *config.Config) *App {
 	}
 	app.LetmoeChangesStop = galgames.Partners.StartLetmoeChanges()
 	app.ActivityV1.WithEntities(app.entityResolver(cfg.NextMoeAPI.ImageCDNBase))
-	app.ActivityPushStop = startActivityPush(db, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
-	app.AnchorPresentationStop = startAnchorPresentations(db, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)
+	app.ActivityPushStop = startActivityPush(pool, communityCli, app.ActivityV1, cfg.OAuth.RedirectURI)
+	app.AnchorPresentationStop = startAnchorPresentations(pool, communityCli, uc, gc, cfg.NextMoeAPI.ImageCDNBase, cfg.OAuth.RedirectURI)
 
 	if err := adminPermSync.Load(context.Background()); err != nil {
 		slog.Warn("加载权限覆盖失败, 暂时沿用编译期基线", "error", err)
 	}
 	app.RolePermStop = adminPermSync.StartRefresher(60 * time.Second)
+
+	app.StopJobs = schedule.Start(recurringJobs(jobDeps{
+		pool: pool, settings: settings, images: imgCli,
+		users: userStateRepo, messages: messageRepository, purges: adminPurgeRepo, links: storeLinks,
+		stickers: stickersV1, topicAI: topicAI, lotteries: lotteryDrawer, polls: pollDeadlines,
+		claims: galgameClaimSync, revisions: galgameRevisionSync, contributors: galgameContributorSync,
+		mirror: galgameCatalogMirror, merges: galgameMergeSync, ratings: ratingMirror, heldRatings: heldRatingSweep,
+	}))
 
 	app.Fiber = newFiber()
 

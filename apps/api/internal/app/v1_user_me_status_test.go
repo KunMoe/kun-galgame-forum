@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -138,17 +139,15 @@ func TestV1GetMeIgnoresMutedNotificationTypes(t *testing.T) {
 	f := newMeFix(t)
 	exec := func(sql string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(sql, args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, f.db, sql, args...)
 	}
 	t.Cleanup(func() {
-		f.db.Exec(`DELETE FROM message WHERE id IN (930000901, 930000902)`)
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE id IN (930000901, 930000902)`)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
-	exec(`UPDATE kungal_user_state SET muted_notification_types = '["liked"]' WHERE user_id = ?`, w3UserAlice)
+	exec(`UPDATE kungal_user_state SET muted_notification_types = '["liked"]' WHERE user_id = $1`, w3UserAlice)
 	exec(`INSERT INTO message (id, type, sender_id, receiver_id, status, updated)
-		VALUES (930000901, 'liked', ?, ?, 'unread', now())`, w3UserBob, w3UserAlice)
+		VALUES (930000901, 'liked', $1, $2, 'unread', now())`, w3UserBob, w3UserAlice)
 
 	unread := func() any {
 		t.Helper()
@@ -162,7 +161,7 @@ func TestV1GetMeIgnoresMutedNotificationTypes(t *testing.T) {
 		t.Fatalf("only a muted type is unread: has_unread_messages = %v, want false", got)
 	}
 	exec(`INSERT INTO message (id, type, sender_id, receiver_id, status, updated)
-		VALUES (930000902, 'replied', ?, ?, 'unread', now())`, w3UserBob, w3UserAlice)
+		VALUES (930000902, 'replied', $1, $2, 'unread', now())`, w3UserBob, w3UserAlice)
 	if got := unread(); got != true {
 		t.Fatalf("an unmuted type is unread: has_unread_messages = %v, want true", got)
 	}
@@ -171,11 +170,9 @@ func TestV1GetMeIgnoresMutedNotificationTypes(t *testing.T) {
 func TestV1GetMeNotificationCountFailureIs500WithChatMuted(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
-	if err := f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '["chat"]' WHERE user_id = ?`, w3UserAlice).Error; err != nil {
-		t.Fatalf("seed: %v", err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '["chat"]' WHERE user_id = $1`, w3UserAlice)
 	f.deadStats(t)
 	resp, body := f.call(t, http.MethodGet, mePath, "/me", "sess-alice", "", nil, nil)
 	mustCode(t, resp, body, http.StatusInternalServerError, "INTERNAL_ERROR")

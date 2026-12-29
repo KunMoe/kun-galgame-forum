@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	collectionapiv1 "kun-galgame-api/internal/platform/galgame/collection/apiv1"
 	"kun-galgame-api/pkg/communityclient"
 )
@@ -13,19 +15,13 @@ import (
 func TestActivityPushTrigger(t *testing.T) {
 	f := newPushFix(t)
 	now := time.Now().UTC().Truncate(time.Second)
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, is_nsfw, created)
-		VALUES ('TOPIC_CREATION', ?, ?, 't', '/topic/1', false, ?)`, apTopicA, w3UserOther, now).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, is_nsfw, created)
+		VALUES ('TOPIC_CREATION', $1, $2, 't', '/topic/1', false, $3)`, apTopicA, w3UserOther, now)
 	if f.queueCount(t) != 1 {
 		t.Fatalf("after insert queue = %d, want 1", f.queueCount(t))
 	}
-	if err := f.db.Exec(`UPDATE activity_push_queue SET backfill = true WHERE type = 'TOPIC_CREATION' AND source_id = ?`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE feed_activity SET content = 'changed' WHERE type = 'TOPIC_CREATION' AND source_id = ?`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE activity_push_queue SET backfill = true WHERE type = 'TOPIC_CREATION' AND source_id = $1`, apTopicA)
+	testdb.Exec(t, f.db, `UPDATE feed_activity SET content = 'changed' WHERE type = 'TOPIC_CREATION' AND source_id = $1`, apTopicA)
 	if f.queueCount(t) != 1 {
 		t.Fatalf("after update queue = %d, want 1", f.queueCount(t))
 	}
@@ -33,9 +29,7 @@ func TestActivityPushTrigger(t *testing.T) {
 	if !ok || !backfill {
 		t.Fatal("update cleared backfill")
 	}
-	if err := f.db.Exec(`DELETE FROM feed_activity WHERE type = 'TOPIC_CREATION' AND source_id = ?`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE type = 'TOPIC_CREATION' AND source_id = $1`, apTopicA)
 	if f.queueCount(t) != 1 {
 		t.Fatalf("after delete queue = %d, want 1", f.queueCount(t))
 	}
@@ -80,9 +74,7 @@ func TestActivityPushBackfillNotifyFalse(t *testing.T) {
 	f := newPushFix(t)
 	f.topic(t, apTopicA, w3UserOther, false, time.Now().UTC().Add(-time.Hour), "Backfill")
 	f.resetQueue(t)
-	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id, backfill) VALUES ('TOPIC_CREATION', ?, true)`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO activity_push_queue (type, source_id, backfill) VALUES ('TOPIC_CREATION', $1, true)`, apTopicA)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -102,9 +94,7 @@ func TestActivityPushTombstoneAndNeverPushedDelete(t *testing.T) {
 	if !ok {
 		t.Fatal("missing sent")
 	}
-	if err := f.db.Exec(`DELETE FROM feed_activity WHERE type = 'TOPIC_CREATION' AND source_id = ?`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE type = 'TOPIC_CREATION' AND source_id = $1`, apTopicA)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -114,16 +104,12 @@ func TestActivityPushTombstoneAndNeverPushedDelete(t *testing.T) {
 	}
 
 	n0 := len(f.writes())
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
-		VALUES ('TODO_CREATION', ?, ?, 'todo', '/update/todo', now())`, apTodo, w3UserOther).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, created)
+		VALUES ('TODO_CREATION', $1, $2, 'todo', '/update/todo', now())`, apTodo, w3UserOther)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Exec(`DELETE FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = ?`, apTodo).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = $1`, apTodo)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -149,12 +135,10 @@ func TestActivityPushAssembleFailureKeepsQueue(t *testing.T) {
 
 func TestActivityPushNeverSendsMessageUpvoteOrTodo(t *testing.T) {
 	f := newPushFix(t)
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, created) VALUES
-		('MESSAGE_UPVOTE', ?, ?, 'up', '/topic/1', now()),
-		('TODO_CREATION', ?, ?, 'todo', '/update/todo', now())`,
-		apMsgUp, w3UserOther, apTodo, w3UserOther).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, created) VALUES
+		('MESSAGE_UPVOTE', $1, $2, 'up', '/topic/1', now()),
+		('TODO_CREATION', $3, $4, 'todo', '/update/todo', now())`,
+		apMsgUp, w3UserOther, apTodo, w3UserOther)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +156,7 @@ func TestActivityPushNeverSendsMessageUpvoteOrTodo(t *testing.T) {
 func TestActivityPushReenqueueKeepsRow(t *testing.T) {
 	f := newPushFix(t)
 	f.topic(t, apTopicA, w3UserOther, false, time.Now().UTC().Add(-time.Hour), "Race")
-	claims, err := f.pusher.Claim(context.Background())
+	claims, err := pushRepo.NewStore(f.db).Claim(t.Context(), 100)
 	if err != nil || len(claims) == 0 {
 		t.Fatalf("claim %d %v", len(claims), err)
 	}
@@ -181,10 +165,8 @@ func TestActivityPushReenqueueKeepsRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.db.Exec(`UPDATE activity_push_queue SET enqueued = clock_timestamp()
-		WHERE type = 'TOPIC_CREATION' AND source_id = ?`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE activity_push_queue SET enqueued = clock_timestamp()
+		WHERE type = 'TOPIC_CREATION' AND source_id = $1`, apTopicA)
 	if err := f.pusher.Ack(context.Background(), handled); err != nil {
 		t.Fatal(err)
 	}
@@ -233,10 +215,8 @@ func TestActivityPushStaleAndInvalid(t *testing.T) {
 	f.cm.mu.Lock()
 	f.cm.outcome["topic_creation:940100101"] = "stale"
 	f.cm.mu.Unlock()
-	if err := f.db.Exec(`INSERT INTO activity_push_queue (type, source_id) VALUES ('TOPIC_CREATION', ?)
-		ON CONFLICT (type, source_id) DO UPDATE SET enqueued = clock_timestamp()`, apTopicA).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO activity_push_queue (type, source_id) VALUES ('TOPIC_CREATION', $1)
+		ON CONFLICT (type, source_id) DO UPDATE SET enqueued = clock_timestamp()`, apTopicA)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -326,19 +306,13 @@ func TestActivityPushOneBadRowDoesNotHoldQueue(t *testing.T) {
 	f := newPushFix(t)
 	f.topic(t, apTopicA, w3UserOther, false, time.Now().UTC().Add(-time.Hour), "Good")
 	now := time.Now().UTC()
-	if err := f.db.Exec(`INSERT INTO galgame (id, created, updated, published) VALUES (?, ?, ?, true) ON CONFLICT (id) DO NOTHING`,
-		940100888, now, now).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO galgame_resource (id, work_id, user_id, type, created, updated) VALUES (?, ?, ?, 'no-such-type', ?, ?)`,
-		apBadRes, 940100888, w3UserOther, now, now).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, is_nsfw, created)
-		VALUES ('GALGAME_RESOURCE_CREATION', ?, ?, 940100888, '', '/galgame/940100888', false, ?)
-		ON CONFLICT (type, source_id) DO NOTHING`, apBadRes, w3UserOther, now).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame (id, created, updated, published) VALUES ($1, $2, $3, true) ON CONFLICT (id) DO NOTHING`,
+		940100888, now, now)
+	testdb.Exec(t, f.db, `INSERT INTO galgame_resource (id, work_id, user_id, type, created, updated) VALUES ($1, $2, $3, 'no-such-type', $4, $5)`,
+		apBadRes, 940100888, w3UserOther, now, now)
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, is_nsfw, created)
+		VALUES ('GALGAME_RESOURCE_CREATION', $1, $2, 940100888, '', '/galgame/940100888', false, $3)
+		ON CONFLICT (type, source_id) DO NOTHING`, apBadRes, w3UserOther, now)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatalf("one bad row failed the batch: %v", err)
 	}
@@ -419,8 +393,8 @@ func TestActivityPushReconcileTombstoneLosesToLaterRead(t *testing.T) {
 	f.pusher.Reconcile(context.Background())
 
 	var enqueued time.Time
-	if err := f.db.Raw(`SELECT enqueued FROM activity_push_queue WHERE type = 'TOPIC_CREATION' AND source_id = ?`,
-		apTopicA).Row().Scan(&enqueued); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT enqueued FROM activity_push_queue WHERE type = 'TOPIC_CREATION' AND source_id = $1`,
+		apTopicA).Scan(&enqueued); err != nil {
 		t.Fatalf("drifted row was not enqueued: %v", err)
 	}
 	tombs := map[string]communityclient.ActivityWriteItem{}
@@ -467,12 +441,10 @@ func TestActivityPushSkipsAssemblingUnpushedRows(t *testing.T) {
 		return nil
 	})
 	t.Cleanup(func() { f.ActivityV1.WithCollections(nil) })
-	if err := f.db.Exec(`INSERT INTO feed_activity (type, source_id, user_id, content, link, created) VALUES
-		('COLLECTION_CREATION', ?, ?, 'c', '/collection/77', now()),
-		('COLLECTION_WORK_ADDITION', ?, ?, 'c', '/collection/78', now())`,
-		apMsgUp, w3UserOther, apTodo, w3UserOther).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO feed_activity (type, source_id, user_id, content, link, created) VALUES
+		('COLLECTION_CREATION', $1, $2, 'c', '/collection/77', now()),
+		('COLLECTION_WORK_ADDITION', $3, $4, 'c', '/collection/78', now())`,
+		apMsgUp, w3UserOther, apTodo, w3UserOther)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -491,10 +463,8 @@ func TestActivityPushTopicLike(t *testing.T) {
 	f := newPushFix(t)
 	f.topic(t, apTopicA, w3UserOther, false, time.Now().UTC().Add(-time.Hour), "Liked topic")
 	var reaction int
-	if err := f.db.Raw(`INSERT INTO topic_reaction (topic_id, user_id, reaction) VALUES (?, ?, 'like') RETURNING id`,
-		apTopicA, w3UserBob).Scan(&reaction).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &reaction, `INSERT INTO topic_reaction (topic_id, user_id, reaction) VALUES ($1, $2, 'like') RETURNING id`,
+		apTopicA, w3UserBob)
 	if _, err := f.pusher.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}

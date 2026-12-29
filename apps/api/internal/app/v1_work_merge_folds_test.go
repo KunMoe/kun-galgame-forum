@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -13,21 +15,17 @@ const (
 
 func TestV1WorkMergeFolds(t *testing.T) {
 	f := newPermFix(t)
-	clean := func() { f.db.Exec(`DELETE FROM galgame_merge_fold WHERE old_work_id = ?`, wmfOld) }
+	clean := func() { testdb.Exec(t, f.db, `DELETE FROM galgame_merge_fold WHERE old_work_id = $1`, wmfOld) }
 	clean()
 	t.Cleanup(clean)
 	var foldID int64
-	if err := f.db.Raw(`INSERT INTO galgame_merge_fold (old_work_id, new_work_id, folded_at, undone_at, undo_problems)
-		VALUES (?, ?, '2026-10-21T08:00:00Z', '2026-10-22T08:00:00Z',
+	testdb.Read(t, f.db, &foldID, `INSERT INTO galgame_merge_fold (old_work_id, new_work_id, folded_at, undone_at, undo_problems)
+		VALUES ($1, $2, '2026-10-21T08:00:00Z', '2026-10-22T08:00:00Z',
 			'[{"table":"galgame_resource","key":77,"reason":"elsewhere","work_id":70000},{"table":"galgame_like","key":5,"reason":"purged_user"}]')
-		RETURNING id`, wmfOld, wmfNew).Scan(&foldID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO galgame_merge_fold_row (fold_id, table_name, action, row_key)
-		VALUES (?, 'galgame_resource', 'moved', '{"id":77}'), (?, 'galgame_resource', 'moved', '{"id":78}'),
-		       (?, 'galgame_like', 'dropped', '{"id":5}')`, foldID, foldID, foldID).Error; err != nil {
-		t.Fatal(err)
-	}
+		RETURNING id`, wmfOld, wmfNew)
+	testdb.Exec(t, f.db, `INSERT INTO galgame_merge_fold_row (fold_id, table_name, action, row_key)
+		VALUES ($1, 'galgame_resource', 'moved', '{"id":77}'), ($2, 'galgame_resource', 'moved', '{"id":78}'),
+		       ($3, 'galgame_like', 'dropped', '{"id":5}')`, foldID, foldID, foldID)
 
 	get := func(session string) (*http.Response, map[string]any) {
 		return f.call(t, http.MethodGet, "/api/v1/admin/work-merge-folds?"+url.Values{"limit": {"100"}}.Encode(),

@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -21,8 +20,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -53,7 +52,7 @@ func (ovVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, er
 
 type ovFix struct {
 	app  *App
-	db   *gorm.DB
+	db   *pgxpool.Pool
 	rdb  *redis.Client
 	spec *specConformance
 }
@@ -63,7 +62,7 @@ var ovNow = time.Date(2031, 3, 10, 7, 0, 0, 0, time.UTC)
 
 func newOverviewFix(t *testing.T) *ovFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -71,10 +70,10 @@ func newOverviewFix(t *testing.T) *ovFix {
 	f.app = &App{
 		Fiber:      newFiber(),
 		Config:     testConfig(),
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		Authn:      middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(ovVerifier{}, rdb, nil)),
-		OverviewV1: overviewapiv1.New(overviewRepo.NewOverviewRepository(database.PoolOf(db)), func() time.Time { return ovNow }),
+		OverviewV1: overviewapiv1.New(overviewRepo.NewOverviewRepository(db), func() time.Time { return ovNow }),
 	}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
@@ -103,20 +102,18 @@ func (f *ovFix) session(t *testing.T, token string, uid int, roles ...string) {
 func (f *ovFix) clean(t *testing.T) {
 	t.Helper()
 	for _, q := range []string{
-		`DELETE FROM feed_activity WHERE source_id BETWEEN ? AND ?`,
-		`DELETE FROM chat_message WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM chat_room WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM galgame_website WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM galgame_website_category WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM galgame_resource WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM galgame WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM topic_comment WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM topic_reply WHERE id BETWEEN ? AND ?`,
-		`DELETE FROM topic WHERE id BETWEEN ? AND ?`,
+		`DELETE FROM feed_activity WHERE source_id BETWEEN $1 AND $2`,
+		`DELETE FROM chat_message WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM chat_room WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame_website WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame_website_category WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame_resource WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM galgame WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM topic_comment WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM topic_reply WHERE id BETWEEN $1 AND $2`,
+		`DELETE FROM topic WHERE id BETWEEN $1 AND $2`,
 	} {
-		if err := f.db.Exec(q, ovIDMin, ovIDMax).Error; err != nil {
-			t.Fatalf("clean: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, ovIDMin, ovIDMax)
 	}
 }
 
@@ -130,43 +127,41 @@ func (f *ovFix) seed(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	topic := func(id, status int, at time.Time) {
 		run(`INSERT INTO topic (id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor)
-			VALUES (?, 't', 'b', 0, ?, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+			VALUES ($1, 't', 'b', 0, $2, 'galgame', $3, $4, $5, $6, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 			id, status, at, at, at, ovAdmin)
 	}
 	topic(ovIDMin+1, 0, bj(6, 9))
 	topic(ovIDMin+2, 1, bj(10, 1)) // 2031-03-09T17:30Z: a UTC bucket would put it on 03-09
 	topic(ovIDMin+3, 0, bj(5, 20))
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'r', 1, ?, ?, 0, 0, ?, ?)`, ovIDMin+10, ovAdmin, ovIDMin+1, bj(8, 12), bj(8, 12))
+		VALUES ($1, 'r', 1, $2, $3, 0, 0, $4, $5)`, ovIDMin+10, ovAdmin, ovIDMin+1, bj(8, 12), bj(8, 12))
 	run(`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, created, updated)
-		VALUES (?, 'c', ?, ?, ?, ?, ?, ?)`, ovIDMin+20, ovIDMin+1, ovIDMin+10, ovAdmin, ovAdmin, bj(8, 13), bj(8, 13))
+		VALUES ($1, 'c', $2, $3, $4, $5, $6, $7)`, ovIDMin+20, ovIDMin+1, ovIDMin+10, ovAdmin, ovAdmin, bj(8, 13), bj(8, 13))
 	for i, published := range []bool{true, true, false} {
-		run(`INSERT INTO galgame (id, created, updated, published) VALUES (?, ?, ?, ?)`,
+		run(`INSERT INTO galgame (id, created, updated, published) VALUES ($1, $2, $3, $4)`,
 			ovIDMin+30+i, bj(8, 10), bj(8, 10), published)
 	}
-	run(`INSERT INTO galgame_resource (id, work_id, user_id, created, updated) VALUES (?, ?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_resource (id, work_id, user_id, created, updated) VALUES ($1, $2, $3, $4, $5)`,
 		ovIDMin+40, ovIDMin+30, ovAdmin, bj(9, 10), bj(9, 10))
 	run(`INSERT INTO galgame_website_category (id, name, label, description, created, updated, sort_order)
-		VALUES (?, 'ovcat', 'ovcat', '', ?, ?, 0)`, ovIDMin+50, bj(9, 10), bj(9, 10))
+		VALUES ($1, 'ovcat', 'ovcat', '', $2, $3, 0)`, ovIDMin+50, bj(9, 10), bj(9, 10))
 	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, created, updated)
-		VALUES (?, 'w', 'https://w.example', '2020', ?, ?, ?)`, ovIDMin+51, ovIDMin+50, bj(9, 11), bj(9, 11))
+		VALUES ($1, 'w', 'https://w.example', '2020', $2, $3, $4)`, ovIDMin+51, ovIDMin+50, bj(9, 11), bj(9, 11))
 	run(`INSERT INTO chat_room (id, name, avatar, type, last_message_content, last_message_sender_name, created, updated)
-		VALUES (?, 'ovroom', '', 'private', '', '', ?, ?)`, ovIDMin+60, bj(9, 10), bj(9, 10))
+		VALUES ($1, 'ovroom', '', 'private', '', '', $2, $3)`, ovIDMin+60, bj(9, 10), bj(9, 10))
 	for i := range 2 {
 		run(`INSERT INTO chat_message (id, chatroom_name, content, chat_room_id, sender_id, created, updated)
-			VALUES (?, 'ovroom', 'm', ?, ?, ?, ?)`, ovIDMin+61+i, ovIDMin+60, ovAdmin, bj(10, 9), bj(10, 9))
+			VALUES ($1, 'ovroom', 'm', $2, $3, $4, $5)`, ovIDMin+61+i, ovIDMin+60, ovAdmin, bj(10, 9), bj(10, 9))
 	}
 	feed := func(id int, kind string, n int) {
 		for i := range n {
-			run(`INSERT INTO feed_activity (type, source_id, created) VALUES (?, ?, ?)`, kind, id+i, bj(9, 20))
+			run(`INSERT INTO feed_activity (type, source_id, created) VALUES ($1, $2, $3)`, kind, id+i, bj(9, 20))
 		}
 	}
 	feed(ovIDMin+70, "GALGAME_COMMENT_CREATION", 3)

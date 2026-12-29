@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1SFWListsFailClosedOnUnsyncedVerdict(t *testing.T) {
@@ -18,9 +20,7 @@ func TestV1SFWListsFailClosedOnUnsyncedVerdict(t *testing.T) {
 
 	t.Run("resources", func(t *testing.T) {
 		f := newResourceFix(t, nil)
-		if err := f.db.Exec("UPDATE galgame SET content_limit = NULL WHERE id = ?", g3WorkSFW).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, "UPDATE galgame SET content_limit = NULL WHERE id = $1", g3WorkSFW)
 		for query, want := range map[string]bool{"": false, "&include_nsfw=true": true} {
 			resp, body := f.rs(t, http.MethodGet, "/api/v1/galgame-resources?limit=100"+query, "/galgame-resources", "", "", nil)
 			if resp.StatusCode != http.StatusOK {
@@ -34,7 +34,7 @@ func TestV1SFWListsFailClosedOnUnsyncedVerdict(t *testing.T) {
 
 	t.Run("ratings", func(t *testing.T) {
 		f := newGRFix(t)
-		f.run(t, "UPDATE galgame SET content_limit = NULL WHERE id = ?", grWorkSFW2)
+		f.run(t, "UPDATE galgame SET content_limit = NULL WHERE id = $1", grWorkSFW2)
 		for query, wantAny := range map[string]bool{"": false, "&include_nsfw=true": true} {
 			_, out := f.list(t, "", "work_id="+strconv.Itoa(grWorkSFW2)+query)
 			if got := out["total"].(float64) > 0; got != wantAny {
@@ -45,9 +45,7 @@ func TestV1SFWListsFailClosedOnUnsyncedVerdict(t *testing.T) {
 
 	t.Run("quizzes", func(t *testing.T) {
 		f := newQuizFix(t, nil)
-		if err := f.db.Exec("UPDATE galgame SET content_limit = NULL WHERE id = ?", g2WorkSFW).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, "UPDATE galgame SET content_limit = NULL WHERE id = $1", g2WorkSFW)
 		for query, want := range map[string]bool{"": false, "&include_nsfw=true": true} {
 			resp, body := f.qz(t, http.MethodGet, "/api/v1/quizzes?limit=100"+query, "/quizzes", "", "", nil)
 			if resp.StatusCode != http.StatusOK {

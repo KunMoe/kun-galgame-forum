@@ -2,17 +2,13 @@ package app
 
 import (
 	"context"
-	"log/slog"
-	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
-	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
 	"kun-galgame-api/internal/platform/user/repository"
 	"kun-galgame-api/internal/platform/user/service"
@@ -21,13 +17,13 @@ import (
 func (a *App) newUserV1() *userapiv1.Users {
 	state := a.UserState
 	users := a.UserService
-	if users == nil && a.DB != nil {
+	if users == nil && a.Pool != nil {
 		if state == nil {
-			state = repository.NewStateRepository(database.PoolOf(a.DB))
+			state = repository.NewStateRepository(a.Pool)
 		}
-		galgameStats := galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(database.PoolOf(a.DB)))
+		galgameStats := galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(a.Pool))
 		users = service.NewUserService(
-			state, repository.NewUserStatsRepository(database.PoolOf(a.DB)), a.Redis, nil, galgameStats, a.UserClient, nil,
+			state, repository.NewUserStatsRepository(a.Pool), a.Redis, nil, galgameStats, a.UserClient, nil,
 		)
 		a.UserService = users
 		if a.UserState == nil {
@@ -35,10 +31,10 @@ func (a *App) newUserV1() *userapiv1.Users {
 		}
 	}
 	creators := a.CreatorService
-	if creators == nil && a.DB != nil && a.UserClient != nil {
+	if creators == nil && a.Pool != nil && a.UserClient != nil {
 		creators = galgameService.NewCreatorService(
-			ratingRepo.NewStore(database.PoolOf(a.DB)),
-			galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(database.PoolOf(a.DB))),
+			ratingRepo.NewStore(a.Pool),
+			galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewWorks(a.Pool)),
 			a.UserClient,
 		)
 		a.CreatorService = creators
@@ -57,17 +53,17 @@ func (a *App) newUserV1() *userapiv1.Users {
 	}
 	var content *repository.UserContentRepository
 	var paths *repository.MoemoepointPathRepository
-	if a.DB != nil {
-		content = repository.NewUserContentRepository(database.PoolOf(a.DB))
-		paths = repository.NewMoemoepointPathRepository(database.PoolOf(a.DB))
+	if a.Pool != nil {
+		content = repository.NewUserContentRepository(a.Pool)
+		paths = repository.NewMoemoepointPathRepository(a.Pool)
 	}
 	var works *workrepr.Hydrator
-	if a.DB != nil && a.ResourceCatalog != nil {
-		works = workrepr.NewHydrator(a.ResourceCatalog, database.PoolOf(a.DB), cdn)
+	if a.Pool != nil && a.ResourceCatalog != nil {
+		works = workrepr.NewHydrator(a.ResourceCatalog, a.Pool, cdn)
 	}
 	var unviewedRecap func(context.Context, int) (*int, error)
-	if a.DB != nil {
-		unviewedRecap = annualrecap.NewStore(a.DB).UnviewedYear
+	if a.Pool != nil {
+		unviewedRecap = annualrecap.NewStore(a.Pool).UnviewedYear
 	}
 	return userapiv1.New(userapiv1.Deps{
 		Users:         users,
@@ -89,15 +85,4 @@ func (a *App) newUserV1() *userapiv1.Users {
 
 		DirectMessagesMoved: a.Config != nil && a.Config.Chat.Enabled,
 	})
-}
-
-func expirePurgeArchive(repo *purgeRepo.PurgeRepository) func(context.Context) {
-	return func(ctx context.Context) {
-		n, err := repo.ExpireArchive(time.Now().Add(-purgeRepo.ArchiveRetention), 5000)
-		if err != nil {
-			slog.Error("清空存档过期清理失败", "deleted", n, "error", err)
-			return
-		}
-		slog.Info("清空存档过期清理完成", "deleted", n)
-	}
 }

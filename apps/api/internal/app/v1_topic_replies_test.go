@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
@@ -118,7 +117,7 @@ func TestV1ListTopicRepliesFillsAfterBanned(t *testing.T) {
 
 func TestV1ListTopicRepliesStopsAtTheWindowThatFillsThePage(t *testing.T) {
 	pool, recorder := testdb.Record(t)
-	f := newDetailFixOn(t, database.Gorm(pool))
+	f := newDetailFixOn(t, pool)
 
 	resp, body := f.do(t, http.MethodGet, "/api/v1/topics/"+strconv.Itoa(d1TopicList)+"/replies?limit=2", "", "/topics/{topic_id}/replies", nil)
 	if resp.StatusCode != 200 {
@@ -318,13 +317,13 @@ func (f *detailFix) sqlReplyOrder(t *testing.T, topicID int, sort string, fromFl
 	if sort == "floor_desc" {
 		dir = "DESC"
 	}
-	pred := "topic_id = ? AND status = 0"
+	pred := "topic_id = $1 AND status = 0"
 	args := []any{topicID}
 	if fromFloor > 0 {
 		if sort == "floor_desc" {
-			pred += " AND floor <= ?"
+			pred += " AND floor <= $2"
 		} else {
-			pred += " AND floor >= ?"
+			pred += " AND floor >= $2"
 		}
 		args = append(args, fromFloor)
 	}
@@ -334,9 +333,7 @@ func (f *detailFix) sqlReplyOrder(t *testing.T, topicID int, sort string, fromFl
 	}
 	var rows []row
 	q := fmt.Sprintf("SELECT id, user_id FROM topic_reply WHERE %s ORDER BY floor %s, id %s", pred, dir, dir)
-	if err := f.db.Raw(q, args...).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, q, args...)
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
 		if r.UserID == d1UserBanned {
@@ -350,17 +347,13 @@ func (f *detailFix) sqlReplyOrder(t *testing.T, topicID int, sort string, fromFl
 func (f *detailFix) topicView(t *testing.T, id int) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw("SELECT view FROM topic WHERE id = ?", id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, "SELECT view FROM topic WHERE id = $1", id)
 	return n
 }
 
 func (f *detailFix) dailyView(t *testing.T, id int) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw("SELECT COALESCE(SUM(count), 0) FROM topic_view_daily WHERE entity_id = ? AND day = CURRENT_DATE", id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, "SELECT COALESCE(SUM(count), 0) FROM topic_view_daily WHERE entity_id = $1 AND day = CURRENT_DATE", id)
 	return n
 }

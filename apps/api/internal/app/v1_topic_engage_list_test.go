@@ -33,11 +33,11 @@ func (f *engageFix) seedListHistory(t *testing.T) {
 	toks := []string{"like", "heart", "fire", "clap", "party", "eyes", "love"}
 	for i, u := range users {
 		at := base.Add(time.Duration(i) * time.Second)
-		f.runSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, $3, $4)`,
 			e1TopicLists, u, toks[i], at)
-		f.runSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES (?, ?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES ($1, $2, $3, $4, $5)`,
 			e1TopicLists, u, toks[i], at, at)
-		f.runSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES (?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES ($1, $2, $3, $4)`,
 			e1ReplyReact, u, toks[i], at)
 	}
 
@@ -47,11 +47,11 @@ func (f *engageFix) seedListHistory(t *testing.T) {
 	tie := base.Add(3500 * time.Millisecond)
 	tieToks := []string{"tie_a", "tie_b", "tie_c"}
 	for i, u := range []int{e1UserBob, e1UserCarol, e1UserDave} {
-		f.runSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES (?, ?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_upvote (topic_id, user_id, description, created, updated) VALUES ($1, $2, $3, $4, $5)`,
 			e1TopicLists, u, tieToks[i], tie, tie)
-		f.runSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, $3, $4)`,
 			e1TopicLists, u, tieToks[i], tie)
-		f.runSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES (?, ?, ?, ?)`,
+		f.runSQL(t, `INSERT INTO topic_reply_reaction (topic_reply_id, user_id, reaction, created) VALUES ($1, $2, $3, $4)`,
 			e1ReplyReact, u, tieToks[i], tie)
 	}
 }
@@ -97,7 +97,7 @@ func TestV1TopicUpvotesListPagingParity(t *testing.T) {
 	f.seedListHistory(t)
 	spec := "/topics/{topic_id}/upvotes"
 	base := "/api/v1/topics/" + strID(e1TopicLists) + "/upvotes"
-	want := f.sqlIDs(t, `SELECT id FROM topic_upvote WHERE topic_id = ? AND user_id <> ? ORDER BY created DESC, id DESC`,
+	want := f.sqlIDs(t, `SELECT id FROM topic_upvote WHERE topic_id = $1 AND user_id <> $2 ORDER BY created DESC, id DESC`,
 		e1TopicLists, e1UserBanned)
 	got := f.walkListIDs(t, base, "", spec)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -134,7 +134,7 @@ func TestV1TopicReactionsListPagingParity(t *testing.T) {
 	f.seedListHistory(t)
 	spec := "/topics/{topic_id}/reactions"
 	base := "/api/v1/topics/" + strID(e1TopicLists) + "/reactions"
-	want := f.sqlIDs(t, `SELECT id FROM topic_reaction WHERE topic_id = ? AND user_id <> ? ORDER BY created DESC, id DESC`,
+	want := f.sqlIDs(t, `SELECT id FROM topic_reaction WHERE topic_id = $1 AND user_id <> $2 ORDER BY created DESC, id DESC`,
 		e1TopicLists, e1UserBanned)
 	got := f.walkListIDs(t, base, f.asBob(t), spec)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -160,7 +160,7 @@ func TestV1ReplyReactionsListPagingParity(t *testing.T) {
 	f.seedListHistory(t)
 	spec := "/replies/{reply_id}/reactions"
 	base := "/api/v1/replies/" + strID(e1ReplyReact) + "/reactions"
-	want := f.sqlIDs(t, `SELECT id FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id <> ? ORDER BY created DESC, id DESC`,
+	want := f.sqlIDs(t, `SELECT id FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id <> $2 ORDER BY created DESC, id DESC`,
 		e1ReplyReact, e1UserBanned)
 	got := f.walkListIDs(t, base, "", spec)
 	if strings.Join(got, ",") != strings.Join(want, ",") {

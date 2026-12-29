@@ -18,7 +18,7 @@ type itemExtras struct {
 }
 
 func (s *Service) itemExtras(ctx context.Context, items []communityclient.ActivityItemView, includeNSFW bool) (itemExtras, *problem.Problem) {
-	times, prob := s.topicTimes(items)
+	times, prob := s.topicTimes(ctx, items)
 	if prob != nil {
 		return itemExtras{}, prob
 	}

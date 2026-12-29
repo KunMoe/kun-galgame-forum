@@ -74,7 +74,7 @@ func (s *PurgeService) Preview(ctx context.Context, userID int) (UserContentPrev
 	if err != nil {
 		return UserContentPreview{}, err
 	}
-	counts, err := s.repo.CountUserContent(userID)
+	counts, err := s.repo.CountUserContent(ctx, userID)
 	if err != nil {
 		return UserContentPreview{}, err
 	}
@@ -111,7 +111,7 @@ func (s *PurgeService) Purge(ctx context.Context, operatorID, userID int, operat
 	if err := s.purgeRatings(ctx, userID, operatorToken); err != nil {
 		return err
 	}
-	receipt, err := s.repo.PurgeUserContent(userID, operatorID)
+	receipt, err := s.repo.PurgeUserContent(ctx, userID, operatorID)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (s *PurgeService) Purge(ctx context.Context, operatorID, userID int, operat
 // before the local part so an operator NextMoe refuses is told before anything
 // is deleted.
 func (s *PurgeService) purgeRatings(ctx context.Context, userID int, operatorToken string) error {
-	ids, err := s.repo.UserRatingIDs(userID)
+	ids, err := s.repo.UserRatingIDs(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -212,7 +212,7 @@ type PurgeRestoreReport struct {
 // whose local half is already restored goes straight to community, which is
 // how an operator finishes one whose community call failed.
 func (s *PurgeService) Restore(ctx context.Context, purgeID uuid.UUID, commit bool) (PurgeRestoreReport, error) {
-	local, err := s.repo.RestoreArchive(purgeID, commit)
+	local, err := s.repo.RestoreArchive(ctx, purgeID, commit)
 	if err != nil {
 		return PurgeRestoreReport{}, err
 	}

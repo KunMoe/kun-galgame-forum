@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -25,15 +26,11 @@ func newSectionAdminFix(t *testing.T) *writeFix {
 		MascotImageHashes               string
 	}
 	var sections []sectionRow
-	if err := f.db.Raw(`SELECT id, label, description, icon, color, position, is_archived, banner_image_hash, mascot_image_hashes::text AS mascot_image_hashes FROM topic_section`).Scan(&sections).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &sections, `SELECT id, label, description, icon, color, position, is_archived, banner_image_hash, mascot_image_hashes::text AS mascot_image_hashes FROM topic_section`)
 	t.Cleanup(func() {
 		for _, s := range sections {
-			if err := f.db.Exec(`UPDATE topic_section SET label = ?, description = ?, icon = ?, color = ?, position = ?, is_archived = ?, banner_image_hash = ?, mascot_image_hashes = ?::jsonb WHERE id = ?`,
-				s.Label, s.Description, s.Icon, s.Color, s.Position, s.IsArchived, s.BannerImageHash, s.MascotImageHashes, s.ID).Error; err != nil {
-				t.Errorf("restore section %d: %v", s.ID, err)
-			}
+			testdb.Exec(t, f.db, `UPDATE topic_section SET label = $1, description = $2, icon = $3, color = $4, position = $5, is_archived = $6, banner_image_hash = $7, mascot_image_hashes = $8::jsonb WHERE id = $9`,
+				s.Label, s.Description, s.Icon, s.Color, s.Position, s.IsArchived, s.BannerImageHash, s.MascotImageHashes, s.ID)
 		}
 	})
 	return f
@@ -68,7 +65,7 @@ func TestV1SectionAdminNeedsManageSections(t *testing.T) {
 		}
 	}
 	var label string
-	f.db.Raw(`SELECT label FROM topic_section WHERE name = 'news'`).Scan(&label)
+	testdb.Read(t, f.db, &label, `SELECT label FROM topic_section WHERE name = 'news'`)
 	if label == "x" {
 		t.Error("a moderator's patch was written")
 	}

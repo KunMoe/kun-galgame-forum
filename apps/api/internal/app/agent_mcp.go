@@ -3,7 +3,6 @@ package app
 import (
 	"net/http"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/agentmcp"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	searchRepo "kun-galgame-api/internal/platform/search/repository"
@@ -17,11 +16,11 @@ func (a *App) newAgentMCP() http.Handler {
 	return agentmcp.Handler(agentmcp.Deps{
 		Verifier: oauth.NewAccessTokenVerifier(oauth.NewJWKS(a.Config.Bearer.JWKSURL), a.Config.Bearer.Issuer, clients),
 		Profiles: a.OAuthClient,
-		Search:   searchRepo.NewSearchRepository(database.PoolOf(a.DB)),
+		Search:   searchRepo.NewSearchRepository(a.Pool),
 		Topics:   a.newTopicV1(),
-		Rows:     topicRepo.NewTopicRepository(database.PoolOf(a.DB)),
-		Taxonomy: topicRepo.NewTopicTaxonomyRepository(database.PoolOf(a.DB)),
-		Replies:  topicRepo.NewReplyRepository(database.PoolOf(a.DB)),
+		Rows:     topicRepo.NewTopicRepository(a.Pool),
+		Taxonomy: topicRepo.NewTopicTaxonomyRepository(a.Pool),
+		Replies:  topicRepo.NewReplyRepository(a.Pool),
 		Users:    a.UserClient,
 		API:      agentmcp.NewForumAPI("http://127.0.0.1:" + a.Config.Server.Port + "/api/v1"),
 	})

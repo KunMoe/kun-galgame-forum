@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
@@ -88,7 +89,7 @@ func TestV1CreateWorkResource(t *testing.T) {
 	resp, got = f.rs(t, http.MethodPost, "/api/v1/works/"+idStr(g3WorkMiss)+"/resources",
 		"/works/{work_id}/resources", "sess-alice", keyUUID(7), createResourceBody(nil))
 	wantCode(t, resp, got, http.StatusNotFound, problem.CodeNotFound)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ?`, g3WorkMiss); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1`, g3WorkMiss); n != 0 {
 		t.Error("unknown work seeded a local row")
 	}
 
@@ -159,7 +160,7 @@ func TestV1UpdateGalgameResourceTrustOnlyChangedText(t *testing.T) {
 	if got["resource_type"] != "collection" {
 		t.Errorf("type %+v", got["resource_type"])
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE id = ? AND type = 'collection'`, g3ResMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE id = $1 AND type = 'collection'`, g3ResMain); n != 1 {
 		t.Error("type not written")
 	}
 
@@ -196,15 +197,13 @@ func TestV1UpdateGalgameResourceTrustOnlyChangedText(t *testing.T) {
 
 func TestV1DeleteGalgameResource(t *testing.T) {
 	f := newResourceFix(t, nil)
-	if err := f.db.Exec(`UPDATE galgame SET resource_count = 0 WHERE id = ?`, g3WorkCount0).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET resource_count = 0 WHERE id = $1`, g3WorkCount0)
 	resp, got := f.rs(t, http.MethodDelete, "/api/v1/galgame-resources/"+idStr(g3ResCount0),
 		"/galgame-resources/{resource_id}", "sess-other", "", nil)
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d %+v", resp.StatusCode, got)
 	}
-	n := f.scalar(t, `SELECT resource_count FROM galgame WHERE id = ?`, g3WorkCount0)
+	n := f.scalar(t, `SELECT resource_count FROM galgame WHERE id = $1`, g3WorkCount0)
 	if n < 0 {
 		t.Errorf("resource_count %d", n)
 	}
@@ -274,7 +273,7 @@ func TestV1UpdateGalgameResourceTypeKeepsRuntimeAxis(t *testing.T) {
 	if e := errorAt(got, "/resource_runtimes"); e == nil || e["reason"] != problem.ReasonTooFewItems {
 		t.Errorf("type that needs runtimes %+v", got["errors"])
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE id = ? AND type = 'cg' AND runtimes = '[]'::jsonb`, g3ResMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE id = $1 AND type = 'cg' AND runtimes = '[]'::jsonb`, g3ResMain); n != 1 {
 		t.Error("a rejected type change was written")
 	}
 }
@@ -284,10 +283,10 @@ func TestV1CreateWorkResourceRefusesOtherOriginalLanguages(t *testing.T) {
 	resp, got := f.rs(t, http.MethodPost, "/api/v1/works/"+idStr(g3WorkEnglish)+"/resources",
 		"/works/{work_id}/resources", "sess-alice", keyUUID(41), createResourceBody(nil))
 	wantCode(t, resp, got, http.StatusForbidden, problem.CodeResourceHostedElsewhere)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE work_id = ?`, g3WorkEnglish); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE work_id = $1`, g3WorkEnglish); n != 0 {
 		t.Errorf("the refused create still wrote %d resource rows", n)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = ? AND published`, g3WorkEnglish); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame WHERE id = $1 AND published`, g3WorkEnglish); n != 0 {
 		t.Error("the refused create published the work")
 	}
 }
@@ -297,7 +296,7 @@ func TestV1CreateWorkResourceRefusesDoujinGames(t *testing.T) {
 	resp, got := f.rs(t, http.MethodPost, "/api/v1/works/"+idStr(g3WorkDoujin)+"/resources",
 		"/works/{work_id}/resources", "sess-alice", keyUUID(42), createResourceBody(nil))
 	wantCode(t, resp, got, http.StatusForbidden, problem.CodeResourceHostedElsewhere)
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE work_id = ?`, g3WorkDoujin); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_resource WHERE work_id = $1`, g3WorkDoujin); n != 0 {
 		t.Errorf("the refused create still wrote %d resource rows", n)
 	}
 }

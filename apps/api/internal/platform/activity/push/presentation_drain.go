@@ -13,7 +13,7 @@ type preparedPresentation struct {
 }
 
 func (p *Presenter) RunOnce(ctx context.Context) (bool, error) {
-	claims, err := p.claimPresentations(claimLimit)
+	claims, err := p.outbox.ClaimAnchors(ctx, claimLimit)
 	if err != nil {
 		return false, err
 	}
@@ -26,19 +26,19 @@ func (p *Presenter) RunOnce(ctx context.Context) (bool, error) {
 	if err != nil {
 		return true, err
 	}
-	return true, p.ackPresentations(handled)
+	return true, p.outbox.AckAnchors(ctx, handled)
 }
 
 func (p *Presenter) pushClaimedPresentations(ctx context.Context, claims []presentationClaim, rev int64) ([]presentationClaim, error) {
 	keys := make([]presentationKey, len(claims))
 	for i, c := range claims {
-		keys[i] = c.key()
+		keys[i] = claimKey(c)
 	}
 	st, err := p.loadPresentationState(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
-	sent, err := p.presentationSentByKeys(keys)
+	sent, err := p.outbox.SentAnchors(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (p *Presenter) pushClaimedPresentations(ctx context.Context, claims []prese
 		pending []preparedPresentation
 	)
 	for _, c := range claims {
-		k := c.key()
+		k := claimKey(c)
 		if item, live := p.livePresentation(ctx, k, st, rev); live {
 			pending = append(pending, preparedPresentation{claim: c, item: &item})
 			items = append(items, item)

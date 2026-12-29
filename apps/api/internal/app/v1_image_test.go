@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	"kun-galgame-api/pkg/catalogclient"
@@ -287,17 +288,13 @@ func (f *writeFix) uploadImage(t *testing.T, who caller, form imageForm) (*http.
 func (f *writeFix) dailyImages(t *testing.T, userID int) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT daily_image_count FROM kungal_user_state WHERE user_id = ?`, userID).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT daily_image_count FROM kungal_user_state WHERE user_id = $1`, userID)
 	return n
 }
 
 func (f *writeFix) setDailyImages(t *testing.T, userID, n int) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE kungal_user_state SET daily_image_count = ? WHERE user_id = ?`, n, userID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE kungal_user_state SET daily_image_count = $1 WHERE user_id = $2`, n, userID)
 }
 
 func contentImage(data string) imageForm {
@@ -400,9 +397,7 @@ func TestV1ImagesUpstreamFailuresRefund(t *testing.T) {
 
 func TestV1ImagesProvisionTheStateRow(t *testing.T) {
 	f, _, _ := newImagesFix(t)
-	if err := f.db.Exec(`DELETE FROM kungal_user_state WHERE user_id = ?`, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM kungal_user_state WHERE user_id = $1`, w3UserBob)
 	if resp, body := f.uploadImage(t, asBobBearer, contentImage("app")); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("app-only account %d %+v", resp.StatusCode, body)
 	}

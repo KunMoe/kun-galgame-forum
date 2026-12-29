@@ -1,31 +1,31 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
-	"time"
+	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	lotteryModel "kun-galgame-api/internal/platform/topic/lottery/model"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// A purge deletes from forty tables whose names come out of lists, so its
+// statements are composed here instead of being generated from a query file.
 type PurgeRepository struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
 }
 
-func NewPurgeRepository(db *gorm.DB) *PurgeRepository {
-	return &PurgeRepository{db: db}
+func NewPurgeRepository(pool *pgxpool.Pool) *PurgeRepository {
+	return &PurgeRepository{pool: pool}
 }
 
-var (
-	ErrLotteryDrawing   = errors.New("purge: one of the user's lotteries is being drawn")
-	ErrPurgeNotArchived = errors.New("purge: the archive holds no rows for this purge id")
-)
-
-const ArchiveRetention = 30 * 24 * time.Hour
+var ErrLotteryDrawing = errors.New("purge: one of the user's lotteries is being drawn")
 
 type UserContentCounts struct {
 	Topics           int64
@@ -53,259 +53,76 @@ type PurgeReceipt struct {
 	Archived map[string]int64
 }
 
-func (r *PurgeRepository) CountUserContent(userID int) (UserContentCounts, error) {
+func (r *PurgeRepository) CountUserContent(ctx context.Context, userID int) (UserContentCounts, error) {
 	var s UserContentCounts
-	var firstErr error
-	countBy := func(table, col string) int64 {
-		var n int64
-		if err := r.db.Table(table).Where(col+" = ?", userID).Count(&n).Error; err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("count %s.%s: %w", table, col, err)
+	count := func(into *int64, table, column string) error {
+		n, err := database.Value[int64](ctx, r.pool, `SELECT COUNT(*) FROM `+table+` WHERE `+column+` = $1`, userID)
+		if err != nil {
+			return fmt.Errorf("count %s.%s: %w", table, column, err)
 		}
-		return n
+		*into += n
+		s.Total += n
+		return nil
 	}
-
-	s.Topics = countBy("topic", "user_id")
-	s.Replies = countBy("topic_reply", "user_id")
-	s.TopicComments = countBy("topic_comment", "user_id")
-	s.Ratings = countBy("galgame_rating", "user_id")
-	s.Resources = countBy("galgame_resource", "user_id")
-	s.Websites = countBy("galgame_website", "user_id")
-	s.Toolsets = countBy("galgame_toolset", "user_id")
-	s.ToolsetResources = countBy("galgame_toolset_resource", "user_id")
-	s.Polls = countBy("topic_poll", "user_id")
-	s.Lotteries = countBy("topic_lottery", "user_id")
-	s.Drafts = countBy("topic_draft", "user_id")
-	s.Quizzes = countBy("galgame_quiz", "user_id")
-	s.Collections = countBy("galgame_collection", "user_id")
-	s.Todos = countBy("todo", "user_id")
-	s.ChatMessages = countBy("chat_message", "sender_id")
-	s.Messages = countBy("message", "sender_id") + countBy("message", "receiver_id")
-
-	for _, t := range interactionTables {
-		s.Interactions += countBy(t, "user_id")
+	counts := []struct {
+		into          *int64
+		table, column string
+	}{
+		{&s.Topics, "topic", "user_id"},
+		{&s.Replies, "topic_reply", "user_id"},
+		{&s.TopicComments, "topic_comment", "user_id"},
+		{&s.Ratings, "galgame_rating", "user_id"},
+		{&s.Resources, "galgame_resource", "user_id"},
+		{&s.Websites, "galgame_website", "user_id"},
+		{&s.Toolsets, "galgame_toolset", "user_id"},
+		{&s.ToolsetResources, "galgame_toolset_resource", "user_id"},
+		{&s.Polls, "topic_poll", "user_id"},
+		{&s.Lotteries, "topic_lottery", "user_id"},
+		{&s.Drafts, "topic_draft", "user_id"},
+		{&s.Quizzes, "galgame_quiz", "user_id"},
+		{&s.Collections, "galgame_collection", "user_id"},
+		{&s.Todos, "todo", "user_id"},
+		{&s.ChatMessages, "chat_message", "sender_id"},
+		{&s.Messages, "message", "sender_id"},
+		{&s.Messages, "message", "receiver_id"},
 	}
-
-	s.Total = s.Topics + s.Replies + s.TopicComments +
-		s.Ratings + s.Resources + s.Websites +
-		s.Toolsets + s.ToolsetResources +
-		s.Polls + s.Lotteries + s.Drafts +
-		s.Quizzes + s.Collections + s.Todos +
-		s.ChatMessages + s.Messages + s.Interactions
-	return s, firstErr
-}
-
-var interactionTables = []string{
-	"topic_favorite", "topic_upvote",
-	"topic_reaction", "topic_reply_reaction",
-	"topic_comment_like",
-	"topic_poll_vote", "topic_lottery_entry",
-	"galgame_like",
-	"galgame_post_like",
-	"galgame_quiz_answer", "galgame_quiz_favorite",
-	"galgame_rating_like", "galgame_resource_like",
-	"galgame_website_like", "galgame_website_favorite",
-	"galgame_toolset_practicality", "galgame_toolset_contributor",
-	"galgame_toolset_favorite",
+	for _, c := range counts {
+		if err := count(c.into, c.table, c.column); err != nil {
+			return s, err
+		}
+	}
+	for _, it := range interactionDeletes {
+		if err := count(&s.Interactions, it.table, "user_id"); err != nil {
+			return s, err
+		}
+	}
+	return s, nil
 }
 
 // PurgeUserContent runs with the kungal.purge_* settings, so migration 120's
 // trigger archives every row the transaction deletes, inserts or changes,
 // cascades included.
-func (r *PurgeRepository) PurgeUserContent(userID, operatorID int) (PurgeReceipt, error) {
+func (r *PurgeRepository) PurgeUserContent(ctx context.Context, userID, operatorID int) (PurgeReceipt, error) {
 	receipt := PurgeReceipt{PurgeID: uuid.New(), Archived: map[string]int64{}}
-
-	err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Exec(`SELECT set_config('kungal.purge_id', ?, true),
-				set_config('kungal.purge_target_user_id', ?, true),
-				set_config('kungal.purge_operator_id', ?, true)`,
-			receipt.PurgeID.String(), fmt.Sprint(userID), fmt.Sprint(operatorID)).Error; err != nil {
+	err := database.InTx(ctx, r.pool, func(tx pgx.Tx) error {
+		p := purge{tx: tx, userID: userID}
+		if err := p.arm(ctx, receipt.PurgeID, operatorID); err != nil {
 			return err
 		}
-
-		var lotteryStates []string
-		if err := tx.Raw(`SELECT status FROM topic_lottery
-			WHERE user_id = ? OR topic_id IN (SELECT id FROM topic WHERE user_id = ?)
-			FOR UPDATE`, userID, userID).Scan(&lotteryStates).Error; err != nil {
+		if err := p.refuseDrawingLottery(ctx); err != nil {
 			return err
 		}
-		if slices.Contains(lotteryStates, lotteryModel.LotteryStatusDrawing) {
-			return ErrLotteryDrawing
-		}
-
-		var affTopics, affGalgames, affChatRooms []int
-		captures := []struct {
-			dst *[]int
-			sql string
-		}{
-			{&affTopics, `SELECT DISTINCT topic_id FROM topic_reply WHERE user_id = ?
-				UNION SELECT DISTINCT topic_id FROM topic_comment WHERE user_id = ?`},
-			{&affGalgames, `SELECT DISTINCT work_id FROM galgame_rating WHERE user_id = ?
-				UNION SELECT DISTINCT work_id FROM galgame_resource WHERE user_id = ?`},
-			{&affChatRooms, `SELECT DISTINCT chat_room_id FROM chat_message WHERE sender_id = ?
-				UNION SELECT chat_room_id FROM chat_room_participant WHERE user_id = ?`},
-		}
-		for _, c := range captures {
-			args := make([]any, countPlaceholders(c.sql))
-			for i := range args {
-				args[i] = userID
-			}
-			if err := tx.Raw(c.sql, args...).Scan(c.dst).Error; err != nil {
-				return err
-			}
-		}
-
-		// Interactions go before authored content: a collection item and a quiz
-		// answer are the only handle on the parent whose cached counter has to
-		// be recomputed, and deleting the parent first takes that handle away.
-		for _, it := range interactionDeletes {
-			captured := map[string][]int{}
-			for _, rc := range it.recounts {
-				if _, done := captured[rc.parentCol]; done {
-					continue
-				}
-				var ids []int
-				if err := tx.Raw(
-					"SELECT DISTINCT "+rc.parentCol+" FROM "+it.table+" WHERE user_id = ?", userID,
-				).Scan(&ids).Error; err != nil {
-					return err
-				}
-				captured[rc.parentCol] = ids
-			}
-			if err := del(tx, "DELETE FROM "+it.table+" WHERE user_id = ?", userID); err != nil {
-				return err
-			}
-			for _, rc := range it.recounts {
-				if err := recount(tx, rc, it.table, captured[rc.parentCol]); err != nil {
-					return err
-				}
-			}
-		}
-
-		// A directory entry is shared: deleting it took every other user's likes,
-		// favorites and tag links with it. Nothing shows who listed a site, so the
-		// row goes back to the column's default owner, as the imported rows have.
-		if err := del(tx, "UPDATE galgame_website SET user_id = DEFAULT WHERE user_id = ?", userID); err != nil {
+		if err := p.run(ctx); err != nil {
 			return err
 		}
-
-		for _, q := range []string{
-			"DELETE FROM topic WHERE user_id = ?",
-			"DELETE FROM galgame_toolset WHERE user_id = ?",
-			"DELETE FROM topic_poll WHERE user_id = ?",
-			"DELETE FROM topic_lottery WHERE user_id = ?",
-			"DELETE FROM topic_draft WHERE user_id = ?",
-			"DELETE FROM topic_subscription WHERE user_id = ?",
-			"DELETE FROM galgame_collection WHERE user_id = ?",
-			"DELETE FROM galgame_quiz WHERE user_id = ?",
-			"DELETE FROM todo WHERE user_id = ?",
-		} {
-			if err := del(tx, q, userID); err != nil {
-				return err
-			}
-		}
-
-		for _, q := range []string{
-			"DELETE FROM annual_recap WHERE user_id = ?",
-			"DELETE FROM topic_reply WHERE user_id = ?",
-			"DELETE FROM topic_comment WHERE user_id = ?",
-			"DELETE FROM galgame_resource WHERE user_id = ?",
-			"DELETE FROM galgame_resource_deletion WHERE uploader_id = ?",
-			"DELETE FROM galgame_toolset_resource WHERE user_id = ?",
-			"DELETE FROM toolset_upload WHERE user_id = ?",
-			"DELETE FROM galgame_activity WHERE user_id = ?",
-			"DELETE FROM galgame_contributor WHERE user_id = ?",
-			"DELETE FROM galgame_rating_held WHERE user_id = ?",
-			"DELETE FROM user_permission_override WHERE user_id = ?",
-		} {
-			if err := del(tx, q, userID); err != nil {
-				return err
-			}
-		}
-
-		if err := del(tx, `UPDATE todo SET status = 0, claimed_user_id = NULL
-			WHERE claimed_user_id = ? AND status = 1`, userID); err != nil {
-			return err
-		}
-
-		for _, q := range []string{
-			"DELETE FROM chat_message WHERE sender_id = ?",
-			"DELETE FROM chat_message_read_by WHERE user_id = ?",
-			"DELETE FROM chat_room_participant WHERE user_id = ?",
-		} {
-			if err := del(tx, q, userID); err != nil {
-				return err
-			}
-		}
-		if len(affChatRooms) > 0 {
-			// A private room is a two-party object, so purging one party ends it.
-			// Deleting only the participant row left the counterparty looking at a
-			// thread whose peer resolved to nothing (rooms 1356 and 1737 survived
-			// user 7152 that way), and re-opening the DM would have collided with
-			// the unique index on chat_room.name.
-			if err := del(tx, "DELETE FROM chat_room WHERE id IN ? AND type = 'private'",
-				affChatRooms); err != nil {
-				return err
-			}
-			if err := del(tx, `UPDATE chat_room cr SET
-					last_message_content = lm.content,
-					last_message_time = lm.created,
-					last_message_sender_id = lm.sender_id,
-					last_message_sender_name = ''
-				FROM (
-					SELECT DISTINCT ON (chat_room_id) chat_room_id, content, created, sender_id
-					FROM chat_message WHERE chat_room_id IN ?
-					ORDER BY chat_room_id, created DESC
-				) lm
-				WHERE cr.id = lm.chat_room_id`, affChatRooms); err != nil {
-				return err
-			}
-			if err := del(tx, `DELETE FROM chat_room WHERE id IN ?
-				AND NOT EXISTS (SELECT 1 FROM chat_message m WHERE m.chat_room_id = chat_room.id)`,
-				affChatRooms); err != nil {
-				return err
-			}
-		}
-
-		if err := del(tx, "DELETE FROM message WHERE sender_id = ? OR receiver_id = ? OR (subject_kind = 'user' AND subject_id = ?)", userID, userID, userID); err != nil {
-			return err
-		}
-
-		for _, q := range []string{
-			"DELETE FROM feed_activity WHERE user_id = ?",
-			"DELETE FROM kungal_user_state WHERE user_id = ?",
-		} {
-			if err := del(tx, q, userID); err != nil {
-				return err
-			}
-		}
-
-		recounts := []struct {
-			spec       recountSpec
-			childTable string
-			ids        []int
-		}{
-			{recountSpec{"topic", "reply_count", "topic_id", ""}, "topic_reply", affTopics},
-			{recountSpec{"topic", "comment_count", "topic_id", ""}, "topic_comment", affTopics},
-			{recountSpec{"galgame", "resource_count", "work_id", ""}, "galgame_resource", affGalgames},
-		}
-		for _, rc := range recounts {
-			if err := recount(tx, rc.spec, rc.childTable, rc.ids); err != nil {
-				return err
-			}
-		}
-
-		var archived []struct {
+		archived, err := database.Rows[struct {
 			TableName string
 			Rows      int64
-		}
-		if err := tx.Raw(`SELECT table_name, count(*) AS rows FROM user_purge_archive
-			WHERE purge_id = ? GROUP BY table_name`, receipt.PurgeID).Scan(&archived).Error; err != nil {
-			return err
-		}
+		}](ctx, tx, `SELECT table_name, count(*) AS rows FROM user_purge_archive WHERE purge_id = $1 GROUP BY table_name`, receipt.PurgeID)
 		for _, a := range archived {
 			receipt.Archived[a.TableName] = a.Rows
 		}
-		return nil
+		return err
 	})
 	if err != nil {
 		return PurgeReceipt{}, err
@@ -313,21 +130,182 @@ func (r *PurgeRepository) PurgeUserContent(userID, operatorID int) (PurgeReceipt
 	return receipt, nil
 }
 
-// Rows of one purge share created_at, the purging transaction's start, so a
-// purge expires whole.
-func (r *PurgeRepository) ExpireArchive(cutoff time.Time, batch int) (int64, error) {
-	var total int64
-	for {
-		res := r.db.Exec(`DELETE FROM user_purge_archive WHERE id IN (
-			SELECT id FROM user_purge_archive WHERE created_at < ? ORDER BY id LIMIT ?)`, cutoff, batch)
-		if res.Error != nil {
-			return total, res.Error
-		}
-		total += res.RowsAffected
-		if res.RowsAffected < int64(batch) {
-			return total, nil
+type purge struct {
+	tx     pgx.Tx
+	userID int
+}
+
+func (p purge) arm(ctx context.Context, purgeID uuid.UUID, operatorID int) error {
+	_, err := p.tx.Exec(ctx, `SELECT set_config('kungal.purge_id', $1, true),
+			set_config('kungal.purge_target_user_id', $2, true),
+			set_config('kungal.purge_operator_id', $3, true)`,
+		purgeID.String(), strconv.Itoa(p.userID), strconv.Itoa(operatorID))
+	return err
+}
+
+func (p purge) refuseDrawingLottery(ctx context.Context) error {
+	states, err := database.Column[string](ctx, p.tx, `SELECT status FROM topic_lottery
+		WHERE user_id = $1 OR topic_id IN (SELECT id FROM topic WHERE user_id = $1) FOR UPDATE`, p.userID)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(states, lotteryModel.LotteryStatusDrawing) {
+		return ErrLotteryDrawing
+	}
+	return nil
+}
+
+// ids reads the parents whose cached state the deletes are about to make wrong.
+func (p purge) ids(ctx context.Context, sql string) ([]int, error) {
+	return database.Column[int](ctx, p.tx, sql, p.userID)
+}
+
+func (p purge) exec(ctx context.Context, sql string, args ...any) error {
+	_, err := p.tx.Exec(ctx, sql, args...)
+	return err
+}
+
+func (p purge) run(ctx context.Context) error {
+	topics, err := p.ids(ctx, `SELECT topic_id FROM topic_reply WHERE user_id = $1 UNION SELECT topic_id FROM topic_comment WHERE user_id = $1`)
+	if err != nil {
+		return err
+	}
+	works, err := p.ids(ctx, `SELECT work_id FROM galgame_rating WHERE user_id = $1 UNION SELECT work_id FROM galgame_resource WHERE user_id = $1`)
+	if err != nil {
+		return err
+	}
+	rooms, err := p.ids(ctx, `SELECT chat_room_id FROM chat_message WHERE sender_id = $1 UNION SELECT chat_room_id FROM chat_room_participant WHERE user_id = $1`)
+	if err != nil {
+		return err
+	}
+
+	// Interactions go before authored content: a collection item and a quiz
+	// answer are the only handle on the parent whose cached counter has to be
+	// recomputed, and deleting the parent first takes that handle away.
+	for _, it := range interactionDeletes {
+		if err := p.deleteInteractions(ctx, it); err != nil {
+			return err
 		}
 	}
+	for _, sql := range authoredDeletes {
+		if err := p.exec(ctx, sql, p.userID); err != nil {
+			return err
+		}
+	}
+	if err := p.settleChatRooms(ctx, rooms); err != nil {
+		return err
+	}
+	for _, sql := range traceDeletes {
+		if err := p.exec(ctx, sql, p.userID); err != nil {
+			return err
+		}
+	}
+	for _, rc := range []struct {
+		spec       recountSpec
+		childTable string
+		ids        []int
+	}{
+		{recountSpec{"topic", "reply_count", "topic_id", ""}, "topic_reply", topics},
+		{recountSpec{"topic", "comment_count", "topic_id", ""}, "topic_comment", topics},
+		{recountSpec{"galgame", "resource_count", "work_id", ""}, "galgame_resource", works},
+	} {
+		if err := p.recount(ctx, rc.spec, rc.childTable, rc.ids); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+var authoredDeletes = []string{
+	// A directory entry is shared: deleting it took every other user's likes,
+	// favorites and tag links with it. Nothing shows who listed a site, so the
+	// row goes back to the column's default owner, as the imported rows have.
+	`UPDATE galgame_website SET user_id = DEFAULT WHERE user_id = $1`,
+	`DELETE FROM topic WHERE user_id = $1`,
+	`DELETE FROM galgame_toolset WHERE user_id = $1`,
+	`DELETE FROM topic_poll WHERE user_id = $1`,
+	`DELETE FROM topic_lottery WHERE user_id = $1`,
+	`DELETE FROM topic_draft WHERE user_id = $1`,
+	`DELETE FROM topic_subscription WHERE user_id = $1`,
+	`DELETE FROM galgame_collection WHERE user_id = $1`,
+	`DELETE FROM galgame_quiz WHERE user_id = $1`,
+	`DELETE FROM todo WHERE user_id = $1`,
+	`DELETE FROM annual_recap WHERE user_id = $1`,
+	`DELETE FROM topic_reply WHERE user_id = $1`,
+	`DELETE FROM topic_comment WHERE user_id = $1`,
+	`DELETE FROM galgame_resource WHERE user_id = $1`,
+	`DELETE FROM galgame_resource_deletion WHERE uploader_id = $1`,
+	`DELETE FROM galgame_toolset_resource WHERE user_id = $1`,
+	`DELETE FROM toolset_upload WHERE user_id = $1`,
+	`DELETE FROM galgame_activity WHERE user_id = $1`,
+	`DELETE FROM galgame_contributor WHERE user_id = $1`,
+	`DELETE FROM galgame_rating_held WHERE user_id = $1`,
+	`DELETE FROM user_permission_override WHERE user_id = $1`,
+	`UPDATE todo SET status = 0, claimed_user_id = NULL WHERE claimed_user_id = $1 AND status = 1`,
+	`DELETE FROM chat_message WHERE sender_id = $1`,
+	`DELETE FROM chat_message_read_by WHERE user_id = $1`,
+	`DELETE FROM chat_room_participant WHERE user_id = $1`,
+}
+
+var traceDeletes = []string{
+	`DELETE FROM message WHERE sender_id = $1 OR receiver_id = $1 OR (subject_kind = 'user' AND subject_id = $1)`,
+	`DELETE FROM feed_activity WHERE user_id = $1`,
+	`DELETE FROM kungal_user_state WHERE user_id = $1`,
+}
+
+func (p purge) settleChatRooms(ctx context.Context, rooms []int) error {
+	if len(rooms) == 0 {
+		return nil
+	}
+	for _, sql := range []string{
+		// A private room is a two-party object, so purging one party ends it.
+		// Deleting only the participant row left the counterparty looking at a
+		// thread whose peer resolved to nothing (rooms 1356 and 1737 survived
+		// user 7152 that way), and re-opening the DM would have collided with
+		// the unique index on chat_room.name.
+		`DELETE FROM chat_room WHERE id = ANY($1) AND type = 'private'`,
+		`UPDATE chat_room cr SET
+			last_message_content = lm.content,
+			last_message_time = lm.created,
+			last_message_sender_id = lm.sender_id,
+			last_message_sender_name = ''
+		FROM (
+			SELECT DISTINCT ON (chat_room_id) chat_room_id, content, created, sender_id
+			FROM chat_message WHERE chat_room_id = ANY($1)
+			ORDER BY chat_room_id, created DESC
+		) lm
+		WHERE cr.id = lm.chat_room_id`,
+		`DELETE FROM chat_room WHERE id = ANY($1)
+			AND NOT EXISTS (SELECT 1 FROM chat_message m WHERE m.chat_room_id = chat_room.id)`,
+	} {
+		if err := p.exec(ctx, sql, rooms); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p purge) deleteInteractions(ctx context.Context, it interactionDelete) error {
+	parents := map[string][]int{}
+	for _, rc := range it.recounts {
+		if _, done := parents[rc.parentCol]; done {
+			continue
+		}
+		ids, err := p.ids(ctx, `SELECT DISTINCT `+rc.parentCol+` FROM `+it.table+` WHERE user_id = $1`)
+		if err != nil {
+			return err
+		}
+		parents[rc.parentCol] = ids
+	}
+	if err := p.exec(ctx, `DELETE FROM `+it.table+` WHERE user_id = $1`, p.userID); err != nil {
+		return err
+	}
+	for _, rc := range it.recounts {
+		if err := p.recount(ctx, rc, it.table, parents[rc.parentCol]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // recountSpec rebuilds one cached counter on parentTable from the rows the
@@ -337,6 +315,19 @@ type recountSpec struct {
 	countCol    string
 	parentCol   string
 	agg         string
+}
+
+func (p purge) recount(ctx context.Context, spec recountSpec, childTable string, ids []int) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	agg := spec.agg
+	if agg == "" {
+		agg = "COUNT(*)"
+	}
+	return p.exec(ctx, fmt.Sprintf(
+		`UPDATE %[1]s SET %[2]s = (SELECT %[3]s FROM %[4]s WHERE %[4]s.%[5]s = %[1]s.id) WHERE %[1]s.id = ANY($1)`,
+		spec.parentTable, spec.countCol, agg, childTable, spec.parentCol), ids)
 }
 
 type interactionDelete struct {
@@ -374,94 +365,4 @@ var interactionDeletes = []interactionDelete{
 	{table: "galgame_toolset_practicality"},
 	{table: "galgame_toolset_contributor"},
 	{table: "galgame_toolset_favorite", recounts: []recountSpec{{"galgame_toolset", "favorite_count", "toolset_id", ""}}},
-}
-
-func del(tx *gorm.DB, query string, args ...any) error {
-	return tx.Exec(query, args...).Error
-}
-
-func recount(tx *gorm.DB, spec recountSpec, childTable string, ids []int) error {
-	if len(ids) == 0 {
-		return nil
-	}
-	agg := spec.agg
-	if agg == "" {
-		agg = "COUNT(*)"
-	}
-	sql := fmt.Sprintf(
-		"UPDATE %s SET %s = (SELECT %s FROM %s WHERE %s.%s = %s.id) WHERE %s.id IN ?",
-		spec.parentTable, spec.countCol, agg, childTable, childTable, spec.parentCol,
-		spec.parentTable, spec.parentTable,
-	)
-	return tx.Exec(sql, ids).Error
-}
-
-func countPlaceholders(sql string) int {
-	n := 0
-	for _, c := range sql {
-		if c == '?' {
-			n++
-		}
-	}
-	return n
-}
-
-type RestoreRow struct {
-	TableName string
-	Operation string
-	Archived  int64
-	Restored  int64
-}
-
-type LocalRestore struct {
-	TargetUserID    int
-	AlreadyRestored bool
-	Rows            []RestoreRow
-}
-
-// RestoreArchive runs migration 120's user_purge_restore, which needs a
-// superuser connection. Without commit the transaction is rolled back after
-// the report is read.
-func (r *PurgeRepository) RestoreArchive(purgeID uuid.UUID, commit bool) (LocalRestore, error) {
-	var heads []struct {
-		TargetUserID int
-		Pending      int64
-	}
-	if err := r.db.Raw(`SELECT target_user_id, count(*) FILTER (WHERE restored_at IS NULL) AS pending
-		FROM user_purge_archive WHERE purge_id = ? GROUP BY target_user_id`, purgeID).Scan(&heads).Error; err != nil {
-		return LocalRestore{}, err
-	}
-	if len(heads) == 0 {
-		return LocalRestore{}, ErrPurgeNotArchived
-	}
-	out := LocalRestore{TargetUserID: heads[0].TargetUserID}
-	if heads[0].Pending == 0 {
-		out.AlreadyRestored = true
-		return out, nil
-	}
-	errDryRun := errors.New("dry run")
-	err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Raw(`SELECT * FROM user_purge_restore(?)`, purgeID).Scan(&out.Rows).Error; err != nil {
-			return err
-		}
-		if !commit {
-			return errDryRun
-		}
-		return nil
-	})
-	if errors.Is(err, errDryRun) {
-		err = nil
-	}
-	if err != nil {
-		return LocalRestore{}, err
-	}
-	return out, nil
-}
-
-// UserRatingIDs lists the user's ratings in the mirror. The purge deletes them
-// on NextMoe instead of here.
-func (r *PurgeRepository) UserRatingIDs(userID int) ([]int, error) {
-	var ids []int
-	err := r.db.Table("galgame_rating").Where("user_id = ?", userID).Order("id").Pluck("id", &ids).Error
-	return ids, err
 }

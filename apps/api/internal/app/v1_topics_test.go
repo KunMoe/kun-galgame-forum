@@ -26,9 +26,9 @@ import (
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"gorm.io/gorm"
 )
 
 const (
@@ -152,7 +152,7 @@ func (s *specConformance) check(t *testing.T, method, specPath string, resp *htt
 
 type topicsFix struct {
 	*App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	rdb    *redis.Client
 	spec   *specConformance
 	oauth  *httptest.Server
@@ -161,7 +161,7 @@ type topicsFix struct {
 
 func newTopicsFix(t *testing.T) *topicsFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -202,7 +202,7 @@ func newTopicsFix(t *testing.T) *topicsFix {
 	f.App = &App{
 		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(rdb, nil, nil),
@@ -221,9 +221,7 @@ func (f *topicsFix) seed(t *testing.T) {
 	base := time.Date(2026, 1, 15, 12, 0, 0, 123456000, time.UTC)
 	runSQL := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 
 	type row struct {
@@ -263,17 +261,17 @@ func (f *topicsFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, upvote_time, hidden_by
-		) VALUES (?, ?, 'body', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, '')`,
+		) VALUES ($1, $2, 'body', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 0, $14, $15, $16, $17, $18, '')`,
 			r.id, fmt.Sprintf("v1-topic-%d", r.id), r.view, r.status, r.cat, r.bump, r.created, r.created,
 			r.user, r.nsfw, r.scope, r.cover, r.like, r.fav, r.up, r.v7, r.v30, r.upvote)
 	}
 
-	runSQL(`UPDATE topic SET edited = ? WHERE id = 910000201`, base.Add(2*time.Hour))
-	runSQL(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (910000201, ?, ?, ?)`, sectionID(t, f.db, "galgame-walkthrough"), base, base)
+	runSQL(`UPDATE topic SET edited = $1 WHERE id = 910000201`, base.Add(2*time.Hour))
+	runSQL(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (910000201, $1, $2, $3)`, sectionID(t, f.db, "galgame-walkthrough"), base, base)
 	fileUnsectionedTopics(t, f.db, v1TopicMin, v1TopicMax)
-	runSQL(`INSERT INTO topic_poll (title, topic_id, user_id, created, updated) VALUES ('p', 910000201, ?, ?, ?)`, v1UserAlice, base, base)
-	runSQL(`INSERT INTO topic_lottery (topic_id, user_id, title, created, updated) VALUES (910000202, ?, 'l', ?, ?)`, v1UserAlice, base, base)
-	runSQL(`INSERT INTO topic_reply (id, content, user_id, topic_id, created, updated) VALUES (910000301, 'answer', ?, 910000203, ?, ?)`, v1UserBob, base, base)
+	runSQL(`INSERT INTO topic_poll (title, topic_id, user_id, created, updated) VALUES ('p', 910000201, $1, $2, $3)`, v1UserAlice, base, base)
+	runSQL(`INSERT INTO topic_lottery (topic_id, user_id, title, created, updated) VALUES (910000202, $1, 'l', $2, $3)`, v1UserAlice, base, base)
+	runSQL(`INSERT INTO topic_reply (id, content, user_id, topic_id, created, updated) VALUES (910000301, 'answer', $1, 910000203, $2, $3)`, v1UserBob, base, base)
 	runSQL(`UPDATE topic SET best_answer_id = 910000301 WHERE id = 910000203`)
 	runSQL(`INSERT INTO topic_view_daily (entity_id, day, count) VALUES (910000201, CURRENT_DATE, 7), (910000202, CURRENT_DATE, 7), (910000211, CURRENT_DATE, 3)`)
 }
@@ -281,17 +279,15 @@ func (f *topicsFix) seed(t *testing.T) {
 func (f *topicsFix) cleanup(t *testing.T) {
 	t.Helper()
 	for _, q := range []string{
-		"DELETE FROM topic_view_daily WHERE entity_id BETWEEN ? AND ?",
-		"DELETE FROM topic_poll WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_lottery WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic_section_relation WHERE topic_id BETWEEN ? AND ?",
-		"UPDATE topic SET best_answer_id = NULL WHERE id BETWEEN ? AND ?",
-		"DELETE FROM topic_reply WHERE topic_id BETWEEN ? AND ?",
-		"DELETE FROM topic WHERE id BETWEEN ? AND ?",
+		"DELETE FROM topic_view_daily WHERE entity_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_poll WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_lottery WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic_section_relation WHERE topic_id BETWEEN $1 AND $2",
+		"UPDATE topic SET best_answer_id = NULL WHERE id BETWEEN $1 AND $2",
+		"DELETE FROM topic_reply WHERE topic_id BETWEEN $1 AND $2",
+		"DELETE FROM topic WHERE id BETWEEN $1 AND $2",
 	} {
-		if err := f.db.Exec(q, v1TopicMin, v1TopicMax).Error; err != nil {
-			t.Errorf("cleanup %q: %v", q, err)
-		}
+		testdb.Exec(t, f.db, q, v1TopicMin, v1TopicMax)
 	}
 }
 
@@ -477,9 +473,7 @@ func (f *topicsFix) sqlOrder(t *testing.T, token, category string, includeNSFW, 
 	}
 	var rows []idRow
 	q := fmt.Sprintf("SELECT topic.id, topic.user_id FROM topic WHERE %s ORDER BY %s %s, topic.id %s", pred, expr, spec.dir, spec.dir)
-	if err := f.db.Raw(q).Scan(&rows).Error; err != nil {
-		t.Fatalf("%s: %v", q, err)
-	}
+	testdb.Read(t, f.db, &rows, q)
 	out := make([]string, 0, len(rows))
 	for _, r := range rows {
 		if r.UserID == v1UserBanned {
@@ -664,11 +658,11 @@ func TestV1TopicsErrors(t *testing.T) {
 	}
 	f.failOA.Store(false)
 
-	err := f.db.Exec(`INSERT INTO topic (
+	_, err := f.db.Exec(t.Context(), `INSERT INTO topic (
 		id, title, content, view, status, category, status_update_time, created, updated,
 		user_id, is_nsfw, access_scope, cover_images, like_count, favorite_count, upvote_count, view_7d, view_30d, hidden_by
-	) VALUES (910000299, 'bad-status', 'body', 0, 2, 'galgame', now(), now(), now(), ?, false, 'public', '', 0, 0, 0, 0, 0, '')`,
-		v1UserAlice).Error
+	) VALUES (910000299, 'bad-status', 'body', 0, 2, 'galgame', now(), now(), now(), $1, false, 'public', '', 0, 0, 0, 0, 0, '')`,
+		v1UserAlice)
 	if err == nil || !strings.Contains(err.Error(), "topic_status_check") {
 		t.Errorf("a topic with status 2 was not refused by topic_status_check: %v", err)
 	}

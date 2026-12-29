@@ -9,7 +9,7 @@ import (
 )
 
 func TestPurgeKeepsSharedWebsites(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const (
 		purged, other = 930000981, 930000982
 		catID, tagID  = 930000781, 930000782
@@ -24,7 +24,7 @@ func TestPurgeKeepsSharedWebsites(t *testing.T) {
 			`DELETE FROM galgame_website_tag WHERE id = 930000782`,
 			`DELETE FROM galgame_website_category WHERE id = 930000781`,
 		} {
-			_ = db.Exec(q).Error
+			testdb.Exec(t, db, q)
 		}
 	}
 	cleanup()
@@ -32,47 +32,39 @@ func TestPurgeKeepsSharedWebsites(t *testing.T) {
 	now := time.Now()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, db, q, args...)
 	}
-	run(`INSERT INTO galgame_website_category (id, name, created, updated) VALUES (?, 'purge-test', ?, ?)`, catID, now, now)
-	run(`INSERT INTO galgame_website_tag (id, level, name, created, updated) VALUES (?, 5, 'purge-test', ?, ?)`, tagID, now, now)
+	run(`INSERT INTO galgame_website_category (id, name, created, updated) VALUES ($1, 'purge-test', $2, $3)`, catID, now, now)
+	run(`INSERT INTO galgame_website_tag (id, level, name, created, updated) VALUES ($1, 5, 'purge-test', $2, $3)`, tagID, now, now)
 	site := func(id, owner int) {
 		run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, user_id, like_count, favorite_count, created, updated)
-			VALUES (?, ?, ?, '', ?, ?, 1, 0, ?, ?)`, id, fmt.Sprintf("purge site %d", id), fmt.Sprintf("purge-%d.example", id), catID, owner, now, now)
+			VALUES ($1, $2, $3, '', $4, $5, 1, 0, $6, $7)`, id, fmt.Sprintf("purge site %d", id), fmt.Sprintf("purge-%d.example", id), catID, owner, now, now)
 	}
 	site(listed, purged)
 	site(liked, other)
-	run(`INSERT INTO galgame_website_like (user_id, website_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_website_like (user_id, website_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		other, listed, now, now, purged, liked, now, now)
-	run(`INSERT INTO galgame_website_favorite (user_id, website_id, created, updated) VALUES (?, ?, ?, ?)`, other, listed, now, now)
-	run(`UPDATE galgame_website SET favorite_count = 1 WHERE id = ?`, listed)
-	run(`INSERT INTO galgame_website_tag_relation (galgame_website_id, galgame_website_tag_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_website_favorite (user_id, website_id, created, updated) VALUES ($1, $2, $3, $4)`, other, listed, now, now)
+	run(`UPDATE galgame_website SET favorite_count = 1 WHERE id = $1`, listed)
+	run(`INSERT INTO galgame_website_tag_relation (galgame_website_id, galgame_website_tag_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		listed, tagID, now, now)
 
 	repo := NewPurgeRepository(db)
-	if _, err := repo.PurgeUserContent(purged, 1); err != nil {
+	if _, err := repo.PurgeUserContent(t.Context(), purged, 1); err != nil {
 		t.Fatal(err)
 	}
 	scalar := func(q string, args ...any) int {
 		t.Helper()
 		var n int
-		if err := db.Raw(q, args...).Scan(&n).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, db, &n, q, args...)
 		return n
 	}
 	var owner int
-	if err := db.Raw(`SELECT user_id FROM galgame_website WHERE id = ?`, listed).Scan(&owner).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &owner, `SELECT user_id FROM galgame_website WHERE id = $1`, listed)
 	var defaultOwner int
-	if err := db.Raw(`SELECT column_default::int FROM information_schema.columns
-		WHERE table_name = 'galgame_website' AND column_name = 'user_id'`).Scan(&defaultOwner).Error; err != nil {
-		t.Fatal(err)
-	}
-	if n := scalar(`SELECT COUNT(*) FROM galgame_website WHERE id = ?`, listed); n != 1 || owner != defaultOwner {
+	testdb.Read(t, db, &defaultOwner, `SELECT column_default::int FROM information_schema.columns
+		WHERE table_name = 'galgame_website' AND column_name = 'user_id'`)
+	if n := scalar(`SELECT COUNT(*) FROM galgame_website WHERE id = $1`, listed); n != 1 || owner != defaultOwner {
 		t.Fatalf("the purged user's listing: rows %d owner %d, want 1 owned by %d", n, owner, defaultOwner)
 	}
 	for _, c := range []struct {
@@ -92,7 +84,7 @@ func TestPurgeKeepsSharedWebsites(t *testing.T) {
 			t.Errorf("%s: %d, want %d", c.what, got, c.want)
 		}
 	}
-	if again, err := repo.CountUserContent(purged); err != nil || again.Websites != 0 {
+	if again, err := repo.CountUserContent(t.Context(), purged); err != nil || again.Websites != 0 {
 		t.Errorf("a second preview still counts %d websites (%v)", again.Websites, err)
 	}
 }

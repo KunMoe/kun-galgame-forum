@@ -86,3 +86,7 @@ func (r *StateRepository) ProfileSignInRequired(ctx context.Context, userID int)
 func (r *StateRepository) SetProfileSignInRequired(ctx context.Context, userID int, required bool) error {
 	return r.q.SetProfileSignInRequired(ctx, sqlcgen.SetProfileSignInRequiredParams{Required: required, UserID: userID})
 }
+
+// ResetDaily gives everyone their daily allowances back, and answers how many
+// had used any.
+func (r *StateRepository) ResetDaily(ctx context.Context) (int64, error) { return r.q.ResetDaily(ctx) }

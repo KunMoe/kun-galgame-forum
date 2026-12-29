@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"kun-galgame-api/internal/platform/annualrecap/sqlcgen"
 	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
@@ -43,9 +44,9 @@ type AwardFunc func(userID, delta int, reason, ref, idempotencyKey string) error
 // can neither draw a better number nor pay twice. It returns nil when the user
 // has no recap.
 func (s *Store) Draw(ctx context.Context, userID, year int, award AwardFunc) (*Recap, error) {
-	db := s.db.WithContext(ctx)
-	if err := db.Exec(`UPDATE annual_recap SET draw_points = ? WHERE user_id = ? AND year = ? AND draw_points IS NULL`,
-		drawPoints(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))), userID, year).Error; err != nil {
+	if err := s.q.SetDrawPoints(ctx, sqlcgen.SetDrawPointsParams{
+		Points: drawPoints(rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))), UserID: userID, Year: year,
+	}); err != nil {
 		return nil, err
 	}
 	row, err := s.Get(ctx, userID, year)
@@ -62,5 +63,5 @@ func (s *Store) Draw(ctx context.Context, userID, year int, award AwardFunc) (*R
 	}
 	now := time.Now()
 	row.DrawnAt = &now
-	return row, db.Exec(`UPDATE annual_recap SET drawn_at = ? WHERE user_id = ? AND year = ?`, now, userID, year).Error
+	return row, s.q.SetDrawn(ctx, sqlcgen.SetDrawnParams{DrawnAt: now, UserID: userID, Year: year})
 }

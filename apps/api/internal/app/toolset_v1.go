@@ -1,14 +1,13 @@
 package app
 
 import (
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	toolsetapiv1 "kun-galgame-api/internal/platform/toolset/apiv1"
 	toolsetRepo "kun-galgame-api/internal/platform/toolset/repository"
 )
 
 func (a *App) newToolsetV1() *toolsetapiv1.Service {
-	if a.DB == nil || a.UserClient == nil {
+	if a.Pool == nil || a.UserClient == nil {
 		return nil
 	}
 	cdn := ""
@@ -23,7 +22,7 @@ func (a *App) newToolsetV1() *toolsetapiv1.Service {
 		award = moemoepoint.Award
 	}
 	return toolsetapiv1.New(
-		toolsetRepo.NewStore(database.PoolOf(a.DB)),
+		toolsetRepo.NewStore(a.Pool),
 		a.UserClient,
 		convert,
 		a.TrustCheck,

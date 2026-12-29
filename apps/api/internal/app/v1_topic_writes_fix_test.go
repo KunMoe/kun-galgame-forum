@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
@@ -39,8 +38,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -108,7 +107,7 @@ func (denyChecker) Check(_ context.Context, _ trustclient.CheckRequest) (*trustc
 
 type writeFix struct {
 	*App
-	db         *gorm.DB
+	db         *pgxpool.Pool
 	rdb        *redis.Client
 	spec       *specConformance
 	oauth      *httptest.Server
@@ -129,7 +128,7 @@ func newWriteFix(t *testing.T, checker gate.Checker) *writeFix {
 
 func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Handler, opts ...func(*App)) *writeFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -181,7 +180,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 	if checker != nil {
 		trust = gate.NewCheckService(checker)
 	}
-	state := userRepo.NewStateRepository(database.PoolOf(db))
+	state := userRepo.NewStateRepository(db)
 	f.art = newArtifactFake()
 	artSrv := httptest.NewServer(f.art.handler())
 	t.Cleanup(artSrv.Close)
@@ -195,14 +194,14 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 		t.Cleanup(cmSrv.Close)
 		communityCli = communityclient.New(communityclient.Config{BaseURL: cmSrv.URL, ClientID: "c", ClientSecret: "s"})
 	}
-	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db)))
+	notify := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
 	f.catalog = &fakeActivityCatalog{items: map[int]client.CatalogWorkListItem{}, adult: map[int]bool{}}
 	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin,
 		Images: func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }, Users: uc.Users}
 	f.App = &App{
 		Fiber:      newFiber(),
 		Config:     cfg,
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		UserState:  state,
@@ -225,8 +224,8 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 			return out
 		},
 		LotteryService: lotteryService.NewLotteryService(
-			lotteryRepo.NewLotteryRepository(database.PoolOf(db)), state, uc,
-			msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db))), testLotteryBox(t),
+			lotteryRepo.NewLotteryRepository(db), state, uc,
+			msgService.NewNotifier(msgRepo.NewMessageRepository(db)), testLotteryBox(t),
 		),
 	}
 	for _, opt := range opts {
@@ -268,9 +267,7 @@ func (f *writeFix) seed(t *testing.T) {
 	base := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	now := time.Now()
 	// The daily limit counts a user's topics created in the last 24 hours, so
@@ -285,12 +282,12 @@ func (f *writeFix) seed(t *testing.T) {
 			moe = 5
 		}
 		run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated)
-			VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
+			VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO UPDATE SET moemoepoint = EXCLUDED.moemoepoint`,
 			uid, moe, base, base)
 	}
 	for id := w3MentionMin; id <= w3MentionMax; id++ {
 		run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated)
-			VALUES (?, 7, ?, ?) ON CONFLICT (user_id) DO NOTHING`, id, base, base)
+			VALUES ($1, 7, $2, $3) ON CONFLICT (user_id) DO NOTHING`, id, base, base)
 	}
 
 	ins := func(id, user, status int, cat, scope, hidden, title, body string, nsfw bool, created, bumped time.Time) {
@@ -299,7 +296,7 @@ func (f *writeFix) seed(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
+		) VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9, $10, $11, '', 0, 0, 0, 0, 0, 0, 0, 0, $12, 0)`,
 			id, title, body, status, cat, bumped, created, created, user, nsfw, scope, hidden)
 	}
 	ins(w3TopicPub, w3UserAlice, 0, "galgame", "public", "", "pub", "pub-body", false, seeded, seeded)
@@ -311,67 +308,67 @@ func (f *writeFix) seed(t *testing.T) {
 	ins(w3TopicRole, w3UserAlice, 0, "galgame", "role", "", "role", "role-body", false, seeded, seeded)
 	ins(w3TopicPaid, w3UserAlice, 0, "galgame", "public", "", "paid", "paid-body", false, seeded, seeded)
 
-	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		w3TopicPub, secNews, base, base)
-	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		w3TopicNSFW, secNews, base, base)
-	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		w3TopicPaid, secSeek, base, base)
-	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		w3TopicOld, secNews, base, base)
 	fileUnsectionedTopics(t, f.db, w3TopicMin, w3TopicMax)
-	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES (?, 'role', 'creator')`, w3TopicRole)
-	run(`UPDATE topic SET cover_images = ? WHERE id = ?`, `["/image/`+w3CoverHash+`"]`, w3TopicNSFW)
+	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES ($1, 'role', 'creator')`, w3TopicRole)
+	run(`UPDATE topic SET cover_images = $1 WHERE id = $2`, `["/image/`+w3CoverHash+`"]`, w3TopicNSFW)
 
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'r1', 1, ?, ?, 0, 2, ?, ?)`, w3ReplyMin, w3UserBob, w3TopicFloors, seeded, seeded)
+		VALUES ($1, 'r1', 1, $2, $3, 0, 2, $4, $5)`, w3ReplyMin, w3UserBob, w3TopicFloors, seeded, seeded)
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'r2', 2, ?, ?, 0, 0, ?, ?)`, w3ReplyMin+1, w3UserAlice, w3TopicFloors, seeded, seeded)
+		VALUES ($1, 'r2', 2, $2, $3, 0, 0, $4, $5)`, w3ReplyMin+1, w3UserAlice, w3TopicFloors, seeded, seeded)
 	run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'r3', 3, ?, ?, 0, 0, ?, ?)`, w3ReplyMin+2, w3UserBob, w3TopicFloors, seeded, seeded)
-	run(`UPDATE topic SET last_reply_floor = 3, reply_count = 3 WHERE id = ?`, w3TopicFloors)
+		VALUES ($1, 'r3', 3, $2, $3, 0, 0, $4, $5)`, w3ReplyMin+2, w3UserBob, w3TopicFloors, seeded, seeded)
+	run(`UPDATE topic SET last_reply_floor = 3, reply_count = 3 WHERE id = $1`, w3TopicFloors)
 	// Migration 202 gives every existing topic its author's watching row.
 	run(`INSERT INTO topic_subscription (user_id, topic_id, notification_level, last_read_floor)
-		SELECT user_id, id, 'watching', last_reply_floor FROM topic WHERE id BETWEEN ? AND ?`, w3TopicMin, w3TopicMax)
+		SELECT user_id, id, 'watching', last_reply_floor FROM topic WHERE id BETWEEN $1 AND $2`, w3TopicMin, w3TopicMax)
 }
 
 func (f *writeFix) cleanup(t *testing.T) {
 	t.Helper()
 	ours := []any{930000001, 930000999}
-	_ = f.db.Exec(`DELETE FROM topic_subscription WHERE user_id BETWEEN ? AND ? OR topic_id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM message WHERE sender_id BETWEEN ? AND ? OR receiver_id BETWEEN ? AND ?`,
-		ours[0], ours[1], ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_comment_like WHERE topic_comment_id IN (
-		SELECT id FROM topic_comment WHERE user_id BETWEEN ? AND ? OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?))`,
-		ours[0], ours[1], ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_comment WHERE user_id BETWEEN ? AND ? OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?)`,
-		ours[0], ours[1], ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_draft WHERE user_id BETWEEN ? AND ?`, ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_lottery WHERE user_id BETWEEN ? AND ? OR topic_id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_poll_vote WHERE poll_id IN (
-		SELECT id FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?))`,
-		ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_poll_option WHERE poll_id IN (
-		SELECT id FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?))`,
-		ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?)`,
-		ours[0], ours[1]).Error
-	_ = f.db.Exec(`DELETE FROM topic_reply_reaction WHERE topic_reply_id IN (
-		SELECT id FROM topic_reply WHERE user_id BETWEEN ? AND ? OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?))`,
-		ours[0], ours[1], ours[0], ours[1]).Error
-	_ = f.db.Exec(`UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE user_id BETWEEN ? AND ? OR id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_reply WHERE user_id BETWEEN ? AND ? OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?) OR id BETWEEN ? AND ?`,
-		ours[0], ours[1], ours[0], ours[1], w3ReplyMin, w3ReplyMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_access_grant WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?) OR topic_id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_section_relation WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN ? AND ?) OR topic_id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic WHERE user_id BETWEEN ? AND ? OR id BETWEEN ? AND ?`,
-		ours[0], ours[1], w3TopicMin, w3TopicMax).Error
-	_ = f.db.Exec(`DELETE FROM kungal_user_state WHERE user_id BETWEEN ? AND ?`, 930000001, 930000999).Error
+	testdb.Exec(t, f.db, `DELETE FROM topic_subscription WHERE user_id BETWEEN $1 AND $2 OR topic_id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM message WHERE sender_id BETWEEN $1 AND $2 OR receiver_id BETWEEN $3 AND $4`,
+		ours[0], ours[1], ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_comment_like WHERE topic_comment_id IN (
+		SELECT id FROM topic_comment WHERE user_id BETWEEN $1 AND $2 OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $3 AND $4))`,
+		ours[0], ours[1], ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_comment WHERE user_id BETWEEN $1 AND $2 OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $3 AND $4)`,
+		ours[0], ours[1], ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_draft WHERE user_id BETWEEN $1 AND $2`, ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_lottery WHERE user_id BETWEEN $1 AND $2 OR topic_id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_poll_vote WHERE poll_id IN (
+		SELECT id FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $1 AND $2))`,
+		ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_poll_option WHERE poll_id IN (
+		SELECT id FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $1 AND $2))`,
+		ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_poll WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $1 AND $2)`,
+		ours[0], ours[1])
+	testdb.Exec(t, f.db, `DELETE FROM topic_reply_reaction WHERE topic_reply_id IN (
+		SELECT id FROM topic_reply WHERE user_id BETWEEN $1 AND $2 OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $3 AND $4))`,
+		ours[0], ours[1], ours[0], ours[1])
+	testdb.Exec(t, f.db, `UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE user_id BETWEEN $1 AND $2 OR id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_reply WHERE user_id BETWEEN $1 AND $2 OR topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $3 AND $4) OR id BETWEEN $5 AND $6`,
+		ours[0], ours[1], ours[0], ours[1], w3ReplyMin, w3ReplyMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_access_grant WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $1 AND $2) OR topic_id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_section_relation WHERE topic_id IN (SELECT id FROM topic WHERE user_id BETWEEN $1 AND $2) OR topic_id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic WHERE user_id BETWEEN $1 AND $2 OR id BETWEEN $3 AND $4`,
+		ours[0], ours[1], w3TopicMin, w3TopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM kungal_user_state WHERE user_id BETWEEN $1 AND $2`, 930000001, 930000999)
 }
 
 func (f *writeFix) putSession(t *testing.T, token string, userID int, roles ...string) {
@@ -514,8 +511,6 @@ func mentionBody(ids ...int) string {
 func (f *writeFix) scalar(t *testing.T, query string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(query, args...).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, query, args...)
 	return n
 }

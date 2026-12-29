@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 )
 
@@ -152,11 +153,9 @@ func TestV1UserWallCommentsLikedWalk(t *testing.T) {
 	c := f.cm.seed(anchorRes, resAnchor("resource", rcResource), rcBob, "c", 0, 0, now)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
-	run(`INSERT INTO galgame_post_like (id, post_id, user_id, created) VALUES (?, ?, ?, ?), (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_post_like (id, post_id, user_id, created) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8), ($9, $10, $11, $12)`,
 		971000501, a, rcAlice, now, 971000502, b, rcAlice, now, 971000503, c, rcAlice, now)
 
 	var got []string
@@ -199,10 +198,8 @@ func TestV1UserWallCommentsLikedCallCap(t *testing.T) {
 		posts = append(posts, f.cm.seed(anchorRes, resAnchor("resource", rcResource), rcBob, "r"+strconv.Itoa(i), 0, 0, now))
 	}
 	for i, postID := range posts {
-		if err := f.db.Exec(`INSERT INTO galgame_post_like (id, post_id, user_id, created) VALUES (?, ?, ?, ?)`,
-			971000601+i, postID, rcAlice, now).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO galgame_post_like (id, post_id, user_id, created) VALUES ($1, $2, $3, $4)`,
+			971000601+i, postID, rcAlice, now)
 	}
 	f.cm.resolves.Store(0)
 	resp, body := f.userWall(t, "", "relation=liked&subject_type=galgame&limit=2")

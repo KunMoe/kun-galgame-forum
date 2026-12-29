@@ -17,7 +17,7 @@ import (
 	"kun-galgame-api/pkg/communityclient"
 
 	"github.com/google/uuid"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -52,9 +52,9 @@ func (f *fakeCommunityRestore) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore, uuid.UUID) {
+func newRestoreFix(t *testing.T) (*pgxpool.Pool, *PurgeService, *fakeCommunityRestore, uuid.UUID) {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	clean := func() {
 		for _, q := range []string{
 			`DELETE FROM user_purge_archive WHERE target_user_id = 930470001`,
@@ -62,9 +62,7 @@ func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore
 			`DELETE FROM feed_activity WHERE user_id = 930470001`,
 			`DELETE FROM kungal_user_state WHERE user_id = 930470001`,
 		} {
-			if err := db.Exec(q).Error; err != nil {
-				t.Errorf("cleanup: %v", err)
-			}
+			testdb.Exec(t, db, q)
 		}
 	}
 	clean()
@@ -74,21 +72,19 @@ func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, 5, ?, ?)`, []any{prTarget, at, at}},
+		{`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, 5, $2, $3)`, []any{prTarget, at, at}},
 		{`INSERT INTO topic (
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, 'pr spam', 'body', 0, 0, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, 'pr spam', 'body', 0, 0, 'galgame', $2, $3, $4, $5, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 			[]any{prTopic, at, at, at, prTarget}},
 	} {
-		if err := db.Exec(q.sql, q.args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, db, q.sql, q.args...)
 	}
 
 	repo := purgeRepo.NewPurgeRepository(db)
-	receipt, err := repo.PurgeUserContent(prTarget, prOperator)
+	receipt, err := repo.PurgeUserContent(t.Context(), prTarget, prOperator)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,12 +95,10 @@ func newRestoreFix(t *testing.T) (*gorm.DB, *PurgeService, *fakeCommunityRestore
 	return db, NewPurgeService(repo, nil, community, nil), fake, receipt.PurgeID
 }
 
-func topicCount(t *testing.T, db *gorm.DB) int {
+func topicCount(t *testing.T, db *pgxpool.Pool) int {
 	t.Helper()
 	var n int
-	if err := db.Raw(`SELECT count(*) FROM topic WHERE id = ?`, prTopic).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &n, `SELECT count(*) FROM topic WHERE id = $1`, prTopic)
 	return n
 }
 
@@ -121,9 +115,7 @@ func TestPurgeRestoreDryRun(t *testing.T) {
 		t.Error("a dry run brought the topic back")
 	}
 	var unrestored int
-	if err := db.Raw(`SELECT count(*) FROM user_purge_archive WHERE purge_id = ? AND restored_at IS NULL`, purgeID).Scan(&unrestored).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, db, &unrestored, `SELECT count(*) FROM user_purge_archive WHERE purge_id = $1 AND restored_at IS NULL`, purgeID)
 	if unrestored == 0 {
 		t.Error("a dry run marked the archive restored")
 	}

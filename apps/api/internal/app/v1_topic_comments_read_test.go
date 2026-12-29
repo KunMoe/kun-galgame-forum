@@ -178,8 +178,8 @@ func TestV1ReplyCommentsOrderBreaksTiesByID(t *testing.T) {
 	comments, _ := reply["comments"].([]any)
 
 	var want []string
-	rows, err := f.db.Raw(`SELECT id FROM topic_comment WHERE topic_reply_id = ? AND status = 0 ORDER BY created ASC, id ASC`,
-		w3ReplyMin+2).Rows()
+	rows, err := f.db.Query(t.Context(), `SELECT id FROM topic_comment WHERE topic_reply_id = $1 AND status = 0 ORDER BY created ASC, id ASC`,
+		w3ReplyMin+2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestV1ReplyCommentsOrderBreaksTiesByID(t *testing.T) {
 		}
 		want = append(want, strconv.Itoa(id))
 	}
-	_ = rows.Close()
+	rows.Close()
 
 	if len(comments) != len(want) {
 		t.Fatalf("comments %d, want %d", len(comments), len(want))

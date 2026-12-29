@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -51,8 +50,7 @@ func TestV1CreateCommentValuesAndSideEffects(t *testing.T) {
 
 	var storedTarget, storedTopic int
 	var updated any
-	if err := f.db.Raw(`SELECT target_user_id, topic_id, updated FROM topic_comment WHERE id = ?`, id).
-		Row().Scan(&storedTarget, &storedTopic, &updated); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT target_user_id, topic_id, updated FROM topic_comment WHERE id = $1`, id).Scan(&storedTarget, &storedTopic, &updated); err != nil {
 		t.Fatal(err)
 	}
 	if storedTarget != w3UserBob || storedTopic != w3TopicFloors {
@@ -62,21 +60,21 @@ func TestV1CreateCommentValuesAndSideEffects(t *testing.T) {
 		t.Fatal("updated is NOT NULL with no default; the insert must set it")
 	}
 
-	if n := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = ?`, w3TopicFloors); n != 6 {
+	if n := f.commentRowCount(t, `SELECT comment_count FROM topic WHERE id = $1`, w3TopicFloors); n != 6 {
 		t.Fatalf("topic comment_count %d, want 6 (5 seeded visible + 1 new)", n)
 	}
 
 	var receiver int
 	var link string
-	if err := f.db.Raw(`SELECT receiver_id, link FROM message WHERE sender_id = ? AND type = 'commented' ORDER BY id DESC LIMIT 1`,
-		w3UserAlice).Row().Scan(&receiver, &link); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT receiver_id, link FROM message WHERE sender_id = $1 AND type = 'commented' ORDER BY id DESC LIMIT 1`,
+		w3UserAlice).Scan(&receiver, &link); err != nil {
 		t.Fatal(err)
 	}
 	if receiver != w3UserBob || link != fmt.Sprintf("/topic/%d?comment=%d", w3TopicFloors, id) {
 		t.Fatalf("commented message to %d link %q", receiver, link)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("commented", "topic_comment", id, "topic", w3TopicFloors)},
-		"sender_id = ? AND type = 'commented'", w3UserAlice)
+		"sender_id = $1 AND type = 'commented'", w3UserAlice)
 
 	got := awardsFor(f.snapshotAwards(), "topic_comment:"+strconv.Itoa(id))
 	want := awardCall{w3UserBob, 1, "content_approved", "topic_comment:" + strconv.Itoa(id),
@@ -165,7 +163,7 @@ func TestV1CreateCommentVisibility(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("comment on a missing reply %d %+v", resp.StatusCode, out)
 	}
-	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE topic_id = ?`, w3TopicRole); n != 1 {
+	if n := f.commentRowCount(t, `SELECT COUNT(*) FROM topic_comment WHERE topic_id = $1`, w3TopicRole); n != 1 {
 		t.Fatalf("role topic gained a comment: %d rows", n)
 	}
 }
@@ -227,7 +225,7 @@ func TestV1CommentTextLength(t *testing.T) {
 func TestV1CommentAwardsWaitForTheCommit(t *testing.T) {
 	f := newCommentFix(t, nil)
 
-	testdb.FailInserts(t, database.PoolOf(f.db), "message", "true")
+	testdb.FailInserts(t, f.db, "message", "true")
 
 	before := len(f.snapshotAwards())
 	resp, out := f.postComment(t, w3ReplyMin, "sess-alice", keyUUID(50), map[string]any{"text": "boom"})

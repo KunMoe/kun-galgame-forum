@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func TestV1FollowUserRoundTrip(t *testing.T) {
@@ -220,7 +222,7 @@ func TestV1CreateTopicWritesNoFolloweeTopic(t *testing.T) {
 		t.Fatalf("listed followers: %d", n)
 	}
 	var count int64
-	f.db.Raw(`SELECT COUNT(*) FROM message WHERE type = ?`, "followee-topic").Scan(&count)
+	testdb.Read(t, f.db, &count, `SELECT COUNT(*) FROM message WHERE type = $1`, "followee-topic")
 	if count != 0 {
 		t.Fatalf("public topic wrote %d followee-topic rows", count)
 	}
@@ -241,7 +243,7 @@ func TestV1CreateTopicNonPublicNotifiesNobody(t *testing.T) {
 		t.Fatalf("non-public listed followers: %d", n)
 	}
 	var count int64
-	f.db.Raw(`SELECT COUNT(*) FROM message WHERE type = ?`, "followee-topic").Scan(&count)
+	testdb.Read(t, f.db, &count, `SELECT COUNT(*) FROM message WHERE type = $1`, "followee-topic")
 	if count != 0 {
 		t.Fatalf("non-public wrote %d followee-topic rows", count)
 	}
@@ -264,7 +266,7 @@ func TestV1CreateTopicCommunityFailureStillCreates(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	var count int64
-	f.db.Raw(`SELECT COUNT(*) FROM message WHERE type = ?`, "followee-topic").Scan(&count)
+	testdb.Read(t, f.db, &count, `SELECT COUNT(*) FROM message WHERE type = $1`, "followee-topic")
 	if count != 0 {
 		t.Fatalf("failed community wrote %d followee-topic rows", count)
 	}

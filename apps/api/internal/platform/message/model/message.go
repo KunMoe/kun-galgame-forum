@@ -3,36 +3,34 @@ package model
 import "time"
 
 type Message struct {
-	ID      int    `gorm:"primaryKey;autoIncrement" json:"id"`
-	Content string `gorm:"type:varchar(233);default:''" json:"content"`
-	Link    string `gorm:"type:varchar(100);default:''" json:"link"`
-	Status  string `gorm:"default:'unread'" json:"status"`
-	Type    string `gorm:"not null" json:"type"`
+	ID      int
+	Content string
+	Link    string
+	Status  string
+	Type    string
 
-	SenderID   int `gorm:"column:sender_id;not null" json:"sender_id"`
-	ReceiverID int `gorm:"column:receiver_id;not null" json:"receiver_id"`
+	SenderID   int
+	ReceiverID int
 
-	Ref          `gorm:"embedded"`
-	IsSuppressed bool `gorm:"column:is_suppressed;not null;default:false" json:"-"`
+	Ref
+	IsSuppressed bool
 
-	CommunityNotificationID *int64 `gorm:"column:community_notification_id" json:"community_notification_id"`
-	CommunitySeq            *int64 `gorm:"column:community_seq" json:"community_seq"`
-	CommunityThreadID       *int64 `gorm:"column:community_thread_id" json:"community_thread_id"`
-	CommunityPostNumber     *int   `gorm:"column:community_post_number" json:"community_post_number"`
-	ItemCount               int    `gorm:"column:item_count;default:1;not null" json:"item_count"`
-	ActorCount              int    `gorm:"column:actor_count;default:1;not null" json:"actor_count"`
+	CommunityNotificationID *int64
+	CommunitySeq            *int64
+	CommunityThreadID       *int64
+	CommunityPostNumber     *int
+	ItemCount               int
+	ActorCount              int
 
-	CreatedAt time.Time `gorm:"column:created" json:"created"`
-	UpdatedAt time.Time `gorm:"column:updated" json:"updated"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
-func (Message) TableName() string { return "message" }
-
 type Ref struct {
-	SubjectKind string `gorm:"column:subject_kind;default:null" json:"-"`
-	SubjectID   int64  `gorm:"column:subject_id;default:null" json:"-"`
-	RootKind    string `gorm:"column:root_kind;default:null" json:"-"`
-	RootID      int64  `gorm:"column:root_id;default:null" json:"-"`
+	SubjectKind string
+	SubjectID   int64
+	RootKind    string
+	RootID      int64
 }
 
 const (

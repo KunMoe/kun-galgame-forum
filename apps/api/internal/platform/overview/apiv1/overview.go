@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	overviewRepo "kun-galgame-api/internal/platform/overview/repository"
 	"kun-galgame-api/pkg/perm"
 	"kun-galgame-api/pkg/problem"
@@ -101,11 +101,11 @@ func (s *Service) listOverviewDays(ctx context.Context, in *dailyInput) (*dailyO
 	if prob := s.require(ctx); prob != nil {
 		return nil, prob
 	}
-	loc := cron.ScheduleLocation()
+	loc := sitetime.Location()
 	today := s.now().In(loc)
 	end := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1)
 	start := end.AddDate(0, 0, -in.Days)
-	byDay, err := s.repo.Daily(ctx, cron.ScheduleTZ, start, end)
+	byDay, err := s.repo.Daily(ctx, sitetime.Zone, start, end)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

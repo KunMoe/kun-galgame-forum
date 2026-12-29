@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 var activityBlocks = []string{
@@ -31,11 +33,9 @@ func (f *activityFix) expected(t *testing.T, extra string, args ...any) []string
 	var ids []int64
 	q := `SELECT id FROM feed_activity
 		WHERE (user_id BETWEEN 950000001 AND 950000999 OR source_id BETWEEN 950000001 AND 950000999 OR work_id BETWEEN 950000001 AND 950000999)
-		AND type <> 'MESSAGE_UPVOTE' AND user_id <> ? AND work_id NOT IN (?, ?) ` + extra +
+		AND type <> 'MESSAGE_UPVOTE' AND user_id <> $1 AND work_id NOT IN ($2, $3) ` + extra +
 		` ORDER BY created DESC, type DESC, source_id DESC`
-	if err := f.db.Raw(q, append([]any{acUserBanned, acWorkGone, acWorkAdult}, args...)...).Scan(&ids).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &ids, q, append([]any{acUserBanned, acWorkGone, acWorkAdult}, args...)...)
 	out := make([]string, len(ids))
 	for i, id := range ids {
 		out[i] = strconv.FormatInt(id, 10)
@@ -45,12 +45,11 @@ func (f *activityFix) expected(t *testing.T, extra string, args ...any) []string
 
 func TestV1ActivitiesWalk(t *testing.T) {
 	f := newActivityFix(t)
-	want := f.expected(t, `AND NOT is_nsfw AND NOT (type = 'TOPIC_CREATION' AND source_id = ?)`, acTopicHelp)
+	want := f.expected(t, `AND NOT is_nsfw AND NOT (type = 'TOPIC_CREATION' AND source_id = $4)`, acTopicHelp)
 	if len(want) < 8 {
 		t.Fatalf("seed too thin: %v", want)
 	}
-	var ties int
-	if err := f.db.Raw(`SELECT COUNT(*) FROM feed_activity WHERE created = ? AND source_id BETWEEN 950000001 AND 950000999`, acTie).Scan(&ties).Error; err != nil || ties < 5 {
+	if ties := testdb.Get[int](t, f.db, `SELECT COUNT(*) FROM feed_activity WHERE created = $1 AND source_id BETWEEN 950000001 AND 950000999`, acTie); ties < 5 {
 		t.Fatalf("the walk needs tied timestamps across pages, got %d", ties)
 	}
 	mine := f.ourRows(t)
@@ -119,9 +118,7 @@ func TestV1ActivitiesFilters(t *testing.T) {
 
 func TestV1ActivitiesBumped(t *testing.T) {
 	f := newActivityFix(t)
-	if err := f.db.Exec(`UPDATE topic SET status_update_time = ? WHERE id BETWEEN ? AND ?`, acTie, acTopicMin, acTopicMax).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET status_update_time = $1 WHERE id BETWEEN $2 AND $3`, acTie, acTopicMin, acTopicMax)
 	mine := f.ourRows(t)
 	got := activityIDs(f.walk(t, url.Values{"activity_types": {"topic_creation"}, "sort": {"bumped_desc"}, "topic_sections": {"all"}}, 1), mine)
 	want := []string{f.rowID(t, "TOPIC_CREATION", acTopicHelp), f.rowID(t, "TOPIC_CREATION", acTopicNormal)}
@@ -334,7 +331,7 @@ func TestV1ActivitiesResourceUsesTheResourceVocabulary(t *testing.T) {
 		t.Errorf("the resource block reads the jsonb axes in vocabulary order: %+v", res)
 	}
 
-	f.run(t, `UPDATE galgame_resource SET type = 'image' WHERE id = ?`, acResShown)
+	f.run(t, `UPDATE galgame_resource SET type = 'image' WHERE id = $1`, acResShown)
 	resp, body := f.call(t, url.Values{"activity_types": {"galgame_resource_creation"}})
 	if resp.StatusCode != http.StatusInternalServerError {
 		t.Errorf("a type outside the vocabulary is a data error, not a remap: %d %+v", resp.StatusCode, body)

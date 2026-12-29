@@ -1,4 +1,6 @@
-package cron
+// Package refping tells the image service which images the forum still shows, so
+// it does not collect them.
+package refping
 
 import (
 	"context"
@@ -8,9 +10,10 @@ import (
 	"regexp"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/pkg/imageclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 var contentImageHashRe = regexp.MustCompile(`/image/([0-9a-f]{64})`)
@@ -21,14 +24,12 @@ var ErrRefPingNoEffect = errors.New(
 	"内容图 reference-ping 命中 0 个 hash (内容里有 token 但全部 not_found) — 疑似 image client/site 配错或服务异常",
 )
 
-func RunReferencePing(
-	ctx context.Context, db *gorm.DB, imgCli *imageclient.Client,
-) (distinct int, updated int64, err error) {
+func Run(ctx context.Context, pool *pgxpool.Pool, imgCli *imageclient.Client) (distinct int, updated int64, err error) {
 	if imgCli == nil {
 		return 0, 0, nil
 	}
 
-	hashes, err := collectContentImageHashes(ctx, db)
+	hashes, err := collectContentImageHashes(ctx, pool)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -52,37 +53,22 @@ func RunReferencePing(
 	return len(hashes), updated, err
 }
 
-func collectContentImageHashes(ctx context.Context, db *gorm.DB) ([]string, error) {
-	type column struct {
-		TableName  string
-		ColumnName string
-	}
-	var cols []column
-	if err := db.WithContext(ctx).Raw(`
+func collectContentImageHashes(ctx context.Context, db database.Conn) ([]string, error) {
+	columns, err := database.Rows[struct{ TableName, ColumnName string }](ctx, db, `
 		SELECT table_name, column_name FROM information_schema.columns
-		WHERE table_schema = 'public'
-		  AND data_type IN ('text', 'character varying', 'character')
-	`).Scan(&cols).Error; err != nil {
+		WHERE table_schema = 'public' AND data_type IN ('text', 'character varying', 'character')`)
+	if err != nil {
 		return nil, err
 	}
-
-	type contentRow struct{ Content string }
 	var contents []string
-	for _, c := range cols {
-		col := quoteIdent(c.ColumnName)
-		q := fmt.Sprintf(
-			"SELECT %s AS content FROM %s WHERE %s LIKE '%%/image/%%'",
-			col, quoteIdent(c.TableName), col,
-		)
-		var rows []contentRow
-		if err := db.WithContext(ctx).Raw(q).Scan(&rows).Error; err != nil {
-			slog.Warn("reference-ping 扫描列失败, 跳过",
-				"table", c.TableName, "column", c.ColumnName, "error", err)
+	for _, c := range columns {
+		column := quoteIdent(c.ColumnName)
+		found, err := database.Column[string](ctx, db, `SELECT `+column+` FROM `+quoteIdent(c.TableName)+` WHERE `+column+` LIKE '%/image/%'`)
+		if err != nil {
+			slog.Warn("reference-ping 扫描列失败, 跳过", "table", c.TableName, "column", c.ColumnName, "error", err)
 			continue
 		}
-		for _, r := range rows {
-			contents = append(contents, r.Content)
-		}
+		contents = append(contents, found...)
 	}
 	bare, err := collectBareImageHashes(ctx, db)
 	if err != nil {
@@ -95,9 +81,9 @@ func collectContentImageHashes(ctx context.Context, db *gorm.DB) ([]string, erro
 }
 
 type hashColumn struct {
-	Table    string `gorm:"column:table_name"`
-	Column   string `gorm:"column:column_name"`
-	DataType string `gorm:"column:data_type"`
+	Table    string `db:"table_name"`
+	Column   string `db:"column_name"`
+	DataType string
 }
 
 // The text-column scan above matches /image/<hash> tokens only, so a column
@@ -106,19 +92,17 @@ type hashColumn struct {
 // cold tier and soft delete before the 2026-09-23 audit. Bare-hash columns are
 // found by name so a new one is covered the day it is added: a single hash in
 // a text column named *image_hash, or a jsonb array named *image_hashes.
-func bareImageHashColumns(ctx context.Context, db *gorm.DB) ([]hashColumn, error) {
-	var cols []hashColumn
-	err := db.WithContext(ctx).Raw(`
+func bareImageHashColumns(ctx context.Context, db database.Conn) ([]hashColumn, error) {
+	return database.Rows[hashColumn](ctx, db, `
 		SELECT table_name, column_name, data_type FROM information_schema.columns
 		WHERE table_schema = 'public' AND (
 			(column_name LIKE '%image\_hash' AND data_type IN ('text', 'character varying')) OR
 			(column_name LIKE '%image\_hashes' AND data_type = 'jsonb'))
 		ORDER BY table_name, column_name
-	`).Scan(&cols).Error
-	return cols, err
+	`)
 }
 
-func collectBareImageHashes(ctx context.Context, db *gorm.DB) ([]string, error) {
+func collectBareImageHashes(ctx context.Context, db database.Conn) ([]string, error) {
 	cols, err := bareImageHashColumns(ctx, db)
 	if err != nil {
 		return nil, err
@@ -130,8 +114,8 @@ func collectBareImageHashes(ctx context.Context, db *gorm.DB) ([]string, error) 
 		if c.DataType == "jsonb" {
 			q = fmt.Sprintf("SELECT DISTINCT jsonb_array_elements_text(%s) FROM %s WHERE jsonb_typeof(%s) = 'array'", col, table, col)
 		}
-		var rows []string
-		if err := db.WithContext(ctx).Raw(q).Scan(&rows).Error; err != nil {
+		rows, err := database.Column[string](ctx, db, q)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, rows...)

@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/auth/oauth"
@@ -33,8 +32,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -134,7 +133,7 @@ type grSync struct {
 
 type grFix struct {
 	app     *App
-	db      *gorm.DB
+	db      *pgxpool.Pool
 	rdb     *redis.Client
 	spec    *specConformance
 	cat     *fakeCatalog
@@ -151,7 +150,7 @@ type grFix struct {
 
 func newGRFix(t *testing.T) *grFix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: 0})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -208,9 +207,9 @@ func newGRFix(t *testing.T) *grFix {
 
 	helpers := galgameService.InteractionHelpers{}
 	svc := ratingapiv1.New(ratingapiv1.Deps{
-		Store:  ratingRepo.NewStore(database.PoolOf(db)),
+		Store:  ratingRepo.NewStore(db),
 		Rows:   f.cat,
-		Works:  workrepr.NewHydrator(f.cat, database.PoolOf(db), geCDN),
+		Works:  workrepr.NewHydrator(f.cat, db, geCDN),
 		Users:  uc,
 		Check:  gate.NewCheckService(f.checker),
 		Scan:   gate.NewScanService(f.scanner),
@@ -230,7 +229,7 @@ func newGRFix(t *testing.T) *grFix {
 	f.app = &App{
 		Fiber:           newFiber(),
 		Config:          testConfig(),
-		DB:              db,
+		Pool:            db,
 		Redis:           rdb,
 		Authn:           middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(grVerifier{}, rdb, nil)),
 		GalgameRatingV1: svc,
@@ -298,9 +297,7 @@ func (f *grFix) putSession(t *testing.T, token string, userID int, roles ...stri
 
 func (f *grFix) run(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("%v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
 func (f *grFix) seed(t *testing.T) {
@@ -309,7 +306,7 @@ func (f *grFix) seed(t *testing.T) {
 	t.Cleanup(func() { f.cleanup(t) })
 	now := time.Now()
 	f.run(t, `INSERT INTO galgame (id, updated, creator_user_id, content_limit, published) VALUES
-		(?, ?, ?, 'sfw', true), (?, ?, NULL, 'sfw', true), (?, ?, NULL, 'nsfw', true), (?, ?, NULL, 'sfw', true)`,
+		($1, $2, $3, 'sfw', true), ($4, $5, NULL, 'sfw', true), ($6, $7, NULL, 'nsfw', true), ($8, $9, NULL, 'sfw', true)`,
 		grWorkSFW, now, grCreator, grWorkSFW2, now, grWorkNSFW, now, grWorkHidden, now)
 	for _, r := range grRatings() {
 		gt, _ := json.Marshal(r.gameTypes)
@@ -318,7 +315,7 @@ func (f *grFix) seed(t *testing.T) {
 		f.run(t, `INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, view, galgame_type, author_state, author_completion,
 			short_summary, spoiler_level, art, story, music, character, route, system, voice, replay_value,
 			client_id, site, written_here, created, updated)
-			VALUES (?, ?, ?, 'yes', ?, ?, ?::jsonb, ?, ?, 'short', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'kungal', true, ?, ?)`,
+			VALUES ($1, $2, $3, 'yes', $4, $5, $6::jsonb, $7, $8, 'short', $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'kungal', true, $19, $20)`,
 			r.id, r.workID, r.userID, r.overall, r.view, string(gt), state, completion, r.spoiler,
 			s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], grForumClient, r.created, r.created)
 		f.plane.seed(r)
@@ -327,11 +324,11 @@ func (f *grFix) seed(t *testing.T) {
 
 func (f *grFix) cleanup(t *testing.T) {
 	t.Helper()
-	f.run(t, `DELETE FROM message WHERE sender_id BETWEEN ? AND ? OR receiver_id BETWEEN ? AND ?`, grAlice, grUserMax, grAlice, grUserMax)
-	f.run(t, `DELETE FROM galgame_rating WHERE work_id BETWEEN ? AND ? OR id BETWEEN ? AND ?`, grWorkSFW, grWorkMax, grRatingAlice, grRatingMax)
-	f.run(t, `DELETE FROM galgame_rating_held WHERE id BETWEEN ? AND ?`, grRatingAlice, grRatingMax)
-	f.run(t, `DELETE FROM galgame_rating_gone_retry WHERE rating_id BETWEEN ? AND ?`, grRatingAlice, grRatingMax)
-	f.run(t, `DELETE FROM galgame WHERE id BETWEEN ? AND ?`, grWorkSFW, grWorkMax)
+	f.run(t, `DELETE FROM message WHERE sender_id BETWEEN $1 AND $2 OR receiver_id BETWEEN $3 AND $4`, grAlice, grUserMax, grAlice, grUserMax)
+	f.run(t, `DELETE FROM galgame_rating WHERE work_id BETWEEN $1 AND $2 OR id BETWEEN $3 AND $4`, grWorkSFW, grWorkMax, grRatingAlice, grRatingMax)
+	f.run(t, `DELETE FROM galgame_rating_held WHERE id BETWEEN $1 AND $2`, grRatingAlice, grRatingMax)
+	f.run(t, `DELETE FROM galgame_rating_gone_retry WHERE rating_id BETWEEN $1 AND $2`, grRatingAlice, grRatingMax)
+	f.run(t, `DELETE FROM galgame WHERE id BETWEEN $1 AND $2`, grWorkSFW, grWorkMax)
 }
 
 func (f *grFix) do(t *testing.T, method, rawURL, session, specPath, idem string, payload any) (*http.Response, map[string]any) {
@@ -390,7 +387,7 @@ func (f *grFix) onRating(t *testing.T, method, session string, id int, suffix st
 func (f *grFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Row().Scan(&n); err != nil {
+	if err := f.db.QueryRow(t.Context(), q, args...).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

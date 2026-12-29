@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -247,7 +248,7 @@ func (s *LotteryService) afterDraw(ctx context.Context,
 		}
 		if prize.Delivery == lotteryModel.LotteryDeliveryCode && winners[i].ClaimDeadline != nil {
 			content += fmt.Sprintf(", 请在 %s 前领取兑换码",
-				winners[i].ClaimDeadline.Format("2006-01-02 15:04"))
+				winners[i].ClaimDeadline.In(sitetime.Location()).Format("2006-01-02 15:04"))
 		}
 		specs = append(specs, msgService.Spec{
 			SenderID:   lottery.UserID,

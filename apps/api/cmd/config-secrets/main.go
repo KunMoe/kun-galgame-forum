@@ -62,8 +62,8 @@ func run(in io.Reader, out io.Writer, keys string, apply bool) error {
 	if config.StoreKey() == nil {
 		return envconfig.ErrStoreOff
 	}
-	store := envconfig.New(database.PoolOf(database.MustGorm(cfg.Database)), config.StoreKey())
 	ctx := context.Background()
+	store := envconfig.New(database.MustOpen(ctx, cfg.Database), config.StoreKey())
 	stored, err := store.All(ctx)
 	if err != nil {
 		return err

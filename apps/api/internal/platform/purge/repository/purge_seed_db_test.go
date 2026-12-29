@@ -7,12 +7,14 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type seeder struct {
 	t    *testing.T
-	db   *gorm.DB
+	db   *pgxpool.Pool
 	seq  int
 	rows []seededRow
 	cols map[string][]seedColumn
@@ -28,7 +30,7 @@ type seedColumn struct {
 	DataType string
 }
 
-func newSeeder(t *testing.T, db *gorm.DB) *seeder {
+func newSeeder(t *testing.T, db *pgxpool.Pool) *seeder {
 	t.Helper()
 	s := &seeder{t: t, db: db, cols: map[string][]seedColumn{}}
 	t.Cleanup(s.cleanup)
@@ -40,11 +42,9 @@ func (s *seeder) required(table string) []seedColumn {
 		return cols
 	}
 	var cols []seedColumn
-	if err := s.db.Raw(`SELECT column_name AS name, data_type FROM information_schema.columns
-		WHERE table_schema = 'public' AND table_name = ? AND is_nullable = 'NO' AND column_default IS NULL
-		ORDER BY ordinal_position`, table).Scan(&cols).Error; err != nil {
-		s.t.Fatal(err)
-	}
+	testdb.Read(s.t, s.db, &cols, `SELECT column_name AS name, data_type FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = $1 AND is_nullable = 'NO' AND column_default IS NULL
+		ORDER BY ordinal_position`, table)
 	s.cols[table] = cols
 	return cols
 }
@@ -88,14 +88,12 @@ func (s *seeder) insert(table string, vals map[string]any) map[string]any {
 	marks := make([]string, len(cols))
 	for i, c := range cols {
 		quoted[i] = `"` + c + `"`
-		marks[i] = "?"
+		marks[i] = fmt.Sprintf("$%d", i+1)
 	}
 	var raw string
 	q := fmt.Sprintf(`INSERT INTO %q AS x (%s) VALUES (%s) RETURNING to_jsonb(x)::text`,
 		table, strings.Join(quoted, ", "), strings.Join(marks, ", "))
-	if err := s.db.Raw(q, args...).Scan(&raw).Error; err != nil {
-		s.t.Fatalf("seed %s: %v", table, err)
-	}
+	testdb.Read(s.t, s.db, &raw, q, args...)
 	var row map[string]any
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.UseNumber()
@@ -112,9 +110,7 @@ func (s *seeder) insert(table string, vals map[string]any) map[string]any {
 
 func (s *seeder) run(q string, args ...any) {
 	s.t.Helper()
-	if err := s.db.Exec(q, args...).Error; err != nil {
-		s.t.Fatalf("seed: %v\n%s", err, q)
-	}
+	testdb.Exec(s.t, s.db, q, args...)
 }
 
 func (s *seeder) cleanup() {
@@ -123,39 +119,33 @@ func (s *seeder) cleanup() {
 		where := make([]string, 0, len(r.pk))
 		args := make([]any, 0, len(r.pk))
 		for k, v := range r.pk {
-			where = append(where, fmt.Sprintf("%q::text = ?", k))
 			args = append(args, fmt.Sprint(v))
+			where = append(where, fmt.Sprintf("%q::text = $%d", k, len(args)))
 		}
-		_ = s.db.Exec(fmt.Sprintf(`DELETE FROM %q WHERE %s`, r.table, strings.Join(where, " AND ")), args...).Error
+		testdb.Exec(s.t, s.db, fmt.Sprintf(`DELETE FROM %q WHERE %s`, r.table, strings.Join(where, " AND ")), args...)
 	}
 }
 
-func primaryKey(t *testing.T, db *gorm.DB, table string) []string {
+func primaryKey(t *testing.T, db *pgxpool.Pool, table string) []string {
 	t.Helper()
 	var cols []string
-	if err := db.Raw(`SELECT a.attname FROM pg_index i
+	testdb.Read(t, db, &cols, `SELECT a.attname FROM pg_index i
 		JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
-		WHERE i.indrelid = format('public.%I', ?::text)::regclass AND i.indisprimary
-		ORDER BY a.attnum`, table).Scan(&cols).Error; err != nil {
-		t.Fatal(err)
-	}
+		WHERE i.indrelid = format('public.%I', $1::text)::regclass AND i.indisprimary
+		ORDER BY a.attnum`, table)
 	return cols
 }
 
-func snapshot(t *testing.T, db *gorm.DB) map[string]map[string]bool {
+func snapshot(t *testing.T, db *pgxpool.Pool) map[string]map[string]bool {
 	t.Helper()
 	var tables []string
-	if err := db.Raw(`SELECT c.relname FROM pg_class c
+	testdb.Read(t, db, &tables, `SELECT c.relname FROM pg_class c
 		WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relispartition
-		  AND c.relname NOT IN ('user_purge_archive', '_migrations', 'goose_db_version') ORDER BY 1`).Scan(&tables).Error; err != nil {
-		t.Fatal(err)
-	}
+		  AND c.relname NOT IN ('user_purge_archive', '_migrations', 'goose_db_version') ORDER BY 1`)
 	out := make(map[string]map[string]bool, len(tables))
 	for _, tbl := range tables {
 		var rows []string
-		if err := db.Raw(fmt.Sprintf(`SELECT to_jsonb(x)::text FROM %q x`, tbl)).Scan(&rows).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, db, &rows, fmt.Sprintf(`SELECT to_jsonb(x)::text FROM %q x`, tbl))
 		set := make(map[string]bool, len(rows))
 		for _, r := range rows {
 			set[r] = true

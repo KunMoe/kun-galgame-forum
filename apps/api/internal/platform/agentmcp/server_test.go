@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/content"
@@ -77,7 +76,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 
 	accounts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		status := map[int]int{userAlice: 0, userBob: 0, userCarol: 0, userBanned: 1}
@@ -111,28 +110,26 @@ func newFixture(t *testing.T) *fixture {
 			"carol": {AdultConfirmed: false, NSFWDisplay: "show"},
 			"admin": {AdultConfirmed: true, NSFWDisplay: "show"},
 		},
-		Search: searchRepo.NewSearchRepository(database.PoolOf(db)),
-		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(database.PoolOf(db)), topicRepo.NewTopicTaxonomyRepository(database.PoolOf(db)),
-			topicRepo.NewReplyRepository(database.PoolOf(db)), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
-		Rows:     topicRepo.NewTopicRepository(database.PoolOf(db)),
-		Taxonomy: topicRepo.NewTopicTaxonomyRepository(database.PoolOf(db)),
-		Replies:  topicRepo.NewReplyRepository(database.PoolOf(db)),
+		Search: searchRepo.NewSearchRepository(db),
+		Topics: topicapiv1.New(nil, topicRepo.NewTopicRepository(db), topicRepo.NewTopicTaxonomyRepository(db),
+			topicRepo.NewReplyRepository(db), nil, uc, &content.Converter{}, nil, "https://image.test.example"),
+		Rows:     topicRepo.NewTopicRepository(db),
+		Taxonomy: topicRepo.NewTopicTaxonomyRepository(db),
+		Replies:  topicRepo.NewReplyRepository(db),
 		Users:    uc,
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 
 	cleanup := func() {
-		_ = db.Exec(`DELETE FROM topic_reply WHERE id BETWEEN 953000001 AND 953000999`).Error
-		_ = db.Exec(`DELETE FROM topic WHERE id BETWEEN 953000001 AND 953000999`).Error
+		testdb.Exec(t, db, `DELETE FROM topic_reply WHERE id BETWEEN 953000001 AND 953000999`)
+		testdb.Exec(t, db, `DELETE FROM topic WHERE id BETWEEN 953000001 AND 953000999`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, db, q, args...)
 	}
 	at := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	topic := func(id, user, status int, scope string, nsfw bool, section, title, body string) {
@@ -141,10 +138,10 @@ func newFixture(t *testing.T) *fixture {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, ?, 0, ?, 'galgame', ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
+		) VALUES ($1, $2, $3, 0, $4, 'galgame', $5, $6, $7, $8, $9, $10, '', 0, 0, 0, 0, 0, 0, 0, 0, $11, 0)`,
 			id, title, body, status, at, at, at, user, nsfw, scope, map[bool]string{true: "author", false: ""}[status == 1])
 		run(`INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated)
-			SELECT ?, id, ?, ? FROM topic_section WHERE name = ?`, id, at, at, section)
+			SELECT $1, id, $2, $3 FROM topic_section WHERE name = $4`, id, at, at, section)
 	}
 	topic(topicPublic, userAlice, 0, "public", false, "galgame-discussion", "xmcpcat 猫耳作品讨论", "大家推荐的 **猫耳** 作品")
 	topic(topicHidden, userAlice, 1, "public", false, "galgame-discussion", "xmcpcat hidden", "body")
@@ -152,17 +149,17 @@ func newFixture(t *testing.T) *fixture {
 	topic(topicPrivate, userAlice, 0, "users", false, "galgame-discussion", "xmcpcat private", "body")
 	topic(topicBanned, userBanned, 0, "public", false, "galgame-discussion", "xmcpcat by banned", "body")
 	topic(topicDaily, userBob, 0, "public", false, "daily", "xmcpcat daily", "body")
-	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES (?, 'user', ?)`, topicPrivate, strconv.Itoa(userBob))
+	run(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value) VALUES ($1, 'user', $2)`, topicPrivate, strconv.Itoa(userBob))
 	reply := func(id, user, floor, likes int, body string) {
 		t.Helper()
 		run(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`, id, body, floor, user, topicPublic, likes, at, at)
+			VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8)`, id, body, floor, user, topicPublic, likes, at, at)
 	}
 	reply(replyPlain, userBob, 1, 0, "no likes")
 	reply(replyBest, userBob, 2, 0, "the best answer")
 	reply(replyLiked, userCarol, 3, 5, "a liked reply")
 	reply(replyBanned, userBanned, 4, 9, "a reply by a banned author")
-	run(`UPDATE topic SET best_answer_id = ? WHERE id = ?`, replyBest, topicPublic)
+	run(`UPDATE topic SET best_answer_id = $1 WHERE id = $2`, replyBest, topicPublic)
 	return &fixture{url: srv.URL + Path}
 }
 

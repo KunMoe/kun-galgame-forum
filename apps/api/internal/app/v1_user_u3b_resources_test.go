@@ -12,7 +12,7 @@ func TestV1UserResourcesPublishedWalk(t *testing.T) {
 	f := newU3bFix(t)
 	want := f.sqlIDs(t, `SELECT r.id::text FROM galgame_resource r
 		JOIN galgame g ON g.id = r.work_id
-		WHERE r.user_id = ? AND r.id BETWEEN ? AND ?
+		WHERE r.user_id = $1 AND r.id BETWEEN $2 AND $3
 		  AND g.published = true
 		  AND g.content_limit = 'sfw'
 		ORDER BY r.created DESC, r.id DESC`, u3bOwner, u3bResMin, u3bResMax)

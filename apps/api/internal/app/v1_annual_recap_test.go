@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/annualrecap"
 )
 
@@ -23,9 +24,9 @@ func newRecapFix(t *testing.T) *recapFix {
 	t.Helper()
 	f := &recapFix{newQuizFix(t, nil)}
 	clean := func() {
-		_ = f.db.Exec(`DELETE FROM annual_recap WHERE user_id BETWEEN 930000001 AND 930003199`).Error
-		_ = f.db.Exec(`DELETE FROM message WHERE subject_kind = 'annual_recap'`).Error
-		_ = f.db.Exec(`DELETE FROM topic WHERE id BETWEEN 930009101 AND 930009199`).Error
+		testdb.Exec(t, f.db, `DELETE FROM annual_recap WHERE user_id BETWEEN 930000001 AND 930003199`)
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE subject_kind = 'annual_recap'`)
+		testdb.Exec(t, f.db, `DELETE FROM topic WHERE id BETWEEN 930009101 AND 930009199`)
 	}
 	clean()
 	t.Cleanup(clean)
@@ -35,11 +36,9 @@ func newRecapFix(t *testing.T) *recapFix {
 		scope      string
 		nsfw       bool
 	}{{arTopicOpen, 0, "public", false}, {arTopicLogin, 0, "login", false}, {arTopicNSFW, 0, "public", true}, {arTopicGone, 1, "public", false}} {
-		if err := f.db.Exec(`INSERT INTO topic (id, title, content, status, category, user_id, access_scope, is_nsfw, like_count, reply_count, created, updated, status_update_time)
-			VALUES (?, ?, 'x', ?, 'galgame', ?, ?, ?, 3, 2, ?, ?, ?)`,
-			row.id, fmt.Sprintf("Recap %d", row.id), row.status, w3UserAlice, row.scope, row.nsfw, at, at, at).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO topic (id, title, content, status, category, user_id, access_scope, is_nsfw, like_count, reply_count, created, updated, status_update_time)
+			VALUES ($1, $2, 'x', $3, 'galgame', $4, $5, $6, 3, 2, $7, $8, $9)`,
+			row.id, fmt.Sprintf("Recap %d", row.id), row.status, w3UserAlice, row.scope, row.nsfw, at, at, at)
 	}
 	return f
 }

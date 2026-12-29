@@ -3,8 +3,11 @@ package push
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	"kun-galgame-api/internal/platform/activity/repository"
 	"kun-galgame-api/pkg/communityclient"
 )
@@ -25,7 +28,7 @@ func (p *Pusher) Reconcile(ctx context.Context) {
 	var after *Key
 	for {
 		rev := time.Now().UnixMicro()
-		rows, err := p.pageLocal(after, claimLimit)
+		rows, err := p.outbox.PageFeed(ctx, slices.Collect(maps.Keys(pushed)), after, claimLimit)
 		if err != nil {
 			slog.Warn("activity push: reconcile local page failed", "error", err)
 			return
@@ -81,7 +84,7 @@ func (p *Pusher) loadStored(ctx context.Context) (map[string]communityclient.Sit
 	}
 }
 
-func (p *Pusher) reconcileLocal(ctx context.Context, recs []feedRecord, stored map[string]communityclient.SiteActivityView, local map[string]struct{}, tombs *[]communityclient.ActivityWriteItem, rev int64) (int, error) {
+func (p *Pusher) reconcileLocal(ctx context.Context, recs []pushRepo.FeedRecord, stored map[string]communityclient.SiteActivityView, local map[string]struct{}, tombs *[]communityclient.ActivityWriteItem, rev int64) (int, error) {
 	rows := make([]repository.FeedRow, len(recs))
 	for i := range recs {
 		rows[i] = recs[i].FeedRow
@@ -115,7 +118,7 @@ func (p *Pusher) reconcileLocal(ctx context.Context, recs []feedRecord, stored m
 			continue
 		}
 		if !isStored || itemDiffers(desired, view) {
-			if err := p.enqueue(Key{Type: rec.TypeStr, SourceID: rec.SourceID}); err != nil {
+			if err := p.outbox.Enqueue(ctx, Key{Type: rec.TypeStr, SourceID: rec.SourceID}); err != nil {
 				return n, err
 			}
 			n++

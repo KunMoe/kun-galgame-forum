@@ -19,7 +19,7 @@ func (s *Service) AssembleForPush(ctx context.Context, rows []repository.FeedRow
 	for i, row := range rows {
 		ids[i] = row.RowID
 	}
-	hidden, err := s.repo.UnrenderedRowIDs(ids)
+	hidden, err := s.repo.UnrenderedRowIDs(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

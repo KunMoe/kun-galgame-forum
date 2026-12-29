@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/trust/gate"
@@ -184,7 +184,7 @@ func newG7aFixWith(t *testing.T, checker gate.Checker) *g7aFix {
 
 	f.Galgame = galgame.New(galgame.Deps{
 		Works: works, Votes: user, Folders: user, Claims: user, Users: f.UserClient, Award: f.recordAward,
-		Check: f.TrustCheck, Pool: database.PoolOf(f.db), Redis: f.rdb, CDN: geCDN,
+		Check: f.TrustCheck, Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
@@ -275,7 +275,7 @@ func (f *g7aFix) cleanupG7(t *testing.T) {
 		`DELETE FROM galgame_resource WHERE id = 948500001`,
 		`DELETE FROM galgame WHERE id BETWEEN 948000001 AND 948000999`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -284,22 +284,20 @@ func (f *g7aFix) seedG7(t *testing.T) {
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("g7 seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	for _, id := range []int{g7aDraft, g7aPending, g7aDeclined, g7aHiddenLive, g7aLive, g7aDraftRes} {
 		run(`INSERT INTO galgame (id, view, like_count, favorite_count, created, updated, published, creator_user_id, resource_update_time, resource_publish_banned)
-			VALUES (?, 0, 0, 0, ?, ?, false, ?, ?, false)`, id, base, base, w3UserAlice, base)
+			VALUES ($1, 0, 0, 0, $2, $3, false, $4, $5, false)`, id, base, base, w3UserAlice, base)
 	}
 	run(`INSERT INTO galgame (id, view, like_count, favorite_count, created, updated, published, creator_user_id, resource_update_time, resource_publish_banned)
-		VALUES (?, 0, 0, 0, ?, ?, false, ?, ?, false), (?, 0, 0, 0, ?, ?, false, ?, ?, false), (?, 0, 0, 0, ?, ?, false, ?, ?, false)`,
+		VALUES ($1, 0, 0, 0, $2, $3, false, $4, $5, false), ($6, 0, 0, 0, $7, $8, false, $9, $10, false), ($11, 0, 0, 0, $12, $13, false, $14, $15, false)`,
 		g7aBobPending, base, base, w3UserBob, base, g7aHiddenBare, base, base, w3UserBanned, base,
 		g7aStaffOwn, base, base, w3UserStaff, base)
 	run(`INSERT INTO galgame (id, view, like_count, favorite_count, created, updated, published, creator_user_id, resource_update_time, resource_publish_banned)
-		VALUES (?, 0, 0, 0, ?, ?, false, ?, ?, false)`, g7aGhostOwner, base, base, g7aGhostUser, base)
+		VALUES ($1, 0, 0, 0, $2, $3, false, $4, $5, false)`, g7aGhostOwner, base, base, g7aGhostUser, base)
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'kept', 0, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'kept', 0, $2, $3, 0, 0, 0, 0, '[]'::jsonb, $4, $5)`,
 		g7aResource, g7aDraftRes, w3UserAlice, base, base)
 }
 

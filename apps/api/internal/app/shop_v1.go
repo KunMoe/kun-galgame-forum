@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	shopapiv1 "kun-galgame-api/internal/platform/shop/apiv1"
 	"kun-galgame-api/internal/platform/user/repository"
 )
@@ -13,8 +12,8 @@ func (a *App) newShopV1() *shopapiv1.Service {
 		return nil
 	}
 	state := a.UserState
-	if state == nil && a.DB != nil {
-		state = repository.NewStateRepository(database.PoolOf(a.DB))
+	if state == nil && a.Pool != nil {
+		state = repository.NewStateRepository(a.Pool)
 	}
 	var mirror func(ctx context.Context, userID, balance int) error
 	if state != nil {

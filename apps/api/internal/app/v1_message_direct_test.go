@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func (f *writeFix) dmGet(t *testing.T, session, userID string, messageID int) (*http.Response, map[string]any) {
@@ -23,9 +25,9 @@ func viewerIsMine(t *testing.T, body map[string]any) bool {
 func TestV1Conversations_M12b_ReadMarkerUnreadIgnoresOwnMessages(t *testing.T) {
 	f := newMessageFix(t)
 	upTo := mMsgBob2
-	bobAbove := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = ? AND sender_id = ? AND id > ?`,
+	bobAbove := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = $1 AND sender_id = $2 AND id > $3`,
 		mRoomBob, w3UserBob, upTo)
-	aliceAbove := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = ? AND sender_id = ? AND id > ?`,
+	aliceAbove := f.scalar(t, `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = $1 AND sender_id = $2 AND id > $3`,
 		mRoomBob, w3UserAlice, upTo)
 	if bobAbove == 0 || aliceAbove == 0 {
 		t.Fatalf("seed must have both sides above up_to_id; bob=%d alice=%d", bobAbove, aliceAbove)
@@ -82,9 +84,7 @@ func TestV1DirectMessage_C7_OtherRoomIs404(t *testing.T) {
 func TestV1DirectMessage_C7_RecalledEmptyDocument(t *testing.T) {
 	f := newMessageFix(t)
 
-	if err := f.db.Exec(`UPDATE chat_message SET is_recall = true, recall_time = now() WHERE id = ?`, mMsgAliceRec).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE chat_message SET is_recall = true, recall_time = now() WHERE id = $1`, mMsgAliceRec)
 	resp, body := f.dmGet(t, "sess-alice", strconv.Itoa(w3UserBob), mMsgAliceRec)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get recalled %d %+v", resp.StatusCode, body)

@@ -147,33 +147,33 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 
 	var err error
 	fail := func(e error) *problem.Problem { return problem.Internal(e) }
-	if b.topicOf, err = s.repo.FetchUpvoteTopics(upvoteIDs.list()); err != nil {
+	if b.topicOf, err = s.repo.FetchUpvoteTopics(ctx, upvoteIDs.list()); err != nil {
 		return nil, fail(err)
 	}
 	for _, tid := range b.topicOf {
 		topicIDs.add(tid)
 	}
 	tids := topicIDs.list()
-	if b.topics, err = s.repo.TopicCards(tids); err != nil {
+	if b.topics, err = s.repo.TopicCards(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
-	if b.sections, err = s.repo.FetchTopicSections(tids); err != nil {
+	if b.sections, err = s.repo.FetchTopicSections(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
 	b.miniApps = s.repo.FetchTopicMiniApps(ctx, tids)
-	if b.topReplies, err = s.repo.TopReplies(tids); err != nil {
+	if b.topReplies, err = s.repo.TopReplies(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
-	if b.bestAnswers, err = s.repo.BestAnswers(tids); err != nil {
+	if b.bestAnswers, err = s.repo.BestAnswers(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
-	if b.latest, err = s.repo.LatestReplyOrComment(tids); err != nil {
+	if b.latest, err = s.repo.LatestReplyOrComment(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
-	if b.upvotes, err = s.repo.LatestUpvotes(tids); err != nil {
+	if b.upvotes, err = s.repo.LatestUpvotes(ctx, tids); err != nil {
 		return nil, fail(err)
 	}
-	samples, err := s.repo.ReactionSamples(tids)
+	samples, err := s.repo.ReactionSamples(ctx, tids)
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -197,13 +197,13 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 		userIDs.add(t.UserID)
 	}
 
-	if b.replyCtx, err = s.repo.ReplyContexts(replyIDs.list()); err != nil {
+	if b.replyCtx, err = s.repo.ReplyContexts(ctx, replyIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.commentCtx, err = s.repo.CommentContexts(commentIDs.list()); err != nil {
+	if b.commentCtx, err = s.repo.CommentContexts(ctx, commentIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.bestCtx, err = s.repo.BestAnswerContexts(solutionTopics.list()); err != nil {
+	if b.bestCtx, err = s.repo.BestAnswerContexts(ctx, solutionTopics.list()); err != nil {
 		return nil, fail(err)
 	}
 	quotedIDs := ids{}
@@ -213,11 +213,11 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 	for _, c := range b.commentCtx {
 		quotedIDs.add(c.ReplyID)
 	}
-	if b.quoted, err = s.repo.VisibleReplies(quotedIDs.list()); err != nil {
+	if b.quoted, err = s.repo.VisibleReplies(ctx, quotedIDs.list()); err != nil {
 		return nil, fail(err)
 	}
 
-	if b.published, err = s.repo.PublishedWorks(creationWorks.list()); err != nil {
+	if b.published, err = s.repo.PublishedWorks(ctx, creationWorks.list()); err != nil {
 		return nil, fail(err)
 	}
 	for _, w := range b.published {
@@ -225,13 +225,13 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 			userIDs.add(*w.CreatorUserID)
 		}
 	}
-	if b.revisions, err = s.repo.FetchEditRevisions(editIDs.list()); err != nil {
+	if b.revisions, err = s.repo.FetchEditRevisions(ctx, editIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.ratings, err = s.repo.FetchRatingActivityData(ratingIDs.list()); err != nil {
+	if b.ratings, err = s.repo.FetchRatingActivityData(ctx, ratingIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.resources, err = s.repo.FetchGalgameResourceDetails(resourceIDs.list()); err != nil {
+	if b.resources, err = s.repo.FetchGalgameResourceDetails(ctx, resourceIDs.list()); err != nil {
 		return nil, fail(err)
 	}
 	for id, rs := range b.resources {
@@ -239,16 +239,16 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 			return nil, fail(fmt.Errorf("galgame_resource %d has type %q outside the resource vocabulary", id, rs.Type))
 		}
 	}
-	if b.quizzes, err = s.repo.FetchQuizActivityData(quizIDs.list()); err != nil {
+	if b.quizzes, err = s.repo.FetchQuizActivityData(ctx, quizIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.toolsets, err = s.repo.ToolsetParents(toolsetResIDs.list()); err != nil {
+	if b.toolsets, err = s.repo.ToolsetParents(ctx, toolsetResIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.todos, err = s.repo.FetchTodoStatuses(todoIDs.list()); err != nil {
+	if b.todos, err = s.repo.FetchTodoStatuses(ctx, todoIDs.list()); err != nil {
 		return nil, fail(err)
 	}
-	if b.versions, err = s.repo.FetchUpdateLogVersions(logIDs.list()); err != nil {
+	if b.versions, err = s.repo.FetchUpdateLogVersions(ctx, logIDs.list()); err != nil {
 		return nil, fail(err)
 	}
 
@@ -523,7 +523,7 @@ func (s *Service) fillTopic(a *Activity, b *batch, tid int) bool {
 	}
 	if up, ok := b.upvotes[tid]; ok {
 		if ref, ok := s.userRef(b, up.UserID); ok {
-			digest.LatestUpvote = &UpvoteExcerpt{Upvoter: *ref, Note: excerptPtr(up.Description, 30), UpvotedAt: repr.TimestampPtr(&up.Created)}
+			digest.LatestUpvote = &UpvoteExcerpt{Upvoter: *ref, Note: excerptPtr(up.Description, 30), UpvotedAt: repr.TimestampPtr(&up.CreatedAt)}
 		}
 	}
 	if l, ok := b.latest[tid]; ok {
@@ -531,11 +531,11 @@ func (s *Service) fillTopic(a *Activity, b *batch, tid int) bool {
 			if l.Kind == "reply" {
 				digest.LatestReply = &ReplyExcerpt{
 					ReplyID: repr.ID(l.ID), Floor: max(l.Floor, 1), Author: *ref,
-					ExcerptMarkdown: excerpt(l.Content, 200), LikeCount: l.LikeCnt, CreatedAt: repr.Timestamp(l.Created),
+					ExcerptMarkdown: excerpt(l.Content, 200), LikeCount: l.LikeCount, CreatedAt: repr.Timestamp(l.CreatedAt),
 				}
 			} else {
 				digest.LatestComment = &CommentExcerpt{
-					CommentID: repr.ID(l.ID), Author: *ref, ExcerptMarkdown: excerpt(l.Content, 200), CreatedAt: repr.Timestamp(l.Created),
+					CommentID: repr.ID(l.ID), Author: *ref, ExcerptMarkdown: excerpt(l.Content, 200), CreatedAt: repr.Timestamp(l.CreatedAt),
 				}
 			}
 		}
@@ -555,7 +555,7 @@ func (s *Service) replyExcerpt(b *batch, m map[int]repository.ReplyExcerptRow, t
 	}
 	return &ReplyExcerpt{
 		ReplyID: repr.ID(r.ID), Floor: max(r.Floor, 1), Author: *ref,
-		ExcerptMarkdown: excerpt(r.Content, 200), LikeCount: r.LikeCount, CreatedAt: repr.Timestamp(r.Created),
+		ExcerptMarkdown: excerpt(r.Content, 200), LikeCount: r.LikeCount, CreatedAt: repr.Timestamp(r.CreatedAt),
 	}
 }
 

@@ -6,9 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"kun-galgame-api/internal/platform/storelink/sqlcgen"
 	"kun-galgame-api/pkg/storeclient"
-
-	"gorm.io/gorm/clause"
 )
 
 const (
@@ -27,10 +26,9 @@ func (r *Resolver) Start() func() {
 	if !r.Configured() {
 		return func() {}
 	}
-	r.load()
-	slog.Info("dlsite 短链已启用", "cached_links", r.Count())
-
 	ctx, cancel := context.WithCancel(context.Background())
+	r.load(ctx)
+	slog.Info("dlsite 短链已启用", "cached_links", r.Count())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -141,18 +139,11 @@ func (r *Resolver) mint(ctx context.Context, workno string) {
 		return
 	}
 
-	row := Link{ProductID: links.ProductID, ShortURL: links.PurchaseURL}
-	// DoNothing, not DoUpdates: infra pins one alias per (client, product)
-	// forever and refuses to re-mint, so a row that already exists is the alias
-	// the shortener is counting. Overwriting it would move attribution to a link
-	// nobody clicked.
-	if err := r.db.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "product_id"}}, DoNothing: true,
-	}).Create(&row).Error; err != nil {
+	if err := r.store.AddLink(ctx, sqlcgen.AddLinkParams{ProductID: links.ProductID, ShortURL: links.PurchaseURL}); err != nil {
 		slog.Error("写入 dlsite 短链失败", "workno", workno, "error", err)
 		return
 	}
-	r.remember(row.ProductID, row.ShortURL)
+	r.remember(links.ProductID, links.PurchaseURL)
 	r.setCampaign(links.Campaign, links.CouponURL)
 }
 

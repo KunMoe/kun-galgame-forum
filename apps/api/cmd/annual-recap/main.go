@@ -118,7 +118,7 @@ func openStore() (*annualrecap.Store, error) {
 		return nil, err
 	}
 	logger.Init(cfg.Server.Mode)
-	return annualrecap.NewStore(database.MustGorm(cfg.Database)), nil
+	return annualrecap.NewStore(database.MustOpen(context.Background(), cfg.Database)), nil
 }
 
 func choose(dir, only string) ([]*annualrecap.Source, error) {

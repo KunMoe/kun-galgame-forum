@@ -1,7 +1,6 @@
 package app
 
 import (
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
@@ -64,8 +63,8 @@ func (a *App) setupRoutes() {
 	if a.Authn != nil {
 		deps.Resolver = a.Authn
 	}
-	if a.DB != nil {
-		deps.ProfileGate = userRepo.NewStateRepository(database.PoolOf(a.DB)).ProfileSignInRequired
+	if a.Pool != nil {
+		deps.ProfileGate = userRepo.NewStateRepository(a.Pool).ProfileSignInRequired
 	}
 	chatRelay := chat.NewRelay(a.Config.Chat.BaseURL, deps.Resolver)
 	agentRelay := agent.NewRelay(a.Config.Agent.APIBase, deps.Resolver)
@@ -140,7 +139,7 @@ func (a *App) setupRoutes() {
 }
 
 func (a *App) newTopicV1() *topicapiv1.Service {
-	if a.DB == nil || a.UserClient == nil {
+	if a.Pool == nil || a.UserClient == nil {
 		return nil
 	}
 	cdn := ""
@@ -148,11 +147,11 @@ func (a *App) newTopicV1() *topicapiv1.Service {
 		cdn = a.Config.NextMoeAPI.ImageCDNBase
 	}
 	return topicapiv1.New(
-		topicRepo.NewTopicListRepository(database.PoolOf(a.DB)),
-		topicRepo.NewTopicRepository(database.PoolOf(a.DB)),
-		topicRepo.NewTopicTaxonomyRepository(database.PoolOf(a.DB)),
-		topicRepo.NewReplyRepository(database.PoolOf(a.DB)),
-		topicRepo.NewCommentRepository(database.PoolOf(a.DB)),
+		topicRepo.NewTopicListRepository(a.Pool),
+		topicRepo.NewTopicRepository(a.Pool),
+		topicRepo.NewTopicTaxonomyRepository(a.Pool),
+		topicRepo.NewReplyRepository(a.Pool),
+		topicRepo.NewCommentRepository(a.Pool),
 		a.UserClient,
 		a.contentConverter(cdn),
 		a.settingsStore(),
@@ -161,7 +160,7 @@ func (a *App) newTopicV1() *topicapiv1.Service {
 }
 
 func (a *App) previewConverter() *content.Converter {
-	if a.DB == nil || a.UserClient == nil {
+	if a.Pool == nil || a.UserClient == nil {
 		return &content.Converter{}
 	}
 	cdn := ""

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
@@ -259,7 +259,7 @@ func newWorkFix(t *testing.T) *workFix {
 	}
 	f.Galgame = galgame.New(galgame.Deps{
 		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
-		Pool: database.PoolOf(f.db), Redis: f.rdb, CDN: geCDN,
+		Pool: f.db, Redis: f.rdb, CDN: geCDN,
 	})
 	f.Fiber = newFiber()
 	f.setupRoutes()
@@ -340,7 +340,7 @@ func (f *workFix) cleanupWorks(t *testing.T) {
 		`DELETE FROM galgame WHERE id BETWEEN 944000001 AND 944000099`,
 		`DELETE FROM galgame_view_daily WHERE entity_id BETWEEN 944000001 AND 944000099`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -348,20 +348,18 @@ func (f *workFix) seedWorks(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("work seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	run(`INSERT INTO galgame (id, view, like_count, created, updated, published, content_limit, creator_user_id, resource_update_time, resource_publish_banned)
-		VALUES (?, 10, 0, ?, ?, true, 'sfw', ?, ?, false),
-		       (?, 0, 0, ?, ?, true, 'sfw', NULL, ?, false),
-		       (?, 0, 0, ?, ?, true, 'sfw', ?, ?, false)`,
+		VALUES ($1, 10, 0, $2, $3, true, 'sfw', $4, $5, false),
+		       ($6, 0, 0, $7, $8, true, 'sfw', NULL, $9, false),
+		       ($10, 0, 0, $11, $12, true, 'sfw', $13, $14, false)`,
 		g4WorkLive, base, base, w3UserAlice, base,
 		g4WorkNoOwner, base, base, base,
 		g4WorkOwner, base, base, w3UserAlice, base)
 	run(`INSERT INTO galgame_contributor (work_id, user_id, first_at, last_at, revision_count, source)
-		VALUES (?, ?, ?, ?, 1, 0), (?, ?, ?, ?, 1, 0), (?, ?, ?, ?, 2, 0)`,
+		VALUES ($1, $2, $3, $4, 1, 0), ($5, $6, $7, $8, 1, 0), ($9, $10, $11, $12, 2, 0)`,
 		g4WorkLive, g4UserGoneA, base, base,
 		g4WorkLive, g4UserGoneB, base, base,
 		g4WorkLive, w3UserBob, base, base)

@@ -19,7 +19,7 @@ type prepared struct {
 }
 
 func (p *Pusher) RunOnce(ctx context.Context) (bool, error) {
-	claims, err := p.Claim(ctx)
+	claims, err := p.outbox.Claim(ctx, claimLimit)
 	if err != nil {
 		return false, err
 	}
@@ -34,20 +34,16 @@ func (p *Pusher) RunOnce(ctx context.Context) (bool, error) {
 	return true, p.Ack(ctx, handled)
 }
 
-func (p *Pusher) Claim(_ context.Context) ([]Claim, error) {
-	return p.claim(claimLimit)
-}
-
 func (p *Pusher) PushClaimed(ctx context.Context, claims []Claim, rev int64) ([]Claim, error) {
 	keys := make([]Key, len(claims))
 	for i, c := range claims {
 		keys[i] = Key{Type: c.Type, SourceID: c.SourceID}
 	}
-	feeds, err := p.feedByKeys(keys)
+	feeds, err := p.outbox.FeedByKeys(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
-	sent, err := p.sentByKeys(keys)
+	sent, err := p.outbox.SentByKeys(ctx, keys)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +85,7 @@ func (p *Pusher) PushClaimed(ctx context.Context, claims []Claim, rev int64) ([]
 		idx, ok := present[k]
 		if ok && failed[idx] {
 			slog.Warn("activity push: row does not assemble, moved to the back of the queue", "key", KeyOf(c.Type, c.SourceID))
-			if err := p.requeue(k); err != nil {
+			if err := p.outbox.Requeue(ctx, k); err != nil {
 				return nil, err
 			}
 			continue
@@ -155,9 +151,9 @@ func (p *Pusher) assembleRows(ctx context.Context, rows []repository.FeedRow) ([
 	return acts, failed, nil
 }
 
-func (p *Pusher) Ack(_ context.Context, claims []Claim) error {
+func (p *Pusher) Ack(ctx context.Context, claims []Claim) error {
 	for _, c := range claims {
-		if err := p.ack(c); err != nil {
+		if err := p.outbox.Ack(ctx, c); err != nil {
 			return err
 		}
 	}

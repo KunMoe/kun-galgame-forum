@@ -197,12 +197,12 @@ func TestV1ReviewItemThread(t *testing.T) {
 }
 
 func TestTrustSubjectsReadHiddenContent(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const topicID, replyID, commentID, author = 958100001, 958100002, 958100003, 958100009
 	cleanup := func() {
-		_ = db.Exec(`DELETE FROM topic_comment WHERE id BETWEEN 958100001 AND 958100999`).Error
-		_ = db.Exec(`DELETE FROM topic_reply WHERE id BETWEEN 958100001 AND 958100999`).Error
-		_ = db.Exec(`DELETE FROM topic WHERE id BETWEEN 958100001 AND 958100999`).Error
+		testdb.Exec(t, db, `DELETE FROM topic_comment WHERE id BETWEEN 958100001 AND 958100999`)
+		testdb.Exec(t, db, `DELETE FROM topic_reply WHERE id BETWEEN 958100001 AND 958100999`)
+		testdb.Exec(t, db, `DELETE FROM topic WHERE id BETWEEN 958100001 AND 958100999`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -215,19 +215,17 @@ func TestTrustSubjectsReadHiddenContent(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, 'hidden topic', 'topic body', 0, 1, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, 'trust', 0)`,
+		) VALUES ($1, 'hidden topic', 'topic body', 0, 1, 'galgame', $2, $3, $4, $5, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, 'trust', 0)`,
 			[]any{topicID, at, at, at, author}},
 		{`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, 'reply body', 4, ?, ?, 1, 0, ?, ?)`, []any{replyID, author, topicID, at, at}},
+			VALUES ($1, 'reply body', 4, $2, $3, 1, 0, $4, $5)`, []any{replyID, author, topicID, at, at}},
 		{`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, status, created, updated)
-			VALUES (?, 'comment body', ?, ?, ?, ?, 1, ?, ?)`, []any{commentID, topicID, replyID, author, author, at, at}},
+			VALUES ($1, 'comment body', $2, $3, $4, $5, 1, $6, $7)`, []any{commentID, topicID, replyID, author, author, at, at}},
 	} {
-		if err := db.Exec(q.sql, q.args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, db, q.sql, q.args...)
 	}
 
-	subjects := (&App{DB: db}).trustSubjects()
+	subjects := (&App{Pool: db}).trustSubjects()
 	ctx := context.Background()
 	for _, c := range []struct {
 		kind string
@@ -336,12 +334,12 @@ func TestV1ReviewAuthorHistory(t *testing.T) {
 }
 
 func TestTrustThreadsReadAroundAPost(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const topicID, replyID, parentID, commentID, author = 958200001, 958200002, 958200003, 958200004, 958200009
 	cleanup := func() {
-		_ = db.Exec(`DELETE FROM topic_comment WHERE id BETWEEN 958200001 AND 958200999`).Error
-		_ = db.Exec(`DELETE FROM topic_reply WHERE id BETWEEN 958200001 AND 958200999`).Error
-		_ = db.Exec(`DELETE FROM topic WHERE id BETWEEN 958200001 AND 958200999`).Error
+		testdb.Exec(t, db, `DELETE FROM topic_comment WHERE id BETWEEN 958200001 AND 958200999`)
+		testdb.Exec(t, db, `DELETE FROM topic_reply WHERE id BETWEEN 958200001 AND 958200999`)
+		testdb.Exec(t, db, `DELETE FROM topic WHERE id BETWEEN 958200001 AND 958200999`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -354,21 +352,19 @@ func TestTrustThreadsReadAroundAPost(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, 'the topic', 'topic body', 0, 0, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, 'the topic', 'topic body', 0, 0, 'galgame', $2, $3, $4, $5, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 			[]any{topicID, at, at, at, author}},
 		{`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, 'reply body', 4, ?, ?, 1, 0, ?, ?)`, []any{replyID, author, topicID, at, at}},
+			VALUES ($1, 'reply body', 4, $2, $3, 1, 0, $4, $5)`, []any{replyID, author, topicID, at, at}},
 		{`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, status, created, updated)
-			VALUES (?, 'parent body', ?, ?, ?, ?, 0, ?, ?)`, []any{parentID, topicID, replyID, author, author, at, at}},
+			VALUES ($1, 'parent body', $2, $3, $4, $5, 0, $6, $7)`, []any{parentID, topicID, replyID, author, author, at, at}},
 		{`INSERT INTO topic_comment (id, content, topic_id, topic_reply_id, user_id, target_user_id, parent_comment_id, status, created, updated)
-			VALUES (?, 'comment body', ?, ?, ?, ?, ?, 0, ?, ?)`, []any{commentID, topicID, replyID, author, author, parentID, at, at}},
+			VALUES ($1, 'comment body', $2, $3, $4, $5, $6, 0, $7, $8)`, []any{commentID, topicID, replyID, author, author, parentID, at, at}},
 	} {
-		if err := db.Exec(q.sql, q.args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, db, q.sql, q.args...)
 	}
 
-	threads := (&App{DB: db}).trustThreads()
+	threads := (&App{Pool: db}).trustThreads()
 	ctx := context.Background()
 	topic := trustapiv1.ThreadPost{Role: "topic", Title: "the topic", Markdown: "topic body", Path: "/topic/958200001", AuthorID: author, CreatedAt: at}
 	reply := trustapiv1.ThreadPost{Role: "reply", Hidden: true, Floor: 4, Markdown: "reply body", Path: "/topic/958200001?reply=4", AuthorID: author, CreatedAt: at}
@@ -401,7 +397,7 @@ func TestTrustThreadsReadAroundAPost(t *testing.T) {
 }
 
 func TestTrustSubjectsReadModeratedCommunityPosts(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	var paths []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		paths = append(paths, r.URL.Path)
@@ -424,7 +420,7 @@ func TestTrustSubjectsReadModeratedCommunityPosts(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	resolve := (&App{DB: db, Community: communityclient.New(communityclient.Config{BaseURL: srv.URL, ClientID: "c", ClientSecret: "s"})}).
+	resolve := (&App{Pool: db, Community: communityclient.New(communityclient.Config{BaseURL: srv.URL, ClientID: "c", ClientSecret: "s"})}).
 		trustSubjects()["community_post"]
 	ctx := context.Background()
 	hidden, err := resolve(ctx, 11)

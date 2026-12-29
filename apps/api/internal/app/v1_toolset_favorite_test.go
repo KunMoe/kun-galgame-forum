@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
@@ -19,7 +20,7 @@ func (f *writeFix) favoriteToolset(t *testing.T, method string, id int, session 
 
 func (f *writeFix) favoriteRowID(t *testing.T, toolsetID, userID int) int {
 	t.Helper()
-	return f.scalar(t, `SELECT id FROM galgame_toolset_favorite WHERE toolset_id = ? AND user_id = ?`, toolsetID, userID)
+	return f.scalar(t, `SELECT id FROM galgame_toolset_favorite WHERE toolset_id = $1 AND user_id = $2`, toolsetID, userID)
 }
 
 func wantEngagement(t *testing.T, resp *http.Response, body map[string]any, count int, favorited bool) {
@@ -33,8 +34,8 @@ func wantEngagement(t *testing.T, resp *http.Response, body map[string]any, coun
 
 func (f *writeFix) wantFavoriteCountConsistent(t *testing.T, toolsetID, want int) {
 	t.Helper()
-	cached := f.scalar(t, `SELECT favorite_count FROM galgame_toolset WHERE id = ?`, toolsetID)
-	rows := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id = ?`, toolsetID)
+	cached := f.scalar(t, `SELECT favorite_count FROM galgame_toolset WHERE id = $1`, toolsetID)
+	rows := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id = $1`, toolsetID)
 	if cached != want || rows != want {
 		t.Errorf("toolset %d favorite_count %d, rows %d, want %d", toolsetID, cached, rows, want)
 	}
@@ -42,7 +43,7 @@ func (f *writeFix) wantFavoriteCountConsistent(t *testing.T, toolsetID, want int
 
 func TestV1PutDeleteToolsetFavorite(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = ?`, g1TSMain)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = $1`, g1TSMain)
 
 	resp, got := f.favoriteToolset(t, http.MethodPut, g1TSMain, "sess-bob")
 	wantEngagement(t, resp, got, 1, true)
@@ -86,7 +87,7 @@ func TestV1PutDeleteToolsetFavorite(t *testing.T) {
 	if n := len(f.snapshotAwards()); n != 2 {
 		t.Errorf("a self-favorite awarded: %+v", f.snapshotAwards())
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = ?`, g1TSMain); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset WHERE id = $1`, g1TSMain); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("a favorite moved updated: %v -> %v", updated, got)
 	}
 }
@@ -129,7 +130,7 @@ func TestV1ToolsetFavoriteRefusals(t *testing.T) {
 		resp, got = f.favoriteToolset(t, method, g1TSMain, "sess-banned")
 		wantCode(t, resp, got, http.StatusForbidden, problem.CodeAccountBanned)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id IN (?, ?)`, hidden, g1TSMain); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id IN ($1, $2)`, hidden, g1TSMain); n != 0 {
 		t.Errorf("a refused favorite wrote %d rows", n)
 	}
 	f.wantFavoriteCountConsistent(t, hidden, 0)
@@ -168,18 +169,14 @@ func TestV1ListUserFavoritedToolsets(t *testing.T) {
 		{g1TSTied + 5, at.Add(2 * time.Hour)},
 		{g1TSBob, at.Add(-time.Hour)},
 	} {
-		if err := f.db.Exec(`INSERT INTO galgame_toolset_favorite (toolset_id, user_id, created) VALUES (?, ?, ?)`,
-			fav.toolset, w3UserBob, fav.created).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO galgame_toolset_favorite (toolset_id, user_id, created) VALUES ($1, $2, $3)`,
+			fav.toolset, w3UserBob, fav.created)
 	}
-	if err := f.db.Exec(`INSERT INTO galgame_toolset_favorite (toolset_id, user_id, created) VALUES (?, ?, ?)`,
-		g1TSBad, w3UserOther, at).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame_toolset_favorite (toolset_id, user_id, created) VALUES ($1, $2, $3)`,
+		g1TSBad, w3UserOther, at)
 	want := f.sqlIDs(t, `SELECT fav.toolset_id::text FROM galgame_toolset_favorite fav
 		JOIN galgame_toolset t ON t.id = fav.toolset_id
-		WHERE fav.user_id = ? AND t.user_id IN (`+renderableAuthorsSQL()+`)
+		WHERE fav.user_id = $1 AND t.user_id IN (`+renderableAuthorsSQL()+`)
 		ORDER BY fav.created DESC, fav.id DESC`, w3UserBob)
 	if len(want) != 4 {
 		t.Fatalf("seed gave %v", want)
@@ -204,7 +201,7 @@ func TestV1ListUserFavoritedToolsets(t *testing.T) {
 	resp, body := f.ts(t, http.MethodGet, fmt.Sprintf("/api/v1/users/%d/toolsets?limit=100", w3UserBob),
 		"/users/{user_id}/toolsets", "", "", nil)
 	authored := f.sqlIDs(t, `SELECT id::text AS id_text FROM galgame_toolset
-		WHERE user_id = ? AND id BETWEEN 930002201 AND 930002299 ORDER BY created DESC, id DESC`, w3UserBob)
+		WHERE user_id = $1 AND id BETWEEN 930002201 AND 930002299 ORDER BY created DESC, id DESC`, w3UserBob)
 	if resp.StatusCode != http.StatusOK || fmt.Sprint(adminItemIDs(body)) != fmt.Sprint(authored) {
 		t.Errorf("default relation %d %v, want authored %v", resp.StatusCode, adminItemIDs(body), authored)
 	}
@@ -225,7 +222,7 @@ func TestV1DeleteToolsetTakesItsFavorites(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id = ?`, g1TSBad); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_favorite WHERE toolset_id = $1`, g1TSBad); n != 0 {
 		t.Errorf("%d favorites outlived their toolset", n)
 	}
 }

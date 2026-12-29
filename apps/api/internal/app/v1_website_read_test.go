@@ -42,7 +42,7 @@ func TestV1WebsitesFilterAndTotal(t *testing.T) {
 
 	q := fmt.Sprintf("/api/v1/websites?limit=1&include_total=true&website_category_id=%d", wsCatMain)
 	_, body = f.ws(t, http.MethodGet, q, "/websites", "", nil, nil)
-	if want := f.scalar(t, `SELECT COUNT(*) FROM galgame_website WHERE age_limit = 'all' AND category_id = ?`, wsCatMain); asInt(body["total"]) != want {
+	if want := f.scalar(t, `SELECT COUNT(*) FROM galgame_website WHERE age_limit = 'all' AND category_id = $1`, wsCatMain); asInt(body["total"]) != want {
 		t.Errorf("category total %v, want %d", body["total"], want)
 	}
 
@@ -103,7 +103,7 @@ func TestV1WebsiteSummaryShape(t *testing.T) {
 
 func TestV1WebsiteDetail(t *testing.T) {
 	f := newWebsiteFix(t)
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = ?`, wsSiteMain)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = $1`, wsSiteMain)
 	url := "/api/v1/websites/" + wsHost(wsSiteMain)
 	resp, body := f.ws(t, http.MethodGet, url, "/websites/{website_host}", "", nil, nil)
 	if resp.StatusCode != http.StatusOK {
@@ -119,10 +119,10 @@ func TestV1WebsiteDetail(t *testing.T) {
 		len(urls) != 1 || urls[0] != "https://"+wsHost(wsSiteMain) || asInt(body["view_count"]) != 1 || body["viewer"] != nil {
 		t.Errorf("detail %+v", body)
 	}
-	if n := f.scalar(t, `SELECT view FROM galgame_website WHERE id = ?`, wsSiteMain); n != 1 {
+	if n := f.scalar(t, `SELECT view FROM galgame_website WHERE id = $1`, wsSiteMain); n != 1 {
 		t.Errorf("view %d", n)
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = ?`, wsSiteMain); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = $1`, wsSiteMain); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("a view moved updated: %v -> %v", updated, got)
 	}
 
@@ -147,17 +147,17 @@ func TestV1WebsiteDetail(t *testing.T) {
 
 func TestV1WebsiteSlots(t *testing.T) {
 	f := newWebsiteFix(t)
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = ?`, wsSiteMain)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = $1`, wsSiteMain)
 	for _, slot := range []struct{ path, spec, counter, table, flag string }{
 		{"/like", "/websites/{website_host}/like", "like_count", "galgame_website_like", "has_liked"},
 		{"/favorite", "/websites/{website_host}/favorite", "favorite_count", "galgame_website_favorite", "has_favorited"},
 	} {
 		url := "/api/v1/websites/" + wsHost(wsSiteMain) + slot.path
 		rows := func() int {
-			return f.scalar(t, `SELECT COUNT(*) FROM `+slot.table+` WHERE website_id = ?`, wsSiteMain)
+			return f.scalar(t, `SELECT COUNT(*) FROM `+slot.table+` WHERE website_id = $1`, wsSiteMain)
 		}
 		counter := func() int {
-			return f.scalar(t, `SELECT `+slot.counter+` FROM galgame_website WHERE id = ?`, wsSiteMain)
+			return f.scalar(t, `SELECT `+slot.counter+` FROM galgame_website WHERE id = $1`, wsSiteMain)
 		}
 		for i := 0; i < 2; i++ {
 			resp, body := f.ws(t, http.MethodPut, url, slot.spec, "sess-alice", nil, nil)
@@ -198,10 +198,10 @@ func TestV1WebsiteSlots(t *testing.T) {
 			}
 		}
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = ?`, wsSiteMain); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_website WHERE id = $1`, wsSiteMain); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("likes and favorites moved updated: %v -> %v", updated, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_like WHERE user_id = ?`, w3UserBanned); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_website_like WHERE user_id = $1`, w3UserBanned); n != 0 {
 		t.Error("a banned user's like was written")
 	}
 }

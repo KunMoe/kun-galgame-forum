@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/community/anchor"
 	ratingRepo "kun-galgame-api/internal/platform/galgame/rating/repository"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
@@ -23,8 +22,6 @@ import (
 	userapiv1 "kun-galgame-api/internal/platform/user/apiv1"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {
@@ -39,7 +36,7 @@ func (a *App) newTrustV1(profiles *userapiv1.Users) *trustapiv1.Service {
 }
 
 func gone(err error, notFound error) error {
-	if errors.Is(err, gorm.ErrRecordNotFound) || (notFound != nil && errors.Is(err, notFound)) {
+	if notFound != nil && errors.Is(err, notFound) {
 		return trustapiv1.ErrSubjectGone
 	}
 	return err
@@ -59,21 +56,21 @@ func joinMarkdown(parts ...string) string {
 // review queue, hidden rows included: a moderator decides on what readers no
 // longer see.
 func (a *App) trustSubjects() trustapiv1.Subjects {
-	if a.DB == nil {
+	if a.Pool == nil {
 		return nil
 	}
-	topics := topicRepo.NewTopicRepository(database.PoolOf(a.DB))
-	replies := topicRepo.NewReplyRepository(database.PoolOf(a.DB))
-	comments := topicRepo.NewCommentRepository(database.PoolOf(a.DB))
-	polls := pollRepo.NewPollRepository(database.PoolOf(a.DB))
-	lotteries := lotteryRepo.NewLotteryRepository(database.PoolOf(a.DB))
-	todos := updateRepo.NewStore(database.PoolOf(a.DB))
-	ratings := ratingRepo.NewStore(database.PoolOf(a.DB))
-	resources := resourceRepo.NewStore(database.PoolOf(a.DB))
-	works := galgameRepo.NewWorks(database.PoolOf(a.DB))
-	quizzes := quizRepo.NewStore(database.PoolOf(a.DB))
-	toolsets := toolsetRepo.NewStore(database.PoolOf(a.DB))
-	anchors := anchor.New(database.PoolOf(a.DB), nil)
+	topics := topicRepo.NewTopicRepository(a.Pool)
+	replies := topicRepo.NewReplyRepository(a.Pool)
+	comments := topicRepo.NewCommentRepository(a.Pool)
+	polls := pollRepo.NewPollRepository(a.Pool)
+	lotteries := lotteryRepo.NewLotteryRepository(a.Pool)
+	todos := updateRepo.NewStore(a.Pool)
+	ratings := ratingRepo.NewStore(a.Pool)
+	resources := resourceRepo.NewStore(a.Pool)
+	works := galgameRepo.NewWorks(a.Pool)
+	quizzes := quizRepo.NewStore(a.Pool)
+	toolsets := toolsetRepo.NewStore(a.Pool)
+	anchors := anchor.New(a.Pool, nil)
 
 	topicTitle := func(ctx context.Context, id int) string {
 		if t, err := topics.FindByID(ctx, id); err == nil {
@@ -322,13 +319,13 @@ func postCreated(p communityclient.PostView) time.Time {
 // alone says nothing about the topic it answers, nor a comment about the
 // reply or comment it is under.
 func (a *App) trustThreads() trustapiv1.Threads {
-	if a.DB == nil {
+	if a.Pool == nil {
 		return nil
 	}
-	topics := topicRepo.NewTopicRepository(database.PoolOf(a.DB))
-	replies := topicRepo.NewReplyRepository(database.PoolOf(a.DB))
-	comments := topicRepo.NewCommentRepository(database.PoolOf(a.DB))
-	works := galgameRepo.NewWorks(database.PoolOf(a.DB))
+	topics := topicRepo.NewTopicRepository(a.Pool)
+	replies := topicRepo.NewReplyRepository(a.Pool)
+	comments := topicRepo.NewCommentRepository(a.Pool)
+	works := galgameRepo.NewWorks(a.Pool)
 
 	topicPost := func(ctx context.Context, id int) []trustapiv1.ThreadPost {
 		t, err := topics.FindByID(ctx, id)

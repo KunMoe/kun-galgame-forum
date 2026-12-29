@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/galgame/resource"
@@ -20,25 +19,23 @@ import (
 	pollRepo "kun-galgame-api/internal/platform/topic/poll/repository"
 	pollService "kun-galgame-api/internal/platform/topic/poll/service"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func notifRef(typ, kind string, id int, rootKind string, rootID int) string {
 	return fmt.Sprintf("%s %s:%d %s:%d", typ, kind, id, rootKind, rootID)
 }
 
-func notifRefs(t *testing.T, db *gorm.DB, where string, args ...any) []string {
+func notifRefs(t *testing.T, db *pgxpool.Pool, where string, args ...any) []string {
 	t.Helper()
 	var out []string
-	if err := db.Raw(`SELECT type || ' ' || COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
+	testdb.Read(t, db, &out, `SELECT type || ' ' || COALESCE(subject_kind, '-') || ':' || COALESCE(subject_id::text, '-')
 		|| ' ' || COALESCE(root_kind, '-') || ':' || COALESCE(root_id::text, '-')
-		FROM message WHERE `+where+` ORDER BY id`, args...).Scan(&out).Error; err != nil {
-		t.Fatal(err)
-	}
+		FROM message WHERE `+where+` ORDER BY id`, args...)
 	return out
 }
 
-func wantNotifRefs(t *testing.T, db *gorm.DB, want []string, where string, args ...any) {
+func wantNotifRefs(t *testing.T, db *pgxpool.Pool, want []string, where string, args ...any) {
 	t.Helper()
 	if got := notifRefs(t, db, where, args...); !slices.Equal(got, want) {
 		t.Errorf("notification refs where %s %v:\n got  %q\n want %q", where, args, got, want)
@@ -54,7 +51,7 @@ func TestNotificationRefsOfEditMentions(t *testing.T) {
 		t.Fatalf("reply edit %d %s", resp.StatusCode, raw)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("mentioned", "reply", w3ReplyMin, "topic", w3TopicFloors)},
-		"sender_id = ? AND type = 'mentioned'", w3UserBob)
+		"sender_id = $1 AND type = 'mentioned'", w3UserBob)
 
 	resp, raw = f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/topics/%d", w3TopicPub), "sess-alice",
 		"/topics/{topic_id}", "", nil, map[string]any{"content_markdown": "edited " + mention(w3UserBob)})
@@ -62,7 +59,7 @@ func TestNotificationRefsOfEditMentions(t *testing.T) {
 		t.Fatalf("topic edit %d %s", resp.StatusCode, raw)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("mentioned", "topic", w3TopicPub, "topic", w3TopicPub)},
-		"sender_id = ? AND type = 'mentioned'", w3UserAlice)
+		"sender_id = $1 AND type = 'mentioned'", w3UserAlice)
 }
 
 func TestNotificationRefsOfLotteryNotices(t *testing.T) {
@@ -75,23 +72,21 @@ func TestNotificationRefsOfLotteryNotices(t *testing.T) {
 	}
 	f.drawLottery(t, id, "sess-alice")
 	lottery := asInt(id)
-	winner := f.scalar(t, `SELECT user_id FROM topic_lottery_entry WHERE lottery_id = ? AND code_id <> 0`, lottery)
+	winner := f.scalar(t, `SELECT user_id FROM topic_lottery_entry WHERE lottery_id = $1 AND code_id <> 0`, lottery)
 	loser := w3UserBob
 	if winner == w3UserBob {
 		loser = w3UserOther
 	}
 	want := []string{notifRef("lottery-won", "lottery", lottery, "topic", w3TopicPub)}
-	wantNotifRefs(t, f.db, want, "receiver_id = ? AND type = 'lottery-won'", winner)
+	wantNotifRefs(t, f.db, want, "receiver_id = $1 AND type = 'lottery-won'", winner)
 	want = []string{notifRef("lottery-closed", "lottery", lottery, "topic", w3TopicPub)}
-	wantNotifRefs(t, f.db, want, "receiver_id = ? AND type = 'lottery-closed'", loser)
+	wantNotifRefs(t, f.db, want, "receiver_id = $1 AND type = 'lottery-closed'", loser)
 
-	if err := f.db.Exec(`UPDATE topic_lottery_entry SET claim_deadline = now() - interval '1 minute'
-		WHERE lottery_id = ? AND code_id <> 0`, lottery).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery_entry SET claim_deadline = now() - interval '1 minute'
+		WHERE lottery_id = $1 AND code_id <> 0`, lottery)
 	lotteryService.NewLotteryDrawer(f.LotteryService).Run(t.Context())
 	want = []string{notifRef("lottery-expired", "lottery", lottery, "topic", w3TopicPub)}
-	wantNotifRefs(t, f.db, want, "receiver_id = ? AND type = 'lottery-expired'", winner)
+	wantNotifRefs(t, f.db, want, "receiver_id = $1 AND type = 'lottery-expired'", winner)
 }
 
 func TestNotificationRefsOfClosedPolls(t *testing.T) {
@@ -99,22 +94,18 @@ func TestNotificationRefsOfClosedPolls(t *testing.T) {
 	if resp, body := f.voteSet(t, w5bPollSingle, "sess-bob", []string{strconv.Itoa(w5bOptSingleA)}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("vote %d %+v", resp.StatusCode, body)
 	}
-	if err := f.db.Exec(`UPDATE topic_poll SET deadline = now() - interval '1 minute' WHERE id = ?`, w5bPollSingle).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_poll SET deadline = now() - interval '1 minute' WHERE id = $1`, w5bPollSingle)
 	var closed []struct{ ID, TopicID int }
-	if err := f.db.Raw(`SELECT DISTINCT p.id, p.topic_id FROM topic_poll p JOIN topic_poll_vote v ON v.poll_id = p.id
-		WHERE v.user_id = ? AND p.deadline <= now() AND p.user_id <> v.user_id`, w3UserBob).Scan(&closed).Error; err != nil {
-		t.Fatal(err)
-	}
-	pool := database.PoolOf(f.db)
+	testdb.Read(t, f.db, &closed, `SELECT DISTINCT p.id, p.topic_id FROM topic_poll p JOIN topic_poll_vote v ON v.poll_id = p.id
+		WHERE v.user_id = $1 AND p.deadline <= now() AND p.user_id <> v.user_id`, w3UserBob)
+	pool := f.db
 	pollService.NewDeadlines(pollRepo.NewPollRepository(pool), msgService.NewNotifier(msgRepo.NewMessageRepository(pool))).Sweep(t.Context())
 
 	want := make([]string, 0, len(closed))
 	for _, p := range closed {
 		want = append(want, notifRef("poll-closed", "poll", p.ID, "topic", p.TopicID))
 	}
-	got := notifRefs(t, f.db, "receiver_id = ? AND type = 'poll-closed'", w3UserBob)
+	got := notifRefs(t, f.db, "receiver_id = $1 AND type = 'poll-closed'", w3UserBob)
 	slices.Sort(want)
 	slices.Sort(got)
 	if !slices.Contains(want, notifRef("poll-closed", "poll", w5bPollSingle, "topic", w3TopicPub)) || !slices.Equal(got, want) {
@@ -124,29 +115,27 @@ func TestNotificationRefsOfClosedPolls(t *testing.T) {
 
 func TestNotificationRefsOfWorkFavorite(t *testing.T) {
 	f := newG6Fix(t)
-	if err := f.db.Exec(`INSERT INTO galgame (id, updated, published, content_limit, creator_user_id) VALUES (?, now(), true, 'sfw', ?)
-		ON CONFLICT (id) DO UPDATE SET creator_user_id = EXCLUDED.creator_user_id`, g6WorkExtra, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame (id, updated, published, content_limit, creator_user_id) VALUES ($1, now(), true, 'sfw', $2)
+		ON CONFLICT (id) DO UPDATE SET creator_user_id = EXCLUDED.creator_user_id`, g6WorkExtra, w3UserBob)
 	resp, body := f.call(t, http.MethodPut, g6col(g6FolderAlicePub)+"/works/"+idStr(g6WorkExtra),
 		"/collections/{collection_id}/works/{work_id}", "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("put %d %+v", resp.StatusCode, body)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("favorite", "work", g6WorkExtra, "work", g6WorkExtra)},
-		"sender_id = ? AND receiver_id = ? AND type = 'favorite'", w3UserAlice, w3UserBob)
+		"sender_id = $1 AND receiver_id = $2 AND type = 'favorite'", w3UserAlice, w3UserBob)
 }
 
 func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	const sender, receiver, work = 971400001, 971400002, 971400101
-	clean := func() { db.Exec(`DELETE FROM message WHERE receiver_id = ?`, receiver) }
+	clean := func() { testdb.Exec(t, db, `DELETE FROM message WHERE receiver_id = $1`, receiver) }
 	clean()
 	t.Cleanup(clean)
 
-	pool := database.PoolOf(db)
+	pool := db
 	var ratings galgameService.InteractionHelpers
-	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(db)))
+	notifier := msgService.NewNotifier(msgRepo.NewMessageRepository(db))
 	for range 2 {
 		for _, err := range []error{
 			kernel.NotifyWork(t.Context(), pool, "liked", sender, receiver, "work", work),
@@ -172,7 +161,7 @@ func TestNotificationDedupKeysOnTheSubject(t *testing.T) {
 		notifRef("liked", "rating", 601, "work", work),
 		notifRef("requested", "edit_proposal", 701, "work", work),
 		notifRef("requested", "edit_proposal", 702, "work", work),
-	}, "receiver_id = ?", receiver)
+	}, "receiver_id = $1", receiver)
 }
 
 func TestExpiredFoldNoticeLeavesTheSubscriptionWorking(t *testing.T) {
@@ -184,10 +173,8 @@ func TestExpiredFoldNoticeLeavesTheSubscriptionWorking(t *testing.T) {
 	if len(first) != 1 {
 		t.Fatalf("first fold %+v", first)
 	}
-	if err := f.db.Exec(`UPDATE message SET status = 'read', created = now() - interval '400 days' WHERE id = ?`, first[0].ID).Error; err != nil {
-		t.Fatal(err)
-	}
-	if _, err := msgRepo.NewMessageRepository(database.PoolOf(f.db)).DeleteReadBefore(t.Context(), time.Now().AddDate(0, 0, -365), 5000); err != nil {
+	testdb.Exec(t, f.db, `UPDATE message SET status = 'read', created = now() - interval '400 days' WHERE id = $1`, first[0].ID)
+	if _, err := msgRepo.NewMessageRepository(f.db).DeleteReadBefore(t.Context(), time.Now().AddDate(0, 0, -365), 5000); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.notices(t, w3UserBob, "subscribed-topic"); len(n) != 0 {
@@ -200,7 +187,7 @@ func TestExpiredFoldNoticeLeavesTheSubscriptionWorking(t *testing.T) {
 		t.Fatalf("a reply after the expired fold %+v, want one fresh fold", again)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("subscribed-topic", "reply", f.replyAtFloor(t, w3TopicFloors, floor), "topic", w3TopicFloors)},
-		"receiver_id = ? AND type = 'subscribed-topic'", w3UserBob)
+		"receiver_id = $1 AND type = 'subscribed-topic'", w3UserBob)
 	f.markRead(t, "sess-bob", w3TopicFloors, floor)
 	if n := f.notices(t, w3UserBob, "subscribed-topic"); len(n) != 1 || n[0].Status != "read" {
 		t.Fatalf("reading to the end did not close the new fold: %+v", n)

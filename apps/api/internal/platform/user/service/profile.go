@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/user/model"
 	"kun-galgame-api/pkg/userclient"
@@ -65,7 +65,7 @@ func (s *UserService) ModerationProfile(ctx context.Context, userID int) (*Publi
 
 func (s *UserService) profileOf(ctx context.Context, u userclient.User) (*PublicProfile, error) {
 	userID := u.ID
-	loc := cron.ScheduleLocation()
+	loc := sitetime.Location()
 	now := s.now().In(loc)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).UTC()
 	local, err := s.userStatsRepo.ProfileCounts(ctx, userID, todayStart)

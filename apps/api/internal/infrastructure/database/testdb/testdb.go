@@ -19,7 +19,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"gorm.io/gorm"
 )
 
 var (
@@ -58,12 +57,6 @@ func Open(t testing.TB) *pgxpool.Pool {
 		t.Fatalf("claim the test database: %v", redact(claimErr.Error(), dsn))
 	}
 	return pool
-}
-
-// Gorm is Open for the domains not yet moved off GORM.
-func Gorm(t testing.TB) *gorm.DB {
-	t.Helper()
-	return database.Gorm(Open(t))
 }
 
 // claim takes the lock on a connection nobody closes: the server releases it

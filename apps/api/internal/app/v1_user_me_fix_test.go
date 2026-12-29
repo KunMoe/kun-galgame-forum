@@ -13,7 +13,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	userRepo "kun-galgame-api/internal/platform/user/repository"
@@ -59,7 +58,7 @@ func newMeFix(t *testing.T) *meFix {
 	f.prefHTTP.Store(200)
 	f.creatorState.Store("pending")
 	f.installUpstream()
-	moemoepoint.SetDefault(moemoepoint.NewAwarder(f.UserClient, database.PoolOf(f.db)))
+	moemoepoint.SetDefault(moemoepoint.NewAwarder(f.UserClient, f.db))
 	t.Cleanup(func() { moemoepoint.SetDefault(moemoepoint.NewAwarder(nil, nil)) })
 	f.alice(t)
 	return f

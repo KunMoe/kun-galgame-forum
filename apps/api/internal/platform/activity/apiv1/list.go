@@ -68,12 +68,12 @@ func (s *Service) listActivities(ctx context.Context, in *listInput) (*listOutpu
 		sort: in.Sort, fingerprint: fp, cursor: in.Cursor, limit: in.Limit, includeNSFW: in.IncludeNSFW,
 		fetch: func(feedPos *repository.FeedPos, topicPos *repository.TopicFeedPos) ([]repository.FeedRow, error) {
 			if in.Sort == "bumped_desc" {
-				return s.repo.TopicFeedPage(repository.TopicFeedQuery{
+				return s.repo.TopicFeedPage(ctx, repository.TopicFeedQuery{
 					TopicSections: in.TopicSections, IncludeNSFW: in.IncludeNSFW, Authenticated: authenticated,
 					Limit: in.Limit, After: topicPos,
 				})
 			}
-			return s.repo.FeedPage(repository.FeedQuery{
+			return s.repo.FeedPage(ctx, repository.FeedQuery{
 				Types: types, TopicSections: in.TopicSections, IncludeNSFW: in.IncludeNSFW,
 				IncludeUnresourced: in.IncludeUnresourced, Authenticated: authenticated, Limit: in.Limit, After: feedPos,
 			})

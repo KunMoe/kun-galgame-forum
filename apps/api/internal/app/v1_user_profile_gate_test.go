@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const pgUserNoState = 930000830
@@ -40,10 +42,7 @@ func (f *meFix) putProfileSettings(t *testing.T, session string, payload any) (*
 func (f *meFix) signInRequiredStored(t *testing.T, userID int) (bool, bool) {
 	t.Helper()
 	var rows []bool
-	if err := f.db.Raw(`SELECT is_profile_sign_in_required FROM kungal_user_state WHERE user_id = ?`, userID).
-		Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT is_profile_sign_in_required FROM kungal_user_state WHERE user_id = $1`, userID)
 	if len(rows) == 0 {
 		return false, false
 	}

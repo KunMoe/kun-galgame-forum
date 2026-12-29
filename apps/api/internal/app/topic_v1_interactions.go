@@ -1,7 +1,6 @@
 package app
 
 import (
-	"kun-galgame-api/internal/infrastructure/database"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -16,8 +15,8 @@ func (a *App) newTopicV1Interactions(reads *topicapiv1.Service) *topicapiv1.Inte
 	if a != nil {
 		notify = a.Notifier
 		award = a.TopicAward
-		if notify == nil && a.DB != nil {
-			notify = msgService.NewNotifier(msgRepo.NewMessageRepository(database.PoolOf(a.DB)))
+		if notify == nil && a.Pool != nil {
+			notify = msgService.NewNotifier(msgRepo.NewMessageRepository(a.Pool))
 		}
 	}
 	if award == nil {

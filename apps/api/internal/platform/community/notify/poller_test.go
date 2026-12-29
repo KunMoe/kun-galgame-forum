@@ -8,22 +8,21 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/community/anchor"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
 	"kun-galgame-api/pkg/communityclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestWritePageKind8Followed(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_801
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	resolves := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -51,8 +50,8 @@ func TestWritePageKind8Followed(t *testing.T) {
 	var typ, link, status string
 	var sender, actorCount, itemCount int
 	var thread *int64
-	if err := db.Raw(`SELECT type, link, status, sender_id, actor_count, item_count, community_thread_id
-		FROM message WHERE community_notification_id = ?`, nid).Row().
+	if err := db.QueryRow(t.Context(), `SELECT type, link, status, sender_id, actor_count, item_count, community_thread_id
+		FROM message WHERE community_notification_id = $1`, nid).
 		Scan(&typ, &link, &status, &sender, &actorCount, &itemCount, &thread); err != nil {
 		t.Fatalf("row: %v", err)
 	}
@@ -68,7 +67,7 @@ func TestWritePageKind8Followed(t *testing.T) {
 	if err := p.writePage(context.Background(), []communityclient.NotificationView{note}); err != nil {
 		t.Fatalf("fold: %v", err)
 	}
-	if err := db.Raw(`SELECT actor_count, item_count FROM message WHERE community_notification_id = ?`, nid).Row().
+	if err := db.QueryRow(t.Context(), `SELECT actor_count, item_count FROM message WHERE community_notification_id = $1`, nid).
 		Scan(&actorCount, &itemCount); err != nil {
 		t.Fatalf("reload: %v", err)
 	}
@@ -78,12 +77,12 @@ func TestWritePageKind8Followed(t *testing.T) {
 }
 
 func TestWritePageKind9WritesNothing(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_901
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"posts": []any{}}})
@@ -102,19 +101,19 @@ func TestWritePageKind9WritesNothing(t *testing.T) {
 		t.Fatalf("writePage: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 0 {
 		t.Fatalf("kind 9 wrote %d rows", n)
 	}
 }
 
 func TestWritePageKind10FolloweeActivity(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_101
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	resolves := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -145,8 +144,8 @@ func TestWritePageKind10FolloweeActivity(t *testing.T) {
 	var typ, link, status, content string
 	var sender, actorCount, itemCount int
 	var thread *int64
-	if err := db.Raw(`SELECT type, link, status, content, sender_id, actor_count, item_count, community_thread_id
-		FROM message WHERE community_notification_id = ?`, nid).Row().
+	if err := db.QueryRow(t.Context(), `SELECT type, link, status, content, sender_id, actor_count, item_count, community_thread_id
+		FROM message WHERE community_notification_id = $1`, nid).
 		Scan(&typ, &link, &status, &content, &sender, &actorCount, &itemCount, &thread); err != nil {
 		t.Fatalf("row: %v", err)
 	}
@@ -163,7 +162,7 @@ func TestWritePageKind10FolloweeActivity(t *testing.T) {
 		t.Fatalf("retract: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 0 {
 		t.Fatalf("item_count 0 left %d rows", n)
 	}
@@ -176,19 +175,19 @@ func TestWritePageKind10FolloweeActivity(t *testing.T) {
 	if err := p.writePage(context.Background(), []communityclient.NotificationView{note}); err != nil {
 		t.Fatalf("reinsert: %v", err)
 	}
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 1 {
 		t.Fatalf("higher seq did not re-insert, count=%d", n)
 	}
 }
 
 func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_001_101
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	resolves := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -218,8 +217,8 @@ func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 	var typ, link, status, content string
 	var sender, itemCount int
 	var thread *int64
-	if err := db.Raw(`SELECT type, link, status, content, sender_id, item_count, community_thread_id
-		FROM message WHERE community_notification_id = ?`, nid).Row().
+	if err := db.QueryRow(t.Context(), `SELECT type, link, status, content, sender_id, item_count, community_thread_id
+		FROM message WHERE community_notification_id = $1`, nid).
 		Scan(&typ, &link, &status, &content, &sender, &itemCount, &thread); err != nil {
 		t.Fatalf("row: %v", err)
 	}
@@ -240,8 +239,8 @@ func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 		t.Fatalf("fold: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
-	if err := db.Raw(`SELECT content, item_count FROM message WHERE community_notification_id = ?`, nid).Row().
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
+	if err := db.QueryRow(t.Context(), `SELECT content, item_count FROM message WHERE community_notification_id = $1`, nid).
 		Scan(&content, &itemCount); err != nil {
 		t.Fatalf("reload: %v", err)
 	}
@@ -251,12 +250,12 @@ func TestWritePageKind11NoticeFoldsByID(t *testing.T) {
 }
 
 func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_102
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"posts": []any{}}})
@@ -285,19 +284,19 @@ func TestWritePageKind10OlderRetractDoesNotDelete(t *testing.T) {
 		t.Fatalf("older retract: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 1 {
 		t.Fatalf("older seq deleted the newer row, count=%d", n)
 	}
 }
 
 func TestWritePageKind10RetractDeletesReadRow(t *testing.T) {
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	ensureMirrorSchema(t, db)
-	repo := msgRepo.NewMessageRepository(database.PoolOf(db))
+	repo := msgRepo.NewMessageRepository(db)
 	const nid int64 = 9_100_000_103
-	db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid)
-	t.Cleanup(func() { db.Exec("DELETE FROM message WHERE community_notification_id = ?", nid) })
+	testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid)
+	t.Cleanup(func() { testdb.Exec(t, db, "DELETE FROM message WHERE community_notification_id = $1", nid) })
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{"posts": []any{}}})
@@ -318,22 +317,20 @@ func TestWritePageKind10RetractDeletesReadRow(t *testing.T) {
 	if err := p.writePage(context.Background(), []communityclient.NotificationView{note}); err != nil {
 		t.Fatalf("insert: %v", err)
 	}
-	if err := db.Exec(`UPDATE message SET status = 'read' WHERE community_notification_id = ?`, nid).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, db, `UPDATE message SET status = 'read' WHERE community_notification_id = $1`, nid)
 	readAt := time.Now().UTC().Format(time.RFC3339)
 	note.Seq, note.ItemCount, note.Activity, note.ReadAt = 20, 0, nil, &readAt
 	if err := p.writePage(context.Background(), []communityclient.NotificationView{note}); err != nil {
 		t.Fatalf("retract: %v", err)
 	}
 	var n int64
-	db.Raw(`SELECT COUNT(*) FROM message WHERE community_notification_id = ?`, nid).Scan(&n)
+	testdb.Read(t, db, &n, `SELECT COUNT(*) FROM message WHERE community_notification_id = $1`, nid)
 	if n != 0 {
 		t.Fatalf("a retraction of a read notification left %d rows", n)
 	}
 }
 
-func ensureMirrorSchema(t *testing.T, db *gorm.DB) {
+func ensureMirrorSchema(t *testing.T, db *pgxpool.Pool) {
 	t.Helper()
 	for _, stmt := range []string{
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS community_notification_id bigint NULL`,
@@ -344,8 +341,6 @@ func ensureMirrorSchema(t *testing.T, db *gorm.DB) {
 		`ALTER TABLE message ADD COLUMN IF NOT EXISTS actor_count integer NOT NULL DEFAULT 1`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS message_community_notification_id_key ON message (community_notification_id) WHERE community_notification_id IS NOT NULL`,
 	} {
-		if err := db.Exec(stmt).Error; err != nil {
-			t.Fatalf("ensure schema: %v", err)
-		}
+		testdb.Exec(t, db, stmt)
 	}
 }

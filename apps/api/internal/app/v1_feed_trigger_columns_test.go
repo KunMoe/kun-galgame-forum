@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -16,10 +18,10 @@ func TestFeedTriggersIgnoreColumnsNothingReads(t *testing.T) {
 	f := newPushFix(t)
 	at := time.Now().UTC().Add(-48 * time.Hour).Truncate(time.Second)
 	t.Cleanup(func() {
-		_ = f.db.Exec(`DELETE FROM message WHERE id = ?`, ftMsg).Error
-		_ = f.db.Exec(`DELETE FROM topic_reply WHERE id = ?`, ftReply).Error
-		_ = f.db.Exec(`DELETE FROM galgame_rating WHERE id = ?`, ftRating).Error
-		_ = f.db.Exec(`DELETE FROM galgame WHERE id = ?`, ftWork).Error
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE id = $1`, ftMsg)
+		testdb.Exec(t, f.db, `DELETE FROM topic_reply WHERE id = $1`, ftReply)
+		testdb.Exec(t, f.db, `DELETE FROM galgame_rating WHERE id = $1`, ftRating)
+		testdb.Exec(t, f.db, `DELETE FROM galgame WHERE id = $1`, ftWork)
 	})
 	f.topic(t, apTopicA, w3UserOther, false, at, "")
 	seed := []string{
@@ -33,9 +35,7 @@ func TestFeedTriggersIgnoreColumnsNothingReads(t *testing.T) {
 			VALUES (940100363, 930000005, 930000001, 'upvoted', 'm', '/topic/940100101', 'unread', now(), now())`,
 	}
 	for _, q := range seed {
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 
 	cases := []struct {
@@ -75,18 +75,18 @@ func TestFeedTriggersIgnoreColumnsNothingReads(t *testing.T) {
 		}
 		if c.noise != "" {
 			f.resetQueue(t)
-			res := f.db.Exec(c.noise)
-			if res.Error != nil || res.RowsAffected != 1 {
-				t.Fatalf("%s: noise err=%v rows=%d", c.name, res.Error, res.RowsAffected)
+			res, err := f.db.Exec(t.Context(), c.noise)
+			if err != nil || res.RowsAffected() != 1 {
+				t.Fatalf("%s: noise err=%v rows=%d", c.name, err, res.RowsAffected())
 			}
 			if _, queued := f.queueRow(t, c.typ, c.source); queued {
 				t.Errorf("%s: a write to columns nothing reads queued the row", c.name)
 			}
 		}
 		f.resetQueue(t)
-		res := f.db.Exec(c.change)
-		if res.Error != nil || res.RowsAffected != 1 {
-			t.Fatalf("%s: change err=%v rows=%d", c.name, res.Error, res.RowsAffected)
+		res, err := f.db.Exec(t.Context(), c.change)
+		if err != nil || res.RowsAffected() != 1 {
+			t.Fatalf("%s: change err=%v rows=%d", c.name, err, res.RowsAffected())
 		}
 		if _, queued := f.queueRow(t, c.typ, c.source); !queued {
 			t.Errorf("%s: a write the pusher sends did not queue the row", c.name)
@@ -98,23 +98,19 @@ func TestFeedTriggersAllNameTheirUpdateColumns(t *testing.T) {
 	f := newPushFix(t)
 	unscoped := func() []string {
 		var names []string
-		if err := f.db.Raw(`
+		testdb.Read(t, f.db, &names, `
 			SELECT tgname FROM pg_trigger
 			WHERE NOT tgisinternal AND tgname LIKE 'trg_feed_%'
 				AND tgtype & 16 <> 0 AND cardinality(tgattr::int2[]) = 0
-			ORDER BY tgname`).Scan(&names).Error; err != nil {
-			t.Fatal(err)
-		}
+			ORDER BY tgname`)
 		return names
 	}
 	if got := unscoped(); len(got) != 0 {
 		t.Fatalf("feed triggers that fire on every UPDATE: %v", got)
 	}
-	t.Cleanup(func() { _ = f.db.Exec(`DROP TRIGGER IF EXISTS trg_feed_probe_unscoped ON todo`).Error })
-	if err := f.db.Exec(`CREATE TRIGGER trg_feed_probe_unscoped AFTER INSERT OR UPDATE ON todo
-		FOR EACH ROW EXECUTE FUNCTION feed_sync_todo()`).Error; err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { testdb.Exec(t, f.db, `DROP TRIGGER IF EXISTS trg_feed_probe_unscoped ON todo`) })
+	testdb.Exec(t, f.db, `CREATE TRIGGER trg_feed_probe_unscoped AFTER INSERT OR UPDATE ON todo
+		FOR EACH ROW EXECUTE FUNCTION feed_sync_todo()`)
 	if got := unscoped(); len(got) != 1 || got[0] != "trg_feed_probe_unscoped" {
 		t.Fatalf("probe not found: %v", got)
 	}
@@ -123,8 +119,6 @@ func TestFeedTriggersAllNameTheirUpdateColumns(t *testing.T) {
 func (f *pushFix) hasFeedRow(t *testing.T, typ string, source int) bool {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT count(*) FROM feed_activity WHERE type = ? AND source_id = ?`, typ, source).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM feed_activity WHERE type = $1 AND source_id = $2`, typ, source)
 	return n == 1
 }

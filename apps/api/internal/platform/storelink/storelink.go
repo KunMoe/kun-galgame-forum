@@ -11,26 +11,19 @@
 package storelink
 
 import (
+	"context"
 	"log/slog"
 	"sync"
-	"time"
 
+	"kun-galgame-api/internal/platform/storelink/sqlcgen"
 	"kun-galgame-api/pkg/dlsite"
 	"kun-galgame-api/pkg/storeclient"
 
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Link struct {
-	ProductID string    `gorm:"primaryKey;size:10" json:"product_id"`
-	ShortURL  string    `gorm:"type:text;not null" json:"short_url"`
-	CreatedAt time.Time `json:"created_at"`
-}
-
-func (Link) TableName() string { return "dlsite_store_link" }
-
 type Options struct {
-	DB     *gorm.DB
+	Pool   *pgxpool.Pool
 	Client *storeclient.Client
 	// LinkTemplate is the bare affiliate template (site setting
 	// dlsite.link_template), read per call. It stays the fallback for every
@@ -55,7 +48,7 @@ func read(f func() string) string {
 }
 
 type Resolver struct {
-	db           *gorm.DB
+	store        *sqlcgen.Queries
 	client       *storeclient.Client
 	tmpl         func() string
 	staticCoupon func() string
@@ -73,8 +66,7 @@ type Resolver struct {
 }
 
 func New(opts Options) *Resolver {
-	return &Resolver{
-		db:           opts.DB,
+	r := &Resolver{
 		client:       opts.Client,
 		tmpl:         opts.LinkTemplate,
 		staticCoupon: opts.StaticCoupon,
@@ -83,6 +75,10 @@ func New(opts Options) *Resolver {
 		queued:       map[string]struct{}{},
 		bad:          map[string]struct{}{},
 	}
+	if opts.Pool != nil {
+		r.store = sqlcgen.New(opts.Pool)
+	}
+	return r
 }
 
 // Links is what one galgame's 补票提示 renders. CampaignName is empty whenever
@@ -129,7 +125,7 @@ func (r *Resolver) Resolve(workID int, refsWorkno string) Links {
 // Configured reports whether short links are in play at all; the affiliate
 // template can still be on without it.
 func (r *Resolver) Configured() bool {
-	return r != nil && r.client.Configured() && r.db != nil
+	return r != nil && r.client.Configured() && r.store != nil
 }
 
 func (r *Resolver) Count() int {
@@ -141,9 +137,9 @@ func (r *Resolver) Count() int {
 	return len(r.links)
 }
 
-func (r *Resolver) load() {
-	var rows []Link
-	if err := r.db.Find(&rows).Error; err != nil {
+func (r *Resolver) load(ctx context.Context) {
+	rows, err := r.store.ListLinks(ctx)
+	if err != nil {
 		slog.Error("载入 dlsite 短链缓存失败, 本次启动全部回落联盟直链", "error", err)
 		return
 	}

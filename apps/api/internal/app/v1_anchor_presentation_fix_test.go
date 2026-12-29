@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	activitypush "kun-galgame-api/internal/platform/activity/push"
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/communityclient"
 )
@@ -159,7 +161,7 @@ func newApnFix(t *testing.T) *apnFix {
 	base.Config.OAuth.RedirectURI = "https://www.kungal.com/api/auth/callback"
 	cat := &fakeCatalog{rows: map[int]client.CatalogWorkListItem{}, omitIDs: map[int]bool{}}
 	origin := activitypush.Origin(base.Config.OAuth.RedirectURI)
-	p := activitypush.NewPresenter(base.db, base.Community, base.UserClient, cat, "https://image.test.example", origin)
+	p := activitypush.NewPresenter(pushRepo.NewStore(base.db), base.Community, base.UserClient, cat, "https://image.test.example", origin)
 	f := &apnFix{writeFix: base, cm: cm, cat: cat, presenter: p}
 	f.resetQueue(t)
 	t.Cleanup(func() { f.cleanupApn(t) })
@@ -168,9 +170,7 @@ func newApnFix(t *testing.T) *apnFix {
 
 func (f *apnFix) resetQueue(t *testing.T) {
 	t.Helper()
-	if err := f.db.Exec(`DELETE FROM anchor_presentation_queue`).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM anchor_presentation_queue`)
 	f.cm.mu.Lock()
 	f.cm.puts = nil
 	f.cm.mu.Unlock()
@@ -196,17 +196,13 @@ func (f *apnFix) cleanupApn(t *testing.T) {
 		`DELETE FROM anchor_presentation_sent WHERE anchor_id LIKE 'resource:9602001%' OR anchor_id LIKE 'rating:9602002%' OR anchor_id LIKE 'quiz:9602003%' OR anchor_id LIKE 'toolset:9602004%' OR anchor_id LIKE 'website:9602005%'`,
 	}
 	for _, q := range qs {
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Fatalf("cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 }
 
 func (f *apnFix) runSQL(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("%v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
 func (f *apnFix) seedWork(t *testing.T, id int, limit string) {
@@ -219,34 +215,34 @@ func (f *apnFix) seedWork(t *testing.T, id int, limit string) {
 func (f *apnFix) insertGalgame(t *testing.T, id int, published bool) {
 	t.Helper()
 	now := time.Now()
-	f.runSQL(t, `INSERT INTO galgame (id, created, updated, published) VALUES (?, ?, ?, ?)`, id, now, now, published)
+	f.runSQL(t, `INSERT INTO galgame (id, created, updated, published) VALUES ($1, $2, $3, $4)`, id, now, now, published)
 }
 
 func (f *apnFix) insertResource(t *testing.T, id, workID, userID int) {
 	t.Helper()
-	f.runSQL(t, `INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES (?, ?, ?, ?)`, id, workID, userID, time.Now())
+	f.runSQL(t, `INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES ($1, $2, $3, $4)`, id, workID, userID, time.Now())
 }
 
 func (f *apnFix) insertRating(t *testing.T, id, workID, userID int) {
 	t.Helper()
-	f.runSQL(t, `INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES (?, ?, ?, 'yes', 8, ?)`,
+	f.runSQL(t, `INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES ($1, $2, $3, 'yes', 8, $4)`,
 		id, workID, userID, time.Now())
 }
 
 func (f *apnFix) insertQuiz(t *testing.T, id int64, userID int, question string, hide bool) {
 	t.Helper()
-	f.runSQL(t, `INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level, hide_galgame) VALUES (?, ?, 'single', ?, 'none', ?)`,
+	f.runSQL(t, `INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level, hide_galgame) VALUES ($1, $2, 'single', $3, 'none', $4)`,
 		id, userID, question, hide)
 }
 
 func (f *apnFix) linkQuiz(t *testing.T, quizID int64, workID int) {
 	t.Helper()
-	f.runSQL(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, quizID, workID)
+	f.runSQL(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, quizID, workID)
 }
 
 func (f *apnFix) insertToolset(t *testing.T, id, userID, status int, name string) {
 	t.Helper()
-	f.runSQL(t, `INSERT INTO galgame_toolset (id, name, status, user_id, updated) VALUES (?, ?, ?, ?, ?)`,
+	f.runSQL(t, `INSERT INTO galgame_toolset (id, name, status, user_id, updated) VALUES ($1, $2, $3, $4, $5)`,
 		id, name, status, userID, time.Now())
 }
 
@@ -254,20 +250,18 @@ func (f *apnFix) insertWebsite(t *testing.T, id int, name, url, age string) {
 	t.Helper()
 	now := time.Now()
 	var n int
-	if err := f.db.Raw(`SELECT count(*) FROM galgame_website_category WHERE id = ?`, apnCat).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM galgame_website_category WHERE id = $1`, apnCat)
 	if n == 0 {
-		f.runSQL(t, `INSERT INTO galgame_website_category (id, name, updated) VALUES (?, 'apn', ?)`, apnCat, now)
+		f.runSQL(t, `INSERT INTO galgame_website_category (id, name, updated) VALUES ($1, 'apn', $2)`, apnCat, now)
 	}
-	f.runSQL(t, `INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES (?, ?, ?, '2020', ?, ?, ?)`,
+	f.runSQL(t, `INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES ($1, $2, $3, '2020', $4, $5, $6)`,
 		id, name, url, apnCat, age, now)
 }
 
 func (f *apnFix) seedSent(t *testing.T, kind int16, id string, rev int64, removed bool) {
 	t.Helper()
 	f.runSQL(t, `INSERT INTO anchor_presentation_sent (anchor_kind, anchor_id, revision, removed)
-		VALUES (?, ?, ?, ?)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (anchor_kind, anchor_id) DO UPDATE SET revision = EXCLUDED.revision, removed = EXCLUDED.removed`,
 		kind, id, rev, removed)
 }
@@ -275,31 +269,25 @@ func (f *apnFix) seedSent(t *testing.T, kind int16, id string, rev int64, remove
 func (f *apnFix) queueHas(t *testing.T, kind int16, id string) bool {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT count(*) FROM anchor_presentation_queue WHERE anchor_kind = ? AND anchor_id = ?`, kind, id).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM anchor_presentation_queue WHERE anchor_kind = $1 AND anchor_id = $2`, kind, id)
 	return n > 0
 }
 
 func (f *apnFix) queueCount(t *testing.T) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT count(*) FROM anchor_presentation_queue`).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM anchor_presentation_queue`)
 	return n
 }
 
 func (f *apnFix) sent(t *testing.T, kind int16, id string) (rev int64, removed bool, found bool) {
 	t.Helper()
 	var rows []struct {
-		Revision int64 `gorm:"column:revision"`
-		Removed  bool  `gorm:"column:removed"`
+		Revision int64
+		Removed  bool
 	}
-	if err := f.db.Raw(`SELECT revision, removed FROM anchor_presentation_sent WHERE anchor_kind = ? AND anchor_id = ?`,
-		kind, id).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT revision, removed FROM anchor_presentation_sent WHERE anchor_kind = $1 AND anchor_id = $2`,
+		kind, id)
 	if len(rows) == 0 {
 		return 0, false, false
 	}

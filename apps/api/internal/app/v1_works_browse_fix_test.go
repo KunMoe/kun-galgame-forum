@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/platform/galgame"
 	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
@@ -18,7 +17,7 @@ import (
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 
 	"github.com/gofiber/fiber/v3"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -39,14 +38,14 @@ const (
 
 type g5Fix struct {
 	app  *App
-	db   *gorm.DB
+	db   *pgxpool.Pool
 	cat  *fakeCatalog
 	spec *specConformance
 }
 
 func newG5Fix(t *testing.T) *g5Fix {
 	t.Helper()
-	db := testdb.Gorm(t)
+	db := testdb.Open(t)
 	cat := &fakeCatalog{
 		rows:     map[int]client.CatalogWorkListItem{},
 		omitIDs:  map[int]bool{},
@@ -64,10 +63,10 @@ func newG5Fix(t *testing.T) *g5Fix {
 	f.app = &App{
 		Fiber:           newFiber(),
 		Config:          cfg,
-		DB:              db,
-		Galgame:         galgame.New(galgame.Deps{Works: cat, Pool: database.PoolOf(db), CDN: geCDN}),
-		GalgameEntityV1: entityapiv1.New(cat, database.PoolOf(db), geCDN),
-		GalgameCalendarV1: calendarapiv1.New(cat, database.PoolOf(db), geCDN).WithClock(func() time.Time {
+		Pool:            db,
+		Galgame:         galgame.New(galgame.Deps{Works: cat, Pool: db, CDN: geCDN}),
+		GalgameEntityV1: entityapiv1.New(cat, db, geCDN),
+		GalgameCalendarV1: calendarapiv1.New(cat, db, geCDN).WithClock(func() time.Time {
 			loc, err := time.LoadLocation("Asia/Tokyo")
 			if err != nil {
 				loc = time.UTC
@@ -156,22 +155,18 @@ func (f *g5Fix) seedLocal(t *testing.T) {
 	t.Helper()
 	wipe := func() {
 		for _, q := range []string{
-			`DELETE FROM galgame_resource WHERE work_id BETWEEN ? AND ?`,
-			`DELETE FROM galgame WHERE id BETWEEN ? AND ?`,
-			`DELETE FROM galgame_view_daily WHERE entity_id BETWEEN ? AND ?`,
+			`DELETE FROM galgame_resource WHERE work_id BETWEEN $1 AND $2`,
+			`DELETE FROM galgame WHERE id BETWEEN $1 AND $2`,
+			`DELETE FROM galgame_view_daily WHERE entity_id BETWEEN $1 AND $2`,
 		} {
-			if err := f.db.Exec(q, g5WorkMin, g5WorkMax).Error; err != nil {
-				t.Fatal(err)
-			}
+			testdb.Exec(t, f.db, q, g5WorkMin, g5WorkMax)
 		}
 	}
 	wipe()
 	t.Cleanup(wipe)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	for _, w := range f.cat.works {
 		if !w.local {
@@ -179,10 +174,10 @@ func (f *g5Fix) seedLocal(t *testing.T) {
 		}
 		updated := w.created.Add(time.Duration(w.id%50) * time.Minute)
 		if w.limit == "" {
-			run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES (?, ?, ?, ?, 0, true, NULL, ?)`,
+			run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES ($1, $2, $3, $4, 0, true, NULL, $5)`,
 				w.id, w.view, w.created, w.created, updated)
 		} else {
-			run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES (?, ?, ?, ?, 0, true, ?, ?)`,
+			run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES ($1, $2, $3, $4, 0, true, $5, $6)`,
 				w.id, w.view, w.created, w.created, w.limit, updated)
 		}
 		if w.id == g5None {
@@ -196,7 +191,7 @@ func (f *g5Fix) seedLocal(t *testing.T) {
 		if len(w.languages) == 0 {
 			lang = []byte("[]")
 		}
-		run(`INSERT INTO galgame_resource (work_id, user_id, type, platform, language, platforms, languages, runtimes, provider, updated) VALUES (?, ?, 'game', 'windows', 'zh-cn', ?::jsonb, ?::jsonb, ?::jsonb, '{baidu}', now())`,
+		run(`INSERT INTO galgame_resource (work_id, user_id, type, platform, language, platforms, languages, runtimes, provider, updated) VALUES ($1, $2, 'game', 'windows', 'zh-cn', $3::jsonb, $4::jsonb, $5::jsonb, '{baidu}', now())`,
 			w.id, geUser, string(plat), string(lang), geJSONKeys(w.runtimes))
 	}
 }

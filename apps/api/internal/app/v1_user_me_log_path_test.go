@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -36,17 +35,15 @@ func (f *meFix) cleanupMpPaths(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Errorf("mp path cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
-	run(`DELETE FROM feed_activity WHERE source_id BETWEEN ? AND ? OR link LIKE ?`,
+	run(`DELETE FROM feed_activity WHERE source_id BETWEEN $1 AND $2 OR link LIKE $3`,
 		981000200, 981000599, "/topic/981000%")
-	run(`DELETE FROM topic_upvote WHERE id BETWEEN ? AND ?`, 981000500, 981000599)
-	run(`UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id = ?`, mpTopic)
-	run(`DELETE FROM topic_reply WHERE id BETWEEN ? AND ?`, 981000300, 981000399)
-	run(`DELETE FROM topic WHERE id = ?`, mpTopic)
-	run(`DELETE FROM galgame_renumber_2026 WHERE old_id BETWEEN ? AND ?`, 981000800, 981000899)
+	run(`DELETE FROM topic_upvote WHERE id BETWEEN $1 AND $2`, 981000500, 981000599)
+	run(`UPDATE topic SET pinned_reply_id = NULL, best_answer_id = NULL WHERE id = $1`, mpTopic)
+	run(`DELETE FROM topic_reply WHERE id BETWEEN $1 AND $2`, 981000300, 981000399)
+	run(`DELETE FROM topic WHERE id = $1`, mpTopic)
+	run(`DELETE FROM galgame_renumber_2026 WHERE old_id BETWEEN $1 AND $2`, 981000800, 981000899)
 }
 
 func (f *meFix) seedMpTopic(t *testing.T) {
@@ -56,7 +53,7 @@ func (f *meFix) seedMpTopic(t *testing.T) {
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, 'mp-path', 'body', 0, 0, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, 'mp-path', 'body', 0, 0, 'galgame', $2, $3, $4, $5, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 		mpTopic, created, created, created, w3UserAlice)
 }
 
@@ -66,10 +63,10 @@ func TestV1MoemoepointEntryPaths(t *testing.T) {
 	f.cleanupMpPaths(t)
 	f.seedMpTopic(t)
 	f.execSQL(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'mp-reply', 7, ?, ?, 0, 0, ?, ?)`, mpReply, w3UserAlice, mpTopic, mpRenumberAt, mpRenumberAt)
+		VALUES ($1, 'mp-reply', 7, $2, $3, 0, 0, $4, $5)`, mpReply, w3UserAlice, mpTopic, mpRenumberAt, mpRenumberAt)
 	f.execSQL(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated)
-		VALUES (?, ?, ?, '', ?, ?)`, mpUpvote, mpTopic, w3UserAlice, mpRenumberAt, mpRenumberAt)
-	f.execSQL(t, `INSERT INTO galgame_renumber_2026 (old_id, new_id, how, created) VALUES (?, ?, 'curated', ?), (?, ?, 'curated', ?)`,
+		VALUES ($1, $2, $3, '', $4, $5)`, mpUpvote, mpTopic, w3UserAlice, mpRenumberAt, mpRenumberAt)
+	f.execSQL(t, `INSERT INTO galgame_renumber_2026 (old_id, new_id, how, created) VALUES ($1, $2, 'curated', $3), ($4, $5, 'curated', $6)`,
 		mpOldWork, mpNewWork, mpRenumberAt, mpOldPR, mpNewPR, mpRenumberAt)
 
 	f.setMoeLog([]map[string]any{
@@ -141,20 +138,20 @@ func TestV1MoemoepointEntryPathLookupsAreBatched(t *testing.T) {
 	for i := 0; i < n; i++ {
 		replyID := 981000310 + i
 		f.execSQL(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, 'batch', ?, ?, ?, 0, 0, ?, ?)`, replyID, 10+i, w3UserAlice, mpTopic, created, created)
+			VALUES ($1, 'batch', $2, $3, $4, 0, 0, $5, $6)`, replyID, 10+i, w3UserAlice, mpTopic, created, created)
 		items = append(items, moeLogItem(id, fmt.Sprintf("topic_reply:%d", replyID), mpSite, mpBefore))
 		id++
 	}
 	for i := 0; i < n; i++ {
 		upvoteID := 981000510 + i
 		f.execSQL(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated)
-			VALUES (?, ?, ?, '', ?, ?)`, upvoteID, mpTopic, w3UserAlice, created, created)
+			VALUES ($1, $2, $3, '', $4, $5)`, upvoteID, mpTopic, w3UserAlice, created, created)
 		items = append(items, moeLogItem(id, fmt.Sprintf("topic_upvote:%d", upvoteID), mpSite, mpBefore))
 		id++
 	}
 	for i := 0; i < n; i++ {
 		oldID := 981000810 + i
-		f.execSQL(t, `INSERT INTO galgame_renumber_2026 (old_id, new_id, how, created) VALUES (?, ?, 'curated', ?)`,
+		f.execSQL(t, `INSERT INTO galgame_renumber_2026 (old_id, new_id, how, created) VALUES ($1, $2, 'curated', $3)`,
 			oldID, 981000910+i, mpRenumberAt)
 		items = append(items, moeLogItem(id, fmt.Sprintf("galgame:%d", oldID), mpSite, mpBefore))
 		id++
@@ -162,7 +159,7 @@ func TestV1MoemoepointEntryPathLookupsAreBatched(t *testing.T) {
 	f.setMoeLog(items)
 
 	pool, recorder := testdb.Record(t)
-	f.DB = database.Gorm(pool)
+	f.Pool = pool
 	f.Fiber = newFiber()
 	f.setupRoutes()
 

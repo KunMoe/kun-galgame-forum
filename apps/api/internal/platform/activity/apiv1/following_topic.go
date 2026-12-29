@@ -1,6 +1,7 @@
 package apiv1
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -27,14 +28,14 @@ func topicPublishID(it communityclient.ActivityItemView) (int, bool) {
 	return id, err == nil && id > 0
 }
 
-func (s *Service) topicTimes(items []communityclient.ActivityItemView) (map[int]repository.TopicTimesRow, *problem.Problem) {
+func (s *Service) topicTimes(ctx context.Context, items []communityclient.ActivityItemView) (map[int]repository.TopicTimesRow, *problem.Problem) {
 	ids := make([]int, 0, len(items))
 	for _, it := range items {
 		if id, ok := topicPublishID(it); ok {
 			ids = append(ids, id)
 		}
 	}
-	rows, err := s.repo.TopicTimes(ids)
+	rows, err := s.repo.TopicTimes(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

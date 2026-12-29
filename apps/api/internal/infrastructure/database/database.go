@@ -5,8 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"os"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/sitetime"
 	"kun-galgame-api/pkg/config"
 
 	"github.com/jackc/pgerrcode"
@@ -14,10 +17,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// siteZone is where a day begins: CURRENT_DATE and every ::date in the queries
-// cut days by the session's zone, and the site's day is Beijing's.
-const siteZone = "Asia/Shanghai"
 
 // Conn is a pool or a transaction. It is what sqlc's generated packages take,
 // so one transaction can span the queries of several domains.
@@ -34,7 +33,7 @@ func Open(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error)
 	}
 	params := poolCfg.ConnConfig.RuntimeParams
 	if params["timezone"] == "" && params["TimeZone"] == "" {
-		params["timezone"] = siteZone
+		params["timezone"] = sitetime.Zone
 	}
 	poolCfg.MaxConns = int32(max(cfg.MaxOpenConns, 1))
 	poolCfg.MaxConnLifetime = time.Duration(cfg.ConnMaxLifetime) * time.Second
@@ -68,4 +67,14 @@ func NoRows(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 func IsUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation
+}
+
+// MustOpen is Open for a command, which has nothing to do without a database.
+func MustOpen(ctx context.Context, cfg config.DatabaseConfig) *pgxpool.Pool {
+	pool, err := Open(ctx, cfg)
+	if err != nil {
+		slog.Error("连接数据库失败", "error", err)
+		os.Exit(1)
+	}
+	return pool
 }

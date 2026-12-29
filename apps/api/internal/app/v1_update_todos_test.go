@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	updateModel "kun-galgame-api/internal/platform/update/model"
 	updateRepo "kun-galgame-api/internal/platform/update/repository"
 )
@@ -104,7 +105,7 @@ func TestV1TodoCreate(t *testing.T) {
 		body["project"] != "patch" || body["text"] != "please add\na thing" || viewer["can_edit"] != true || viewer["can_discard"] != true {
 		t.Errorf("created %s %+v", resp.Header.Get("Location"), body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = ?`, asInt(id)); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = $1`, asInt(id)); n != 1 {
 		t.Errorf("feed card %d", n)
 	}
 
@@ -128,7 +129,7 @@ func TestV1TodoCreate(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Errorf("anonymous %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE user_id = ?`, w3UserBanned); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE user_id = $1`, w3UserBanned); n != 0 {
 		t.Error("a banned user's todo was written")
 	}
 
@@ -161,14 +162,14 @@ func TestV1TodoTrustCheck(t *testing.T) {
 	if resp.StatusCode != http.StatusUnprocessableEntity || body["code"] != "CONTENT_REJECTED" {
 		t.Errorf("create %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE user_id = ? AND content = 'bad words'`, w3UserAlice); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE user_id = $1 AND content = 'bad words'`, w3UserAlice); n != 0 {
 		t.Error("a refused todo was written")
 	}
 	resp, body = f.patchTodo(t, upTodoPending, "sess-alice", map[string]any{"text": "bad words"})
 	if resp.StatusCode != http.StatusUnprocessableEntity || body["code"] != "CONTENT_REJECTED" {
 		t.Errorf("edit %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = ? AND content = 'todo ' || id`, upTodoPending); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = $1 AND content = 'todo ' || id`, upTodoPending); n != 1 {
 		t.Error("a refused edit changed the text")
 	}
 	// K18: no new text, nothing to judge.
@@ -213,7 +214,7 @@ func TestV1TodoEdit(t *testing.T) {
 	if f.todoStatus(t, upTodoPending) != 0 {
 		t.Error("a refused mixed patch moved the todo")
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = ? AND content = 'todo ' || id AND type = 'forum'`, upTodoPending); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = $1 AND content = 'todo ' || id AND type = 'forum'`, upTodoPending); n != 1 {
 		t.Error("a refused edit wrote")
 	}
 }
@@ -303,7 +304,7 @@ func TestV1TodoTransitions(t *testing.T) {
 
 func TestV1TodoTransitionIsGuarded(t *testing.T) {
 	f := newUpdateFix(t, nil)
-	store := updateRepo.NewStore(database.PoolOf(f.db))
+	store := updateRepo.NewStore(f.db)
 	moved, err := store.TransitionTodo(t.Context(), upTodoClaimed, updateModel.TodoStatusPending, updateModel.TodoStatusClaimed,
 		map[string]any{"claimed_user_id": w3UserGrant})
 	if err != nil || moved {
@@ -330,7 +331,7 @@ func TestV1TodoViewerMatchesTheGates(t *testing.T) {
 		{"can_edit", map[string]any{"text": "edited"}},
 	}
 	f := newUpdateFix(t, nil)
-	seeded, err := database.Rows[updateModel.Todo](t.Context(), database.PoolOf(f.db),
+	seeded, err := database.Rows[updateModel.Todo](t.Context(), f.db,
 		`SELECT * FROM todo WHERE id BETWEEN $1 AND $2`, upTodoMin, upTodoMax)
 	if err != nil {
 		t.Fatal(err)
@@ -341,10 +342,8 @@ func TestV1TodoViewerMatchesTheGates(t *testing.T) {
 			if s.ID != id {
 				continue
 			}
-			if err := f.db.Exec(`UPDATE todo SET status = ?, claimed_user_id = ?, completed_time = ?, content = ?, type = ? WHERE id = ?`,
-				s.Status, s.ClaimedUserID, s.CompletedTime, s.Content, s.Type, id).Error; err != nil {
-				t.Fatal(err)
-			}
+			testdb.Exec(t, f.db, `UPDATE todo SET status = $1, claimed_user_id = $2, completed_time = $3, content = $4, type = $5 WHERE id = $6`,
+				s.Status, s.ClaimedUserID, s.CompletedTime, s.Content, s.Type, id)
 		}
 	}
 	for _, id := range []int{upTodoPending, upTodoClaimed, upTodoDone, upTodoDiscarded, upTodoOrphan} {
@@ -389,10 +388,10 @@ func TestV1TodoDelete(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = ?`, upTodoDone); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM todo WHERE id = $1`, upTodoDone); n != 0 {
 		t.Error("the row is still there")
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = ?`, upTodoDone); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'TODO_CREATION' AND source_id = $1`, upTodoDone); n != 0 {
 		t.Error("the feed card is still there")
 	}
 	resp, body = f.up(t, http.MethodDelete, url, "/todos/{todo_id}", "sess-staff", nil, "", nil)
