@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -235,7 +236,7 @@ func (w *Writes) deleteComment(ctx context.Context, in *commentInput) (*struct{}
 		// A moderator could not remove a comment whose author was too poor to
 		// pay for it: the balance was a hard gate and the deletion rolled back.
 		// The charge is best effort now, capped at the cached balance.
-		state, err := w.state.LockForUpdate(tx, comment.UserID)
+		state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), comment.UserID)
 		if err != nil {
 			return err
 		}

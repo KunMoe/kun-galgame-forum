@@ -64,11 +64,11 @@ func (s *AuthService) OAuthCallback(
 		)
 	}
 
-	if err := s.stateRepo.Ensure(oauthUser.ID); err != nil {
+	if err := s.stateRepo.Ensure(ctx, oauthUser.ID); err != nil {
 		return nil, errors.ErrInternal("初始化用户状态失败")
 	}
 
-	state, _ := s.stateRepo.FindByID(oauthUser.ID)
+	state, _ := s.stateRepo.FindByID(ctx, oauthUser.ID)
 	moe := 0
 	if state != nil {
 		moe = state.Moemoepoint

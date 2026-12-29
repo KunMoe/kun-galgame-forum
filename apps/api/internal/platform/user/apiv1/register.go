@@ -8,7 +8,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/platform/auth/oauth"
-	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/internal/platform/purge"
@@ -31,7 +31,7 @@ type Users struct {
 	content       *repository.UserContentRepository
 	paths         *repository.MoemoepointPathRepository
 	works         *workrepr.Hydrator
-	resources     *resourceapiv1x.Service
+	resources     *resourceapiv1.Service
 	community     *communityclient.Client
 	wall          *wallapiv1.Service
 	contributed   func(context.Context, int64) ([]int, error)
@@ -56,7 +56,7 @@ type Deps struct {
 	Content       *repository.UserContentRepository
 	Paths         *repository.MoemoepointPathRepository
 	Works         *workrepr.Hydrator
-	Resources     *resourceapiv1x.Service
+	Resources     *resourceapiv1.Service
 	Community     *communityclient.Client
 	Wall          *wallapiv1.Service
 	Contributed   func(context.Context, int64) ([]int, error)

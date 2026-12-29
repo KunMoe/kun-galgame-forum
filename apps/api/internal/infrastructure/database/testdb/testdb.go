@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -149,6 +150,54 @@ func targets(t testing.TB, rows pgx.Rows, row reflect.Value) []any {
 	}
 	return out
 }
+
+// Broken answers every query with an error.
+func Broken(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.NewWithConfig(context.Background(), Open(t).Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+	return pool
+}
+
+// Recorder keeps every statement its pool ran.
+type Recorder struct {
+	mu   sync.Mutex
+	sqls []string
+}
+
+func (r *Recorder) SQL() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.sqls)
+}
+
+func (r *Recorder) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sqls = append(r.sqls, data.SQL)
+	return ctx
+}
+
+func (*Recorder) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+// Record is Open for a test about which statements run rather than what they
+// answer.
+func Record(t testing.TB) (*pgxpool.Pool, *Recorder) {
+	t.Helper()
+	cfg := Open(t).Config()
+	recorder := &Recorder{}
+	cfg.ConnConfig.Tracer = recorder
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool, recorder
+}
+
 func redact(msg, dsn string) string {
 	msg = strings.ReplaceAll(msg, dsn, "<"+EnvVar+">")
 	for _, part := range dsnParts(dsn) {

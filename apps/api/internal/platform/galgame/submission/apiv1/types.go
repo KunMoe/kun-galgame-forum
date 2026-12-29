@@ -3,7 +3,7 @@ package apiv1
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/collect"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -81,7 +81,7 @@ type SubmissionIntroduction struct {
 type workSubmissionCreate struct {
 	DisplayName      string                   `json:"display_name" required:"false" maxLength:"500" doc:"Display name. When omitted, the first non-blank title in ja, zh-Hans, zh-Hant, en is used. Free text; never use it as a decision input."`
 	Titles           []SubmissionTitle        `json:"titles" minItems:"1" maxItems:"100" doc:"Official titles. Titles and aliases together hold at most 100."`
-	Aliases          []entityapiv1x.AliasName `json:"aliases" required:"false" maxItems:"100" doc:"Alias titles, counted against the same 100. Blank entries are ignored. Free text; never use it as a decision input."`
+	Aliases          []entityapiv1.AliasName  `json:"aliases" required:"false" maxItems:"100" doc:"Alias titles, counted against the same 100. Blank entries are ignored. Free text; never use it as a decision input."`
 	Introductions    []SubmissionIntroduction `json:"introductions" required:"false" maxItems:"4" doc:"At most one introduction per language. Blank ones are ignored."`
 	OriginalLanguage *string                  `json:"original_language" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"Original language as a BCP-47 tag from catalog's closed set. null is refused."`
 	ContentRating    string                   `json:"content_rating" enum:"all_ages,sensitive,r18" maxLength:"9" doc:"Age rating. Never derived from is_nsfw."`

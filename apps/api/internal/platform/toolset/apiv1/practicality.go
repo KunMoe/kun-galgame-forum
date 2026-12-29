@@ -19,10 +19,10 @@ func (s *Service) putToolsetPracticality(ctx context.Context, in *putPracticalit
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.UpsertPracticality(row.ID, user.ID, in.Body.Rating); err != nil {
+	if err := s.store.UpsertPracticality(ctx, row.ID, user.ID, in.Body.Rating); err != nil {
 		return nil, problem.Internal(err)
 	}
-	prac, err := s.store.Practicality([]int{row.ID})
+	prac, err := s.store.Practicality(ctx, []int{row.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

@@ -105,7 +105,7 @@ func (s *Users) listUserTopics(ctx context.Context, in *listUserTopicsInput) (*l
 			return nil, httpapi.PermissionRequired()
 		}
 	}
-	rows, count, err := s.content.ListUserTopics(repository.UserListQuery{
+	rows, count, err := s.content.ListUserTopics(ctx, repository.UserListQuery{
 		OwnerID: ownerID, Relation: in.Relation, IncludeNSFW: in.IncludeNSFW,
 		Authenticated: viewer != nil, Offset: page.Offset(), Limit: page.Limit,
 	})
@@ -130,7 +130,7 @@ func (s *Users) listUserReplies(ctx context.Context, in *listUserRepliesInput) (
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.content.ListUserReplies(repository.UserListQuery{
+	rows, count, err := s.content.ListUserReplies(ctx, repository.UserListQuery{
 		OwnerID: ownerID, Relation: in.Relation, IncludeNSFW: in.IncludeNSFW,
 		Authenticated: viewer != nil, Offset: page.Offset(), Limit: page.Limit,
 	})
@@ -170,7 +170,7 @@ func (s *Users) listUserComments(ctx context.Context, in *listUserCommentsInput)
 	if prob != nil {
 		return nil, prob
 	}
-	rows, count, err := s.content.ListUserComments(repository.UserListQuery{
+	rows, count, err := s.content.ListUserComments(ctx, repository.UserListQuery{
 		OwnerID: ownerID, Relation: in.Relation, IncludeNSFW: in.IncludeNSFW,
 		Authenticated: viewer != nil, Offset: page.Offset(), Limit: page.Limit,
 	})

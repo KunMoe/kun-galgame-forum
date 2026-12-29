@@ -215,7 +215,7 @@ func (s *Service) patchSettings(ctx context.Context, in *patchSettingsInput) (*s
 		return nil, p
 	}
 	if len(values) > 0 {
-		if err := s.store.Set(values, uid); err != nil {
+		if err := s.store.Set(ctx, values, uid); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}

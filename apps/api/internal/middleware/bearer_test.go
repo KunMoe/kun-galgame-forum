@@ -93,7 +93,7 @@ func call(t *testing.T, app *fiber.App, path, authorization string) (int, echoed
 
 func TestBearerAuthenticatesWithoutStaffPowers(t *testing.T) {
 	var seen seenLog
-	app := newAuthApp(t, stubVerifier{}, func(uid int, roles []string) error {
+	app := newAuthApp(t, stubVerifier{}, func(_ context.Context, uid int, roles []string) error {
 		seen.calls = append(seen.calls, roles)
 		return nil
 	})
@@ -152,7 +152,7 @@ func TestBearerFailures(t *testing.T) {
 			"/required", "Bearer " + goodToken, 401, 205},
 		{"an unreachable OP is not a logout", stubVerifier{err: oauth.ErrKeysUnavailable}, nil,
 			"/required", "Bearer " + goodToken, 500, 233},
-		{"first-seen provisioning failed", stubVerifier{}, func(int, []string) error { return stderrors.New("db down") },
+		{"first-seen provisioning failed", stubVerifier{}, func(context.Context, int, []string) error { return stderrors.New("db down") },
 			"/required", "Bearer " + goodToken, 500, 233},
 	} {
 		app := newAuthApp(t, tc.verifier, tc.firstSeen)
@@ -165,7 +165,7 @@ func TestBearerFailures(t *testing.T) {
 
 func TestFailedFirstSeenIsRetried(t *testing.T) {
 	calls := 0
-	app := newAuthApp(t, stubVerifier{}, func(int, []string) error {
+	app := newAuthApp(t, stubVerifier{}, func(context.Context, int, []string) error {
 		calls++
 		if calls == 1 {
 			return stderrors.New("db blip")

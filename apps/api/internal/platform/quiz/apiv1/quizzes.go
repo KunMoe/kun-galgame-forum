@@ -82,7 +82,7 @@ func (s *Service) getQuiz(ctx context.Context, in *quizIDInput) (*quizOutput, er
 	if p != nil {
 		return nil, p
 	}
-	if p := s.bumpView(row.ID); p != nil {
+	if p := s.bumpView(ctx, row.ID); p != nil {
 		return nil, p
 	}
 	row.View++

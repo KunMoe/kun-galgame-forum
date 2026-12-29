@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/annualrecap"
 	"kun-galgame-api/internal/platform/auth/oauth"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
@@ -21,11 +22,11 @@ func (a *App) newUserV1() *userapiv1.Users {
 	users := a.UserService
 	if users == nil && a.DB != nil {
 		if state == nil {
-			state = repository.NewStateRepository(a.DB)
+			state = repository.NewStateRepository(database.PoolOf(a.DB))
 		}
 		galgameStats := galgameService.NewGalgameUserStatsService(nil, nil, galgameRepo.NewGalgameRepository(a.DB))
 		users = service.NewUserService(
-			state, repository.NewUserStatsRepository(a.DB), a.Redis, nil, galgameStats, a.UserClient, nil,
+			state, repository.NewUserStatsRepository(database.PoolOf(a.DB)), a.Redis, nil, galgameStats, a.UserClient, nil,
 		)
 		a.UserService = users
 		if a.UserState == nil {
@@ -56,8 +57,8 @@ func (a *App) newUserV1() *userapiv1.Users {
 	var content *repository.UserContentRepository
 	var paths *repository.MoemoepointPathRepository
 	if a.DB != nil {
-		content = repository.NewUserContentRepository(a.DB)
-		paths = repository.NewMoemoepointPathRepository(a.DB)
+		content = repository.NewUserContentRepository(database.PoolOf(a.DB))
+		paths = repository.NewMoemoepointPathRepository(database.PoolOf(a.DB))
 	}
 	var works *workrepr.Hydrator
 	if a.DB != nil && a.ResourceCatalog != nil {

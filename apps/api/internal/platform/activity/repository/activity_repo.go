@@ -1,12 +1,14 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	galgameModel "kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/playstate"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
-	"kun-galgame-api/pkg/miniapp"
+	"kun-galgame-api/internal/platform/topic/miniapp"
 
 	"gorm.io/gorm"
 )
@@ -131,8 +133,8 @@ func (r *ActivityRepository) FetchTopicSections(ids []int) (map[int][]string, er
 	return collectIDNames(rows), nil
 }
 
-func (r *ActivityRepository) FetchTopicMiniApps(ids []int) map[int][]string {
-	return miniapp.ByTopic(r.db, ids)
+func (r *ActivityRepository) FetchTopicMiniApps(ctx context.Context, ids []int) map[int][]string {
+	return miniapp.ByTopic(ctx, database.PoolOf(r.db), ids)
 }
 
 type EditRevision struct {

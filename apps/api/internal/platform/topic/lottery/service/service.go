@@ -65,7 +65,7 @@ func (s *LotteryService) OpenCode(sealed string) (string, error) {
 // account is for, so an author needs either an account old enough to be
 // inconvenient to farm or enough moemoepoint to have actually contributed.
 func (s *LotteryService) CreatorEligible(ctx context.Context, userID int) bool {
-	state, err := s.stateRepo.FindByID(userID)
+	state, err := s.stateRepo.FindByID(ctx, userID)
 	if err == nil && state.Moemoepoint >= topicModel.LotteryMinMoemoepoint {
 		return true
 	}
@@ -123,7 +123,7 @@ func (s *LotteryService) EntryBlock(ctx context.Context, lottery *lotteryModel.T
 		}
 	}
 	if lottery.MinMoemoepoint > 0 {
-		state, err := s.stateRepo.FindByID(userID)
+		state, err := s.stateRepo.FindByID(ctx, userID)
 		if err != nil || state.Moemoepoint < lottery.MinMoemoepoint {
 			return EntryBlockBelowMinimum, nil
 		}

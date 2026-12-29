@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -31,7 +32,7 @@ func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
 		}
 	}
 
-	counts, err := NewUserStatsRepository(db).ProfileCounts(owner, time.Now())
+	counts, err := NewUserStatsRepository(database.PoolOf(db)).ProfileCounts(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +44,7 @@ func TestProfileCountsSkipWorksCatalogWillNotRender(t *testing.T) {
 	if err := db.Exec("UPDATE galgame SET catalog_rendered = true WHERE id = ?", unlisted).Error; err != nil {
 		t.Fatal(err)
 	}
-	counts, err = NewUserStatsRepository(db).ProfileCounts(owner, time.Now())
+	counts, err = NewUserStatsRepository(database.PoolOf(db)).ProfileCounts(t.Context(), owner, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

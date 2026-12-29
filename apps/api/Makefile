@@ -21,6 +21,12 @@ lint:
 openapi:
 	go run ./cmd/openapi
 
+# Regenerate the sqlc packages after changing a query or a migration, and the
+# OpenAPI document after changing an operation
+generate:
+	go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0 generate
+	go run ./cmd/openapi
+
 # Run all pending up migrations
 migrate:
 	go run ./cmd/migrate up

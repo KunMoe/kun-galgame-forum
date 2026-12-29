@@ -15,7 +15,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/resourcevocab"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/catalogclient"
@@ -92,15 +92,15 @@ func clientProductLocale(olang string) string {
 	}
 }
 
-func aliasesOf(d *client.CatalogWorkDetail, displayName string) []entityapiv1x.AliasName {
-	out := []entityapiv1x.AliasName{}
+func aliasesOf(d *client.CatalogWorkDetail, displayName string) []entityapiv1.AliasName {
+	out := []entityapiv1.AliasName{}
 	seen := map[string]bool{displayName: true, "": true}
 	for _, t := range d.Titles {
 		if seen[t.Title] || utf8.RuneCountInString(t.Title) > 512 {
 			continue
 		}
 		seen[t.Title] = true
-		out = append(out, entityapiv1x.AliasName(t.Title))
+		out = append(out, entityapiv1.AliasName(t.Title))
 		if len(out) >= 1000 {
 			break
 		}
@@ -211,7 +211,7 @@ func creditsOf(d *client.CatalogWorkDetail) []WorkCreditGroup {
 				i = len(people)
 				at[p.ID] = i
 				people = append(people, WorkCreditPerson{
-					CreditNameRef: entityapiv1x.CreditNameRef{
+					CreditNameRef: entityapiv1.CreditNameRef{
 						Object: "credit_name", ID: repr.ID(int(p.ID)),
 						CatalogName: workrepr.Name(p.DisplayName, p.Latin, client.LocalizedValues(p.Localized)),
 					},
@@ -245,17 +245,17 @@ func charactersOf(ctx context.Context, d *client.CatalogWorkDetail, cdn string, 
 			slog.Warn("work characters: unknown character_kind, row dropped", "character_id", c.ID, "character_kind", c.Kind)
 			continue
 		}
-		voices := make([]entityapiv1x.CreditNameRef, 0, len(c.Voices))
+		voices := make([]entityapiv1.CreditNameRef, 0, len(c.Voices))
 		for i := range c.Voices {
 			v := &c.Voices[i]
-			voices = append(voices, entityapiv1x.CreditNameRef{
+			voices = append(voices, entityapiv1.CreditNameRef{
 				Object: "credit_name", ID: repr.ID(int(v.ID)),
 				CatalogName: workrepr.Name(v.DisplayName, v.Latin, client.LocalizedValues(v.Localized)),
 				Lang:        workrepr.Lang(v.Lang),
 			})
 		}
 		out = append(out, WorkCharacter{
-			CharacterRef: entityapiv1x.CharacterRef{
+			CharacterRef: entityapiv1.CharacterRef{
 				Object: "character", ID: repr.ID(int(c.ID)),
 				CatalogName: workrepr.Name(c.DisplayName, c.Latin, client.LocalizedValues(c.Localized)),
 			},
@@ -395,9 +395,9 @@ func (s *Service) companiesOf(ctx context.Context, d *client.CatalogWorkDetail) 
 			kind = a.kind
 		}
 		co := WorkCompany{
-			CompanySummary: entityapiv1x.CompanySummary{
+			CompanySummary: entityapiv1.CompanySummary{
 				Object: "company", ID: repr.ID(int(id)), CatalogName: names[id],
-				CompanyKind: kind, Aliases: []entityapiv1x.AliasName{},
+				CompanyKind: kind, Aliases: []entityapiv1.AliasName{},
 				CatalogWorkCount: max(int(a.workCount), 0),
 			},
 			Links:            []workrepr.CatalogLink{},
@@ -440,23 +440,23 @@ func (s *Service) companiesOf(ctx context.Context, d *client.CatalogWorkDetail) 
 	return out
 }
 
-func aliasNames(values []string) []entityapiv1x.AliasName {
-	out := make([]entityapiv1x.AliasName, 0, len(values))
+func aliasNames(values []string) []entityapiv1.AliasName {
+	out := make([]entityapiv1.AliasName, 0, len(values))
 	for _, v := range values {
 		if v != "" && len(v) <= 512 {
-			out = append(out, entityapiv1x.AliasName(v))
+			out = append(out, entityapiv1.AliasName(v))
 		}
 	}
 	return out
 }
 
-func (s *Service) enginesOf(ctx context.Context, d *client.CatalogWorkDetail) []entityapiv1x.Engine {
-	out := make([]entityapiv1x.Engine, 0, len(d.Engines))
+func (s *Service) enginesOf(ctx context.Context, d *client.CatalogWorkDetail) []entityapiv1.Engine {
+	out := make([]entityapiv1.Engine, 0, len(d.Engines))
 	for _, e := range d.Engines {
-		out = append(out, entityapiv1x.Engine{
+		out = append(out, entityapiv1.Engine{
 			Object: "engine", ID: repr.ID(int(e.ID)),
 			CatalogName:      workrepr.Name(cmp.Or(e.DisplayName, e.Name), "", client.LocalizedValues(e.Localized)),
-			Aliases:          []entityapiv1x.AliasName{},
+			Aliases:          []entityapiv1.AliasName{},
 			CatalogWorkCount: max(e.WorkCount, 0),
 		})
 	}
@@ -483,13 +483,13 @@ func (s *Service) enginesOf(ctx context.Context, d *client.CatalogWorkDetail) []
 	return out
 }
 
-func (s *Service) seriesOf(ctx context.Context, d *client.CatalogWorkDetail) []entityapiv1x.SeriesSummary {
-	out := make([]entityapiv1x.SeriesSummary, 0, len(d.Series))
+func (s *Service) seriesOf(ctx context.Context, d *client.CatalogWorkDetail) []entityapiv1.SeriesSummary {
+	out := make([]entityapiv1.SeriesSummary, 0, len(d.Series))
 	for _, sr := range d.Series {
-		out = append(out, entityapiv1x.SeriesSummary{
+		out = append(out, entityapiv1.SeriesSummary{
 			Object: "series", ID: repr.ID(int(sr.ID)),
 			CatalogName: workrepr.Name(cmp.Or(sr.DisplayName, sr.Name), "", client.LocalizedValues(sr.Localized)),
-			SampleWorks: []entityapiv1x.SeriesSampleWork{},
+			SampleWorks: []entityapiv1.SeriesSampleWork{},
 		})
 	}
 	detail := s.DetailCatalog()
@@ -511,7 +511,7 @@ func (s *Service) seriesOf(ctx context.Context, d *client.CatalogWorkDetail) []e
 				card.CatalogWorkCount = max(rec.WorkCount, 0)
 			}
 		})
-		samples := entityapiv1x.SeriesSummary{SampleWorks: []entityapiv1x.SeriesSampleWork{}}
+		samples := entityapiv1.SeriesSummary{SampleWorks: []entityapiv1.SeriesSampleWork{}}
 		series.Go(func() { s.fillSeriesSamples(ctx, int(id), &samples) })
 		series.Wait()
 		card.SampleWorks = samples.SampleWorks
@@ -531,7 +531,7 @@ func fillEach(n int, fn func(i int)) {
 	wg.Wait()
 }
 
-func (s *Service) fillSeriesSamples(ctx context.Context, seriesID int, card *entityapiv1x.SeriesSummary) {
+func (s *Service) fillSeriesSamples(ctx context.Context, seriesID int, card *entityapiv1.SeriesSummary) {
 	detail := s.DetailCatalog()
 	if detail == nil || s.lists == nil {
 		return
@@ -562,7 +562,7 @@ func (s *Service) fillSeriesSamples(ctx context.Context, seriesID int, card *ent
 		}
 		card.ListedWorkCount++
 		if len(card.SampleWorks) < 5 {
-			card.SampleWorks = append(card.SampleWorks, entityapiv1x.SeriesSampleWork{
+			card.SampleWorks = append(card.SampleWorks, entityapiv1.SeriesSampleWork{
 				WorkRef: workrepr.Ref(ctx, &rows[i], s.Cdn),
 				Banner:  workrepr.Banner(&rows[i], s.Cdn),
 			})

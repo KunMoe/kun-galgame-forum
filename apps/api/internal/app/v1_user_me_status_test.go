@@ -85,7 +85,7 @@ func TestV1CheckInDeltaIsDeterministic(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("first %d %+v", resp.StatusCode, first)
 	}
-	if err := f.UserState.ResetDailyCheckIn(w3UserAlice); err != nil {
+	if err := f.UserState.ResetDailyCheckIn(t.Context(), w3UserAlice); err != nil {
 		t.Fatal(err)
 	}
 	resp, second := f.call(t, http.MethodPost, mePath+"/check-ins", "/me/check-ins", "sess-alice", keyUUID(802), nil, nil)

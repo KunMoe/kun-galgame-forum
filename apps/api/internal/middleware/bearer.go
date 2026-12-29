@@ -27,7 +27,7 @@ type AccessTokenVerifier interface {
 // FirstSeen stands in for what the web OAuth callback does at login, which a
 // Bearer client never passes through: without the local user-state row every
 // write that locks it (topic create, check-in) fails.
-type FirstSeen func(userID int, roles []string) error
+type FirstSeen func(ctx context.Context, userID int, roles []string) error
 
 type Bearer struct {
 	verifier  AccessTokenVerifier
@@ -105,7 +105,7 @@ func (b *Bearer) markSeen(ctx context.Context, userID int, roles []string) error
 	if err != nil || !fresh {
 		return err
 	}
-	if err := b.firstSeen(userID, roles); err != nil {
+	if err := b.firstSeen(ctx, userID, roles); err != nil {
 		b.rdb.Del(ctx, key)
 		return err
 	}

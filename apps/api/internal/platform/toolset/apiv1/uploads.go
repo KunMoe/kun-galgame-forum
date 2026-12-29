@@ -39,7 +39,7 @@ func (s *Service) createToolsetUpload(ctx context.Context, in *createUploadInput
 		return nil, httpapi.ValidationFailed(errs...)
 	}
 	if !user.Can(perm.ToolsetUploadBypass) {
-		used, moe, err := s.store.DailyUploadState(user.ID)
+		used, moe, err := s.store.DailyUploadState(ctx, user.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -69,10 +69,10 @@ func (s *Service) createToolsetUpload(ctx context.Context, in *createUploadInput
 		FileSize:     body.FileSize,
 		CreatedAt:    time.Now(),
 	}
-	if err := s.store.InsertUpload(&row); err != nil {
+	if err := s.store.InsertUpload(ctx, &row); err != nil {
 		return nil, problem.Internal(err)
 	}
-	fresh, err := s.store.FindUpload(toolset.ID, init.Uuid)
+	fresh, err := s.store.FindUpload(ctx, toolset.ID, init.Uuid)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -89,7 +89,7 @@ func (s *Service) getToolsetUpload(ctx context.Context, in *uploadIDInput) (*upl
 	if p != nil {
 		return nil, p
 	}
-	row, p := s.ownedUpload(user.ID, in.ToolsetID, in.UploadID)
+	row, p := s.ownedUpload(ctx, user.ID, in.ToolsetID, in.UploadID)
 	if p != nil {
 		return nil, p
 	}
@@ -114,7 +114,7 @@ func (s *Service) updateToolsetUpload(ctx context.Context, in *patchUploadInput)
 	if p != nil {
 		return nil, p
 	}
-	row, p := s.ownedUpload(user.ID, in.ToolsetID, in.UploadID)
+	row, p := s.ownedUpload(ctx, user.ID, in.ToolsetID, in.UploadID)
 	if p != nil {
 		return nil, p
 	}
@@ -143,10 +143,10 @@ func (s *Service) updateToolsetUpload(ctx context.Context, in *patchUploadInput)
 	if art != nil && art.FileSize > 0 {
 		size = art.FileSize
 	}
-	if _, err := s.store.CompleteUpload(row.ArtifactUUID, user.ID, size); err != nil {
+	if _, err := s.store.CompleteUpload(ctx, row.ArtifactUUID, user.ID, size); err != nil {
 		return nil, problem.Internal(err)
 	}
-	fresh, err := s.store.FindUpload(row.ToolsetID, row.ArtifactUUID)
+	fresh, err := s.store.FindUpload(ctx, row.ToolsetID, row.ArtifactUUID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -161,7 +161,7 @@ func (s *Service) deleteToolsetUpload(ctx context.Context, in *uploadIDInput) (*
 	if p != nil {
 		return nil, p
 	}
-	row, p := s.ownedUpload(user.ID, in.ToolsetID, in.UploadID)
+	row, p := s.ownedUpload(ctx, user.ID, in.ToolsetID, in.UploadID)
 	if p != nil {
 		return nil, p
 	}
@@ -174,24 +174,24 @@ func (s *Service) deleteToolsetUpload(ctx context.Context, in *uploadIDInput) (*
 	if err := s.artifact.Delete(ctx, row.ArtifactUUID); err != nil {
 		return nil, problem.Unavailable(err)
 	}
-	if err := s.store.DeleteUpload(row.ArtifactUUID); err != nil {
+	if err := s.store.DeleteUpload(ctx, row.ArtifactUUID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &noContentOutput{}, nil
 }
 
-func (s *Service) ownedUpload(userID int, toolsetRaw, uploadID string) (*model.ToolsetUpload, *problem.Problem) {
+func (s *Service) ownedUpload(ctx context.Context, userID int, toolsetRaw, uploadID string) (*model.ToolsetUpload, *problem.Problem) {
 	tid, ok := repr.ParsePathID(toolsetRaw)
 	if !ok {
 		return nil, httpapi.NotFound()
 	}
-	if _, err := s.store.Find(tid); err != nil {
+	if _, err := s.store.Find(ctx, tid); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}
 		return nil, problem.Internal(err)
 	}
-	row, err := s.store.FindUpload(tid, uploadID)
+	row, err := s.store.FindUpload(ctx, tid, uploadID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()

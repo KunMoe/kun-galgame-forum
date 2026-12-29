@@ -70,7 +70,7 @@ func (s *Users) putProfileSettings(ctx context.Context, in *putProfileSettingsIn
 		return nil, prob
 	}
 	required := in.Body.IsSignInRequired
-	if err := s.users.SetProfileSignInRequired(httpapi.User(ctx).ID, required); err != nil {
+	if err := s.users.SetProfileSignInRequired(ctx, httpapi.User(ctx).ID, required); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return profileSettings(required), nil

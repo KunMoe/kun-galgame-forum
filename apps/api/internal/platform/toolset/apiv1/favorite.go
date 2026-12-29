@@ -29,7 +29,7 @@ func (s *Service) setFavorite(ctx context.Context, rawID string, on bool) (*enga
 	if p != nil {
 		return nil, p
 	}
-	favID, changed, err := s.store.SetFavorite(row.ID, user.ID, on)
+	favID, changed, err := s.store.SetFavorite(ctx, row.ID, user.ID, on)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -41,7 +41,7 @@ func (s *Service) setFavorite(ctx context.Context, rawID string, on bool) (*enga
 		s.award(row.UserID, delta, moemoepoint.ReasonLiked, moemoepoint.Ref("toolset", row.ID),
 			moemoepoint.Key(event, "toolset_favorite_"+strconv.FormatInt(favID, 10)))
 	}
-	count, favorited, err := s.store.Engagement(row.ID, user.ID)
+	count, favorited, err := s.store.Engagement(ctx, row.ID, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

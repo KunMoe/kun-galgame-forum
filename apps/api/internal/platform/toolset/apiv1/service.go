@@ -143,15 +143,15 @@ func (s *Service) summaries(ctx context.Context, rows []model.GalgameToolset) ([
 	if p != nil {
 		return nil, p
 	}
-	aliases, err := s.store.Aliases(ids)
+	aliases, err := s.store.Aliases(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	prac, err := s.store.Practicality(ids)
+	prac, err := s.store.Practicality(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	dls, err := s.store.DownloadSums(ids)
+	dls, err := s.store.DownloadSums(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -204,7 +204,7 @@ func (s *Service) visibleToolset(ctx context.Context, rawID string) (*model.Galg
 	if !ok {
 		return nil, nil, httpapi.NotFound()
 	}
-	row, err := s.store.Find(id)
+	row, err := s.store.Find(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, httpapi.NotFound()
@@ -230,11 +230,11 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameToolset, users m
 	if p != nil {
 		return nil, p
 	}
-	contribIDs, err := s.store.ContributorIDs(row.ID)
+	contribIDs, err := s.store.ContributorIDs(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	resources, err := s.store.Resources(row.ID)
+	resources, err := s.store.Resources(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -256,7 +256,7 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameToolset, users m
 		}
 		contributors = append(contributors, repr.NewUserRef(s.cdn, users[id]))
 	}
-	resOut, p := s.resourceSummaries(resources, users, viewer)
+	resOut, p := s.resourceSummaries(ctx, resources, users, viewer)
 	if p != nil {
 		return nil, p
 	}
@@ -274,11 +274,11 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameToolset, users m
 		Content:           doc, Contributors: contributors, Resources: resOut,
 	}
 	if viewer != nil {
-		rating, err := s.store.UserRating(row.ID, viewer.ID)
+		rating, err := s.store.UserRating(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
-		favorited, err := s.store.HasFavorited(row.ID, viewer.ID)
+		favorited, err := s.store.HasFavorited(ctx, row.ID, viewer.ID)
 		if err != nil {
 			return nil, problem.Internal(err)
 		}
@@ -292,7 +292,7 @@ func (s *Service) detail(ctx context.Context, row *model.GalgameToolset, users m
 	return &out, nil
 }
 
-func (s *Service) resourceSummaries(
+func (s *Service) resourceSummaries(ctx context.Context,
 	rows []model.GalgameToolsetResource,
 	users map[int]userclient.User,
 	viewer *middleware.UserInfo,
@@ -303,7 +303,7 @@ func (s *Service) resourceSummaries(
 			uuids = append(uuids, r.ArtifactUUID)
 		}
 	}
-	uploads, err := s.store.UploadsByUUIDs(uuids)
+	uploads, err := s.store.UploadsByUUIDs(ctx, uuids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

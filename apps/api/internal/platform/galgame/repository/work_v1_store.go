@@ -1,8 +1,10 @@
 package repository
 
 import (
+	"context"
 	"strconv"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/galgame/model"
 	msgModel "kun-galgame-api/internal/platform/message/model"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -28,12 +30,12 @@ func (s *WorkV1Store) InTx(fn func(tx *gorm.DB) error) error {
 	return s.db.Transaction(fn)
 }
 
-func (s *WorkV1Store) IncrementView(workID int) error {
+func (s *WorkV1Store) IncrementView(ctx context.Context, workID int) error {
 	res := s.db.Exec(`UPDATE galgame SET view = view + 1 WHERE id = ?`, workID)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return res.Error
 	}
-	return viewstats.BumpDaily(s.db, viewstats.GalgameDaily, workID)
+	return viewstats.BumpDaily(ctx, database.PoolOf(s.db), viewstats.GalgameDaily, workID)
 }
 
 type workLocal struct {

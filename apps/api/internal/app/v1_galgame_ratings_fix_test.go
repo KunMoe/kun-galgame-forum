@@ -21,7 +21,7 @@ import (
 	"kun-galgame-api/internal/platform/auth/oauth"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/internal/platform/galgame/playstate"
-	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -206,7 +206,7 @@ func newGRFix(t *testing.T) *grFix {
 	}
 
 	helpers := galgameService.InteractionHelpers{}
-	svc := ratingapiv1x.New(ratingapiv1x.Deps{
+	svc := ratingapiv1.New(ratingapiv1.Deps{
 		Store:  galgameRepo.NewRatingStore(db),
 		Rows:   f.cat,
 		Works:  workrepr.NewHydrator(f.cat, db, geCDN),

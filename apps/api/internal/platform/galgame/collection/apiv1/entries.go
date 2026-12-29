@@ -12,7 +12,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	submissionapiv1 "kun-galgame-api/internal/platform/galgame/submission/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -89,7 +89,7 @@ func (s *Service) listCollectionEntries(ctx context.Context, in *listCollectionE
 		}
 		entry := CollectionEntry{
 			Object: "collection_entry", WorkSummary: sum, Note: noteOrNull(it.Note), AddedAt: added,
-			TopTags: []workrepr.TagRef{}, ScenarioCredits: []entityapiv1x.CreditNameRef{}, IllustrationCredits: []entityapiv1x.CreditNameRef{},
+			TopTags: []workrepr.TagRef{}, ScenarioCredits: []entityapiv1.CreditNameRef{}, IllustrationCredits: []entityapiv1.CreditNameRef{},
 		}
 		if row, ok := details[id]; ok {
 			entry.TopTags = workrepr.TopTags(&row, in.IncludeNSFW, 6)
@@ -101,10 +101,10 @@ func (s *Service) listCollectionEntries(ctx context.Context, in *listCollectionE
 	return &collectionEntryPageOutput{Body: repr.NewPageList(entries, n, rel)}, nil
 }
 
-func creditRefs(credits []client.CatalogCredit) []entityapiv1x.CreditNameRef {
-	out := make([]entityapiv1x.CreditNameRef, 0, len(credits))
+func creditRefs(credits []client.CatalogCredit) []entityapiv1.CreditNameRef {
+	out := make([]entityapiv1.CreditNameRef, 0, len(credits))
 	for _, c := range credits {
-		out = append(out, entityapiv1x.CreditNameRef{
+		out = append(out, entityapiv1.CreditNameRef{
 			Object: "credit_name", ID: repr.ID(int(c.ID)),
 			CatalogName: workrepr.Name(c.DisplayName, c.Latin, client.LocalizedValues(c.Localized)),
 		})

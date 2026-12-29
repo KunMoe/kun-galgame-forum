@@ -5,111 +5,101 @@ import (
 	"encoding/json"
 	"errors"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/user/model"
+	"kun-galgame-api/internal/platform/user/repository/sqlcgen"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type StateRepository struct {
-	db *gorm.DB
+	q *sqlcgen.Queries
 }
 
-func NewStateRepository(db *gorm.DB) *StateRepository {
-	return &StateRepository{db: db}
+func NewStateRepository(pool *pgxpool.Pool) *StateRepository {
+	return &StateRepository{q: sqlcgen.New(pool)}
 }
 
-func (r *StateRepository) Ensure(userID int) error {
+func (r *StateRepository) Ensure(ctx context.Context, userID int) error {
 	if userID <= 0 {
 		return errors.New("invalid userID")
 	}
-	row := model.KungalUserState{UserID: userID, Moemoepoint: 7}
-	return r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
+	return r.q.EnsureState(ctx, userID)
 }
 
-func (r *StateRepository) FindByID(userID int) (*model.KungalUserState, error) {
-	var s model.KungalUserState
-	err := r.db.First(&s, "user_id = ?", userID).Error
-	return &s, err
-}
-
-func (r *StateRepository) LockForUpdate(tx *gorm.DB, userID int) (*model.KungalUserState, error) {
-	var s model.KungalUserState
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("user_id = ?", userID).
-		First(&s).Error
-	return &s, err
-}
-
-func (r *StateRepository) CheckIn(userID int) (bool, error) {
-	res := r.db.Model(&model.KungalUserState{}).
-		Where("user_id = ? AND daily_check_in = 0", userID).
-		Update("daily_check_in", 1)
-	if res.Error != nil {
-		return false, res.Error
+func stateOf(row sqlcgen.GetStateRow) (*model.KungalUserState, error) {
+	s := &model.KungalUserState{
+		UserID: row.UserID, Moemoepoint: row.Moemoepoint, DailyCheckIn: row.DailyCheckIn,
+		DailyImageCount: row.DailyImageCount, DailyToolsetUploadCount: row.DailyToolsetUploadCount,
+		DailyToolsetUploadBytes: row.DailyToolsetUploadBytes, CreatedAt: row.CreatedAt,
 	}
-	return res.RowsAffected > 0, nil
+	return s, json.Unmarshal(row.MutedNotificationTypes, &s.MutedNotificationTypes)
 }
 
-func (r *StateRepository) ResetDailyCheckIn(userID int) error {
-	return r.db.Model(&model.KungalUserState{}).
-		Where("user_id = ?", userID).
-		Update("daily_check_in", 0).Error
-}
-
-func (r *StateRepository) SetMoemoepoint(userID, balance int) error {
-	return r.db.Exec(
-		`UPDATE kungal_user_state SET moemoepoint = ? WHERE user_id = ?`,
-		balance, userID,
-	).Error
-}
-
-func (r *StateRepository) SetMutedType(userID int, key string, muted bool) ([]string, error) {
-	set := `CASE WHEN jsonb_exists(muted_notification_types, ?) THEN muted_notification_types
-		ELSE muted_notification_types || to_jsonb(?::text) END`
-	args := []any{key, key}
-	if !muted {
-		set = `muted_notification_types - ?::text`
-		args = []any{key}
+func (r *StateRepository) FindByID(ctx context.Context, userID int) (*model.KungalUserState, error) {
+	row, err := r.q.GetState(ctx, userID)
+	if err != nil {
+		return nil, err
 	}
-	var raw string
-	err := r.db.Raw(
-		`UPDATE kungal_user_state SET muted_notification_types = `+set+`
-		WHERE user_id = ? RETURNING muted_notification_types::text`,
-		append(args, userID)...,
-	).Row().Scan(&raw)
+	return stateOf(row)
+}
+
+func (r *StateRepository) LockForUpdate(ctx context.Context, tx database.Conn, userID int) (*model.KungalUserState, error) {
+	row, err := sqlcgen.New(tx).LockState(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return stateOf(sqlcgen.GetStateRow(row))
+}
+
+func (r *StateRepository) CheckIn(ctx context.Context, userID int) (bool, error) {
+	n, err := r.q.CheckIn(ctx, userID)
+	return n > 0, err
+}
+
+func (r *StateRepository) ResetDailyCheckIn(ctx context.Context, userID int) error {
+	return r.q.ResetDailyCheckIn(ctx, userID)
+}
+
+func (r *StateRepository) SetMoemoepoint(ctx context.Context, userID, balance int) error {
+	return r.q.SetMoemoepoint(ctx, sqlcgen.SetMoemoepointParams{Balance: balance, UserID: userID})
+}
+
+func (r *StateRepository) SetMutedType(ctx context.Context, userID int, key string, muted bool) ([]string, error) {
+	var raw json.RawMessage
+	var err error
+	if muted {
+		raw, err = r.q.MuteType(ctx, sqlcgen.MuteTypeParams{Type: key, UserID: userID})
+	} else {
+		raw, err = r.q.UnmuteType(ctx, sqlcgen.UnmuteTypeParams{Type: key, UserID: userID})
+	}
 	if err != nil {
 		return nil, err
 	}
 	keys := []string{}
-	return keys, json.Unmarshal([]byte(raw), &keys)
+	return keys, json.Unmarshal(raw, &keys)
 }
 
-func (r *StateRepository) UpdateMutedTypes(userID int, keys []string) error {
+func (r *StateRepository) UpdateMutedTypes(ctx context.Context, userID int, keys []string) error {
 	if keys == nil {
 		keys = []string{}
 	}
-	data, err := json.Marshal(keys)
+	raw, err := json.Marshal(keys)
 	if err != nil {
 		return err
 	}
-	return r.db.Exec(
-		`UPDATE kungal_user_state SET muted_notification_types = ?::jsonb WHERE user_id = ?`,
-		string(data), userID,
-	).Error
+	return r.q.SetMutedTypes(ctx, sqlcgen.SetMutedTypesParams{Types: raw, UserID: userID})
 }
 
+// ProfileSignInRequired is false for an account this site has never seen.
 func (r *StateRepository) ProfileSignInRequired(ctx context.Context, userID int) (bool, error) {
-	var required bool
-	err := r.db.WithContext(ctx).Raw(
-		`SELECT is_profile_sign_in_required FROM kungal_user_state WHERE user_id = ?`, userID,
-	).Scan(&required).Error
+	required, err := r.q.IsProfileSignInRequired(ctx, userID)
+	if database.NoRows(err) {
+		return false, nil
+	}
 	return required, err
 }
 
-func (r *StateRepository) SetProfileSignInRequired(userID int, required bool) error {
-	return r.db.Exec(
-		`UPDATE kungal_user_state SET is_profile_sign_in_required = ? WHERE user_id = ?`,
-		required, userID,
-	).Error
+func (r *StateRepository) SetProfileSignInRequired(ctx context.Context, userID int, required bool) error {
+	return r.q.SetProfileSignInRequired(ctx, sqlcgen.SetProfileSignInRequiredParams{Required: required, UserID: userID})
 }

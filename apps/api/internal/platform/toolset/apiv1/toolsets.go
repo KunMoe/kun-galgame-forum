@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -36,12 +37,12 @@ func (s *Service) listToolsets(ctx context.Context, in *listToolsetsInput) (*lis
 		return nil, p
 	}
 	filter.AuthorIDs = keep
-	total, err := s.store.Count(filter)
+	total, err := s.store.Count(ctx, filter)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	n, rel := total, "eq"
-	rows, err := s.store.List(filter, sort, pg.Offset(), pg.Limit)
+	rows, err := s.store.List(ctx, filter, sort, pg.Offset(), pg.Limit)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -53,7 +54,7 @@ func (s *Service) listToolsets(ctx context.Context, in *listToolsetsInput) (*lis
 }
 
 func (s *Service) renderableAuthors(ctx context.Context, filter repository.ListFilter) ([]int, *problem.Problem) {
-	authors, err := s.store.DistinctAuthors(filter)
+	authors, err := s.store.DistinctAuthors(ctx, filter)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -97,16 +98,16 @@ func (s *Service) listUserToolsets(ctx context.Context, in *listUserToolsetsInpu
 			return nil, p
 		}
 	}
-	total, err := s.store.Count(filter)
+	total, err := s.store.Count(ctx, filter)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	n, rel := total, "eq"
 	var rows []model.GalgameToolset
 	if in.Relation == "favorited" {
-		rows, err = s.store.ListFavorited(filter, pg.Offset(), pg.Limit)
+		rows, err = s.store.ListFavorited(ctx, filter, pg.Offset(), pg.Limit)
 	} else {
-		rows, err = s.store.List(filter, repository.SortSpec{Column: "created", Desc: true}, pg.Offset(), pg.Limit)
+		rows, err = s.store.List(ctx, filter, repository.SortSpec{Column: "created", Desc: true}, pg.Offset(), pg.Limit)
 	}
 	if err != nil {
 		return nil, problem.Internal(err)
@@ -126,7 +127,7 @@ func (s *Service) getToolset(ctx context.Context, in *toolsetIDInput) (*toolsetO
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.IncrementView(row.ID); err != nil {
+	if err := s.store.IncrementView(ctx, row.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	row.View++
@@ -185,15 +186,15 @@ func (s *Service) createToolset(ctx context.Context, in *createToolsetInput) (*c
 		Name: name, Description: markdownSrc, Type: in.Body.Type, Language: in.Body.Language,
 		Platform: in.Body.Platform, Homepage: raw, Version: in.Body.Version, UserID: user.ID,
 	}
-	if err := s.store.CreateToolset(&row, aliases); err != nil {
-		if repository.UniqueViolation(err) {
+	if err := s.store.CreateToolset(ctx, &row, aliases); err != nil {
+		if database.IsUniqueViolation(err) {
 			return nil, alreadyExists("/aliases")
 		}
 		return nil, problem.Internal(err)
 	}
 	s.pushPoints(user.ID, row.ID, moemoepoint.RewardCreateToolset, moemoepoint.ReasonContentApproved, "toolset_create", "toolset")
 	s.scan.ScanBg(gate.SubjectKindToolset, strconv.Itoa(row.ID), moderation, int64(user.ID), verdict.Skipped)
-	created, err := s.store.Find(row.ID)
+	created, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -306,8 +307,8 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 	now := time.Now()
 	fields["edited"] = now
 	fields["updated"] = now
-	if err := s.store.PatchToolset(row.ID, fields, aliases); err != nil {
-		if repository.UniqueViolation(err) {
+	if err := s.store.PatchToolset(ctx, row.ID, fields, aliases); err != nil {
+		if database.IsUniqueViolation(err) {
 			return nil, alreadyExists("/aliases")
 		}
 		if errors.Is(err, repository.ErrNotFound) {
@@ -318,7 +319,7 @@ func (s *Service) updateToolset(ctx context.Context, in *patchToolsetInput) (*to
 	if len(modParts) > 0 {
 		s.scan.ScanBg(gate.SubjectKindToolset, strconv.Itoa(row.ID), moderation, int64(row.UserID), verdict.Skipped)
 	}
-	fresh, err := s.store.Find(row.ID)
+	fresh, err := s.store.Find(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -344,14 +345,14 @@ func (s *Service) deleteToolset(ctx context.Context, in *toolsetIDInput) (*noCon
 	if !canDeleteToolset(row.UserID, user) {
 		return nil, httpapi.PermissionRequired()
 	}
-	files, err := s.store.FileResources(row.ID)
+	files, err := s.store.FileResources(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
 	if p := s.deleteFileObjects(ctx, files); p != nil {
 		return nil, p
 	}
-	if err := s.store.DeleteToolset(row.ID); err != nil {
+	if err := s.store.DeleteToolset(ctx, row.ID); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.NotFound()
 		}

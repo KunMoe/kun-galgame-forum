@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	toolsetrepo "kun-galgame-api/internal/platform/toolset/repository"
 	"kun-galgame-api/pkg/problem"
 )
@@ -132,13 +133,13 @@ func TestV1GetToolsetUpload(t *testing.T) {
 // second one from adding the bytes again.
 func TestV1CompleteUploadStoreCountsQuotaOnce(t *testing.T) {
 	f := newToolsetFix(t, nil)
-	store := toolsetrepo.NewStore(f.db)
+	store := toolsetrepo.NewStore(database.PoolOf(f.db))
 	before := f.scalar(t, `SELECT daily_toolset_upload_bytes FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
-	first, err := store.CompleteUpload(g1UpPend, w3UserAlice, 1024)
+	first, err := store.CompleteUpload(t.Context(), g1UpPend, w3UserAlice, 1024)
 	if err != nil || !first {
 		t.Fatalf("first completion first=%v err=%v", first, err)
 	}
-	again, err := store.CompleteUpload(g1UpPend, w3UserAlice, 1024)
+	again, err := store.CompleteUpload(t.Context(), g1UpPend, w3UserAlice, 1024)
 	if err != nil || again {
 		t.Fatalf("second completion first=%v err=%v", again, err)
 	}

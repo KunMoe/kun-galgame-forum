@@ -28,7 +28,7 @@ func (s *Service) recordTopicView(ctx context.Context, in *recordTopicViewInput)
 	if p != nil {
 		return nil, p
 	}
-	if err := s.Topics.IncrementView(topic.ID); err != nil {
+	if err := s.Topics.IncrementView(ctx, topic.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return nil, nil
@@ -46,7 +46,7 @@ func (s *Service) buildTopic(ctx context.Context, topic *model.Topic, viewer *mi
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	miniApps, err := s.Topics.LookupMiniApps([]int{topic.ID})
+	miniApps, err := s.Topics.LookupMiniApps(ctx, []int{topic.ID})
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

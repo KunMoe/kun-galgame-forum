@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/platform/galgame/client"
-	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -27,9 +27,9 @@ func newRatingV1(
 	mirror *galgameService.RatingMirror,
 	recordWritten func(ctx context.Context, userID int),
 	cdn string,
-) *ratingapiv1x.Service {
+) *ratingapiv1.Service {
 	helpers := galgameService.InteractionHelpers{}
-	return ratingapiv1x.New(ratingapiv1x.Deps{
+	return ratingapiv1.New(ratingapiv1.Deps{
 		Store:         galgameRepo.NewRatingStore(db),
 		Rows:          galgame,
 		Works:         workrepr.NewHydrator(galgame, db, cdn),
@@ -46,7 +46,7 @@ func newRatingV1(
 	})
 }
 
-func ratingCatalog(c *catalogclient.Client) ratingapiv1x.Catalog {
+func ratingCatalog(c *catalogclient.Client) ratingapiv1.Catalog {
 	if c == nil {
 		return nil
 	}

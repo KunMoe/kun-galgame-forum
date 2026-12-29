@@ -8,7 +8,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
 	"kun-galgame-api/internal/platform/galgame/client"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	"kun-galgame-api/pkg/catalogclient"
@@ -46,7 +46,7 @@ func (s *Service) getWork(ctx context.Context, in *getWorkInput) (*getWorkOutput
 		return nil, kernel.AbsentWork(absence)
 	}
 	if s.Store != nil && s.Store.Ready() {
-		if err := s.Store.IncrementView(workID); err != nil {
+		if err := s.Store.IncrementView(ctx, workID); err != nil {
 			return nil, problem.Internal(err)
 		}
 	}
@@ -66,8 +66,8 @@ func (s *Service) assembleWork(
 ) (Work, *problem.Problem) {
 	var (
 		lookups   sync.WaitGroup
-		engines   []entityapiv1x.Engine
-		series    []entityapiv1x.SeriesSummary
+		engines   []entityapiv1.Engine
+		series    []entityapiv1.SeriesSummary
 		companies []WorkCompany
 		tallies   []catalogclient.CoverTally
 	)

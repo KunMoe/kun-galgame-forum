@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	msgModel "kun-galgame-api/internal/platform/message/model"
@@ -209,7 +210,7 @@ func (w *Writes) deleteReply(ctx context.Context, in *deleteReplyInput) (*struct
 				return err
 			}
 			penalty = 3 * (row.LikeCount + int(comments) + 1)
-			state, err := w.state.LockForUpdate(tx, row.UserID)
+			state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), row.UserID)
 			if err != nil {
 				return err
 			}

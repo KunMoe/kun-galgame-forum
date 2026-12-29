@@ -17,9 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"kun-galgame-api/pkg/userclient"
+	"github.com/jackc/pgx/v5/pgxpool"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/moemoepoint/sqlcgen"
+	"kun-galgame-api/pkg/userclient"
 )
 
 const (
@@ -35,12 +36,12 @@ type adjuster interface {
 
 type Awarder struct {
 	client  adjuster
-	db      *gorm.DB
+	pool    *pgxpool.Pool
 	timeout time.Duration
 }
 
-func NewAwarder(client adjuster, db *gorm.DB) *Awarder {
-	return &Awarder{client: client, db: db, timeout: 5 * time.Second}
+func NewAwarder(client adjuster, pool *pgxpool.Pool) *Awarder {
+	return &Awarder{client: client, pool: pool, timeout: 5 * time.Second}
 }
 
 func (a *Awarder) Award(userID, delta int, reason, ref, idempotencyKey string) {
@@ -61,13 +62,7 @@ func (a *Awarder) Award(userID, delta int, reason, ref, idempotencyKey string) {
 				"user_id", userID, "delta", delta, "reason", reason, "ref", ref, "err", err)
 			return
 		}
-		if a.db != nil {
-			if err := a.db.WithContext(ctx).
-				Exec(`UPDATE kungal_user_state SET moemoepoint = ? WHERE user_id = ?`, res.Balance, userID).Error; err != nil {
-				slog.Warn("moemoepoint cache mirror failed",
-					"user_id", userID, "balance", res.Balance, "err", err)
-			}
-		}
+		a.mirror(ctx, userID, res.Balance)
 	}()
 }
 
@@ -86,14 +81,17 @@ func (a *Awarder) AwardSync(userID, delta int, reason, ref, idempotencyKey strin
 	if err != nil {
 		return err
 	}
-	if a.db != nil {
-		if err := a.db.WithContext(ctx).
-			Exec(`UPDATE kungal_user_state SET moemoepoint = ? WHERE user_id = ?`, res.Balance, userID).Error; err != nil {
-			slog.Warn("moemoepoint cache mirror failed",
-				"user_id", userID, "balance", res.Balance, "err", err)
-		}
-	}
+	a.mirror(ctx, userID, res.Balance)
 	return nil
+}
+
+func (a *Awarder) mirror(ctx context.Context, userID, balance int) {
+	if a.pool == nil {
+		return
+	}
+	if err := sqlcgen.New(a.pool).MirrorBalance(ctx, sqlcgen.MirrorBalanceParams{Balance: balance, UserID: userID}); err != nil {
+		slog.Warn("moemoepoint cache mirror failed", "user_id", userID, "balance", balance, "err", err)
+	}
 }
 
 func IsPermanentAwardError(err error) bool {

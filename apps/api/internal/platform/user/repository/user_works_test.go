@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
@@ -19,7 +20,7 @@ func TestUserWorksSkipWorksCatalogWillNotRender(t *testing.T) {
 	}
 
 	for _, nsfw := range []bool{false, true} {
-		ids, total, err := NewUserContentRepository(db).ListUserWorkIDs(UserWorkQuery{
+		ids, total, err := NewUserContentRepository(database.PoolOf(db)).ListUserWorkIDs(t.Context(), UserWorkQuery{
 			OwnerID: owner, Relation: "published", IncludeNSFW: nsfw, Limit: 10,
 		})
 		if err != nil {
@@ -43,7 +44,7 @@ func TestUserWorksSFWFailsClosedOnUnsyncedVerdict(t *testing.T) {
 	}
 
 	for nsfw, want := range map[bool][]int{false: {safe}, true: {unsynced, safe}} {
-		ids, _, err := NewUserContentRepository(db).ListUserWorkIDs(UserWorkQuery{
+		ids, _, err := NewUserContentRepository(database.PoolOf(db)).ListUserWorkIDs(t.Context(), UserWorkQuery{
 			OwnerID: owner, Relation: "published", IncludeNSFW: nsfw, Limit: 10,
 		})
 		if err != nil {

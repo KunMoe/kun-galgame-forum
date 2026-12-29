@@ -1,6 +1,7 @@
 package apiv1
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,7 +11,7 @@ import (
 	"kun-galgame-api/pkg/userclient"
 )
 
-func (s *Users) attachMoemoepointPaths(items []MoemoepointEntry, rows []userclient.MoemoepointLogEntry) error {
+func (s *Users) attachMoemoepointPaths(ctx context.Context, items []MoemoepointEntry, rows []userclient.MoemoepointLogEntry) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -45,17 +46,17 @@ func (s *Users) attachMoemoepointPaths(items []MoemoepointEntry, rows []userclie
 	if s.paths != nil {
 		var err error
 		if len(replyIDs) > 0 {
-			if replies, err = s.paths.TopicReplies(idKeys(replyIDs)); err != nil {
+			if replies, err = s.paths.TopicReplies(ctx, idKeys(replyIDs)); err != nil {
 				return err
 			}
 		}
 		if len(upvoteIDs) > 0 {
-			if upvotes, err = s.paths.TopicUpvoteTopics(idKeys(upvoteIDs)); err != nil {
+			if upvotes, err = s.paths.TopicUpvoteTopics(ctx, idKeys(upvoteIDs)); err != nil {
 				return err
 			}
 		}
 		if len(workIDs) > 0 {
-			if renumbers, err = s.paths.GalgameRenumbers(idKeys(workIDs)); err != nil {
+			if renumbers, err = s.paths.GalgameRenumbers(ctx, idKeys(workIDs)); err != nil {
 				return err
 			}
 		}

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/markdown"
 	"kun-galgame-api/internal/platform/moemoepoint"
@@ -72,7 +73,7 @@ func (w *Writes) createTopic(ctx context.Context, in *createTopicInput) (*create
 	var awards []pendingAward
 	var topicID int
 	err = w.db().Transaction(func(tx *gorm.DB) error {
-		state, err := w.state.LockForUpdate(tx, user.ID)
+		state, err := w.state.LockForUpdate(ctx, database.ConnOf(tx), user.ID)
 		if err != nil {
 			return err
 		}

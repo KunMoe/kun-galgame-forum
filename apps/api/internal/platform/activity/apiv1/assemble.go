@@ -160,7 +160,7 @@ func (s *Service) load(ctx context.Context, rows []repository.FeedRow, includeNS
 	if b.sections, err = s.repo.FetchTopicSections(tids); err != nil {
 		return nil, fail(err)
 	}
-	b.miniApps = s.repo.FetchTopicMiniApps(tids)
+	b.miniApps = s.repo.FetchTopicMiniApps(ctx, tids)
 	if b.topReplies, err = s.repo.TopReplies(tids); err != nil {
 		return nil, fail(err)
 	}

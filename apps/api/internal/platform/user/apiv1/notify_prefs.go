@@ -32,7 +32,7 @@ func (s *Users) getNotificationPreferences(ctx context.Context, _ *struct{}) (*g
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
-	stored, err := s.users.MutedNotificationTypes(user.ID)
+	stored, err := s.users.MutedNotificationTypes(ctx, user.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -51,7 +51,7 @@ func (s *Users) putNotificationPreferences(ctx context.Context, in *putNotificat
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
 	stored := mutedToStored(in.Body.MutedTypes)
-	if err := s.users.ReplaceMutedNotificationTypes(user.ID, stored); err != nil {
+	if err := s.users.ReplaceMutedNotificationTypes(ctx, user.ID, stored); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &putNotificationPreferencesOutput{Body: NotificationPreferences{
@@ -80,7 +80,7 @@ func (s *Users) setMutedType(ctx context.Context, tok MutedType, muted bool) (*p
 	if user == nil {
 		return nil, problem.New(problem.CodeInvalidCredential, "The credential is invalid, expired, or revoked.")
 	}
-	stored, err := s.users.SetMutedNotificationType(user.ID, mutedToStored([]MutedType{tok})[0], muted)
+	stored, err := s.users.SetMutedNotificationType(ctx, user.ID, mutedToStored([]MutedType{tok})[0], muted)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

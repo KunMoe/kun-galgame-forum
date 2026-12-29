@@ -1,6 +1,7 @@
 package apiv1
 
 import (
+	"kun-galgame-api/internal/infrastructure/database"
 	msgService "kun-galgame-api/internal/platform/message/service"
 	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/internal/platform/topic/ai"
@@ -47,7 +48,7 @@ func NewWrites(
 		award = moemoepoint.Award
 	}
 	if state == nil && reads != nil && reads.Topics != nil {
-		state = userRepo.NewStateRepository(reads.Topics.DB())
+		state = userRepo.NewStateRepository(database.PoolOf(reads.Topics.DB()))
 	}
 	return &Writes{reads: reads, state: state, check: check, scan: scan, award: award, notify: notify}
 }

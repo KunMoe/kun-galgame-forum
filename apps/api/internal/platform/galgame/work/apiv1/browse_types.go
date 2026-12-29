@@ -2,7 +2,7 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -46,12 +46,12 @@ var libraryWorkSorts = map[string]string{
 type listWorksInput struct {
 	Page                  int                         `query:"page" minimum:"1" default:"1" doc:"1-based page number. page × limit may not exceed 10000."`
 	Limit                 int                         `query:"limit" minimum:"1" maximum:"100" default:"24" doc:"Page size. 1–100, default 24. Values above 100 are rejected, not clamped."`
-	Sort                  entityapiv1x.WorkSortToken  `query:"sort" default:"resource_updated_desc"`
+	Sort                  entityapiv1.WorkSortToken   `query:"sort" default:"resource_updated_desc"`
 	ResourceType          workrepr.ResourceType       `query:"resource_type" doc:"Only works with at least one forum resource of this type. Omitted means no filter."`
 	ResourcePlatforms     []workrepr.ResourcePlatform `query:"resource_platforms" doc:"Only works with at least one forum resource for any of these platforms. With resource_runtimes, a resource matching either one counts. Comma-separated. Omitted means no filter."`
 	ResourceLanguages     []workrepr.ResourceLanguage `query:"resource_languages" doc:"Only works with at least one forum resource in any of these languages. Comma-separated. Omitted means no filter."`
 	ResourceRuntimes      []workrepr.ResourceRuntime  `query:"resource_runtimes" doc:"Only works with at least one forum resource that runs through any of these runtimes. emulator matches every emulator runtime, including a resource whose uploader named none. With resource_platforms, a resource matching either one counts. Comma-separated. Omitted means no filter."`
-	GameType              entityapiv1x.GameTypeFilter `query:"game_type"`
+	GameType              entityapiv1.GameTypeFilter  `query:"game_type"`
 	ResourceProviders     []workrepr.ResourceProvider `query:"resource_providers" doc:"Only works with a resource hosted on any of these download hosts. Comma-separated. Omitted means no filter."`
 	ExcludedSoleProviders []workrepr.ResourceProvider `query:"excluded_sole_providers" doc:"Only works whose resources are not hosted solely on these download hosts. Comma-separated. Omitted means no filter."`
 	ReleasedFrom          string                      `query:"released_from" pattern:"^[0-9]{4}(-(0[1-9]|1[0-2]))?$" maxLength:"7" doc:"Released in or after this year (YYYY) or month (YYYY-MM)."`

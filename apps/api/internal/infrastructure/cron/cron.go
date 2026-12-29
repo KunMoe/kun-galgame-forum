@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/viewstats"
 	"kun-galgame-api/pkg/imageclient"
 
@@ -60,7 +61,7 @@ func Start(
 	})
 
 	schedule(c, "0 0 * * *", "浏览量滚动统计", func() {
-		if err := viewstats.RunRollup(db); err != nil {
+		if err := viewstats.RunRollup(context.Background(), database.PoolOf(db)); err != nil {
 			slog.Error("浏览量滚动统计失败", "error", err)
 			return
 		}

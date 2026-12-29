@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -53,8 +54,8 @@ func New(images *imageclient.Client, catalog *catalogclient.Client, db *gorm.DB,
 	return &Service{
 		images:  images,
 		catalog: catalog,
-		quota:   repository.NewImageRepository(db),
-		states:  userRepo.NewStateRepository(db),
+		quota:   repository.NewImageRepository(database.PoolOf(db)),
+		states:  userRepo.NewStateRepository(database.PoolOf(db)),
 		cdn:     cdn,
 	}
 }
@@ -120,7 +121,7 @@ func (s *Service) createImage(ctx context.Context, in *uploadInput) (*uploadOutp
 		return nil, problem.Unavailable(errUnconfigured)
 	}
 	user := httpapi.User(ctx)
-	if err := s.states.Ensure(user.ID); err != nil {
+	if err := s.states.Ensure(ctx, user.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	reserved, err := s.quota.ReserveDaily(ctx, user.ID, dailyImageLimit)

@@ -2,7 +2,7 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -10,33 +10,33 @@ import (
 
 type Work struct {
 	workrepr.WorkSummary
-	Aliases                  []entityapiv1x.AliasName     `json:"aliases" maxItems:"1000" doc:"Other titles, never display_name. Empty array, never null."`
-	OriginalLanguage         *string                      `json:"original_language" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"The work's original language as a BCP-47 tag. null when catalog has none."`
-	ContentRating            string                       `json:"content_rating" enum:"all_ages,sensitive,r18" maxLength:"9" doc:"Age rating, catalog's age axis: all_ages, sensitive or r18. Not the forum's SFW gate, which is is_nsfw."`
-	Intros                   []workrepr.CatalogIntro      `json:"intros" doc:"Descriptions in every language catalog has. Empty array, never null."`
-	Links                    []workrepr.CatalogLink       `json:"links" doc:"Official site, database pages and other links, in catalog's order. Empty array, never null."`
-	ExternalRefs             []WorkExternalRef            `json:"external_refs" doc:"The work's entries on other sites, such as its VNDB or Bangumi id. Empty array, never null."`
-	Covers                   []WorkCover                  `json:"covers" doc:"Cover images. Empty array, never null."`
-	Screenshots              []WorkScreenshot             `json:"screenshots" doc:"Screenshots. Empty array, never null."`
-	Companies                []WorkCompany                `json:"companies" doc:"Credited companies. Empty array, never null."`
-	Engines                  []entityapiv1x.Engine        `json:"engines" doc:"Engines the work runs on. Empty array, never null."`
-	Series                   []entityapiv1x.SeriesSummary `json:"series" doc:"Series the work belongs to. Empty array, never null."`
-	RelatedWorks             []RelatedWork                `json:"related_works" doc:"Works related to this one, one entry per work, ordered by their most significant relation, then release date with undated last, then id. Works whose page the forum hides are left out. Empty array, never null."`
-	Tags                     []WorkTag                    `json:"tags" doc:"Tags. Adult tags are left out unless include_nsfw=true. Empty array, never null."`
-	Credits                  []WorkCreditGroup            `json:"credits" doc:"Staff grouped by role. Empty array, never null."`
-	Roster                   []WorkCharacter              `json:"roster" doc:"The work's characters, main cast first. Empty array, never null."`
-	ResourceTypes            []workrepr.ResourceType      `json:"resource_types" doc:"Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null."`
-	FavoriteCount            int                          `json:"favorite_count" minimum:"0" doc:"Favorites from catalog popularity source=nextmoe metric=favorites."`
-	IsResourcePublishBanned  bool                         `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work. false when the forum has no row."`
-	ResourcePublishBanReason *string                      `json:"resource_publish_ban_reason" maxLength:"500" doc:"Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input."`
-	Creator                  *repr.UserRef                `json:"creator" doc:"Who created the forum page. null when there is no creator_user_id or the account is not renderable."`
-	Contributors             []repr.UserRef               `json:"contributors" maxItems:"50" doc:"People who contributed to the forum page, unrenderable accounts dropped. Empty array, never null."`
-	ExternalRatings          []WorkExternalRating         `json:"external_ratings" doc:"Ratings from other sites. Empty array, never null."`
-	Playtimes                []WorkPlaytimeAggregate      `json:"playtimes" doc:"Playtime aggregates from other sites. Empty array, never null."`
-	Dlsite                   *workrepr.DlsiteOffer        `json:"dlsite" doc:"DLsite purchase offer for the work. null when there is no DLsite workno."`
-	CreatedAt                repr.DateTime                `json:"created_at" doc:"When catalog created the work."`
-	UpdatedAt                repr.DateTime                `json:"updated_at" doc:"When catalog last updated the work."`
-	Viewer                   *WorkViewer                  `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
+	Aliases                  []entityapiv1.AliasName     `json:"aliases" maxItems:"1000" doc:"Other titles, never display_name. Empty array, never null."`
+	OriginalLanguage         *string                     `json:"original_language" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"The work's original language as a BCP-47 tag. null when catalog has none."`
+	ContentRating            string                      `json:"content_rating" enum:"all_ages,sensitive,r18" maxLength:"9" doc:"Age rating, catalog's age axis: all_ages, sensitive or r18. Not the forum's SFW gate, which is is_nsfw."`
+	Intros                   []workrepr.CatalogIntro     `json:"intros" doc:"Descriptions in every language catalog has. Empty array, never null."`
+	Links                    []workrepr.CatalogLink      `json:"links" doc:"Official site, database pages and other links, in catalog's order. Empty array, never null."`
+	ExternalRefs             []WorkExternalRef           `json:"external_refs" doc:"The work's entries on other sites, such as its VNDB or Bangumi id. Empty array, never null."`
+	Covers                   []WorkCover                 `json:"covers" doc:"Cover images. Empty array, never null."`
+	Screenshots              []WorkScreenshot            `json:"screenshots" doc:"Screenshots. Empty array, never null."`
+	Companies                []WorkCompany               `json:"companies" doc:"Credited companies. Empty array, never null."`
+	Engines                  []entityapiv1.Engine        `json:"engines" doc:"Engines the work runs on. Empty array, never null."`
+	Series                   []entityapiv1.SeriesSummary `json:"series" doc:"Series the work belongs to. Empty array, never null."`
+	RelatedWorks             []RelatedWork               `json:"related_works" doc:"Works related to this one, one entry per work, ordered by their most significant relation, then release date with undated last, then id. Works whose page the forum hides are left out. Empty array, never null."`
+	Tags                     []WorkTag                   `json:"tags" doc:"Tags. Adult tags are left out unless include_nsfw=true. Empty array, never null."`
+	Credits                  []WorkCreditGroup           `json:"credits" doc:"Staff grouped by role. Empty array, never null."`
+	Roster                   []WorkCharacter             `json:"roster" doc:"The work's characters, main cast first. Empty array, never null."`
+	ResourceTypes            []workrepr.ResourceType     `json:"resource_types" doc:"Kinds of download resources the work has on the forum, each once, in vocabulary order. Empty array, never null."`
+	FavoriteCount            int                         `json:"favorite_count" minimum:"0" doc:"Favorites from catalog popularity source=nextmoe metric=favorites."`
+	IsResourcePublishBanned  bool                        `json:"is_resource_publish_banned" doc:"Whether new download resources may not be published on this work. false when the forum has no row."`
+	ResourcePublishBanReason *string                     `json:"resource_publish_ban_reason" maxLength:"500" doc:"Why the work is closed to download resources, as the moderator wrote it. null when no reason was given or the work is not banned. Free text; never use it as a decision input."`
+	Creator                  *repr.UserRef               `json:"creator" doc:"Who created the forum page. null when there is no creator_user_id or the account is not renderable."`
+	Contributors             []repr.UserRef              `json:"contributors" maxItems:"50" doc:"People who contributed to the forum page, unrenderable accounts dropped. Empty array, never null."`
+	ExternalRatings          []WorkExternalRating        `json:"external_ratings" doc:"Ratings from other sites. Empty array, never null."`
+	Playtimes                []WorkPlaytimeAggregate     `json:"playtimes" doc:"Playtime aggregates from other sites. Empty array, never null."`
+	Dlsite                   *workrepr.DlsiteOffer       `json:"dlsite" doc:"DLsite purchase offer for the work. null when there is no DLsite workno."`
+	CreatedAt                repr.DateTime               `json:"created_at" doc:"When catalog created the work."`
+	UpdatedAt                repr.DateTime               `json:"updated_at" doc:"When catalog last updated the work."`
+	Viewer                   *WorkViewer                 `json:"viewer" doc:"The caller's own state. null for an anonymous caller."`
 
 	IsResourceHostedElsewhere bool `json:"is_resource_hosted_elsewhere" doc:"Whether this forum takes no download resources for the work: its original language is neither Japanese nor Chinese, or it is a doujin RPG, SLG, action or 3D game rather than a galgame. Its resources are published on LetMoe, under the same work id."`
 }
@@ -60,7 +60,7 @@ type WorkScreenshot struct {
 }
 
 type WorkCompany struct {
-	entityapiv1x.CompanySummary
+	entityapiv1.CompanySummary
 	Lang             *string                `json:"lang" maxLength:"35" pattern:"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" doc:"The company's own language as a BCP-47 tag. null when unrecorded."`
 	Links            []workrepr.CatalogLink `json:"links" doc:"Official site, social accounts and database pages. Empty array, never null."`
 	AttributionRoles []AttributionRole      `json:"attribution_roles" doc:"What the company did on this work: developer, publisher, circle or brand. Unique, never null."`
@@ -93,7 +93,7 @@ type WorkCreditGroup struct {
 }
 
 type WorkCreditPerson struct {
-	entityapiv1x.CreditNameRef
+	entityapiv1.CreditNameRef
 	VoicedCharacters []VoicedCharacter `json:"voiced_characters" doc:"The roster characters this credit voices in this role, by catalog display_name, first-seen order. Characters whose spoiler is not none are left out. Empty array, never null."`
 }
 
@@ -105,12 +105,12 @@ func (VoicedCharacter) Schema(huma.Registry) *huma.Schema {
 }
 
 type WorkCharacter struct {
-	entityapiv1x.CharacterRef
-	Image         *repr.Image                  `json:"image" doc:"The character's portrait. null when catalog has none."`
-	Figure        *repr.Image                  `json:"figure" doc:"A full-body standing picture. null when catalog has none."`
-	CharacterKind string                       `json:"character_kind" enum:"main,secondary,appears,unknown" maxLength:"9" doc:"How large a part the character plays. unknown when catalog has no role recorded, as for a character reached only through a voice credit."`
-	Spoiler       string                       `json:"spoiler" enum:"none,minor,major" maxLength:"5" doc:"How much naming the character gives away."`
-	Voices        []entityapiv1x.CreditNameRef `json:"voices" doc:"Who voices the character. Empty array, never null."`
+	entityapiv1.CharacterRef
+	Image         *repr.Image                 `json:"image" doc:"The character's portrait. null when catalog has none."`
+	Figure        *repr.Image                 `json:"figure" doc:"A full-body standing picture. null when catalog has none."`
+	CharacterKind string                      `json:"character_kind" enum:"main,secondary,appears,unknown" maxLength:"9" doc:"How large a part the character plays. unknown when catalog has no role recorded, as for a character reached only through a voice credit."`
+	Spoiler       string                      `json:"spoiler" enum:"none,minor,major" maxLength:"5" doc:"How much naming the character gives away."`
+	Voices        []entityapiv1.CreditNameRef `json:"voices" doc:"Who voices the character. Empty array, never null."`
 }
 
 type WorkExternalRef struct {

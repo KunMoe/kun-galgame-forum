@@ -1,14 +1,14 @@
 package service
 
 import (
-	"errors"
+	"context"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database"
 )
 
-func (s *UserService) MutedNotificationTypes(userID int) ([]string, error) {
-	state, err := s.stateRepo.FindByID(userID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *UserService) MutedNotificationTypes(ctx context.Context, userID int) ([]string, error) {
+	state, err := s.stateRepo.FindByID(ctx, userID)
+	if database.NoRows(err) {
 		return []string{}, nil
 	}
 	if err != nil {
@@ -20,16 +20,16 @@ func (s *UserService) MutedNotificationTypes(userID int) ([]string, error) {
 	return state.MutedNotificationTypes, nil
 }
 
-func (s *UserService) ReplaceMutedNotificationTypes(userID int, dbKeys []string) error {
-	if err := s.stateRepo.Ensure(userID); err != nil {
+func (s *UserService) ReplaceMutedNotificationTypes(ctx context.Context, userID int, dbKeys []string) error {
+	if err := s.stateRepo.Ensure(ctx, userID); err != nil {
 		return err
 	}
-	return s.stateRepo.UpdateMutedTypes(userID, dbKeys)
+	return s.stateRepo.UpdateMutedTypes(ctx, userID, dbKeys)
 }
 
-func (s *UserService) SetMutedNotificationType(userID int, dbKey string, muted bool) ([]string, error) {
-	if err := s.stateRepo.Ensure(userID); err != nil {
+func (s *UserService) SetMutedNotificationType(ctx context.Context, userID int, dbKey string, muted bool) ([]string, error) {
+	if err := s.stateRepo.Ensure(ctx, userID); err != nil {
 		return nil, err
 	}
-	return s.stateRepo.SetMutedType(userID, dbKey, muted)
+	return s.stateRepo.SetMutedType(ctx, userID, dbKey, muted)
 }

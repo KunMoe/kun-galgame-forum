@@ -161,7 +161,7 @@ func (s *Service) summaries(ctx context.Context, rows []repository.TopicKeysetRo
 			return nil, problem.Internal(err)
 		}
 	}
-	miniApps, err := s.Topics.LookupMiniApps(ids)
+	miniApps, err := s.Topics.LookupMiniApps(ctx, ids)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}

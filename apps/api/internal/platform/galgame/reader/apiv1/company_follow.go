@@ -13,7 +13,7 @@ import (
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/platform/galgame/client"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/pkg/catalogclient"
 	legacyErrors "kun-galgame-api/pkg/errors"
@@ -56,9 +56,9 @@ type listMyFollowedCompaniesInput struct {
 }
 
 type FollowedCompany struct {
-	Object     string                      `json:"object" enum:"followed_company" maxLength:"16" doc:"Type discriminant. Always followed_company."`
-	Company    entityapiv1x.CompanySummary `json:"company" doc:"The followed company."`
-	FollowedAt *repr.DateTime              `json:"followed_at" doc:"When the caller followed this company. null when catalog did not send a time."`
+	Object     string                     `json:"object" enum:"followed_company" maxLength:"16" doc:"Type discriminant. Always followed_company."`
+	Company    entityapiv1.CompanySummary `json:"company" doc:"The followed company."`
+	FollowedAt *repr.DateTime             `json:"followed_at" doc:"When the caller followed this company. null when catalog did not send a time."`
 }
 
 type FollowedCompanyList struct {
@@ -236,8 +236,8 @@ func sweepCompanyFollows(page companyFollowPage) ([]catalogclient.CompanyFollowR
 	return all, true, nil
 }
 
-func (s *Service) followedCompanySummaries(ctx context.Context, rows []catalogclient.CompanyFollowRecord) (map[int64]entityapiv1x.CompanySummary, error) {
-	out := map[int64]entityapiv1x.CompanySummary{}
+func (s *Service) followedCompanySummaries(ctx context.Context, rows []catalogclient.CompanyFollowRecord) (map[int64]entityapiv1.CompanySummary, error) {
+	out := map[int64]entityapiv1.CompanySummary{}
 	if len(rows) == 0 {
 		return out, nil
 	}
@@ -260,7 +260,7 @@ func (s *Service) followedCompanySummaries(ctx context.Context, rows []catalogcl
 			continue
 		}
 		for i := range res.Items {
-			sum, ok := entityapiv1x.CompanySummaryFromTaxonomy(s.Cdn, &res.Items[i])
+			sum, ok := entityapiv1.CompanySummaryFromTaxonomy(s.Cdn, &res.Items[i])
 			if !ok {
 				slog.Warn("followed companies: unknown company_kind, row dropped", "company_id", res.Items[i].ID, "company_kind", res.Items[i].Kind)
 				continue

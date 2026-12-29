@@ -6,9 +6,9 @@ func (s *UserService) ProfileSignInRequired(ctx context.Context, userID int) (bo
 	return s.stateRepo.ProfileSignInRequired(ctx, userID)
 }
 
-func (s *UserService) SetProfileSignInRequired(userID int, required bool) error {
-	if err := s.stateRepo.Ensure(userID); err != nil {
+func (s *UserService) SetProfileSignInRequired(ctx context.Context, userID int, required bool) error {
+	if err := s.stateRepo.Ensure(ctx, userID); err != nil {
 		return err
 	}
-	return s.stateRepo.SetProfileSignInRequired(userID, required)
+	return s.stateRepo.SetProfileSignInRequired(ctx, userID, required)
 }

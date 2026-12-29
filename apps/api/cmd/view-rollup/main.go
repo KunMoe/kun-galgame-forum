@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 
@@ -24,7 +25,7 @@ func main() {
 
 	db := database.MustGorm(cfg.Database)
 
-	if err := viewstats.RunRollup(db); err != nil {
+	if err := viewstats.RunRollup(context.Background(), database.PoolOf(db)); err != nil {
 		slog.Error("浏览量滚动统计失败", "error", err)
 		os.Exit(1)
 	}

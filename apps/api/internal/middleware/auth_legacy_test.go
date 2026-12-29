@@ -180,7 +180,7 @@ func TestLegacyAuthParity(t *testing.T) {
 			name: "bearer provisioning failed",
 			setup: func(t *testing.T) (*identHarness, *http.Request) {
 				h := newIdentHarness(t)
-				h.firstSeen = func(int, []string) error { return stderrors.New("db down") }
+				h.firstSeen = func(context.Context, int, []string) error { return stderrors.New("db down") }
 				return h, cookieReq("", "Bearer "+goodToken)
 			},
 			auth: authFail(provision),

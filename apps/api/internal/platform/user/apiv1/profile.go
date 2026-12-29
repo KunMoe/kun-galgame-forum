@@ -75,7 +75,7 @@ func (s *Users) refreshMoemoepointCache(ctx context.Context, userID int) {
 		slog.Warn("moemoepoint cache refresh after name change failed", "user_id", userID, "err", err)
 		return
 	}
-	if err := s.state.SetMoemoepoint(userID, bal); err != nil {
+	if err := s.state.SetMoemoepoint(ctx, userID, bal); err != nil {
 		slog.Warn("moemoepoint cache write after name change failed", "user_id", userID, "err", err)
 	}
 }

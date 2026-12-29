@@ -1,6 +1,7 @@
 package app
 
 import (
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/envconfig"
 	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -26,7 +27,7 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 	}
 	state := a.UserState
 	if state == nil && a.DB != nil {
-		state = userRepo.NewStateRepository(a.DB)
+		state = userRepo.NewStateRepository(database.PoolOf(a.DB))
 	}
 	notify := a.Notifier
 	if notify == nil && a.DB != nil {
@@ -43,7 +44,7 @@ func (a *App) newTopicV1Writes(reads *topicapiv1.Service) *topicapiv1.Writes {
 
 func (a *App) settingsStore() *setting.Store {
 	if a.Settings == nil && a.DB != nil {
-		a.Settings = setting.NewStore(a.DB)
+		a.Settings = setting.NewStore(database.PoolOf(a.DB))
 	}
 	return a.Settings
 }

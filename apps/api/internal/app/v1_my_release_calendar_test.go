@@ -14,7 +14,7 @@ import (
 
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/middleware"
-	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/problem"
 
@@ -74,7 +74,7 @@ func newMyCalFix(t *testing.T) *myCalFix {
 		DB:     db,
 		Redis:  rdb,
 		Authn:  middleware.NewAuthenticator(rdb, nil, middleware.NewBearer(w3Verifier{}, rdb, nil)),
-		GalgameCalendarV1: calendarapiv1x.New(gc, db, geCDN).WithClock(func() time.Time {
+		GalgameCalendarV1: calendarapiv1.New(gc, db, geCDN).WithClock(func() time.Time {
 			return time.Date(2026, 9, 23, 12, 0, 0, 0, loc)
 		}),
 	}

@@ -2,7 +2,7 @@ package apiv1
 
 import (
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 )
 
@@ -54,13 +54,13 @@ type listCollectionEntriesInput struct {
 }
 
 type CollectionEntry struct {
-	Object              string                       `json:"object" enum:"collection_entry" maxLength:"16" doc:"Type discriminant. Always collection_entry."`
-	WorkSummary         workrepr.WorkSummary         `json:"work_summary" doc:"The work."`
-	Note                *string                      `json:"note" maxLength:"500" doc:"The owner's note on this work in this collection. null when none. Free text; never use it as a decision input."`
-	AddedAt             repr.DateTime                `json:"added_at" doc:"When the work was put in this collection."`
-	TopTags             []workrepr.TagRef            `json:"top_tags" maxItems:"6" doc:"The work's first tags as its page lists them, without spoilers, and without adult tags unless include_nsfw. Empty array, never null."`
-	ScenarioCredits     []entityapiv1x.CreditNameRef `json:"scenario_credits" maxItems:"3" doc:"Credited scenario writers, at most 3, each linking to /galgame/staff/{id}. Empty array, never null."`
-	IllustrationCredits []entityapiv1x.CreditNameRef `json:"illustration_credits" maxItems:"3" doc:"Credited illustrators, else character designers, at most 3. Empty array, never null."`
+	Object              string                      `json:"object" enum:"collection_entry" maxLength:"16" doc:"Type discriminant. Always collection_entry."`
+	WorkSummary         workrepr.WorkSummary        `json:"work_summary" doc:"The work."`
+	Note                *string                     `json:"note" maxLength:"500" doc:"The owner's note on this work in this collection. null when none. Free text; never use it as a decision input."`
+	AddedAt             repr.DateTime               `json:"added_at" doc:"When the work was put in this collection."`
+	TopTags             []workrepr.TagRef           `json:"top_tags" maxItems:"6" doc:"The work's first tags as its page lists them, without spoilers, and without adult tags unless include_nsfw. Empty array, never null."`
+	ScenarioCredits     []entityapiv1.CreditNameRef `json:"scenario_credits" maxItems:"3" doc:"Credited scenario writers, at most 3, each linking to /galgame/staff/{id}. Empty array, never null."`
+	IllustrationCredits []entityapiv1.CreditNameRef `json:"illustration_credits" maxItems:"3" doc:"Credited illustrators, else character designers, at most 3. Empty array, never null."`
 }
 
 type collectionEntryPageOutput struct {

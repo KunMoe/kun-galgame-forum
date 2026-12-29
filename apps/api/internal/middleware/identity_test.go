@@ -432,7 +432,7 @@ func TestResolveIdentity(t *testing.T) {
 	t.Run("bearer ok", func(t *testing.T) {
 		h := newIdentHarness(t)
 		var seen seenLog
-		h.firstSeen = func(uid int, roles []string) error {
+		h.firstSeen = func(_ context.Context, uid int, roles []string) error {
 			seen.calls = append(seen.calls, roles)
 			return nil
 		}
@@ -508,7 +508,7 @@ func TestResolveIdentity(t *testing.T) {
 
 	t.Run("bearer provisioning failed", func(t *testing.T) {
 		h := newIdentHarness(t)
-		h.firstSeen = func(int, []string) error { return stderrors.New("db down") }
+		h.firstSeen = func(context.Context, int, []string) error { return stderrors.New("db down") }
 		got := h.resolve(t, cookieReq("", "Bearer "+goodToken))
 		if got.id.Outcome != IdentityBearerProvisioningFailed {
 			t.Fatalf("outcome = %s, want %s", got.id.Outcome, IdentityBearerProvisioningFailed)

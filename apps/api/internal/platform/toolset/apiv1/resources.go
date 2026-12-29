@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/infrastructure/markdown"
@@ -29,7 +30,7 @@ func (s *Service) visibleResource(ctx context.Context, toolsetRaw, resourceRaw s
 	if !ok {
 		return nil, nil, nil, httpapi.NotFound()
 	}
-	res, err := s.store.FindResource(rid)
+	res, err := s.store.FindResource(ctx, rid)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, nil, nil, httpapi.NotFound()
@@ -60,7 +61,7 @@ func (s *Service) getToolsetResource(ctx context.Context, in *resourceIDInput) (
 	if p != nil {
 		return nil, p
 	}
-	items, p := s.resourceSummaries([]model.GalgameToolsetResource{*res}, users, httpapi.User(ctx))
+	items, p := s.resourceSummaries(ctx, []model.GalgameToolsetResource{*res}, users, httpapi.User(ctx))
 	if p != nil {
 		return nil, p
 	}
@@ -130,7 +131,7 @@ func (s *Service) createToolsetResource(ctx context.Context, in *createResourceI
 	}
 	var modParts []string
 	if body.ResourceType == "file" {
-		up, p := s.ownedCompletedUpload(toolset.ID, user.ID, deref(body.ArtifactID))
+		up, p := s.ownedCompletedUpload(ctx, toolset.ID, user.ID, deref(body.ArtifactID))
 		if p != nil {
 			return nil, p
 		}
@@ -153,8 +154,8 @@ func (s *Service) createToolsetResource(ctx context.Context, in *createResourceI
 	if p != nil {
 		return nil, p
 	}
-	if err := s.store.CreateResource(&row); err != nil {
-		if repository.UniqueViolation(err) {
+	if err := s.store.CreateResource(ctx, &row); err != nil {
+		if database.IsUniqueViolation(err) {
 			if body.ResourceType == "file" {
 				return nil, alreadyExists("/artifact_id")
 			}
@@ -164,7 +165,7 @@ func (s *Service) createToolsetResource(ctx context.Context, in *createResourceI
 	}
 	s.pushPoints(user.ID, row.ID, 3, moemoepoint.ReasonContentApproved, "resource_create", "toolset_resource")
 	s.scan.ScanBg(gate.SubjectKindToolsetResource, strconv.Itoa(row.ID), moderation, int64(user.ID), verdict.Skipped)
-	fresh, err := s.store.FindResource(row.ID)
+	fresh, err := s.store.FindResource(ctx, row.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
@@ -172,7 +173,7 @@ func (s *Service) createToolsetResource(ctx context.Context, in *createResourceI
 	if p != nil {
 		return nil, p
 	}
-	items, p := s.resourceSummaries([]model.GalgameToolsetResource{*fresh}, users, user)
+	items, p := s.resourceSummaries(ctx, []model.GalgameToolsetResource{*fresh}, users, user)
 	if p != nil {
 		return nil, p
 	}
@@ -197,7 +198,7 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 	}
 	patch := in.Body
 	if patch.URL == nil && patch.SizeLabel == nil && patch.ExtractionCode == nil && patch.ArchivePassword == nil && patch.Note == nil {
-		items, p := s.resourceSummaries([]model.GalgameToolsetResource{*res}, users, user)
+		items, p := s.resourceSummaries(ctx, []model.GalgameToolsetResource{*res}, users, user)
 		if p != nil {
 			return nil, p
 		}
@@ -276,8 +277,8 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 	now := time.Now()
 	fields["edited"] = now
 	fields["updated"] = now
-	if err := s.store.PatchResource(res.ID, fields); err != nil {
-		if repository.UniqueViolation(err) {
+	if err := s.store.PatchResource(ctx, res.ID, fields); err != nil {
+		if database.IsUniqueViolation(err) {
 			return nil, alreadyExists("/link_url")
 		}
 		return nil, problem.Internal(err)
@@ -285,11 +286,11 @@ func (s *Service) updateToolsetResource(ctx context.Context, in *patchResourceIn
 	if len(modParts) > 0 {
 		s.scan.ScanBg(gate.SubjectKindToolsetResource, strconv.Itoa(res.ID), moderation, int64(res.UserID), verdict.Skipped)
 	}
-	fresh, err := s.store.FindResource(res.ID)
+	fresh, err := s.store.FindResource(ctx, res.ID)
 	if err != nil {
 		return nil, problem.Internal(err)
 	}
-	items, p := s.resourceSummaries([]model.GalgameToolsetResource{*fresh}, users, user)
+	items, p := s.resourceSummaries(ctx, []model.GalgameToolsetResource{*fresh}, users, user)
 	if p != nil {
 		return nil, p
 	}
@@ -314,7 +315,7 @@ func (s *Service) deleteToolsetResource(ctx context.Context, in *resourceIDInput
 	if p := s.deleteFileObjects(ctx, []model.GalgameToolsetResource{*res}); p != nil {
 		return nil, p
 	}
-	if err := s.store.DeleteResource(res.ID); err != nil {
+	if err := s.store.DeleteResource(ctx, res.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	s.pushPoints(res.UserID, res.ID, -3, moemoepoint.ReasonContentRemoved, "resource_delete", "toolset_resource")
@@ -354,17 +355,17 @@ func (s *Service) createToolsetDownload(ctx context.Context, in *resourceIDInput
 	if out.URL == nil {
 		return &downloadOutput{Body: out}, nil
 	}
-	if err := s.store.IncrementDownload(res.ID); err != nil {
+	if err := s.store.IncrementDownload(ctx, res.ID); err != nil {
 		return nil, problem.Internal(err)
 	}
 	return &downloadOutput{Body: out}, nil
 }
 
-func (s *Service) ownedCompletedUpload(toolsetID, userID int, uuid string) (*model.ToolsetUpload, *problem.Problem) {
+func (s *Service) ownedCompletedUpload(ctx context.Context, toolsetID, userID int, uuid string) (*model.ToolsetUpload, *problem.Problem) {
 	if uuid == "" {
 		return nil, httpapi.ValidationFailed(requiredField("/artifact_id"))
 	}
-	up, err := s.store.FindUpload(toolsetID, uuid)
+	up, err := s.store.FindUpload(ctx, toolsetID, uuid)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, httpapi.ValidationFailed(unknownRef("/artifact_id"))

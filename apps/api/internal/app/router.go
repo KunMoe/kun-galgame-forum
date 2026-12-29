@@ -1,6 +1,7 @@
 package app
 
 import (
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
 	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
@@ -14,12 +15,12 @@ import (
 	docapiv1 "kun-galgame-api/internal/platform/doc/apiv1"
 	envconfigapiv1 "kun-galgame-api/internal/platform/envconfig/apiv1"
 	friendlinkapiv1 "kun-galgame-api/internal/platform/friendlink/apiv1"
-	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	mergeapiv1 "kun-galgame-api/internal/platform/galgame/merge/apiv1"
-	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
-	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
-	walkthroughapiv1x "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
+	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	messageapiv1 "kun-galgame-api/internal/platform/message/apiv1"
 	newsapiv1 "kun-galgame-api/internal/platform/news/apiv1"
@@ -64,7 +65,7 @@ func (a *App) setupRoutes() {
 		deps.Resolver = a.Authn
 	}
 	if a.DB != nil {
-		deps.ProfileGate = userRepo.NewStateRepository(a.DB).ProfileSignInRequired
+		deps.ProfileGate = userRepo.NewStateRepository(database.PoolOf(a.DB)).ProfileSignInRequired
 	}
 	chatRelay := chat.NewRelay(a.Config.Chat.BaseURL, deps.Resolver)
 	agentRelay := agent.NewRelay(a.Config.Agent.APIBase, deps.Resolver)
@@ -83,11 +84,11 @@ func (a *App) setupRoutes() {
 		lotteryapiv1.RegisterLotteries(a.newTopicV1Lotteries(topicReads)),
 		moderationapiv1.RegisterAdminTopics(a.newTopicV1Admin(topicReads)),
 		a.Galgame.Register,
-		resourceapiv1x.Register(a.newGalgameResourceV1()),
+		resourceapiv1.Register(a.newGalgameResourceV1()),
 		entityapiv1.Register(a.GalgameEntityV1),
-		calendarapiv1x.Register(a.GalgameCalendarV1),
-		walkthroughapiv1x.Register(a.GalgameWalkthroughV1),
-		ratingapiv1x.Register(a.GalgameRatingV1),
+		calendarapiv1.Register(a.GalgameCalendarV1),
+		walkthroughapiv1.Register(a.GalgameWalkthroughV1),
+		ratingapiv1.Register(a.GalgameRatingV1),
 		wallapiv1.Register(a.WallV1),
 		userapiv1.Register(a.newUserV1()),
 		messageapiv1.Register(a.newMessageV1()),

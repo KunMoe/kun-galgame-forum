@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/community/anchor"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
 	quizRepo "kun-galgame-api/internal/platform/quiz/repository"
@@ -70,7 +71,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	galgames := galgameRepo.NewGalgameRepository(a.DB)
 	commentMap := galgameRepo.NewCommunityPostRepository(a.DB)
 	quizzes := quizRepo.NewStore(a.DB)
-	toolsets := toolsetRepo.NewStore(a.DB)
+	toolsets := toolsetRepo.NewStore(database.PoolOf(a.DB))
 	anchors := anchor.New(a.DB, nil)
 
 	topicTitle := func(id int) string {
@@ -96,7 +97,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 	communityPost := a.moderationPost
 
 	return trustapiv1.Subjects{
-		"forum_topic": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_topic": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			t, err := topics.FindByID(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
@@ -106,7 +107,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: t.UserID, CreatedAt: t.CreatedAt,
 			}, nil
 		},
-		"forum_reply": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_reply": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			r, err := replies.FindByID(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
@@ -118,7 +119,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: r.UserID, CreatedAt: r.CreatedAt,
 			}, nil
 		},
-		"forum_comment": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_comment": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			c, err := comments.FindCommentByID(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
@@ -130,7 +131,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: c.UserID, CreatedAt: c.CreatedAt,
 			}, nil
 		},
-		"forum_topic_poll": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_topic_poll": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			p, err := polls.FindByID(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
@@ -141,7 +142,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: p.UserID, CreatedAt: p.CreatedAt,
 			}, nil
 		},
-		"forum_topic_lottery": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_topic_lottery": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			l, err := lotteries.FindByID(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, nil)
@@ -152,7 +153,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: l.UserID, CreatedAt: l.CreatedAt,
 			}, nil
 		},
-		"forum_todo": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"forum_todo": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			t, err := todos.FindTodo(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, updateRepo.ErrNotFound)
@@ -202,7 +203,7 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: r.UserID, CreatedAt: r.CreatedAt,
 			}, nil
 		},
-		"galgame_quiz": func(_ context.Context, id int) (trustapiv1.Subject, error) {
+		"galgame_quiz": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
 			q, err := quizzes.Find(id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, quizRepo.ErrNotFound)
@@ -212,8 +213,8 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				Path: "/galgame-quiz/" + strconv.Itoa(q.ID), AuthorID: q.UserID, CreatedAt: q.CreatedAt,
 			}, nil
 		},
-		"galgame_toolset": func(_ context.Context, id int) (trustapiv1.Subject, error) {
-			t, err := toolsets.Find(id)
+		"galgame_toolset": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
+			t, err := toolsets.Find(ctx, id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, toolsetRepo.ErrNotFound)
 			}
@@ -222,13 +223,13 @@ func (a *App) trustSubjects() trustapiv1.Subjects {
 				AuthorID: t.UserID, CreatedAt: t.CreatedAt,
 			}, nil
 		},
-		"galgame_toolset_resource": func(_ context.Context, id int) (trustapiv1.Subject, error) {
-			r, err := toolsets.FindResource(id)
+		"galgame_toolset_resource": func(ctx context.Context, id int) (trustapiv1.Subject, error) {
+			r, err := toolsets.FindResource(ctx, id)
 			if err != nil {
 				return trustapiv1.Subject{}, gone(err, toolsetRepo.ErrNotFound)
 			}
 			parent := ""
-			if t, err := toolsets.Find(r.ToolsetID); err == nil {
+			if t, err := toolsets.Find(ctx, r.ToolsetID); err == nil {
 				parent = t.Name
 			}
 			path := "/toolset/" + strconv.Itoa(r.ToolsetID)

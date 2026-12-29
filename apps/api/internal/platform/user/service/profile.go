@@ -2,16 +2,14 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"kun-galgame-api/internal/infrastructure/cron"
+	"kun-galgame-api/internal/infrastructure/database"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
 	"kun-galgame-api/internal/platform/user/model"
 	"kun-galgame-api/pkg/userclient"
-
-	"gorm.io/gorm"
 )
 
 type PublicProfile struct {
@@ -70,12 +68,12 @@ func (s *UserService) profileOf(ctx context.Context, u userclient.User) (*Public
 	loc := cron.ScheduleLocation()
 	now := s.now().In(loc)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc).UTC()
-	local, err := s.userStatsRepo.ProfileCounts(userID, todayStart)
+	local, err := s.userStatsRepo.ProfileCounts(ctx, userID, todayStart)
 	if err != nil {
 		return nil, err
 	}
 
-	state, err := s.loadState(userID)
+	state, err := s.loadState(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -126,9 +124,9 @@ func (s *UserService) profileOf(ctx context.Context, u userclient.User) (*Public
 	}, nil
 }
 
-func (s *UserService) loadState(userID int) (*model.KungalUserState, error) {
-	state, err := s.stateRepo.FindByID(userID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *UserService) loadState(ctx context.Context, userID int) (*model.KungalUserState, error) {
+	state, err := s.stateRepo.FindByID(ctx, userID)
+	if database.NoRows(err) {
 		return nil, nil
 	}
 	if err != nil {

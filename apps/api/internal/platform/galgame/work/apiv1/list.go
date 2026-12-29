@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
-	entityapiv1x "kun-galgame-api/internal/platform/galgame/entity/apiv1"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	"kun-galgame-api/internal/platform/galgame/kernel"
 	"kun-galgame-api/internal/platform/galgame/model"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
@@ -24,7 +24,7 @@ func (s *Service) listWorks(ctx context.Context, in *listWorksInput) (*WorkSumma
 	if prob := pg.CheckDepth(); prob != nil {
 		return nil, prob
 	}
-	field, order, ok := entityapiv1x.WorkSortParts(string(in.Sort))
+	field, order, ok := entityapiv1.WorkSortParts(string(in.Sort))
 	if !ok {
 		return nil, problem.New(problem.CodeUnknownSort, "The sort token is not in this collection's vocabulary.",
 			problem.AtParameter("sort", problem.ReasonUnknownValue, "not in this collection's closed vocabulary", nil))

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/infrastructure/httpapi/repr"
 	"kun-galgame-api/internal/middleware"
@@ -400,14 +401,14 @@ func (s *Service) sourceOf(row *model.GalgameQuiz, workIDs []int) (QuizSource, *
 	}, nil
 }
 
-func (s *Service) bumpView(id int) *problem.Problem {
+func (s *Service) bumpView(ctx context.Context, id int) *problem.Problem {
 	if err := s.store.IncrementView(id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return httpapi.NotFound()
 		}
 		return problem.Internal(err)
 	}
-	if err := viewstats.BumpDaily(s.store.DB(), viewstats.QuizDaily, id); err != nil {
+	if err := viewstats.BumpDaily(ctx, database.PoolOf(s.store.DB()), viewstats.QuizDaily, id); err != nil {
 		return problem.Internal(err)
 	}
 	return nil

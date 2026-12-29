@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
@@ -180,7 +181,7 @@ func newWriteFixCommunity(t *testing.T, checker gate.Checker, community http.Han
 	if checker != nil {
 		trust = gate.NewCheckService(checker)
 	}
-	state := userRepo.NewStateRepository(db)
+	state := userRepo.NewStateRepository(database.PoolOf(db))
 	f.art = newArtifactFake()
 	artSrv := httptest.NewServer(f.art.handler())
 	t.Cleanup(artSrv.Close)

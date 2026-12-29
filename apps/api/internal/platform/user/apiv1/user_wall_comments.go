@@ -132,7 +132,7 @@ func (s *Users) pageLiked(ctx context.Context, ownerID int, after string, limit 
 	lastKey := after
 	more := false
 	for call := 0; call < wallCommentCalls && len(kept) < limit; call++ {
-		batch, err := s.content.ListUserLikedPosts(ownerID, afterID, limit)
+		batch, err := s.content.ListUserLikedPosts(ctx, ownerID, afterID, limit)
 		if err != nil {
 			return nil, "", false, problem.Internal(err)
 		}

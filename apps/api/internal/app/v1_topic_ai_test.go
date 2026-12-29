@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
 	"kun-galgame-api/internal/platform/setting"
 	"kun-galgame-api/internal/platform/topic/ai"
 	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
@@ -50,9 +51,9 @@ func newTopicAIFix(t *testing.T, classify bool) (*writeFix, *fakeModel) {
 	srv := httptest.NewServer(model)
 	t.Cleanup(srv.Close)
 	f := newWriteFixCommunity(t, nil, nil, func(a *App) {
-		store := setting.NewStore(a.DB)
+		store := setting.NewStore(database.PoolOf(a.DB))
 		if classify {
-			if err := store.Set(map[string]any{setting.TopicAIClassifyEnabled: true}, w3UserAlice); err != nil {
+			if err := store.Set(t.Context(), map[string]any{setting.TopicAIClassifyEnabled: true}, w3UserAlice); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -356,7 +357,7 @@ func (f *writeFix) waitSummary(t *testing.T, id, want string) {
 
 func TestV1TopicSummaryIsWrittenAndRewrittenAfterEdits(t *testing.T) {
 	f, model := newTopicAIFix(t, false)
-	if err := f.App.Settings.Set(map[string]any{
+	if err := f.App.Settings.Set(t.Context(), map[string]any{
 		setting.TopicAISummaryEnabled:           true,
 		setting.TopicSummaryMinLength:           10,
 		setting.TopicSummaryRegenerateThreshold: 20,

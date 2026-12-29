@@ -76,7 +76,7 @@ func (s *Users) listUserWorks(ctx context.Context, in *listUserWorksInput) (*lis
 	if in.Relation == "contributed" {
 		return s.listContributedWorks(ctx, ownerID, page, in.IncludeNSFW)
 	}
-	ids, count, err := s.content.ListUserWorkIDs(repository.UserWorkQuery{
+	ids, count, err := s.content.ListUserWorkIDs(ctx, repository.UserWorkQuery{
 		OwnerID: ownerID, Relation: in.Relation, IncludeNSFW: in.IncludeNSFW,
 		Offset: page.Offset(), Limit: page.Limit,
 	})

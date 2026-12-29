@@ -1,11 +1,13 @@
 package repository
 
 import (
+	"context"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/topic/miniapp"
 	"kun-galgame-api/internal/platform/topic/model"
 	"kun-galgame-api/internal/platform/viewstats"
-	"kun-galgame-api/pkg/miniapp"
 
 	"gorm.io/gorm"
 )
@@ -32,12 +34,12 @@ func (r *TopicRepository) UpdateFields(id int, fields map[string]any) error {
 	return r.db.Model(&model.Topic{}).Where("id = ?", id).Updates(fields).Error
 }
 
-func (r *TopicRepository) IncrementView(id int) error {
+func (r *TopicRepository) IncrementView(ctx context.Context, id int) error {
 	if err := r.db.Model(&model.Topic{}).Where("id = ?", id).
 		Update("view", gorm.Expr("view + 1")).Error; err != nil {
 		return err
 	}
-	return viewstats.BumpDaily(r.db, viewstats.TopicDaily, id)
+	return viewstats.BumpDaily(ctx, database.PoolOf(r.db), viewstats.TopicDaily, id)
 }
 
 func (r *TopicRepository) HasUserFavorited(userID, topicID int) (bool, error) {
@@ -61,8 +63,8 @@ func (r *TopicRepository) CountTodayTopicsByUser(tx *gorm.DB, userID int) (int64
 	return count, err
 }
 
-func (r *TopicRepository) LookupMiniApps(topicIDs []int) (map[int][]string, error) {
-	return miniapp.Lookup(r.db, topicIDs)
+func (r *TopicRepository) LookupMiniApps(ctx context.Context, topicIDs []int) (map[int][]string, error) {
+	return miniapp.Lookup(ctx, database.PoolOf(r.db), topicIDs)
 }
 
 func (r *TopicRepository) CreateTopic(tx *gorm.DB, topic *model.Topic) error {

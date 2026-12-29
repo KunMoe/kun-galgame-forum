@@ -72,7 +72,7 @@ func (s *Users) listMoemoepointEntries(ctx context.Context, in *listMoemoepointE
 		}
 		items = append(items, entry)
 	}
-	if err := s.attachMoemoepointPaths(items, page.Items); err != nil {
+	if err := s.attachMoemoepointPaths(ctx, items, page.Items); err != nil {
 		return nil, problem.Internal(err)
 	}
 	var next *string

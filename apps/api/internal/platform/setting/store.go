@@ -3,12 +3,17 @@
 package setting
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"sync"
 	"time"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/setting/sqlcgen"
 )
 
 const (
@@ -75,27 +80,21 @@ var defaults = map[string]any{
 	DlsiteCouponURL:    "",
 }
 
-const ttl = 30 * time.Second
-
-type row struct {
-	Key       string          `gorm:"column:key;primaryKey"`
-	Value     json.RawMessage `gorm:"column:value;type:jsonb"`
-	UpdatedBy *int            `gorm:"column:updated_by"`
-	Updated   time.Time       `gorm:"column:updated"`
-}
-
-func (row) TableName() string { return "site_setting" }
+const (
+	ttl         = 30 * time.Second
+	loadTimeout = 5 * time.Second
+)
 
 type Store struct {
-	db *gorm.DB
+	pool *pgxpool.Pool
 
 	mu       sync.Mutex
 	values   map[string]json.RawMessage
 	loadedAt time.Time
 }
 
-func NewStore(db *gorm.DB) *Store {
-	return &Store{db: db}
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
 }
 
 func (s *Store) load() map[string]json.RawMessage {
@@ -104,15 +103,25 @@ func (s *Store) load() map[string]json.RawMessage {
 	if s.values != nil && time.Since(s.loadedAt) < ttl {
 		return s.values
 	}
-	var rows []row
-	values := map[string]json.RawMessage{}
-	if s.db != nil && s.db.Find(&rows).Error == nil {
-		for _, r := range rows {
-			values[r.Key] = r.Value
-		}
+	s.loadedAt = time.Now()
+	if s.pool == nil {
+		s.values = map[string]json.RawMessage{}
+		return s.values
 	}
-	s.values, s.loadedAt = values, time.Now()
-	return values
+	ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+	defer cancel()
+	rows, err := sqlcgen.New(s.pool).ListSettings(ctx)
+	if err != nil {
+		// One failed read used to be cached as "no rows", so for the next 30
+		// seconds every switch an admin had turned on read as off.
+		slog.Error("site settings not read; keeping the last ones", "error", err)
+		return s.values
+	}
+	s.values = make(map[string]json.RawMessage, len(rows))
+	for _, r := range rows {
+		s.values[r.Key] = r.Value
+	}
+	return s.values
 }
 
 func get[T any](s *Store, key string) T {
@@ -137,16 +146,15 @@ func (s *Store) String(key string) string { return get[string](s, key) }
 
 // Set writes the given keys in one transaction. Values are not validated
 // here; the API checks them against its schema.
-func (s *Store) Set(values map[string]any, userID int) error {
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+func (s *Store) Set(ctx context.Context, values map[string]any, userID int) error {
+	err := database.InTx(ctx, s.pool, func(tx pgx.Tx) error {
+		q := sqlcgen.New(tx)
 		for key, v := range values {
 			raw, err := json.Marshal(v)
 			if err != nil {
 				return err
 			}
-			uid := userID
-			r := row{Key: key, Value: raw, UpdatedBy: &uid, Updated: time.Now()}
-			if err := tx.Clauses(clause.OnConflict{UpdateAll: true}).Create(&r).Error; err != nil {
+			if err := q.PutSetting(ctx, sqlcgen.PutSettingParams{Key: key, Value: raw, UpdatedBy: &userID}); err != nil {
 				return err
 			}
 		}

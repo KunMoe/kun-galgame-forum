@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -161,22 +161,10 @@ func TestV1MoemoepointEntryPathLookupsAreBatched(t *testing.T) {
 	}
 	f.setMoeLog(items)
 
-	var nSQL atomic.Int32
-	name := "count-mp-path-sql-" + t.Name()
-	count := func(tx *gorm.DB) {
-		sql := tx.Statement.SQL.String()
-		if strings.Contains(sql, "topic_reply") || strings.Contains(sql, "topic_upvote") || strings.Contains(sql, "galgame_renumber_2026") {
-			nSQL.Add(1)
-		}
-	}
-	if err := f.db.Callback().Query().After("gorm:query").Register(name, count); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Callback().Query().Remove(name) })
-	if err := f.db.Callback().Row().After("gorm:row").Register(name, count); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Callback().Row().Remove(name) })
+	pool, recorder := testdb.Record(t)
+	f.DB = database.Gorm(pool)
+	f.Fiber = newFiber()
+	f.setupRoutes()
 
 	resp, body := f.call(t, http.MethodGet, mePath+"/moemoepoint-entries?limit=50", "/me/moemoepoint-entries", "sess-alice", "", nil, nil)
 	if resp.StatusCode != http.StatusOK {
@@ -186,7 +174,13 @@ func TestV1MoemoepointEntryPathLookupsAreBatched(t *testing.T) {
 	if len(got) != n*3 {
 		t.Fatalf("got %d items, want %d", len(got), n*3)
 	}
-	if nSQL.Load() != 3 {
-		t.Fatalf("lookups issued %d SQL statements, want 3 (one per table, independent of %d entries)", nSQL.Load(), n*3)
+	lookups := 0
+	for _, sql := range recorder.SQL() {
+		if strings.Contains(sql, "topic_reply") || strings.Contains(sql, "topic_upvote") || strings.Contains(sql, "galgame_renumber_2026") {
+			lookups++
+		}
+	}
+	if lookups != 3 {
+		t.Fatalf("lookups issued %d SQL statements, want 3 (one per table, independent of %d entries)", lookups, n*3)
 	}
 }

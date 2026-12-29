@@ -23,14 +23,14 @@ import (
 	communitytrust "kun-galgame-api/internal/platform/community/trust"
 	"kun-galgame-api/internal/platform/content"
 	"kun-galgame-api/internal/platform/galgame"
-	calendarapiv1x "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
 	"kun-galgame-api/internal/platform/galgame/client"
 	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
-	ratingapiv1x "kun-galgame-api/internal/platform/galgame/rating/apiv1"
+	ratingapiv1 "kun-galgame-api/internal/platform/galgame/rating/apiv1"
 	galgameRepo "kun-galgame-api/internal/platform/galgame/repository"
-	resourceapiv1x "kun-galgame-api/internal/platform/galgame/resource/apiv1"
+	resourceapiv1 "kun-galgame-api/internal/platform/galgame/resource/apiv1"
 	galgameService "kun-galgame-api/internal/platform/galgame/service"
-	walkthroughapiv1x "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
+	walkthroughapiv1 "kun-galgame-api/internal/platform/galgame/walkthrough/apiv1"
 	"kun-galgame-api/internal/platform/galgame/workrepr"
 	imageapiv1 "kun-galgame-api/internal/platform/image/apiv1"
 	msgRepo "kun-galgame-api/internal/platform/message/repository"
@@ -111,14 +111,14 @@ type App struct {
 	ImageMeta            func(hashes []string) map[string]imageclient.ImageMeta
 	Galgame              *galgame.Module
 	GalgameEntityV1      *entityapiv1.Service
-	GalgameCalendarV1    *calendarapiv1x.Service
-	GalgameWalkthroughV1 *walkthroughapiv1x.Service
-	GalgameRatingV1      *ratingapiv1x.Service
+	GalgameCalendarV1    *calendarapiv1.Service
+	GalgameWalkthroughV1 *walkthroughapiv1.Service
+	GalgameRatingV1      *ratingapiv1.Service
 	QuizCatalog          quizapiv1.Catalog
 	AnnualRecapAward     annualrecap.AwardFunc
-	ResourceCatalog      resourceapiv1x.Catalog
-	ResourceClaim        resourceapiv1x.ClaimFunc
-	ResourceChecker      resourceapiv1x.ShareChecker
+	ResourceCatalog      resourceapiv1.Catalog
+	ResourceClaim        resourceapiv1.ClaimFunc
+	ResourceChecker      resourceapiv1.ShareChecker
 	StoreLinks           *storelink.Resolver
 	WallV1               *wallapiv1.Service
 	Community            *communityclient.Client
@@ -158,13 +158,13 @@ type App struct {
 func New(cfg *config.Config) *App {
 	db := database.MustGorm(cfg.Database)
 	rdb := cache.NewRedis(cfg.Redis)
-	settings := setting.NewStore(db)
+	settings := setting.NewStore(database.PoolOf(db))
 	platform := platformsettings.New(cfg.OAuth.ServerURL, cfg.OAuth.ClientID, cfg.OAuth.ClientSecret)
 
 	markdown.SetContentImageCDNBase(cfg.NextMoeAPI.ImageCDNBase)
 
-	userStateRepo := repository.NewStateRepository(db)
-	userStatsRepo := repository.NewUserStatsRepository(db)
+	userStateRepo := repository.NewStateRepository(database.PoolOf(db))
+	userStatsRepo := repository.NewUserStatsRepository(database.PoolOf(db))
 	messageRepository := msgRepo.NewMessageRepository(db)
 
 	gc := client.New(
@@ -222,7 +222,7 @@ func New(cfg *config.Config) *App {
 		ImageCDNBase: cfg.NextMoeAPI.ImageCDNBase,
 	})
 
-	moemoepoint.SetDefault(moemoepoint.NewAwarder(uc, db))
+	moemoepoint.SetDefault(moemoepoint.NewAwarder(uc, database.PoolOf(db)))
 
 	var imgCli *imageclient.Client
 	var imageMeta *imageclient.MetaResolver
@@ -352,8 +352,8 @@ func New(cfg *config.Config) *App {
 	}
 	authn := middleware.NewAuthenticator(rdb, oauthClient, middleware.NewBearer(
 		bearerVerifier, rdb,
-		func(userID int, roles []string) error {
-			if err := userStateRepo.Ensure(userID); err != nil {
+		func(ctx context.Context, userID int, roles []string) error {
+			if err := userStateRepo.Ensure(ctx, userID); err != nil {
 				return err
 			}
 			communityBooster.Boost(userID, roles)
@@ -361,7 +361,7 @@ func New(cfg *config.Config) *App {
 		},
 	))
 
-	var linkChecker resourceapiv1x.ShareChecker
+	var linkChecker resourceapiv1.ShareChecker
 	if cfg.LinkChecker.BaseURL != "" && cfg.LinkChecker.APIKey != "" {
 		linkChecker = linkcheck.New(linkcheck.Config{
 			BaseURL:              cfg.LinkChecker.BaseURL,
@@ -513,8 +513,8 @@ func New(cfg *config.Config) *App {
 		ImageMeta:            imageMetaResolve(imageMeta),
 		Galgame:              galgames,
 		GalgameEntityV1:      entityapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameCalendarV1:    calendarapiv1x.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
-		GalgameWalkthroughV1: walkthroughapiv1x.New(gc),
+		GalgameCalendarV1:    calendarapiv1.New(gc, db, cfg.NextMoeAPI.ImageCDNBase),
+		GalgameWalkthroughV1: walkthroughapiv1.New(gc),
 		GalgameRatingV1:      newRatingV1(db, gc, uc, trustCheck, trustScan, galgamePlaytimeSvc, catalogCli, ratingMirror, galgames.Reader.ForgetMyPlaytimes, cfg.NextMoeAPI.ImageCDNBase),
 		QuizCatalog:          gc,
 		ResourceCatalog:      gc,

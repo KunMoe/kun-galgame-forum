@@ -1,17 +1,20 @@
 package repository
 
 import (
+	"context"
 	"time"
 
-	"gorm.io/gorm"
+	"kun-galgame-api/internal/platform/user/repository/sqlcgen"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type MoemoepointPathRepository struct {
-	db *gorm.DB
+	q *sqlcgen.Queries
 }
 
-func NewMoemoepointPathRepository(db *gorm.DB) *MoemoepointPathRepository {
-	return &MoemoepointPathRepository{db: db}
+func NewMoemoepointPathRepository(pool *pgxpool.Pool) *MoemoepointPathRepository {
+	return &MoemoepointPathRepository{q: sqlcgen.New(pool)}
 }
 
 type TopicReplyRef struct {
@@ -24,61 +27,38 @@ type GalgameRenumber struct {
 	Created time.Time
 }
 
-func (r *MoemoepointPathRepository) TopicReplies(ids []int64) (map[int64]TopicReplyRef, error) {
+func (r *MoemoepointPathRepository) TopicReplies(ctx context.Context, ids []int64) (map[int64]TopicReplyRef, error) {
 	out := map[int64]TopicReplyRef{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	var rows []struct {
-		ID      int64 `gorm:"column:id"`
-		TopicID int64 `gorm:"column:topic_id"`
-		Floor   int   `gorm:"column:floor"`
-	}
-	if err := r.db.Table("topic_reply").Select("id, topic_id, floor").
-		Where("id IN ?", ids).Scan(&rows).Error; err != nil {
-		return out, err
-	}
+	rows, err := r.q.ListReplyRefs(ctx, ids)
 	for _, row := range rows {
-		out[row.ID] = TopicReplyRef{TopicID: row.TopicID, Floor: row.Floor}
+		out[int64(row.ID)] = TopicReplyRef{TopicID: int64(row.TopicID), Floor: row.Floor}
 	}
-	return out, nil
+	return out, err
 }
 
-func (r *MoemoepointPathRepository) TopicUpvoteTopics(ids []int64) (map[int64]int64, error) {
+func (r *MoemoepointPathRepository) TopicUpvoteTopics(ctx context.Context, ids []int64) (map[int64]int64, error) {
 	out := map[int64]int64{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	var rows []struct {
-		ID      int64 `gorm:"column:id"`
-		TopicID int64 `gorm:"column:topic_id"`
-	}
-	if err := r.db.Table("topic_upvote").Select("id, topic_id").
-		Where("id IN ?", ids).Scan(&rows).Error; err != nil {
-		return out, err
-	}
+	rows, err := r.q.ListUpvoteTopics(ctx, ids)
 	for _, row := range rows {
-		out[row.ID] = row.TopicID
+		out[int64(row.ID)] = int64(row.TopicID)
 	}
-	return out, nil
+	return out, err
 }
 
-func (r *MoemoepointPathRepository) GalgameRenumbers(oldIDs []int64) (map[int64]GalgameRenumber, error) {
+func (r *MoemoepointPathRepository) GalgameRenumbers(ctx context.Context, oldIDs []int64) (map[int64]GalgameRenumber, error) {
 	out := map[int64]GalgameRenumber{}
 	if len(oldIDs) == 0 {
 		return out, nil
 	}
-	var rows []struct {
-		OldID   int64     `gorm:"column:old_id"`
-		NewID   int64     `gorm:"column:new_id"`
-		Created time.Time `gorm:"column:created"`
-	}
-	if err := r.db.Table("galgame_renumber_2026").Select("old_id, new_id, created").
-		Where("old_id IN ?", oldIDs).Scan(&rows).Error; err != nil {
-		return out, err
-	}
+	rows, err := r.q.ListRenumbers(ctx, oldIDs)
 	for _, row := range rows {
-		out[row.OldID] = GalgameRenumber{NewID: row.NewID, Created: row.Created}
+		out[int64(row.OldID)] = GalgameRenumber{NewID: int64(row.NewID), Created: row.CreatedAt}
 	}
-	return out, nil
+	return out, err
 }

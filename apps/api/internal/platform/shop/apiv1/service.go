@@ -35,7 +35,7 @@ var _ upstream = (*userclient.Client)(nil)
 
 type Service struct {
 	shop          upstream
-	mirrorBalance func(userID, balance int) error
+	mirrorBalance func(ctx context.Context, userID, balance int) error
 	now           func() time.Time
 
 	mu      sync.Mutex
@@ -43,7 +43,7 @@ type Service struct {
 	expires time.Time
 }
 
-func New(shop upstream, mirrorBalance func(userID, balance int) error) *Service {
+func New(shop upstream, mirrorBalance func(ctx context.Context, userID, balance int) error) *Service {
 	return &Service{shop: shop, mirrorBalance: mirrorBalance, now: time.Now}
 }
 
@@ -149,7 +149,7 @@ func (s *Service) createShopOrder(ctx context.Context, in *createShopOrderInput)
 	}
 	s.shop.Invalidate(userID)
 	if s.mirrorBalance != nil {
-		if err := s.mirrorBalance(userID, int(bought.Balance)); err != nil {
+		if err := s.mirrorBalance(ctx, userID, int(bought.Balance)); err != nil {
 			slog.Warn("shop: moemoepoint cache mirror failed", "user_id", userID, "err", err)
 		}
 	}
