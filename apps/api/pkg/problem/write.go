@@ -7,7 +7,7 @@ import (
 	"net/url"
 )
 
-// Write answers r with p. A caller that went away is not an error.
+// Write answers r with p.
 func Write(w http.ResponseWriter, r *http.Request, p *Problem) {
 	if p == nil {
 		p = New(CodeInternalError, internalDetail)
@@ -17,7 +17,7 @@ func Write(w http.ResponseWriter, r *http.Request, p *Problem) {
 	}
 	p.RequestID = RequestID(r.Context())
 	p.Instance = Instance(*r.URL)
-	LogCause(p)
+	LogCause(r.Context(), p)
 	body, err := json.Marshal(p)
 	if err != nil {
 		slog.Error("problem: encode", "request_id", p.RequestID, "error", err)

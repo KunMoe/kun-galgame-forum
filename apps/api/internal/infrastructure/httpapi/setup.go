@@ -192,11 +192,11 @@ func stampProblemTransformer(ctx huma.Context, status string, v any) (any, error
 	switch p := v.(type) {
 	case *problem.Problem:
 		stampProblem(ctx, p)
-		problem.LogCause(p)
+		problem.LogCause(ctx.Context(), p)
 		return p, nil
 	case problem.Problem:
 		stampProblem(ctx, &p)
-		problem.LogCause(&p)
+		problem.LogCause(ctx.Context(), &p)
 		return &p, nil
 	default:
 		return v, nil

@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -10,10 +12,12 @@ import (
 )
 
 // Traffic logs one line a minute saying how many requests were answered, how,
-// and how long they took. Nothing else in production records any of it.
+// and how long they took; gone are the readers who left before their answer
+// was ready. Nothing else in production records any of it.
 type Traffic struct {
 	mu      sync.Mutex
 	status  [6]int
+	gone    int
 	took    []time.Duration
 	longest time.Duration
 	slowest string
@@ -41,7 +45,11 @@ func (t *Traffic) count(r *http.Request, status int, took time.Duration) {
 	if status == 0 {
 		status = http.StatusOK
 	}
-	t.status[min(status/100, len(t.status)-1)]++
+	if status >= http.StatusInternalServerError && errors.Is(r.Context().Err(), context.Canceled) {
+		t.gone++
+	} else {
+		t.status[min(status/100, len(t.status)-1)]++
+	}
 	if took > t.longest {
 		t.longest, t.slowest = took, r.Method+" "+r.URL.Path
 	}
@@ -69,14 +77,14 @@ func (t *Traffic) Start() (stop func()) {
 
 func (t *Traffic) report() {
 	t.mu.Lock()
-	status, took, slowest := t.status, t.took, t.slowest
-	t.status, t.took, t.longest = [6]int{}, nil, 0
+	status, gone, took, slowest := t.status, t.gone, t.took, t.slowest
+	t.status, t.gone, t.took, t.longest = [6]int{}, 0, nil, 0
 	t.mu.Unlock()
 	if len(took) == 0 {
 		return
 	}
 	slices.Sort(took)
 	at := func(percent int) int64 { return took[(len(took)-1)*percent/100].Milliseconds() }
-	slog.Info("traffic", "requests", len(took), "2xx", status[2], "3xx", status[3], "4xx", status[4], "5xx", status[5],
+	slog.Info("traffic", "requests", len(took), "2xx", status[2], "3xx", status[3], "4xx", status[4], "5xx", status[5], "gone", gone,
 		"p50_ms", at(50), "p95_ms", at(95), "max_ms", at(100), "slowest", slowest)
 }
