@@ -68,7 +68,9 @@ func cached(get previewLookup, ttl time.Duration) previewLookup {
 		if len(misses) == 0 {
 			return out, nil
 		}
-		rows, err := get(ctx, misses)
+		// Every later reader gets what this read brings, so it is not the first
+		// one's to cancel: a series read half way was kept as one without works.
+		rows, err := get(context.WithoutCancel(ctx), misses)
 		if err != nil {
 			return nil, err
 		}
