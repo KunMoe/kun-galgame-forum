@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -18,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi"
 	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
 	"kun-galgame-api/pkg/problem"
 	"kun-galgame-api/pkg/userclient"
 
@@ -51,27 +52,37 @@ type specConformance struct {
 	schemas  map[string]*jsonschema.Schema
 }
 
-func newSpecConformance(t *testing.T) *specConformance {
-	t.Helper()
-	raw, err := apiv1.MarshalOpenAPI(V1Spec())
+// One document serves the whole run. Marshalling and compiling it again for
+// every test was two fifths of this package's ten minutes.
+var sharedConformance = sync.OnceValues(func() (*specConformance, error) {
+	raw, err := httpapi.MarshalOpenAPI(V1Spec())
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	decoded, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	c.AssertFormat()
 	if err := c.AddResource("https://kungal.local/openapi.json", decoded); err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	root, ok := decoded.(map[string]any)
 	if !ok {
-		t.Fatal("openapi document is not an object")
+		return nil, errors.New("openapi document is not an object")
 	}
-	return &specConformance{compiler: c, doc: root, schemas: map[string]*jsonschema.Schema{}}
+	return &specConformance{compiler: c, doc: root, schemas: map[string]*jsonschema.Schema{}}, nil
+})
+
+func newSpecConformance(t *testing.T) *specConformance {
+	t.Helper()
+	s, err := sharedConformance()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 func TestV1TopicsResponseSchemasCompile(t *testing.T) {
