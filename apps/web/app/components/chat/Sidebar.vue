@@ -9,6 +9,7 @@ const chat = useChatStore()
 const folder = ref<ChatFolder>('inbox')
 const showSettings = ref(false)
 const showCreate = ref(false)
+const showDirectory = ref(false)
 
 const tabs = computed(() => [
   { value: 'inbox', textValue: '全部' },
@@ -179,9 +180,9 @@ const emptyText = computed(() => {
             variant="light"
             size="sm"
             :is-icon-only="true"
-            href="/messages/groups"
-            aria-label="公开群"
-            title="公开群"
+            aria-label="发现群组"
+            title="发现群组"
+            @click="showDirectory = true"
           >
             <KunIcon name="lucide:compass" class="size-4" />
           </KunButton>
@@ -257,5 +258,6 @@ const emptyText = computed(() => {
     />
     <ChatSettingsModal v-model="showSettings" />
     <ChatGroupCreateModal v-model="showCreate" />
+    <ChatGroupDirectoryModal v-model="showDirectory" />
   </div>
 </template>
