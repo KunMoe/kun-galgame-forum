@@ -11,10 +11,13 @@ import type {
   ChatFound,
   ChatMessage,
   ChatPhoto,
+  ChatPollDraft,
   ChatReactionsBody,
   ChatReactorPage,
   ChatReadState,
   ChatReportReason,
+  ChatScheduledMessage,
+  ChatVoterPage,
   WithUsers
 } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
@@ -38,6 +41,8 @@ export interface ChatSendOptions {
   replyTo?: ChatMessage | null
   quote?: KunChatReplyQuote | null
   media?: KunChatMedia
+  poll?: ChatPollDraft
+  silent?: boolean
 }
 
 export const useChatActions = () => {
@@ -52,7 +57,11 @@ export const useChatActions = () => {
     return r
   }
 
-  const post = async (id: string, pending: ChatMessage) => {
+  const post = async (
+    id: string,
+    pending: ChatMessage,
+    poll?: ChatPollDraft
+  ) => {
     const body: Record<string, unknown> = {
       client_message_id: pending.client_message_id,
       text: pending.text,
@@ -72,6 +81,12 @@ export const useChatActions = () => {
         type: pending.media.type,
         image_hash: pending.media.image_hash
       }
+    }
+    if (pending.silent) {
+      body.silent = true
+    }
+    if (poll) {
+      body.poll = poll
     }
     const r = settled(
       await api.post<WithUsers<ChatMessage>>(
@@ -141,7 +156,7 @@ export const useChatActions = () => {
       service_action: null,
       context: null,
       reactions: [],
-      silent: false,
+      silent: o.silent ?? false,
       pinned_at: null,
       edited_at: null,
       created_at: new Date().toISOString(),
@@ -149,7 +164,7 @@ export const useChatActions = () => {
       status: 'sending'
     }
     model.windows[id]?.items.push(pending)
-    return post(id, pending)
+    return post(id, pending, o.poll)
   }
 
   const retry = (message: ChatMessage) => {
@@ -370,7 +385,7 @@ export const useChatActions = () => {
       useMessage(chatProblemMessage(r.problem), 'warn')
       return null
     }
-    mergeChatUsers(model, r.data.users)
+    mergeChatUsers(model, r.data?.users)
     return r.data
   }
 
@@ -387,6 +402,71 @@ export const useChatActions = () => {
         `/messages/${messageId}/reactions?${new URLSearchParams(query)}`
       )
     )
+
+  const answer = (msg: WithUsers<ChatMessage>) => {
+    const { users: _users, ...rest } = msg
+    const w = model.windows[rest.conversation_id]
+    const at = w?.items.findIndex((m) => m.seq === rest.seq && m.seq > 0) ?? -1
+    if (w && at >= 0) {
+      w.items[at] = {
+        ...rest,
+        client_message_id: w.items[at]!.client_message_id
+      }
+    }
+  }
+
+  const vote = async (messageId: string, options: number[]) => {
+    const r = await asked(
+      api.put<WithUsers<ChatMessage>>(`/messages/${messageId}/vote`, {
+        options
+      })
+    )
+    if (r) {
+      answer(r)
+    }
+  }
+
+  const closePoll = async (messageId: string) => {
+    const r = await asked(
+      api.post<WithUsers<ChatMessage>>(`/messages/${messageId}/poll/close`)
+    )
+    if (r) {
+      answer(r)
+    }
+  }
+
+  const voters = (messageId: string, option: number, cursor?: string) =>
+    asked(
+      api.get<ChatVoterPage>(
+        `/messages/${messageId}/voters?option=${option}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+      )
+    )
+
+  const schedule = (id: string, body: Record<string, unknown>) =>
+    asked(
+      api.post<ChatScheduledMessage>(`/conversations/${id}/scheduled`, body)
+    )
+  const scheduled = (id: string) =>
+    asked(
+      api.get<{ items: ChatScheduledMessage[] }>(
+        `/conversations/${id}/scheduled`
+      )
+    )
+  const unschedule = (scheduledId: string) =>
+    asked(api.del<object>(`/scheduled/${scheduledId}`))
+  const sendScheduled = (scheduledId: string) =>
+    asked(api.post<WithUsers<ChatMessage>>(`/scheduled/${scheduledId}/send`))
+
+  const setTTL = async (id: string, seconds: number) => {
+    const r = settled(
+      await api.put(`/conversations/${id}/message-ttl`, { seconds })
+    )
+    const c = model.conversations[id]
+    if (r.ok && c) {
+      c.message_ttl_seconds = seconds
+    }
+    return r
+  }
 
   const uploadPhoto = async (file: File) => {
     const form = new FormData()
@@ -413,6 +493,14 @@ export const useChatActions = () => {
     uploadPhoto,
     forward,
     search,
-    reactors
+    reactors,
+    vote,
+    closePoll,
+    voters,
+    schedule,
+    scheduled,
+    unschedule,
+    sendScheduled,
+    setTTL
   }
 }

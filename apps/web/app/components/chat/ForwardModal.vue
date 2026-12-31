@@ -25,8 +25,12 @@ watch(open, (v) => {
   }
 })
 
-const nameOf = (c: ChatConversation) =>
-  c.title ?? (c.peer_id ? (chat.model.users[c.peer_id]?.name ?? '') : '')
+const nameOf = (c: ChatConversation) => {
+  if (c.peer_id && c.peer_id === chat.model.me) {
+    return '收藏夹'
+  }
+  return c.title ?? (c.peer_id ? (chat.model.users[c.peer_id]?.name ?? '') : '')
+}
 const pictureOf = (c: ChatConversation) =>
   c.photo_url ?? (c.peer_id ? (chat.model.users[c.peer_id]?.avatar ?? '') : '')
 

@@ -24,11 +24,41 @@ export interface ChatForwardOrigin {
   sent_at: string
 }
 
+export interface ChatPoll {
+  options: { id: number; text: string; votes: number }[]
+  total_voters: number
+  multiple: boolean
+  anonymous: boolean
+  closes_at: string | null
+  closed: boolean
+  chosen: number[]
+}
+
+export interface ChatPollDraft {
+  options: string[]
+  multiple: boolean
+  anonymous: boolean
+}
+
+export interface ChatScheduledMessage {
+  object: 'scheduled_message'
+  id: string
+  conversation_id: string
+  text: string
+  is_poll: boolean
+  silent: boolean
+  send_at: string
+  failed_reason: string | null
+  created_at: string
+}
+
 export type ChatMessage = Omit<KunChatMessage, 'forward_from'> & {
   sender_role?: 'owner' | 'admin' | 'member' | null
   sender_tag?: string | null
   reply_count?: number
   forward_from?: ChatForwardOrigin | null
+  poll?: ChatPoll | null
+  expires_at?: string | null
 }
 export type ChatUser = KunChatUser
 
@@ -81,6 +111,7 @@ export interface ChatConversation {
   me: ChatDialog
   last_message: ChatMessage | null
   group: ChatGroupInfo | null
+  message_ttl_seconds?: number
   members?: ChatMember[]
   pinned_seqs?: number[]
   pinned_messages?: ChatMessage[]
@@ -221,6 +252,13 @@ export interface ChatFound {
 export interface ChatReactorPage {
   object: 'list'
   items: { user_id: string; reaction: string; created_at: string }[]
+  users: ChatUser[]
+  next_cursor?: string
+}
+
+export interface ChatVoterPage {
+  object: 'list'
+  items: { user_id: string; created_at: string }[]
   users: ChatUser[]
   next_cursor?: string
 }

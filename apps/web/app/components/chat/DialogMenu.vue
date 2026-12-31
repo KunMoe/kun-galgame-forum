@@ -5,7 +5,7 @@ import { chatProblemMessage } from '#shared/utils/api/chat'
 import { chatMuted } from '~/utils/chatModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
-const emit = defineEmits<{ info: []; search: [] }>()
+const emit = defineEmits<{ info: []; search: []; scheduled: []; ttl: [] }>()
 
 const act = useChatActions()
 const busy = ref(false)
@@ -78,6 +78,24 @@ const itemClass =
       <button type="button" :class="itemClass" @click="emit('search')">
         <KunIcon name="lucide:search" class="size-4" />
         搜索消息
+      </button>
+      <button
+        v-if="inside && accepted"
+        type="button"
+        :class="itemClass"
+        @click="emit('scheduled')"
+      >
+        <KunIcon name="lucide:calendar-clock" class="size-4" />
+        定时消息
+      </button>
+      <button
+        v-if="!isGroup && accepted"
+        type="button"
+        :class="itemClass"
+        @click="emit('ttl')"
+      >
+        <KunIcon name="lucide:timer" class="size-4" />
+        自动删除
       </button>
       <button
         v-if="inside && accepted"

@@ -6,7 +6,7 @@ import {
   type KunChatMessageAction,
   type KunChatReplyQuote
 } from '@kungal/ui-vue'
-import type { ChatMessage, ChatUser } from '#shared/types/chat'
+import type { ChatMessage, ChatPollDraft, ChatUser } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
 import { chatProblemMessage } from '#shared/utils/api/chat'
 import { isChatAdmin } from '~/utils/chatGroupModel'
@@ -89,6 +89,11 @@ const missing = ref(false)
 const selecting = ref(false)
 const selected = ref<number[]>([])
 const searchOpen = ref(false)
+const pollOpen = ref(false)
+const scheduleOpen = ref(false)
+const scheduledOpen = ref(false)
+const ttlOpen = ref(false)
+const votersOf = ref<{ message: ChatMessage; option: number } | null>(null)
 const repliesTo = ref<ChatMessage | null>(null)
 const forwarding = ref<number[] | null>(null)
 const reactorsOf = ref<{ message: ChatMessage; reaction?: string } | null>(null)
@@ -191,7 +196,7 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
       icon: 'lucide:messages-square'
     })
   }
-  if (own && m.text && may.write && age < EDIT_WINDOW) {
+  if (own && m.text && !m.poll && may.write && age < EDIT_WINDOW) {
     out.push('edit')
   }
   if (conv.value?.me.accepted && may.pin) {
@@ -203,7 +208,10 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
   if (isGroup.value) {
     out.push({ key: 'copy-link', label: '复制消息链接', icon: 'lucide:link' })
   }
-  if (conv.value?.me.member !== false) {
+  if (m.poll && !m.poll.closed && (own || may.deleteFor(false))) {
+    out.push({ key: 'close-poll', label: '结束投票', icon: 'lucide:lock' })
+  }
+  if (conv.value?.me.member !== false && !m.poll) {
     out.push({ key: 'forward', label: '转发', icon: 'lucide:forward' })
   }
   if (m.reactions.length) {
@@ -258,6 +266,9 @@ const onAction = async (
       break
     case 'forward':
       forwarding.value = [m.seq]
+      break
+    case 'close-poll':
+      await act.closePoll(m.id)
       break
     case 'reactors':
       reactorsOf.value = { message: m }
@@ -368,7 +379,59 @@ const giveBack = async (
   quote.value = q
 }
 
-const send = async (body: KunChatFormattedText) => {
+const saved = computed(
+  () => !!conv.value?.peer_id && conv.value.peer_id === chat.model.me
+)
+
+const sendPoll = async (question: string, poll: ChatPollDraft) => {
+  notify(await act.send(props.id, { text: question, entities: [] }, { poll }))
+}
+
+const extras = computed(() => [
+  ...(saved.value
+    ? []
+    : [{ key: 'poll', label: '发起投票', icon: 'lucide:list-checks' }]),
+  { key: 'silent', label: '静音发送', icon: 'lucide:bell-off' },
+  { key: 'schedule', label: '定时发送', icon: 'lucide:calendar-clock' }
+])
+const onExtra = async (key: string) => {
+  if (key === 'poll') {
+    pollOpen.value = true
+    return
+  }
+  if (!draft.value.trim()) {
+    useMessage('先写好要发的文字', 'info')
+    return
+  }
+  if (key === 'schedule') {
+    scheduleOpen.value = true
+    return
+  }
+  const body = parseKunChatMarkdown(draft.value)
+  draft.value = ''
+  await send(body, true)
+}
+
+const scheduleAt = async (sendAt: string) => {
+  const body = parseKunChatMarkdown(draft.value)
+  const r = await act.schedule(props.id, {
+    text: body.text,
+    entities: body.entities,
+    send_at: sendAt,
+    ...(replyTo.value ? { reply_to_seq: replyTo.value.seq } : {})
+  })
+  if (r) {
+    draft.value = ''
+    replyTo.value = null
+    quote.value = null
+    useMessage(
+      `会在 ${formatDate(r.send_at, { isPrecise: true })} 发送`,
+      'success'
+    )
+  }
+}
+
+const send = async (body: KunChatFormattedText, silent = false) => {
   const id = props.id
   const reply = replyTo.value
   const q = quote.value
@@ -384,7 +447,7 @@ const send = async (body: KunChatFormattedText) => {
   }
   if (!photos.length) {
     if (body.text) {
-      notify(await act.send(id, body, { replyTo: reply, quote: q }))
+      notify(await act.send(id, body, { replyTo: reply, quote: q, silent }))
     }
     return
   }
@@ -394,7 +457,8 @@ const send = async (body: KunChatFormattedText) => {
       await act.send(id, last ? body : { text: '', entities: [] }, {
         replyTo: i === 0 ? reply : null,
         quote: i === 0 ? q : null,
-        media: { type: 'photo', ...photo }
+        media: { type: 'photo', ...photo },
+        silent
       })
     )
   }
@@ -510,7 +574,7 @@ const sendTyping = () => {
     <KunChatHeader
       :user="peer"
       :kind="conv.kind"
-      :title="conv.title ?? undefined"
+      :title="saved ? '收藏夹' : (conv.title ?? undefined)"
       :avatar="conv.photo_url"
       :subtitle="isGroup ? `${conv.member_count} 名成员` : undefined"
       :typing="typing"
@@ -523,6 +587,8 @@ const sendTyping = () => {
           v-if="!isGroup || conv.me.accepted"
           :conversation="conv"
           @info="showInfo('profile')"
+          @scheduled="scheduledOpen = true"
+          @ttl="ttlOpen = true"
           @search="
             () => {
               repliesTo = null
@@ -629,7 +695,7 @@ const sendTyping = () => {
       accept="image/*"
       :disabled="!!blocked"
       :disabled-text="blocked"
-      @send="send"
+      @send="(body: KunChatFormattedText) => send(body)"
       @edit="edit"
       @edit-last="editLast"
       @attach="attach"
@@ -643,6 +709,23 @@ const sendTyping = () => {
           @emoji="(text: string) => composer?.insertText(text)"
           @sticker="sendSticker"
         />
+        <KunDropdown
+          :items="extras"
+          position="top-start"
+          @select="(item) => onExtra(item.key)"
+        >
+          <template #trigger>
+            <KunButton
+              :is-icon-only="true"
+              variant="light"
+              rounded="full"
+              class="size-10 shrink-0"
+              aria-label="更多发送方式"
+            >
+              <KunIcon name="lucide:plus" class="text-xl" />
+            </KunButton>
+          </template>
+        </KunDropdown>
       </template>
     </KunChatComposer>
 
@@ -657,6 +740,19 @@ const sendTyping = () => {
       v-model="searchOpen"
       :replies-to="repliesTo"
       @jump="show"
+    />
+    <ChatPollModal v-model="pollOpen" @send="sendPoll" />
+    <ChatScheduleModal v-model="scheduleOpen" @pick="scheduleAt" />
+    <ChatScheduledModal :id="conv.id" v-model="scheduledOpen" />
+    <ChatTtlModal
+      :id="conv.id"
+      v-model="ttlOpen"
+      :seconds="conv.message_ttl_seconds ?? 0"
+    />
+    <ChatVotersModal
+      :message="votersOf?.message ?? null"
+      :option="votersOf?.option ?? 0"
+      @close="votersOf = null"
     />
     <ChatForwardModal
       :from="conv.id"

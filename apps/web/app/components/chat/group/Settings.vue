@@ -7,13 +7,16 @@ import type {
 } from '#shared/types/chat'
 import {
   KUN_CHAT_PERMISSION_ITEMS,
-  KUN_CHAT_SLOW_MODE_OPTIONS
+  KUN_CHAT_SLOW_MODE_OPTIONS,
+  KUN_CHAT_TTL_OPTIONS
 } from '~/constants/chatGroup'
+import { chatProblemMessage } from '#shared/utils/api/chat'
 import { chatCommands, chatMayAdmin } from '~/utils/chatGroupModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
 
 const act = useChatGroupActions()
+const chatAct = useChatActions()
 const busy = ref(false)
 
 const group = computed(() => props.conversation.group)
@@ -29,6 +32,13 @@ const save = async (patch: ChatGroupSettingsPatch) => {
   busy.value = true
   await act.update(props.conversation.id, patch)
   busy.value = false
+}
+
+const setTTL = async (seconds: number) => {
+  const r = await chatAct.setTTL(props.conversation.id, seconds)
+  if (!r.ok) {
+    useMessage(chatProblemMessage(r.problem), 'warn')
+  }
 }
 
 const setPermission = (key: keyof ChatGroupPermissions, on: boolean) =>
@@ -123,6 +133,13 @@ const setVisibility = async (visibility: ChatGroupVisibility) => {
         :disabled="locked"
         label="慢速模式：每位成员两条消息之间的最短间隔"
         @update:model-value="(v) => save({ slow_mode_seconds: Number(v) })"
+      />
+      <KunSelect
+        :model-value="conversation.message_ttl_seconds ?? 0"
+        :options="KUN_CHAT_TTL_OPTIONS"
+        :disabled="locked"
+        label="自动删除：之后发出的消息多久后消失"
+        @update:model-value="(v) => setTTL(Number(v))"
       />
     </section>
   </div>

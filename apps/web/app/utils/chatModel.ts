@@ -111,12 +111,26 @@ export const countAnswer = (w: ChatWindow, msg: ChatMessage) => {
   }
 }
 
+// A group push goes to everybody, so it cannot say what the caller chose.
+const keepChosen = (
+  held: ChatMessage['poll'],
+  next: ChatMessage['poll']
+): ChatMessage['poll'] =>
+  next && held && !next.chosen.length && held.chosen.length
+    ? { ...next, chosen: held.chosen }
+    : next
+
 export const replaceChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   const at = w.items.findIndex(
     (x) => !isPendingChatMessage(x) && x.seq === msg.seq
   )
   if (at >= 0) {
-    w.items[at] = { ...msg, client_message_id: w.items[at]!.client_message_id }
+    const held = w.items[at]!
+    w.items[at] = {
+      ...msg,
+      client_message_id: held.client_message_id,
+      poll: keepChosen(held.poll, msg.poll)
+    }
   }
 }
 

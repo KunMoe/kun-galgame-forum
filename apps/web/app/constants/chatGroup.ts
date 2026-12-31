@@ -97,6 +97,26 @@ export const KUN_CHAT_ADMIN_ACTION_LABEL: Record<ChatAdminActionKind, string> =
     join_declined: '拒绝了入群申请'
   }
 
+export const KUN_CHAT_POLL_QUESTION_LIMIT = 300
+export const KUN_CHAT_POLL_OPTION_LIMIT = 100
+export const KUN_CHAT_POLL_OPTIONS = 12
+
+export const KUN_CHAT_TTL_OPTIONS = [
+  { value: 0, label: '关闭' },
+  { value: 86400, label: '1 天后' },
+  { value: 604800, label: '7 天后' },
+  { value: 2592000, label: '30 天后' }
+]
+
+export const KUN_CHAT_SCHEDULE_FAILURE: Record<string, string> = {
+  not_in_conversation: '你已不在这个对话里',
+  blocked: '你们之间有拉黑关系',
+  restricted: '你在这个群里被禁言了',
+  group_suspended: '这个群已被停用',
+  not_permitted: '你没有权限发送这条消息',
+  invalid: '消息内容已不能发送'
+}
+
 export const KUN_CHAT_DEPARTURE_TEXT: Record<string, string> = {
   removed: '你已被移出群聊',
   banned: '你已被群聊封禁',

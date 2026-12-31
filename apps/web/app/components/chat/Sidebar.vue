@@ -38,6 +38,10 @@ watch(
 
 const items = computed(() => chat.list(folder.value))
 
+const saved = (c: ChatConversation) => c.peer_id === chat.model.me
+const titleOf = (c: ChatConversation) =>
+  saved(c) ? '收藏夹' : (c.title ?? undefined)
+
 const peer = (c: ChatConversation) =>
   c.peer_id ? (chat.model.users[c.peer_id] ?? null) : null
 
@@ -66,7 +70,7 @@ const quiet = (c: ChatConversation) =>
 
 const statusOf = (c: ChatConversation) => {
   const m = c.last_message
-  if (!m || m.kind === 'service' || m.sender_id !== chat.model.me) {
+  if (!m || saved(c) || m.kind === 'service' || m.sender_id !== chat.model.me) {
     return undefined
   }
   return m.seq <= c.peer_read_seq ? 'read' : 'sent'
@@ -90,6 +94,16 @@ const emptyText = computed(() => {
       <div class="mb-2 flex items-center justify-between">
         <h1 class="text-lg font-semibold">私信</h1>
         <div class="flex items-center">
+          <KunButton
+            variant="light"
+            size="sm"
+            :is-icon-only="true"
+            :href="`/messages?to=${chat.model.me}`"
+            aria-label="收藏夹"
+            title="收藏夹：给自己留的消息"
+          >
+            <KunIcon name="lucide:bookmark" class="size-4" />
+          </KunButton>
           <KunButton
             v-if="chat.state?.may_create_group"
             variant="light"
@@ -139,7 +153,7 @@ const emptyText = computed(() => {
         :href="`/messages/${c.id}`"
         :kind="c.kind"
         :user="peer(c)"
-        :title="c.title ?? undefined"
+        :title="titleOf(c)"
         :avatar="c.photo_url"
         :last-message="c.last_message"
         :last-message-sender="senderLabel(c)"
