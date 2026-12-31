@@ -77,7 +77,7 @@
 | 共享服务   | Catalog、Community、Trust、Image、Artifact 与 OAuth 客户端                             |
 | 定时任务   | [robfig/cron](https://github.com/robfig/cron)，负责每日维护与 Catalog 事件同步         |
 | 校验与测试 | Zod、Vitest、Vue Test Utils 与 Go tests                                                |
-| 部署       | Docker 镜像发布到 GHCR，并通过 [Dokploy](https://dokploy.com/) 部署；仍保留旧 PM2 脚本 |
+| 部署       | Docker 镜像发布到 GHCR，由 CI 通过 SSH 部署；仍保留旧 PM2 脚本 |
 | 流量分析   | [Umami](https://umami.is/)                                                             |
 
 ## 项目结构

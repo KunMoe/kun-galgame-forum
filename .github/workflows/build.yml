@@ -4,7 +4,7 @@
 # kungal-web is a SINGLE Nuxt app (no APP arg) and is built GENERIC: its
 # browser-facing public config is read at RUNTIME from docker/web.env's
 # NUXT_PUBLIC_* names, so one image works in any environment — set the real
-# https domains in Dokploy / web.env, not here.
+# https domains in docker-compose.prod.yml, not here.
 name: build-and-push
 
 on:

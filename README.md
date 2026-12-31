@@ -77,7 +77,7 @@ The retired Galgame Wiki family is not a contract for new work. Some compatibili
 | Shared services      | Catalog, Community, Trust, Image, Artifact, and OAuth clients                                                          |
 | Scheduler            | [robfig/cron](https://github.com/robfig/cron) for daily maintenance and Catalog event synchronization                  |
 | Validation and tests | Zod, Vitest, Vue Test Utils, and Go tests                                                                              |
-| Deployment           | Docker images published to GHCR and deployed with [Dokploy](https://dokploy.com/); legacy PM2 scripts remain available |
+| Deployment           | Docker images published to GHCR and deployed by CI over SSH; legacy PM2 scripts remain available |
 | Analytics            | [Umami](https://umami.is/)                                                                                             |
 
 ## Project Structure

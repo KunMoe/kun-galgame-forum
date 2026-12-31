@@ -3,8 +3,8 @@
 // container, which carries the API's environment, so neither the database nor
 // the S2S credentials appear on a command line:
 //
-//	docker compose -f docker-compose.prod.yml -p kun-visual-novel-forum-iunwa9 \
-//	  run --rm tools purge-restore [-commit] <purge_id>
+//	docker compose -f docker-compose.prod.yml -f compose.site.yml \
+//	  --profile jobs run --rm tools purge-restore [-commit] <purge_id>
 //
 // Without -commit the forum restore is rolled back after its report is printed
 // and community is not called. See refs/docs/proj/api-v1/waves/u3c-purge.md §6.
