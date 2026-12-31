@@ -1,0 +1,36 @@
+# On a host of its own the forum gets a network of its own and joins the
+# proxy's only where it is routed. Used with the main file:
+#   docker compose -f docker-compose.prod.yml -f compose.site.yml up -d
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 100m, max-file: "3" }
+
+services:
+  kungal-api:
+    logging: *logging
+    networks: [default, proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.kungal-api.rule: Host(`www.kungal.com`) && PathPrefix(`/api`)
+      traefik.http.routers.kungal-api.entrypoints: websecure
+      traefik.http.routers.kungal-api.tls: "true"
+      traefik.http.services.kungal-api.loadbalancer.server.port: "2334"
+  web:
+    logging: *logging
+    networks: [default, proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.kungal-web.rule: Host(`www.kungal.com`)
+      traefik.http.routers.kungal-web.entrypoints: websecure
+      traefik.http.routers.kungal-web.tls: "true"
+      traefik.http.services.kungal-web.loadbalancer.server.port: "7777"
+
+networks:
+  default:
+    name: kungal-net
+    external: true
+  proxy:
+    name: dokploy-network
+    external: true

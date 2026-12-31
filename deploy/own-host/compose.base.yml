@@ -1,0 +1,70 @@
+# Backing services for running the forum on a host of its own: Postgres, Redis,
+# and a link to the platform services, which stay on the platform host behind a
+# private tunnel. The link answers to the platform's service names, so
+# docker-compose.prod.yml works here unchanged.
+#
+# .env: POSTGRES_PASSWORD, PLATFORM_ADDR and SITE_ADDR (the two tunnel ends).
+name: kungal-base
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 100m, max-file: "3" }
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:18-alpine
+    command:
+      - postgres
+      - -cmax_connections=100
+      - -cshared_buffers=4GB
+      - -ceffective_cache_size=12GB
+      - -cwork_mem=64MB
+      - -cmaintenance_work_mem=512MB
+      - -cmax_wal_size=4GB
+      - -cidle_in_transaction_session_timeout=30min
+      - -ctemp_file_limit=20GB
+      - -cshared_preload_libraries=pg_stat_statements
+      - -clog_min_duration_statement=1000
+      - -clog_lock_waits=on
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      LANG: en_US.utf8
+    shm_size: 1g
+    volumes: ["pgdata:/var/lib/postgresql"]
+    ports: ["${SITE_ADDR:?}:5432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 10s
+      retries: 10
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--save", "", "--maxmemory", "1gb", "--maxmemory-policy", "volatile-lru"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+
+  link:
+    <<: *common
+    image: haproxy:3.2-alpine
+    profiles: ["link"]
+    environment:
+      PLATFORM_ADDR: ${PLATFORM_ADDR:?}
+    volumes: ["./link.haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    ports: ["${SITE_ADDR}:2334:2334", "${SITE_ADDR}:2335:2335"]
+    networks:
+      default:
+        aliases: [oauth, image, artifact, catalog, community, trust, ai, chat, infra-agent, ai-gateway]
+
+networks:
+  default:
+    name: kungal-net
+
+volumes:
+  pgdata:
+  redisdata:
