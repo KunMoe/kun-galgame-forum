@@ -30,6 +30,9 @@ onMounted(load)
         <b>{{ person(i.actor_id).name }}</b>
         {{ KUN_CHAT_ADMIN_ACTION_LABEL[i.action] ?? i.action }}
         <b v-if="i.target_user_id">{{ person(i.target_user_id).name }}</b>
+        <span v-if="i.data.staff" class="text-default-500 text-xs">
+          （网站管理员）
+        </span>
       </span>
       <span class="text-default-500 shrink-0 text-xs">
         {{ formatTimeDifference(i.created_at) }}

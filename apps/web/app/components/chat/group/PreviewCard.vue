@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import type { ChatGroupPreview } from '#shared/types/chat'
 
-const props = defineProps<{ group: ChatGroupPreview; code?: string }>()
+const props = defineProps<{
+  group: ChatGroupPreview
+  code?: string
+  staff?: boolean
+}>()
 
 const act = useChatGroupActions()
 const standing = ref(props.group.standing)
@@ -47,8 +51,17 @@ const join = async () => {
       <p class="text-default-500 text-xs">
         {{ group.member_count }} 名成员
         <template v-if="group.requires_approval"> · 需要审核</template>
+        <template v-if="group.visibility === 'private'"> · 私密群</template>
+        <template v-if="group.suspended"> · 已停用</template>
       </p>
     </div>
+    <KunButton
+      v-if="staff && standing !== 'member'"
+      variant="light"
+      :href="`/messages/${group.conversation_id}`"
+    >
+      管理
+    </KunButton>
     <KunButton
       v-if="standing === 'member' || standing === 'invited'"
       variant="flat"
@@ -59,7 +72,12 @@ const join = async () => {
     <KunButton v-else-if="standing === 'requested'" variant="flat" disabled>
       已申请
     </KunButton>
-    <KunButton v-else color="primary" :loading="busy" @click="join">
+    <KunButton
+      v-else-if="group.visibility === 'public' || code"
+      color="primary"
+      :loading="busy"
+      @click="join"
+    >
       {{ group.requires_approval ? '申请加入' : '加入' }}
     </KunButton>
   </div>

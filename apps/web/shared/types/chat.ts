@@ -5,14 +5,31 @@ import type {
   KunChatReactionOption,
   KunChatUser
 } from '@kungal/ui-vue'
-import type { ChatGroupInfo, ChatGroupPush, ChatGroupState } from './chatGroup'
+import type {
+  ChatAdminRights,
+  ChatGroupInfo,
+  ChatGroupPush,
+  ChatGroupState
+} from './chatGroup'
 
 // NextMoe chat's wire shapes (/v2/chat, relayed at /api/v1/chat). Nullability
 // follows infra's internal/platform/chat/dto, not docs/chat/openapi.yaml: the
 // generated schema marks every list nullable (none ever is) and no object
 // nullable (last_message, draft, media and the rest are).
 
-export type ChatMessage = KunChatMessage
+export interface ChatForwardOrigin {
+  user_id: string
+  conversation_id: string | null
+  seq: number | null
+  sent_at: string
+}
+
+export type ChatMessage = Omit<KunChatMessage, 'forward_from'> & {
+  sender_role?: 'owner' | 'admin' | 'member' | null
+  sender_tag?: string | null
+  reply_count?: number
+  forward_from?: ChatForwardOrigin | null
+}
 export type ChatUser = KunChatUser
 
 export interface ChatDraft {
@@ -41,6 +58,11 @@ export interface ChatDialog {
   unread_mention_count: number
   restricted_until: string | null
   next_send_at: string | null
+  tag?: string | null
+  admin_rights?: ChatAdminRights | null
+  // false: a site administrator looking at a group they are not in.
+  member?: boolean
+  staff?: boolean
 }
 
 export interface ChatConversation {
@@ -69,6 +91,8 @@ export interface ChatMember {
   role: ChatRole
   joined_at: string
   restricted_until: string | null
+  tag?: string | null
+  admin_rights?: ChatAdminRights | null
 }
 
 export interface ChatConversationDetail extends ChatConversation {
@@ -187,6 +211,26 @@ export interface ChatReactionsBody {
   reactions: KunChatReaction[]
 }
 
+export interface ChatFound {
+  object: 'list'
+  items: ChatMessage[]
+  users: ChatUser[]
+  next_cursor?: string
+}
+
+export interface ChatReactorPage {
+  object: 'list'
+  items: { user_id: string; reaction: string; created_at: string }[]
+  users: ChatUser[]
+  next_cursor?: string
+}
+
+export interface ChatForwarded {
+  object: 'list'
+  items: ChatMessage[]
+  users: ChatUser[]
+}
+
 export interface ChatReadState {
   object: 'read_state'
   conversation_id: string
@@ -216,3 +260,9 @@ export type ChatPush =
   | ChatGroupPush
   | ({ type: 'group_read' } & Omit<ChatReadState, 'object'>)
   | { type: 'group_join_requests'; conversation_id: string; count: number }
+  | {
+      type: 'group_peer_read'
+      conversation_id: string
+      user_id: string
+      max_seq: number
+    }

@@ -1,7 +1,6 @@
-const REPORT_EVERY = 15_000
-
 export const createChatReadReporter = (
-  send: (id: string, seq: number, leaving: boolean) => void
+  send: (id: string, seq: number, leaving: boolean) => void,
+  every: (id: string) => number
 ) => {
   const waiting = new Map<string, number>()
   const sentAt = new Map<string, number>()
@@ -24,7 +23,7 @@ export const createChatReadReporter = (
 
   const report = (id: string, seq: number) => {
     waiting.set(id, Math.max(seq, waiting.get(id) ?? 0))
-    const wait = (sentAt.get(id) ?? 0) + REPORT_EVERY - Date.now()
+    const wait = (sentAt.get(id) ?? 0) + every(id) - Date.now()
     if (wait <= 0) {
       flush(id)
     } else if (!timers.has(id)) {

@@ -9,21 +9,33 @@ import {
   KUN_CHAT_ROLE_LABEL
 } from '~/constants/chatGroup'
 import { chatProblemMessage } from '#shared/utils/api/chat'
-import { isChatAdmin } from '~/utils/chatGroupModel'
+import { chatMayAdmin } from '~/utils/chatGroupModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
 const emit = defineEmits<{ close: [] }>()
 
+const chat = useChatStore()
 const act = useChatActions()
 const groups = useChatGroupActions()
 
 const c = computed(() => props.conversation)
 const owner = computed(() => c.value.me.role === 'owner')
+const staff = computed(() => !!c.value.me.staff)
+const inside = computed(() => c.value.me.member !== false)
 const mayEdit = computed(
   () =>
-    !c.value.group?.suspended &&
-    (isChatAdmin(c.value.me.role) || !!c.value.group?.permissions.edit_info)
+    (staff.value || !c.value.group?.suspended) &&
+    (chatMayAdmin(c.value.me, 'change_info') ||
+      !!c.value.group?.permissions.edit_info)
 )
+const mayTag = computed(
+  () =>
+    inside.value &&
+    (c.value.me.role !== 'member' ||
+      staff.value ||
+      !!c.value.group?.permissions.edit_tag)
+)
+const tagging = ref(false)
 
 const editing = ref(false)
 const title = ref('')
@@ -74,6 +86,30 @@ const setLevel = (v: ChatNotificationLevel) =>
     }
   })
 
+const suspend = async () => {
+  const on = !c.value.group?.suspended
+  const sure = await useComponentMessageStore().alert(
+    on ? '停用这个群？' : '恢复这个群？',
+    on
+      ? '停用后成员只能查看和退出，不能再发消息，也不会出现在公开群列表里。'
+      : '成员可以重新发言。'
+  )
+  if (sure) {
+    await groups.suspend(c.value.id, on)
+  }
+}
+
+const dissolve = async () => {
+  const sure = await useComponentMessageStore().alert(
+    '以网站管理员身份解散这个群？',
+    '群里的所有消息都会被删除，无法恢复。'
+  )
+  if (sure && (await groups.dissolve(c.value.id))) {
+    emit('close')
+    await navigateTo('/messages')
+  }
+}
+
 const goodbye = async () => {
   const sure = owner.value
     ? await useComponentMessageStore().alert(
@@ -114,7 +150,12 @@ const goodbye = async () => {
           {{
             conversation.group?.visibility === 'public' ? '公开群' : '私密群'
           }}
-          · 你是{{ KUN_CHAT_ROLE_LABEL[conversation.me.role] }}
+          ·
+          {{
+            inside
+              ? `你是${KUN_CHAT_ROLE_LABEL[conversation.me.role]}`
+              : '你没有加入，正以网站管理员身份查看'
+          }}
         </p>
       </div>
     </div>
@@ -173,14 +214,57 @@ const goodbye = async () => {
       </div>
     </template>
 
+    <div
+      v-if="mayTag"
+      class="border-default-200 flex items-center justify-between gap-3 rounded-lg border p-3"
+    >
+      <div class="min-w-0">
+        <p class="text-sm font-medium">我的标签</p>
+        <p class="text-default-500 truncate text-sm">
+          {{ conversation.me.tag || '还没有设置' }}
+        </p>
+      </div>
+      <KunButton size="sm" variant="flat" @click="tagging = true">
+        修改
+      </KunButton>
+    </div>
+
     <KunSwitch
+      v-if="inside"
       :model-value="conversation.me.notification_level === 'mentions'"
       label="只在有人 @ 我或回复我时提醒"
       color="primary"
       @update:model-value="(v: boolean) => setLevel(v ? 'mentions' : 'all')"
     />
 
-    <div class="border-default-200 flex flex-wrap gap-2 border-t pt-4">
+    <div
+      v-if="staff"
+      class="border-default-200 flex flex-col gap-2 rounded-lg border p-3"
+    >
+      <p class="text-sm font-medium">网站管理</p>
+      <p class="text-default-500 text-xs">
+        你的权限高于群主，操作会记进群的操作记录。
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <KunButton size="sm" variant="flat" color="warning" @click="suspend">
+          {{ conversation.group?.suspended ? '恢复群聊' : '停用群聊' }}
+        </KunButton>
+        <KunButton
+          v-if="!owner"
+          size="sm"
+          variant="flat"
+          color="danger"
+          @click="dissolve"
+        >
+          解散群聊
+        </KunButton>
+      </div>
+    </div>
+
+    <div
+      v-if="inside"
+      class="border-default-200 flex flex-wrap gap-2 border-t pt-4"
+    >
       <KunButton
         size="sm"
         variant="flat"
@@ -201,6 +285,14 @@ const goodbye = async () => {
       </KunButton>
     </div>
 
+    <ChatGroupTagModal
+      :id="conversation.id"
+      :member="
+        tagging ? { user_id: chat.model.me, tag: conversation.me.tag } : null
+      "
+      @done="tagging = false"
+      @close="tagging = false"
+    />
     <ChatReportModal
       :group-id="reporting ? conversation.id : null"
       :message="null"

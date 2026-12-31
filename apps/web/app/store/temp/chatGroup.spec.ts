@@ -309,8 +309,7 @@ describe('an open group', () => {
     ])
   })
 
-  it('reports reading at once, then every 15 seconds, then on leaving', async () => {
-    const chat = await started(true)
+  const readingAnswers = () => {
     routes[`${CONV}/read`] = () => ({
       object: 'read_state',
       conversation_id: GROUP,
@@ -318,15 +317,20 @@ describe('an open group', () => {
       unread_count: 0,
       unread_mention_count: 0
     })
-    const reads = () => calls.filter((c) => c.endsWith('/read')).length
+    return () => calls.filter((c) => c.endsWith('/read')).length
+  }
+
+  it('reports reading at once, then every 1.5 seconds, then on leaving', async () => {
+    const chat = await started(true)
+    const reads = readingAnswers()
     chat.reads.report(GROUP, 11)
     chat.reads.report(GROUP, 12)
     chat.reads.report(GROUP, 14)
     chat.reads.report(GROUP, 13)
     expect(reads()).toBe(1)
-    await vi.advanceTimersByTimeAsync(14_000)
+    await vi.advanceTimersByTimeAsync(1_400)
     expect(reads()).toBe(1)
-    await vi.advanceTimersByTimeAsync(1_000)
+    await vi.advanceTimersByTimeAsync(100)
     expect(reads()).toBe(2)
     expect(bodies[`${CONV}/read`]).toEqual({ max_seq: 14 })
     chat.reads.report(GROUP, 15)
@@ -334,6 +338,37 @@ describe('an open group', () => {
     expect(reads()).toBe(3)
     chat.reads.flush(GROUP)
     expect(reads()).toBe(3)
+  })
+
+  it('reports reading every 15 seconds in a large group', async () => {
+    const chat = await started(true)
+    const reads = readingAnswers()
+    chat.model.conversations[GROUP]!.group!.features.read_by = false
+    chat.reads.report(GROUP, 11)
+    chat.reads.report(GROUP, 12)
+    await vi.advanceTimersByTimeAsync(14_900)
+    expect(reads()).toBe(1)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(reads()).toBe(2)
+  })
+
+  it('turns the tick double when someone else has read', async () => {
+    const chat = await started(true)
+    const at = () => chat.model.conversations[GROUP]!.peer_read_seq
+    const read = (user_id: string, max_seq: number) =>
+      chat.push({
+        type: 'group_peer_read',
+        conversation_id: GROUP,
+        user_id,
+        max_seq
+      })
+    const before = at()
+    read(ME, 50)
+    expect(at()).toBe(before)
+    read('3', 20)
+    expect(at()).toBe(20)
+    read('4', 12)
+    expect(at()).toBe(20)
   })
 })
 

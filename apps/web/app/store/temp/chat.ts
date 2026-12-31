@@ -33,7 +33,8 @@ import {
   dropChatConversation,
   isChatGroup,
   mergeGroupConversation,
-  mergeGroupStates
+  mergeGroupStates,
+  peerReadTo
 } from '~/utils/chatGroupModel'
 import { createChatGroupSync } from '~/utils/chatGroupSync'
 import { createChatOwnSync } from '~/utils/chatOwnSync'
@@ -42,6 +43,10 @@ import { createChatReadReporter } from '~/utils/chatReadReporter'
 const PAGE = 50
 const TYPING_TTL = 6000
 const STATE_EVERY = 60_000
+// In a small group others watch for the second tick; in a large one the reads
+// of everybody together are what costs.
+const READ_EVERY_SMALL = 1500
+const READ_EVERY = 15_000
 
 const COUNTED: ReadonlySet<ChatUpdateKind> = new Set([
   'group_joined',
@@ -111,6 +116,7 @@ export const useChatStore = defineStore('chat', () => {
       .filter(
         (c) =>
           chatFolderOf(c) === folder &&
+          (c.me.member !== false || c.id === openId.value) &&
           (c.last_message || c.kind === 'group' || c.id === openId.value)
       )
       .sort(compareChatConversations)
@@ -335,6 +341,12 @@ export const useChatStore = defineStore('chat', () => {
       applyGroupRead(model, p.conversation_id, p)
       return
     }
+    if (p.type === 'group_peer_read') {
+      if (p.user_id !== model.me) {
+        peerReadTo(model, p.conversation_id, p.max_seq)
+      }
+      return
+    }
     if (p.type === 'group_join_requests') {
       const g = model.groups[p.conversation_id]
       if (g) {
@@ -389,13 +401,15 @@ export const useChatStore = defineStore('chat', () => {
 
   let reactionsLoad: Promise<void> | null = null
   const loadReactions = () => {
-    reactionsLoad ??= api.get<ChatReactionList>('/reactions').then((v) => {
-      if (v.ok) {
-        reactions.value = v.data.items
-      } else {
-        reactionsLoad = null
-      }
-    })
+    reactionsLoad ??= api
+      .get<ChatReactionList>('/reactions?all=true')
+      .then((v) => {
+        if (v.ok) {
+          reactions.value = v.data.items
+        } else {
+          reactionsLoad = null
+        }
+      })
     return reactionsLoad
   }
 
@@ -509,19 +523,25 @@ export const useChatStore = defineStore('chat', () => {
 
   watch(openId, () => groupSync.watchOpen(null), { flush: 'sync' })
 
-  const reads = createChatReadReporter(async (id, maxSeq, leaving) => {
-    if (!isChatGroup(model, id)) {
-      return
-    }
-    const r = await api.post<ChatReadState>(
-      `/conversations/${id}/read`,
-      { max_seq: maxSeq },
-      { keepalive: leaving }
-    )
-    if (r.ok) {
-      applyGroupRead(model, id, r.data)
-    }
-  })
+  const reads = createChatReadReporter(
+    async (id, maxSeq, leaving) => {
+      if (!isChatGroup(model, id)) {
+        return
+      }
+      const r = await api.post<ChatReadState>(
+        `/conversations/${id}/read`,
+        { max_seq: maxSeq },
+        { keepalive: leaving }
+      )
+      if (r.ok) {
+        applyGroupRead(model, id, r.data)
+      }
+    },
+    (id) =>
+      model.conversations[id]?.group?.features.read_by
+        ? READ_EVERY_SMALL
+        : READ_EVERY
+  )
 
   const catchUpOpen = async () => {
     const id = openId.value

@@ -6,7 +6,7 @@ import {
   KUN_CHAT_INVITE_BATCH,
   KUN_CHAT_ROLE_LABEL
 } from '~/constants/chatGroup'
-import { isChatAdmin } from '~/utils/chatGroupModel'
+import { chatCommands, chatMayAdmin } from '~/utils/chatGroupModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
 
@@ -15,12 +15,21 @@ const act = useChatGroupActions()
 const person = useChatPerson()
 
 const id = computed(() => props.conversation.id)
-const role = computed(() => props.conversation.me.role)
+const me = computed(() => props.conversation.me)
+const commands = computed(() => chatCommands(me.value))
 const mayInvite = computed(
   () =>
+    me.value.member !== false &&
     !props.conversation.group?.suspended &&
-    (isChatAdmin(role.value) || !!props.conversation.group?.permissions.invite)
+    (chatMayAdmin(me.value, 'invite') ||
+      !!props.conversation.group?.permissions.invite)
 )
+const mayTag = (m: ChatMember) =>
+  m.user_id === chat.model.me
+    ? me.value.role !== 'member' ||
+      !!me.value.staff ||
+      !!props.conversation.group?.permissions.edit_tag
+    : chatMayAdmin(me.value, 'manage_tags')
 
 const keyword = ref('')
 const items = ref<ChatMember[]>([])
@@ -53,25 +62,39 @@ const restricted = (m: ChatMember) =>
   !!m.restricted_until && Date.parse(m.restricted_until) > Date.now()
 
 const menu = (m: ChatMember): KunDropdownItem[] => {
-  const mine = m.user_id === chat.model.me
-  if (mine || !isChatAdmin(role.value) || m.role === 'owner') {
-    return []
-  }
   const out: KunDropdownItem[] = []
-  if (role.value === 'owner') {
+  const mine = m.user_id === chat.model.me
+  if (!mine && m.role !== 'member' && !commands.value) {
+    return out
+  }
+  if (mayTag(m)) {
+    out.push({ key: 'tag', label: '设置标签', icon: 'lucide:tag' })
+  }
+  if (mine) {
+    return out
+  }
+  if (m.role === 'admin') {
     out.push(
-      m.role === 'admin'
-        ? { key: 'demote', label: '取消管理员', icon: 'lucide:shield-off' }
-        : { key: 'promote', label: '设为管理员', icon: 'lucide:shield' },
-      { key: 'transfer', label: '转让群主', icon: 'lucide:crown' }
+      { key: 'rights', label: '管理员权限', icon: 'lucide:shield' },
+      { key: 'demote', label: '取消管理员', icon: 'lucide:shield-off' }
     )
-  } else if (m.role === 'admin') {
-    return []
+  } else if (m.role === 'member' && chatMayAdmin(me.value, 'add_admins')) {
+    out.push({ key: 'rights', label: '设为管理员', icon: 'lucide:shield' })
+  }
+  if (commands.value && m.role !== 'owner') {
+    out.push({ key: 'transfer', label: '转让群主', icon: 'lucide:crown' })
+  }
+  if (!chatMayAdmin(me.value, 'ban_members')) {
+    return out
+  }
+  if (m.role === 'member') {
+    out.push(
+      restricted(m)
+        ? { key: 'unrestrict', label: '解除禁言', icon: 'lucide:mic' }
+        : { key: 'restrict', label: '禁言', icon: 'lucide:mic-off' }
+    )
   }
   out.push(
-    restricted(m)
-      ? { key: 'unrestrict', label: '解除禁言', icon: 'lucide:mic' }
-      : { key: 'restrict', label: '禁言', icon: 'lucide:mic-off' },
     {
       key: 'remove',
       label: '移出群聊',
@@ -91,23 +114,36 @@ const patch = (userId: string, change: Partial<ChatMember>) =>
     m.user_id === userId ? { ...m, ...change } : m
   ))
 
+const tagging = ref<ChatMember | null>(null)
+const appointing = ref<ChatMember | null>(null)
+const changed = (m: ChatMember | null) => {
+  if (m) {
+    patch(m.user_id, m)
+  }
+  tagging.value = null
+  appointing.value = null
+}
+
 const choose = async (m: ChatMember, key: string) => {
   const name = person(m.user_id).name
   const { alert } = useComponentMessageStore()
   switch (key) {
-    case 'promote':
-    case 'demote': {
-      const next = key === 'promote' ? 'admin' : 'member'
-      if (await act.setRole(id.value, m.user_id, next)) {
-        patch(m.user_id, { role: next })
-      }
+    case 'tag':
+      tagging.value = m
       break
-    }
+    case 'rights':
+      appointing.value = m
+      break
+    case 'demote':
+      changed(await act.updateMember(id.value, m.user_id, { role: 'member' }))
+      break
     case 'transfer':
       if (
         (await alert(
           `把群主转让给 ${name}？`,
-          '转让后你会成为管理员，只有新群主能再转让回来。'
+          me.value.role === 'owner'
+            ? '转让后你会成为管理员，只有新群主能再转让回来。'
+            : '现在的群主会变成管理员。'
         )) &&
         (await act.transfer(id.value, m.user_id))
       ) {
@@ -123,11 +159,13 @@ const choose = async (m: ChatMember, key: string) => {
       if (
         (await alert(
           `把 ${name} 移出群聊？`,
-          '对方之后仍可以重新加入，想阻止对方回来请使用封禁。'
+          m.role === 'owner'
+            ? '群主会自动转给资历最老的管理员或成员。对方之后仍可以重新加入。'
+            : '对方之后仍可以重新加入，想阻止对方回来请使用封禁。'
         )) &&
         (await act.removeMember(id.value, m.user_id))
       ) {
-        drop(m.user_id)
+        await load()
       }
       break
     case 'restrict':
@@ -226,12 +264,18 @@ const invite = async () => {
           </p>
         </div>
         <KunChip
-          v-if="m.role !== 'member'"
+          v-if="m.role !== 'member' || m.tag"
           size="sm"
           variant="flat"
-          :color="m.role === 'owner' ? 'warning' : 'primary'"
+          :color="
+            m.role === 'owner'
+              ? 'warning'
+              : m.role === 'admin'
+                ? 'primary'
+                : 'default'
+          "
         >
-          {{ KUN_CHAT_ROLE_LABEL[m.role] }}
+          {{ m.tag || KUN_CHAT_ROLE_LABEL[m.role] }}
         </KunChip>
         <KunDropdown
           v-if="menu(m).length"
@@ -265,6 +309,19 @@ const invite = async () => {
       加载更多
     </KunButton>
 
+    <ChatGroupTagModal
+      :id="id"
+      :member="tagging"
+      @done="changed"
+      @close="tagging = null"
+    />
+    <ChatGroupRightsModal
+      :id="id"
+      :member="appointing"
+      :grantable="commands ? null : (me.admin_rights ?? null)"
+      @done="changed"
+      @close="appointing = null"
+    />
     <ChatGroupPunishModal
       :id="id"
       :target="punishing"

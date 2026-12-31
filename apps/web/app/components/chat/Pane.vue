@@ -6,13 +6,13 @@ import {
   type KunChatMessageAction,
   type KunChatReplyQuote
 } from '@kungal/ui-vue'
-import type { ChatMessage } from '#shared/types/chat'
+import type { ChatMessage, ChatUser } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
 import { chatProblemMessage } from '#shared/utils/api/chat'
 import { isChatAdmin } from '~/utils/chatGroupModel'
 import type { ChatGroupInfoTab } from '~/components/chat/group/InfoModal.vue'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; at?: number | null }>()
 
 const EDIT_WINDOW = 48 * 3600 * 1000
 const READ_BY_WINDOW = 7 * 24 * 3600 * 1000
@@ -41,7 +41,9 @@ const pinned = computed(
     []
 )
 const isGroup = computed(() => conv.value?.kind === 'group')
-const admin = computed(() => isChatAdmin(conv.value?.me.role ?? 'member'))
+const admin = computed(
+  () => !!conv.value?.me.staff || isChatAdmin(conv.value?.me.role ?? 'member')
+)
 const may = useChatGroupRights(conv)
 const {
   items: mentionItems,
@@ -82,7 +84,20 @@ const composer = ref<{ insertText: (text: string) => void } | null>(null)
 const loadingOlder = ref(false)
 const loadingNewer = ref(false)
 const requestBusy = ref<'accept' | 'delete' | null>(null)
-const deleting = ref<ChatMessage | null>(null)
+const deleting = ref<ChatMessage[]>([])
+const missing = ref(false)
+const selecting = ref(false)
+const selected = ref<number[]>([])
+const searchOpen = ref(false)
+const repliesTo = ref<ChatMessage | null>(null)
+const forwarding = ref<number[] | null>(null)
+const reactorsOf = ref<{ message: ChatMessage; reaction?: string } | null>(null)
+const seen = ref<{
+  id: string
+  count: number
+  users: ChatUser[]
+  loading: boolean
+} | null>(null)
 const reporting = ref<ChatMessage | null>(null)
 
 let savedDraft = ''
@@ -107,17 +122,30 @@ watch(
       chat.reads.flush(previous)
     }
     openedReadSeq.value = null
+    missing.value = false
+    selecting.value = false
+    selected.value = []
     replyTo.value = null
     quote.value = null
     editing.value = null
     attachments.value = []
     await chat.open(id)
     const c = chat.model.conversations[id]
+    missing.value = !c && props.id === id
     openedReadSeq.value = c?.me.last_read_seq ?? 0
     draft.value = c?.me.draft
       ? formatKunChatMarkdown(c.me.draft.text, c.me.draft.entities)
       : ''
     savedDraft = draft.value
+    // The list only reports messages it has not shown before, so a mark made by
+    // hand on a conversation read to its end was never taken off.
+    if (c?.me.marked_unread && props.id === id) {
+      void act.read(id, Math.max(1, c.me.last_read_seq))
+    }
+    if (c && props.at && props.id === id) {
+      await nextTick()
+      await show(props.at)
+    }
   },
   { immediate: true }
 )
@@ -139,21 +167,36 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
     return ['retry', 'delete']
   }
   const age = Date.now() - Date.parse(m.created_at)
-  const out: KunChatMessageAction[] = may.write
-    ? ['reply', 'quote', 'copy']
-    : ['copy']
+  const out: KunChatMessageAction[] = may.write ? ['reply', 'quote'] : []
+  if (m.reply_count) {
+    out.push({
+      key: 'replies',
+      label: `查看 ${m.reply_count} 条回复`,
+      icon: 'lucide:messages-square'
+    })
+  }
   if (own && m.text && may.write && age < EDIT_WINDOW) {
     out.push('edit')
   }
   if (conv.value?.me.accepted && may.pin) {
     out.push(m.pinned_at ? 'unpin' : 'pin')
   }
-  if (conv.value?.group?.features.read_by && age < READ_BY_WINDOW) {
-    out.push({ key: 'read-by', label: '谁读过', icon: 'lucide:eye' })
+  if (m.text) {
+    out.push('copy')
+  }
+  if (isGroup.value) {
+    out.push({ key: 'copy-link', label: '复制消息链接', icon: 'lucide:link' })
+  }
+  if (conv.value?.me.member !== false) {
+    out.push({ key: 'forward', label: '转发', icon: 'lucide:forward' })
+  }
+  if (m.reactions.length) {
+    out.push({ key: 'reactors', label: '谁回应了', icon: 'lucide:smile' })
   }
   if (may.deleteFor(own)) {
     out.push('delete')
   }
+  out.push({ key: 'select', label: '多选', icon: 'lucide:circle-check' })
   if (!own) {
     out.push('report')
   }
@@ -186,8 +229,26 @@ const onAction = async (
       if (m.status === 'failed') {
         act.discard(m)
       } else {
-        deleting.value = m
+        deleting.value = [m]
       }
+      break
+    case 'replies':
+      repliesTo.value = m
+      searchOpen.value = true
+      break
+    case 'copy-link':
+      await navigator.clipboard.writeText(chatMessageUrl(props.id, m.seq))
+      useMessage('已复制消息链接', 'success')
+      break
+    case 'forward':
+      forwarding.value = [m.seq]
+      break
+    case 'reactors':
+      reactorsOf.value = { message: m }
+      break
+    case 'select':
+      selecting.value = true
+      selected.value = [m.seq]
       break
     case 'report':
       reporting.value = m
@@ -208,6 +269,67 @@ const jumpToMention = async () => {
     await jump(target)
   }
   await groupAct.readMentions(props.id, [target])
+}
+
+const show = async (seq: number) => {
+  if (!list.value?.scrollToSeq(seq)) {
+    await jump(seq)
+  }
+}
+
+watch(
+  () => props.at,
+  (at, before) => {
+    if (at && at !== before && win.value) {
+      void show(at)
+    }
+  }
+)
+
+const picked = computed(() => {
+  const want = new Set(selected.value)
+  return (win.value?.items ?? []).filter((m) => m.seq > 0 && want.has(m.seq))
+})
+const endSelecting = () => {
+  selecting.value = false
+  selected.value = []
+}
+const mayDeletePicked = computed(
+  () =>
+    picked.value.length > 0 &&
+    picked.value.every((m) => may.deleteFor(m.sender_id === chat.model.me))
+)
+const copyPicked = async () => {
+  await navigator.clipboard.writeText(
+    picked.value
+      .filter((m) => m.text)
+      .map((m) => `${chat.model.users[m.sender_id]?.name ?? ''}：${m.text}`)
+      .join('\n')
+  )
+  useMessage('已复制', 'success')
+  endSelecting()
+}
+
+// Who read the message whose menu is open. Asked for the caller's own
+// messages in a group small enough to keep it.
+const loadSeen = async (m: ChatMessage) => {
+  const fresh = Date.now() - Date.parse(m.created_at) < READ_BY_WINDOW
+  if (
+    m.sender_id !== chat.model.me ||
+    m.seq <= 0 ||
+    !fresh ||
+    !conv.value?.group?.features.read_by
+  ) {
+    seen.value = null
+    return
+  }
+  seen.value = { id: m.id, count: 0, users: [], loading: true }
+  const r = await groupAct.readBy(m.id)
+  if (seen.value?.id === m.id) {
+    seen.value = r
+      ? { id: m.id, count: r.items.length, users: r.users, loading: false }
+      : null
+  }
 }
 
 const attach = (picked: File[]) => {
@@ -385,6 +507,12 @@ const sendTyping = () => {
           v-if="!isGroup || conv.me.accepted"
           :conversation="conv"
           @info="showInfo('profile')"
+          @search="
+            () => {
+              repliesTo = null
+              searchOpen = true
+            }
+          "
         />
       </template>
     </KunChatHeader>
@@ -503,20 +631,45 @@ const sendTyping = () => {
     </KunChatComposer>
 
     <ChatDeleteModal
-      :message="deleting"
+      :messages="deleting"
       :conversation-id="conv.id"
-      @close="deleting = null"
+      @close="deleting = []"
+      @done="endSelecting"
+    />
+    <ChatSearchModal
+      :id="conv.id"
+      v-model="searchOpen"
+      :replies-to="repliesTo"
+      @jump="show"
+    />
+    <ChatForwardModal
+      :from="conv.id"
+      :seqs="forwarding"
+      @close="forwarding = null"
+      @done="
+        () => {
+          forwarding = null
+          endSelecting()
+        }
+      "
+    />
+    <ChatReactorsModal
+      :message="reactorsOf?.message ?? null"
+      :reaction="reactorsOf?.reaction"
+      @close="reactorsOf = null"
     />
     <template v-if="isGroup">
       <ChatGroupInfoModal
         v-model="infoOpen"
         v-model:tab="infoTab"
         :conversation="conv"
+        @jump="show"
       />
       <ChatGroupReadersModal :message="readersOf" @close="readersOf = null" />
     </template>
     <ChatReportModal :message="reporting" @close="reporting = null" />
   </div>
+  <ChatMissing v-else-if="missing" :id="id" :key="id" />
   <div v-else class="flex h-full items-center justify-center">
     <KunLoading />
   </div>

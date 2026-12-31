@@ -5,7 +5,7 @@ import { chatProblemMessage } from '#shared/utils/api/chat'
 import { chatMuted } from '~/utils/chatModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
-const emit = defineEmits<{ info: [] }>()
+const emit = defineEmits<{ info: []; search: [] }>()
 
 const act = useChatActions()
 const busy = ref(false)
@@ -15,6 +15,7 @@ const muted = computed(() => chatMuted(props.conversation))
 const pinned = computed(() => props.conversation.me.pinned_rank !== null)
 const archived = computed(() => props.conversation.me.archived)
 const isGroup = computed(() => props.conversation.kind === 'group')
+const inside = computed(() => props.conversation.me.member !== false)
 const accepted = computed(() => props.conversation.me.accepted)
 
 const run = async <T,>(call: () => Promise<ApiResult<T>>) => {
@@ -29,6 +30,14 @@ const run = async <T,>(call: () => Promise<ApiResult<T>>) => {
 
 const setDialog = (patch: Record<string, unknown>) =>
   run(() => act.setDialog(props.conversation.id, patch))
+
+// Staying in the conversation would read it again at once.
+const markUnread = async () => {
+  const r = await setDialog({ marked_unread: true })
+  if (r.ok) {
+    await navigateTo('/messages')
+  }
+}
 
 const clear = async () => {
   const r = await run(() => act.clearHistory(props.conversation.id, false))
@@ -64,8 +73,12 @@ const itemClass =
         <KunIcon name="lucide:users" class="size-4" />
         群资料和成员
       </button>
+      <button type="button" :class="itemClass" @click="emit('search')">
+        <KunIcon name="lucide:search" class="size-4" />
+        搜索消息
+      </button>
       <button
-        v-if="accepted"
+        v-if="inside && accepted"
         type="button"
         :class="itemClass"
         @click="setDialog({ pinned: !pinned })"
@@ -77,6 +90,7 @@ const itemClass =
         {{ pinned ? '取消置顶' : '置顶对话' }}
       </button>
       <button
+        v-if="inside"
         type="button"
         :class="itemClass"
         @click="setDialog({ muted: !muted })"
@@ -88,7 +102,7 @@ const itemClass =
         {{ muted ? '取消静音' : '静音' }}
       </button>
       <button
-        v-if="accepted"
+        v-if="inside && accepted"
         type="button"
         :class="itemClass"
         @click="setDialog({ archived: !archived })"
@@ -100,14 +114,16 @@ const itemClass =
         {{ archived ? '移出归档' : '归档' }}
       </button>
       <button
+        v-if="inside"
         type="button"
         :class="itemClass"
-        @click="setDialog({ marked_unread: true })"
+        @click="markUnread"
       >
         <KunIcon name="lucide:mail" class="size-4" />
         标为未读
       </button>
       <button
+        v-if="inside"
         type="button"
         :class="cn(itemClass, 'text-danger')"
         @click="confirmClear = true"

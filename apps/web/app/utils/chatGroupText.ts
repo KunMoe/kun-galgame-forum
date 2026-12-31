@@ -24,3 +24,6 @@ export const untilFrom = (duration: number): string | undefined =>
 
 export const chatInviteUrl = (code: string): string =>
   `${window.location.origin}/messages/join/${code}`
+
+export const chatMessageUrl = (id: string, seq: number): string =>
+  `${window.location.origin}/messages/${id}?seq=${seq}`

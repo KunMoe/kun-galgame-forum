@@ -44,7 +44,8 @@ export const info = (patch: Partial<ChatGroupInfo> = {}): ChatGroupInfo => ({
     react: true,
     invite: true,
     pin: false,
-    edit_info: false
+    edit_info: false,
+    edit_tag: true
   },
   features: { typing: true, read_by: true },
   suspended: false,

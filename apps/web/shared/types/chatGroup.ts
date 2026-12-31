@@ -17,6 +17,17 @@ export interface ChatGroupPermissions {
   invite: boolean
   pin: boolean
   edit_info: boolean
+  edit_tag: boolean
+}
+
+export interface ChatAdminRights {
+  change_info: boolean
+  delete_messages: boolean
+  ban_members: boolean
+  invite: boolean
+  pin: boolean
+  manage_tags: boolean
+  add_admins: boolean
 }
 
 export interface ChatGroupInfo {
@@ -91,6 +102,7 @@ export interface ChatGroupPreview {
   visibility: ChatGroupVisibility
   requires_approval: boolean
   standing: ChatGroupStanding
+  suspended?: boolean
 }
 
 export interface ChatGroupPage {
@@ -124,6 +136,12 @@ export interface ChatGroupSettingsPatch {
   new_member_limits?: boolean
   slow_mode_seconds?: number
   permissions?: Partial<ChatGroupPermissions>
+}
+
+export interface ChatMemberPatch {
+  role?: 'admin' | 'member'
+  admin_rights?: ChatAdminRights
+  tag?: string
 }
 
 interface ListOf<T> {
@@ -169,6 +187,10 @@ export type ChatAdminActionKind =
   | 'member_unbanned'
   | 'member_restricted'
   | 'role_changed'
+  | 'rights_changed'
+  | 'tag_changed'
+  | 'group_suspended'
+  | 'group_reinstated'
   | 'owner_changed'
   | 'messages_deleted'
   | 'message_pinned'

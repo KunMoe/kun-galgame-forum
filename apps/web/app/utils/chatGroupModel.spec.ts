@@ -23,7 +23,9 @@ import {
   applyGroupWindow,
   applyOwnGroupMessage,
   applyOwnGroupUpdate,
+  chatCommands,
   chatGroupLit,
+  chatMayAdmin,
   mergeGroupConversation,
   mergeGroupStates,
   readGroupLocally
@@ -390,5 +392,68 @@ describe('answers older than the newest push', () => {
     expect(merged.last_message?.seq).toBe(11)
     expect(merged.members).toHaveLength(1)
     expect(merged.group?.last_update_seq).toBe(101)
+  })
+})
+
+describe('standing in the group', () => {
+  it('a new tag shows on messages already loaded and on the member', () => {
+    const m = modelWith({ items: [message(10, { sender_id: '9' })] })
+    const u = update(101, 'member', {
+      user_id: '9',
+      action: 'tag_changed',
+      role: 'owner',
+      tag: '翻译',
+      member_count: 3
+    })
+    expect(row(m, u)).toBe('applied')
+    expect(m.windows[GROUP]!.items[0]!.sender_tag).toBe('翻译')
+    expect(conv(m).members).toHaveLength(1)
+    expect(conv(m).members![0]!.tag).toBe('翻译')
+  })
+
+  it("the caller's own rights follow the push", () => {
+    const m = modelWith()
+    const none = {
+      change_info: false,
+      delete_messages: false,
+      ban_members: false,
+      invite: false,
+      pin: false,
+      manage_tags: false,
+      add_admins: false
+    }
+    row(
+      m,
+      update(101, 'member', {
+        user_id: ME,
+        action: 'role_changed',
+        role: 'admin',
+        tag: null,
+        admin_rights: { ...none, pin: true },
+        member_count: 3
+      })
+    )
+    expect(chatMayAdmin(conv(m).me, 'pin')).toBe(true)
+    expect(chatMayAdmin(conv(m).me, 'ban_members')).toBe(false)
+    expect(chatCommands(conv(m).me)).toBe(false)
+    expect(chatMayAdmin(dialog({ staff: true }), 'ban_members')).toBe(true)
+  })
+
+  it('someone else sending has read everything before it', () => {
+    const m = modelWith()
+    row(m, sent(101, 11))
+    expect(conv(m).peer_read_seq).toBe(11)
+    row(m, sent(102, 12, { sender_id: ME }))
+    expect(conv(m).peer_read_seq).toBe(11)
+  })
+
+  it('a group looked at from outside is not kept among the own ones', () => {
+    const m = modelWith({ conv: null })
+    m.groups = {}
+    mergeGroupConversation(
+      m,
+      detail({ me: dialog({ member: false, staff: true }) })
+    )
+    expect(m.groups[GROUP]).toBeUndefined()
   })
 })

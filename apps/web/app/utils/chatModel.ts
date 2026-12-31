@@ -102,6 +102,15 @@ export const upsertChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   w.items.splice(i, 0, msg)
 }
 
+export const countAnswer = (w: ChatWindow, msg: ChatMessage) => {
+  const target =
+    msg.reply_to &&
+    w.items.find((i) => !isPendingChatMessage(i) && i.seq === msg.reply_to!.seq)
+  if (target) {
+    target.reply_count = (target.reply_count ?? 0) + 1
+  }
+}
+
 export const replaceChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   const at = w.items.findIndex(
     (x) => !isPendingChatMessage(x) && x.seq === msg.seq
@@ -140,6 +149,7 @@ export const applyChatUpdate = (
       }
       if (w) {
         upsertChatMessage(w, msg)
+        countAnswer(w, msg)
       }
       if (!c.last_message || msg.seq >= c.last_message.seq) {
         c.last_message = msg
@@ -183,6 +193,7 @@ export const applyChatUpdate = (
     case 'read_inbox':
       c.me.last_read_seq = Math.max(c.me.last_read_seq, Number(d.max_seq))
       c.me.unread_count = Number(d.unread_count ?? 0)
+      c.me.marked_unread = false
       return 'applied'
     case 'read_outbox':
       c.peer_read_seq = Math.max(c.peer_read_seq, Number(d.max_seq))

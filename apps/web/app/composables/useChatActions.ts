@@ -7,14 +7,18 @@ import type {
   ChatConversationDetail,
   ChatDeleted,
   ChatDialog,
+  ChatForwarded,
+  ChatFound,
   ChatMessage,
   ChatPhoto,
   ChatReactionsBody,
+  ChatReactorPage,
   ChatReadState,
   ChatReportReason,
   WithUsers
 } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
+import { chatProblemMessage } from '#shared/utils/api/chat'
 import {
   mergeChatUsers,
   replaceChatMessage,
@@ -224,7 +228,11 @@ export const useChatActions = () => {
 
   const read = async (id: string, maxSeq: number) => {
     const c = model.conversations[id]
-    if (!c || (maxSeq <= c.me.last_read_seq && !c.me.marked_unread)) {
+    if (
+      !c ||
+      c.me.member === false ||
+      (maxSeq <= c.me.last_read_seq && !c.me.marked_unread)
+    ) {
       return
     }
     if (c.kind === 'group') {
@@ -327,6 +335,59 @@ export const useChatActions = () => {
     return r
   }
 
+  const forward = async (to: string, from: string, seqs: number[]) => {
+    const r = settled(
+      await api.post<ChatForwarded>(`/conversations/${to}/messages/forward`, {
+        from_conversation_id: from,
+        seqs,
+        client_message_ids: seqs.map(() => crypto.randomUUID())
+      })
+    )
+    if (r.ok) {
+      mergeChatUsers(model, r.data.users)
+      const w = model.windows[to]
+      const c = model.conversations[to]
+      for (const m of r.data.items) {
+        if (w) {
+          upsertChatMessage(w, m)
+        }
+        if (c && (!c.last_message || m.seq >= c.last_message.seq)) {
+          c.last_message = m
+        }
+        if (isChatGroup(model, to)) {
+          applyOwnGroupMessage(model, to, m)
+        }
+      }
+    }
+    return r
+  }
+
+  const asked = async <T extends WithUsers<object>>(
+    call: Promise<ApiResult<T>>
+  ): Promise<T | null> => {
+    const r = settled(await call)
+    if (!r.ok) {
+      useMessage(chatProblemMessage(r.problem), 'warn')
+      return null
+    }
+    mergeChatUsers(model, r.data.users)
+    return r.data
+  }
+
+  const search = (id: string, query: Record<string, string>) =>
+    asked(
+      api.get<ChatFound>(
+        `/conversations/${id}/messages/search?${new URLSearchParams(query)}`
+      )
+    )
+
+  const reactors = (messageId: string, query: Record<string, string>) =>
+    asked(
+      api.get<ChatReactorPage>(
+        `/messages/${messageId}/reactions?${new URLSearchParams(query)}`
+      )
+    )
+
   const uploadPhoto = async (file: File) => {
     const form = new FormData()
     form.append('file', file)
@@ -349,6 +410,9 @@ export const useChatActions = () => {
     saveDraft,
     sendTyping,
     openDirect,
-    uploadPhoto
+    uploadPhoto,
+    forward,
+    search,
+    reactors
   }
 }

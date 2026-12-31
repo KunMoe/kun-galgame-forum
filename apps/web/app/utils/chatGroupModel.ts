@@ -1,4 +1,5 @@
 import type {
+  ChatAdminRights,
   ChatConversation,
   ChatDialog,
   ChatGroupInfo,
@@ -16,6 +17,7 @@ import {
   isPendingChatMessage,
   replaceChatMessage,
   upsertChatMessage,
+  countAnswer,
   type ChatApplyOutcome,
   type ChatModel,
   type ChatWindow
@@ -28,6 +30,17 @@ export const isChatGroup = (m: ChatModel, id: string): boolean =>
   !!m.groups[id] || m.conversations[id]?.kind === 'group'
 
 export const isChatAdmin = (role: ChatRole): boolean => role !== 'member'
+
+type Standing = Pick<ChatDialog, 'role' | 'staff' | 'admin_rights'>
+
+export const chatMayAdmin = (
+  me: Standing,
+  right: keyof ChatAdminRights
+): boolean => !!me.staff || me.role === 'owner' || !!me.admin_rights?.[right]
+
+// Above everyone in the group: its owner, or a site administrator.
+export const chatCommands = (me: Standing): boolean =>
+  !!me.staff || me.role === 'owner'
 
 type Row = Pick<ChatConversation, 'member_count' | 'last_seq' | 'me'>
 
@@ -130,19 +143,37 @@ const countNewMessage = (row: Row, u: ChatGroupUpdate) => {
   row.me.unread_count += u.message?.kind === 'message' ? passed : passed - 1
 }
 
+const STANDING = new Set(['role_changed', 'rights_changed', 'tag_changed'])
+
 const applyMember = (m: ChatModel, id: string, u: ChatGroupUpdate) => {
   const d = u.data as {
     user_id: string
     action: string
     role: ChatRole
+    tag?: string | null
+    admin_rights?: ChatAdminRights | null
     member_count: number
     group?: ChatGroupInfo
   }
   const c = m.conversations[id]
   for (const row of rowsOf(m, id)) {
     row.member_count = d.member_count
-    if (d.user_id === m.me && d.action === 'role_changed') {
+    if (d.user_id === m.me && STANDING.has(d.action)) {
       row.me.role = d.role
+      if (d.tag !== undefined) {
+        row.me.tag = d.tag
+      }
+      if (d.admin_rights !== undefined) {
+        row.me.admin_rights = d.admin_rights
+      }
+    }
+  }
+  if (STANDING.has(d.action)) {
+    for (const i of m.windows[id]?.items ?? []) {
+      if (i.sender_id === d.user_id) {
+        i.sender_role = d.role
+        i.sender_tag = d.tag !== undefined ? d.tag : i.sender_tag
+      }
     }
   }
   if (d.action === 'deleted') {
@@ -156,7 +187,7 @@ const applyMember = (m: ChatModel, id: string, u: ChatGroupUpdate) => {
   }
   const held = c.members.find((x) => x.user_id === d.user_id)
   const rest = c.members.filter((x) => x.user_id !== d.user_id)
-  if (d.action !== 'role_changed' || !isChatAdmin(d.role)) {
+  if (!STANDING.has(d.action) || !isChatAdmin(d.role)) {
     c.members = d.action === 'joined' ? c.members : rest
     return
   }
@@ -166,7 +197,16 @@ const applyMember = (m: ChatModel, id: string, u: ChatGroupUpdate) => {
     joined_at: u.created_at,
     restricted_until: null
   }
-  c.members = [...rest, { ...promoted, role: d.role }]
+  c.members = [
+    ...rest,
+    {
+      ...promoted,
+      role: d.role,
+      tag: d.tag !== undefined ? d.tag : promoted.tag,
+      admin_rights:
+        d.admin_rights !== undefined ? d.admin_rights : promoted.admin_rights
+    }
+  ]
 }
 
 const applyInfo = (m: ChatModel, id: string, d: Record<string, unknown>) => {
@@ -218,6 +258,13 @@ const applyRowDeletion = (m: ChatModel, id: string, u: ChatGroupUpdate) => {
   c.pinned_seqs = c.pinned_seqs?.filter((s) => !seqs.includes(s))
 }
 
+export const peerReadTo = (m: ChatModel, id: string, seq: number) => {
+  const c = m.conversations[id]
+  if (c) {
+    c.peer_read_seq = Math.max(c.peer_read_seq, seq)
+  }
+}
+
 // Everything the list and the badge show. It takes the newest update and lets
 // gaps be, so it keeps its own position, apart from the window's.
 export const applyGroupRow = (
@@ -245,6 +292,8 @@ export const applyGroupRow = (
         for (const row of rowsOf(m, id)) {
           countNewMessage(row, u)
         }
+        // Whoever sends has read everything before it.
+        peerReadTo(m, id, Number(u.data.seq))
       }
       for (const row of rowsOf(m, id)) {
         if (row.me.archived && !chatMuted(row)) {
@@ -303,6 +352,7 @@ export const applyGroupWindow = (
     case 'new_message':
       if (u.message) {
         upsertChatMessage(w, u.message)
+        countAnswer(w, u.message)
       }
       return null
     case 'edit_message':
@@ -489,6 +539,7 @@ export const mergeGroupConversation = (
     return {
       ...c,
       ...held,
+      peer_read_seq: Math.max(c.peer_read_seq, held.peer_read_seq),
       about: c.about,
       group: { ...c.group, last_update_seq: seen },
       members: c.members ?? held.members,
@@ -496,7 +547,7 @@ export const mergeGroupConversation = (
       pinned_messages: c.pinned_messages ?? held.pinned_messages
     }
   }
-  if (c.me.accepted && c.group) {
+  if (c.me.accepted && c.group && c.me.member !== false) {
     m.groups[c.id] = {
       conversation_id: c.id,
       title: c.title ?? '',

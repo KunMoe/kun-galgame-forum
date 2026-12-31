@@ -9,6 +9,7 @@ import {
   KUN_CHAT_PERMISSION_ITEMS,
   KUN_CHAT_SLOW_MODE_OPTIONS
 } from '~/constants/chatGroup'
+import { chatCommands, chatMayAdmin } from '~/utils/chatGroupModel'
 
 const props = defineProps<{ conversation: ChatConversation }>()
 
@@ -16,8 +17,13 @@ const act = useChatGroupActions()
 const busy = ref(false)
 
 const group = computed(() => props.conversation.group)
-const owner = computed(() => props.conversation.me.role === 'owner')
-const locked = computed(() => busy.value || !!group.value?.suspended)
+const commands = computed(() => chatCommands(props.conversation.me))
+const locked = computed(
+  () =>
+    busy.value ||
+    !chatMayAdmin(props.conversation.me, 'change_info') ||
+    (!!group.value?.suspended && !props.conversation.me.staff)
+)
 
 const save = async (patch: ChatGroupSettingsPatch) => {
   busy.value = true
@@ -57,11 +63,11 @@ const setVisibility = async (visibility: ChatGroupVisibility) => {
       <h3 class="font-medium">加入方式</h3>
       <KunSwitch
         :model-value="group.visibility === 'public'"
-        :disabled="locked || !owner"
+        :disabled="locked || !commands"
         color="primary"
         label="公开群"
         :description="
-          owner ? '所有登录用户都能搜到并加入' : '只有群主可以修改这一项'
+          commands ? '所有登录用户都能搜到并加入' : '只有群主可以修改这一项'
         "
         @update:model-value="
           (v: boolean) => setVisibility(v ? 'public' : 'private')

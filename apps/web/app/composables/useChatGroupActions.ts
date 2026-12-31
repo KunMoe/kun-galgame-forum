@@ -11,7 +11,9 @@ import type {
   ChatInviteLinkList,
   ChatInviteResult,
   ChatJoinRequestList,
+  ChatMember,
   ChatMemberPage,
+  ChatMemberPatch,
   ChatReadState,
   ChatReportReason,
   ChatUser
@@ -111,8 +113,15 @@ export const useChatGroupActions = () => {
           user_ids: userIds
         })
       ),
-    setRole: (id: string, userId: string, role: 'admin' | 'member') =>
-      done(api.patch(`${of(id)}/members/${userId}`, { role })),
+    updateMember: (id: string, userId: string, body: ChatMemberPatch) =>
+      ask(api.patch<ChatMember>(`${of(id)}/members/${userId}`, body)),
+    suspend: async (id: string, suspended: boolean) => {
+      const ok = await done(api.put(`/groups/${id}/suspension`, { suspended }))
+      if (ok) {
+        await store.refetch(id)
+      }
+      return ok
+    },
     restrict: (
       id: string,
       userId: string,
@@ -163,7 +172,7 @@ export const useChatGroupActions = () => {
     adminLog: (id: string, cursor?: string) =>
       listed(api.get<ChatAdminLog>(`${of(id)}/admin-log${query({ cursor })}`)),
 
-    directory: (o: { q?: string; cursor?: string }) =>
+    directory: (o: { q?: string; cursor?: string; all?: string }) =>
       ask(api.get<ChatGroupPage>(`/groups${query(o)}`)),
     preview: (id: string) => api.get<ChatGroupPreview>(`/groups/${id}`),
     join: (id: string) => ask(api.post<ChatGroupJoin>(`/groups/${id}/join`)),

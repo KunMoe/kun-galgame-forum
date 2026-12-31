@@ -12,6 +12,8 @@ const GAP_WAIT = 500
 // A lost push is missed by everyone looking at the group at once.
 const SPREAD = 3000
 const POLL_EVERY = 60_000
+// A site administrator outside the group gets no pushes from it.
+const POLL_OUTSIDE = 5000
 const PAGE = 100
 const AROUND = 50
 // Past this many missed updates a fresh page is cheaper than replaying them.
@@ -209,11 +211,15 @@ export const createChatGroupSync = (o: Options) => {
     forget()
     earlyFor = id
     if (id) {
-      pollTimer = setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          void catchUp(id)
-        }
-      }, POLL_EVERY)
+      const outside = model.conversations[id]?.me.member === false
+      pollTimer = setInterval(
+        () => {
+          if (document.visibilityState === 'visible') {
+            void catchUp(id)
+          }
+        },
+        outside ? POLL_OUTSIDE : POLL_EVERY
+      )
     }
   }
 

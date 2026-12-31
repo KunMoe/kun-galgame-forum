@@ -14,22 +14,30 @@ const keyword = ref('')
 const items = ref<ChatGroupPreview[] | null>(null)
 const cursor = ref<string | undefined>()
 const loading = ref(false)
+const all = ref(false)
+const { roles } = storeToRefs(usePersistUserStore())
+const staff = computed(() =>
+  roles.value.some((r) => r === 'admin' || r === 'ren')
+)
 
 const load = async (more = false) => {
   const q = keyword.value.trim()
+  const everyone = all.value
   loading.value = true
   const r = await act.directory({
     ...(q ? { q } : {}),
+    ...(all.value ? { all: 'true' } : {}),
     ...(more && cursor.value ? { cursor: cursor.value } : {})
   })
   loading.value = false
-  if (q !== keyword.value.trim()) {
+  if (q !== keyword.value.trim() || everyone !== all.value) {
     return
   }
   items.value = [...(more ? (items.value ?? []) : []), ...(r?.items ?? [])]
   cursor.value = r?.next_cursor
 }
 watchDebounced(keyword, () => void load(), { debounce: 300, maxWait: 1000 })
+watch(all, () => void load())
 onMounted(() => void load())
 </script>
 
@@ -51,6 +59,12 @@ onMounted(() => void load())
       placeholder="搜索群名或简介"
       aria-label="搜索公开群"
     />
+    <KunSwitch
+      v-if="staff"
+      v-model="all"
+      color="primary"
+      label="显示全部群，包括私密群和已停用的群"
+    />
     <KunLoading v-if="!items" />
     <KunNull
       v-else-if="!items.length"
@@ -61,6 +75,7 @@ onMounted(() => void load())
         v-for="g in items"
         :key="g.conversation_id"
         :group="g"
+        :staff="staff"
       />
       <KunButton
         v-if="cursor"

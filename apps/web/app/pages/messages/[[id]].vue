@@ -23,6 +23,10 @@ const openId = computed(() =>
     ? route.params.id
     : null
 )
+const openAt = computed(() => {
+  const n = Number(route.query.seq)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 watch(openId, (id) => (chat.openId = id), { immediate: true })
 onBeforeUnmount(() => (chat.openId = null))
 
@@ -103,7 +107,7 @@ const relogin = () => startOAuthLogin({ returnTo: route.fullPath })
           <template #sidebar>
             <ChatSidebar :open-id="openId" />
           </template>
-          <ChatPane v-if="openId" :id="openId" />
+          <ChatPane v-if="openId" :id="openId" :at="openAt" />
           <template #empty>
             <div
               class="bg-default-100 text-default-500 flex h-full items-center justify-center text-sm"
