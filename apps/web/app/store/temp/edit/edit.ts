@@ -10,7 +10,8 @@ export const useTempEditStore = defineStore(
     const content = ref<EditStoreTemp['content']>('')
     const section = ref<EditStoreTemp['section']>([])
     const isNSFW = ref<EditStoreTemp['isNSFW']>(false)
-    const isEntityCoverBlurred = ref<EditStoreTemp['isEntityCoverBlurred']>(false)
+    const isEntityCoverBlurred =
+      ref<EditStoreTemp['isEntityCoverBlurred']>(false)
     const coverImages = ref<EditStoreTemp['coverImages']>([])
     const accessScope = ref<EditStoreTemp['accessScope']>('public')
     const accessRoles = ref<EditStoreTemp['accessRoles']>([])

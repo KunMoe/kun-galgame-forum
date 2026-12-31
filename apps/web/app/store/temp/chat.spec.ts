@@ -112,7 +112,7 @@ describe('chat store sync', () => {
     await sleep(200)
     expect(calls.some((c) => c.startsWith('chat/updates'))).toBe(false)
     await sleep(600)
-    expect(calls).toContain('chat/updates?after=7&limit=100')
+    expect(calls).toContain('chat/updates?after=7&limit=100&groups=true')
     expect(peerRead()).toBe(900)
   })
 
@@ -141,7 +141,9 @@ describe('chat store sync', () => {
   it('a page outside /messages asks chat for its state only', async () => {
     const chat = useChatStore()
     await chat.start('2')
-    expect(calls.filter((c) => c.startsWith('chat/'))).toEqual(['chat/state'])
+    expect(calls.filter((c) => c.startsWith('chat/'))).toEqual([
+      'chat/state?groups=true'
+    ])
   })
 
   it('stops at a scope problem and does not keep asking', async () => {

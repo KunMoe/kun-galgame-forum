@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const chat = useChatStore()
 
-const unread = computed(() => chat.state?.unread_conversation_count ?? 0)
+const unread = computed(() => chat.unreadConversations)
 const requests = computed(() => chat.state?.request_count ?? 0)
 </script>
 

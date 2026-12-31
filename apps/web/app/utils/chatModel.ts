@@ -2,6 +2,7 @@ import type { KunChatReaction } from '@kungal/ui-vue'
 import type {
   ChatConversation,
   ChatFolder,
+  ChatGroupState,
   ChatMessage,
   ChatUpdate,
   ChatUser
@@ -11,10 +12,13 @@ export interface ChatWindow {
   items: ChatMessage[]
   hasOlder: boolean
   hasNewer: boolean
+  // Groups only: the update_seq of the group's stream the items reflect.
+  synced?: number
 }
 
 export interface ChatModel {
   me: string
+  groups: Record<string, ChatGroupState>
   conversations: Record<string, ChatConversation>
   windows: Record<string, ChatWindow>
   users: Record<string, ChatUser>
@@ -36,8 +40,10 @@ export const isPendingChatMessage = (m: ChatMessage) =>
 export const chatActivityAt = (c: ChatConversation): string =>
   c.last_message?.created_at ?? c.created_at
 
-export const chatMuted = (c: ChatConversation, now = Date.now()): boolean =>
-  !!c.me.muted_until && Date.parse(c.me.muted_until) > now
+export const chatMuted = (
+  c: Pick<ChatConversation, 'me'>,
+  now = Date.now()
+): boolean => !!c.me.muted_until && Date.parse(c.me.muted_until) > now
 
 export const chatFolderOf = (c: ChatConversation): ChatFolder =>
   !c.me.accepted ? 'requests' : c.me.archived ? 'archive' : 'inbox'
@@ -96,16 +102,39 @@ export const upsertChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   w.items.splice(i, 0, msg)
 }
 
+export const countAnswer = (w: ChatWindow, msg: ChatMessage) => {
+  const target =
+    msg.reply_to &&
+    w.items.find((i) => !isPendingChatMessage(i) && i.seq === msg.reply_to!.seq)
+  if (target) {
+    target.reply_count = (target.reply_count ?? 0) + 1
+  }
+}
+
+// A group push goes to everybody, so it cannot say what the caller chose.
+const keepChosen = (
+  held: ChatMessage['poll'],
+  next: ChatMessage['poll']
+): ChatMessage['poll'] =>
+  next && held && !next.chosen.length && held.chosen.length
+    ? { ...next, chosen: held.chosen }
+    : next
+
 export const replaceChatMessage = (w: ChatWindow, msg: ChatMessage) => {
   const at = w.items.findIndex(
     (x) => !isPendingChatMessage(x) && x.seq === msg.seq
   )
   if (at >= 0) {
-    w.items[at] = { ...msg, client_message_id: w.items[at]!.client_message_id }
+    const held = w.items[at]!
+    w.items[at] = {
+      ...msg,
+      client_message_id: held.client_message_id,
+      poll: keepChosen(held.poll, msg.poll)
+    }
   }
 }
 
-const dropSeqs = (w: ChatWindow | undefined, seqs: number[]) => {
+export const dropChatSeqs = (w: ChatWindow | undefined, seqs: number[]) => {
   if (!w || !seqs.length) {
     return
   }
@@ -134,6 +163,7 @@ export const applyChatUpdate = (
       }
       if (w) {
         upsertChatMessage(w, msg)
+        countAnswer(w, msg)
       }
       if (!c.last_message || msg.seq >= c.last_message.seq) {
         c.last_message = msg
@@ -164,11 +194,11 @@ export const applyChatUpdate = (
       return 'applied'
     }
     case 'delete_messages':
-      dropSeqs(w, seqsOf(d))
+      dropChatSeqs(w, seqsOf(d))
       return 'refetch'
     case 'hide_messages': {
       const seqs = seqsOf(d)
-      dropSeqs(w, seqs)
+      dropChatSeqs(w, seqs)
       c.me.unread_count = Number(d.unread_count ?? c.me.unread_count)
       return c.last_message && seqs.includes(c.last_message.seq)
         ? 'refetch'
@@ -177,6 +207,7 @@ export const applyChatUpdate = (
     case 'read_inbox':
       c.me.last_read_seq = Math.max(c.me.last_read_seq, Number(d.max_seq))
       c.me.unread_count = Number(d.unread_count ?? 0)
+      c.me.marked_unread = false
       return 'applied'
     case 'read_outbox':
       c.peer_read_seq = Math.max(c.peer_read_seq, Number(d.max_seq))
@@ -234,6 +265,8 @@ export const applyChatUpdate = (
       return 'refetch'
     case 'conversation':
       Object.assign(c, d)
+      return 'applied'
+    default:
       return 'applied'
   }
 }

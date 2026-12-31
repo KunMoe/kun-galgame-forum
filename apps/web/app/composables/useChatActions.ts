@@ -7,19 +7,32 @@ import type {
   ChatConversationDetail,
   ChatDeleted,
   ChatDialog,
+  ChatForwarded,
+  ChatFound,
   ChatMessage,
   ChatPhoto,
+  ChatPollDraft,
   ChatReactionsBody,
+  ChatReactorPage,
   ChatReadState,
   ChatReportReason,
+  ChatScheduledMessage,
+  ChatVoterPage,
   WithUsers
 } from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
+import { chatProblemMessage } from '#shared/utils/api/chat'
 import {
   mergeChatUsers,
   replaceChatMessage,
   upsertChatMessage
 } from '~/utils/chatModel'
+import {
+  applyOwnGroupMessage,
+  isChatGroup,
+  readGroupLocally,
+  setGroupDialog
+} from '~/utils/chatGroupModel'
 
 const TYPING_EVERY = 5000
 const typingSentAt: Record<string, number> = {}
@@ -28,6 +41,8 @@ export interface ChatSendOptions {
   replyTo?: ChatMessage | null
   quote?: KunChatReplyQuote | null
   media?: KunChatMedia
+  poll?: ChatPollDraft
+  silent?: boolean
 }
 
 export const useChatActions = () => {
@@ -42,7 +57,11 @@ export const useChatActions = () => {
     return r
   }
 
-  const post = async (id: string, pending: ChatMessage) => {
+  const post = async (
+    id: string,
+    pending: ChatMessage,
+    poll?: ChatPollDraft
+  ) => {
     const body: Record<string, unknown> = {
       client_message_id: pending.client_message_id,
       text: pending.text,
@@ -63,6 +82,12 @@ export const useChatActions = () => {
         image_hash: pending.media.image_hash
       }
     }
+    if (pending.silent) {
+      body.silent = true
+    }
+    if (poll) {
+      body.poll = poll
+    }
     const r = settled(
       await api.post<WithUsers<ChatMessage>>(
         `/conversations/${id}/messages`,
@@ -78,6 +103,11 @@ export const useChatActions = () => {
       if (w && at >= 0) {
         w.items[at] = { ...w.items[at]!, status: 'failed' }
       }
+      // Slow mode counts from a message sent before it was turned on, so the
+      // wait is only known by asking.
+      if (r.problem.code === 'CHAT_SLOW_MODE') {
+        void store.refetch(id)
+      }
       return r
     }
     const { users, ...msg } = r.data
@@ -89,6 +119,9 @@ export const useChatActions = () => {
     if (c && (!c.last_message || msg.seq >= c.last_message.seq)) {
       c.last_message = msg
       c.last_seq = Math.max(c.last_seq, msg.seq)
+    }
+    if (isChatGroup(model, id)) {
+      applyOwnGroupMessage(model, id, msg)
     }
     return r
   }
@@ -123,7 +156,7 @@ export const useChatActions = () => {
       service_action: null,
       context: null,
       reactions: [],
-      silent: false,
+      silent: o.silent ?? false,
       pinned_at: null,
       edited_at: null,
       created_at: new Date().toISOString(),
@@ -131,7 +164,7 @@ export const useChatActions = () => {
       status: 'sending'
     }
     model.windows[id]?.items.push(pending)
-    return post(id, pending)
+    return post(id, pending, o.poll)
   }
 
   const retry = (message: ChatMessage) => {
@@ -202,7 +235,7 @@ export const useChatActions = () => {
   const pin = async (id: string, target: number, pinned: boolean) => {
     const path = `/conversations/${id}/pins/${target}`
     const r = settled(pinned ? await api.put(path) : await api.del(path))
-    if (r.ok) {
+    if (r.ok && !isChatGroup(model, id)) {
       void store.refetch(id)
     }
     return r
@@ -210,7 +243,16 @@ export const useChatActions = () => {
 
   const read = async (id: string, maxSeq: number) => {
     const c = model.conversations[id]
-    if (!c || (maxSeq <= c.me.last_read_seq && !c.me.marked_unread)) {
+    if (
+      !c ||
+      c.me.member === false ||
+      (maxSeq <= c.me.last_read_seq && !c.me.marked_unread)
+    ) {
+      return
+    }
+    if (c.kind === 'group') {
+      readGroupLocally(model, id, maxSeq)
+      store.reads.report(id, maxSeq)
       return
     }
     const r = settled(
@@ -245,6 +287,10 @@ export const useChatActions = () => {
     const c = model.conversations[id]
     if (r.ok && c) {
       const { object: _object, ...dialog } = r.data
+      if (c.kind === 'group') {
+        setGroupDialog(model, id, dialog)
+        return r
+      }
       Object.assign(c.me, dialog)
       store.refreshState()
     }
@@ -255,7 +301,7 @@ export const useChatActions = () => {
     const r = settled(
       await api.post(`/conversations/${id}/clear-history`, { remove })
     )
-    if (r.ok) {
+    if (r.ok && (remove || !isChatGroup(model, id))) {
       store.refreshState()
     }
     return r
@@ -304,6 +350,124 @@ export const useChatActions = () => {
     return r
   }
 
+  const forward = async (to: string, from: string, seqs: number[]) => {
+    const r = settled(
+      await api.post<ChatForwarded>(`/conversations/${to}/messages/forward`, {
+        from_conversation_id: from,
+        seqs,
+        client_message_ids: seqs.map(() => crypto.randomUUID())
+      })
+    )
+    if (r.ok) {
+      mergeChatUsers(model, r.data.users)
+      const w = model.windows[to]
+      const c = model.conversations[to]
+      for (const m of r.data.items) {
+        if (w) {
+          upsertChatMessage(w, m)
+        }
+        if (c && (!c.last_message || m.seq >= c.last_message.seq)) {
+          c.last_message = m
+        }
+        if (isChatGroup(model, to)) {
+          applyOwnGroupMessage(model, to, m)
+        }
+      }
+    }
+    return r
+  }
+
+  const asked = async <T extends WithUsers<object>>(
+    call: Promise<ApiResult<T>>
+  ): Promise<T | null> => {
+    const r = settled(await call)
+    if (!r.ok) {
+      useMessage(chatProblemMessage(r.problem), 'warn')
+      return null
+    }
+    mergeChatUsers(model, r.data?.users)
+    return r.data
+  }
+
+  const search = (id: string, query: Record<string, string>) =>
+    asked(
+      api.get<ChatFound>(
+        `/conversations/${id}/messages/search?${new URLSearchParams(query)}`
+      )
+    )
+
+  const reactors = (messageId: string, query: Record<string, string>) =>
+    asked(
+      api.get<ChatReactorPage>(
+        `/messages/${messageId}/reactions?${new URLSearchParams(query)}`
+      )
+    )
+
+  const answer = (msg: WithUsers<ChatMessage>) => {
+    const { users: _users, ...rest } = msg
+    const w = model.windows[rest.conversation_id]
+    const at = w?.items.findIndex((m) => m.seq === rest.seq && m.seq > 0) ?? -1
+    if (w && at >= 0) {
+      w.items[at] = {
+        ...rest,
+        client_message_id: w.items[at]!.client_message_id
+      }
+    }
+  }
+
+  const vote = async (messageId: string, options: number[]) => {
+    const r = await asked(
+      api.put<WithUsers<ChatMessage>>(`/messages/${messageId}/vote`, {
+        options
+      })
+    )
+    if (r) {
+      answer(r)
+    }
+  }
+
+  const closePoll = async (messageId: string) => {
+    const r = await asked(
+      api.post<WithUsers<ChatMessage>>(`/messages/${messageId}/poll/close`)
+    )
+    if (r) {
+      answer(r)
+    }
+  }
+
+  const voters = (messageId: string, option: number, cursor?: string) =>
+    asked(
+      api.get<ChatVoterPage>(
+        `/messages/${messageId}/voters?option=${option}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+      )
+    )
+
+  const schedule = (id: string, body: Record<string, unknown>) =>
+    asked(
+      api.post<ChatScheduledMessage>(`/conversations/${id}/scheduled`, body)
+    )
+  const scheduled = (id: string) =>
+    asked(
+      api.get<{ items: ChatScheduledMessage[] }>(
+        `/conversations/${id}/scheduled`
+      )
+    )
+  const unschedule = (scheduledId: string) =>
+    asked(api.del<object>(`/scheduled/${scheduledId}`))
+  const sendScheduled = (scheduledId: string) =>
+    asked(api.post<WithUsers<ChatMessage>>(`/scheduled/${scheduledId}/send`))
+
+  const setTTL = async (id: string, seconds: number) => {
+    const r = settled(
+      await api.put(`/conversations/${id}/message-ttl`, { seconds })
+    )
+    const c = model.conversations[id]
+    if (r.ok && c) {
+      c.message_ttl_seconds = seconds
+    }
+    return r
+  }
+
   const uploadPhoto = async (file: File) => {
     const form = new FormData()
     form.append('file', file)
@@ -326,6 +490,17 @@ export const useChatActions = () => {
     saveDraft,
     sendTyping,
     openDirect,
-    uploadPhoto
+    uploadPhoto,
+    forward,
+    search,
+    reactors,
+    vote,
+    closePoll,
+    voters,
+    schedule,
+    scheduled,
+    unschedule,
+    sendScheduled,
+    setTTL
   }
 }

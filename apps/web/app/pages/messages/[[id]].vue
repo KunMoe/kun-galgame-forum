@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { chatProblemMessage } from '#shared/utils/api/chat'
+import { KUN_CHAT_DEPARTURE_TEXT } from '~/constants/chatGroup'
 
 definePageMeta({
   middleware: 'auth',
@@ -22,8 +23,29 @@ const openId = computed(() =>
     ? route.params.id
     : null
 )
+const openAt = computed(() => {
+  const n = Number(route.query.seq)
+  return Number.isInteger(n) && n > 0 ? n : null
+})
 watch(openId, (id) => (chat.openId = id), { immediate: true })
 onBeforeUnmount(() => (chat.openId = null))
+
+watch(
+  () => chat.departure,
+  async (d) => {
+    if (!d) {
+      return
+    }
+    const text = KUN_CHAT_DEPARTURE_TEXT[d.reason]
+    if (text) {
+      useMessage(`${text}：${d.title}`, 'info', 6000)
+    }
+    if (openId.value === d.id) {
+      await navigateTo('/messages', { replace: true })
+    }
+    chat.departure = null
+  }
+)
 
 const directTo = computed(() =>
   typeof route.query.to === 'string' && /^\d+$/.test(route.query.to)
@@ -85,7 +107,7 @@ const relogin = () => startOAuthLogin({ returnTo: route.fullPath })
           <template #sidebar>
             <ChatSidebar :open-id="openId" />
           </template>
-          <ChatPane v-if="openId" :id="openId" />
+          <ChatPane v-if="openId" :id="openId" :at="openAt" />
           <template #empty>
             <div
               class="bg-default-100 text-default-500 flex h-full items-center justify-center text-sm"

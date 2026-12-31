@@ -1,6 +1,9 @@
 import { Centrifuge, UnauthorizedError } from 'centrifuge'
 import type { ChatPush, ChatRealtimeToken } from '#shared/types/chat'
 
+// A restarted server drops everybody at once.
+const RECONNECT_SPREAD = 5000
+
 export default defineNuxtPlugin(() => {
   if (!useRuntimeConfig().public.chatEnabled) {
     return
@@ -11,7 +14,9 @@ export default defineNuxtPlugin(() => {
   let client: Centrifuge | null = null
 
   const token = async () => {
-    const r = await api.post<ChatRealtimeToken>('/realtime-token')
+    const r = await api.post<ChatRealtimeToken>('/realtime-token', {
+      groups: true
+    })
     if (r.ok) {
       return r.data
     }
@@ -36,7 +41,19 @@ export default defineNuxtPlugin(() => {
       getToken: async () => (await token()).token
     })
     client.on('publication', (ctx) => chat.push(ctx.data as ChatPush))
-    client.on('connected', () => void chat.sync())
+    let connected = false
+    client.on('connected', () => {
+      if (connected) {
+        setTimeout(() => {
+          if (user.id === uid) {
+            void chat.resync()
+          }
+        }, Math.random() * RECONNECT_SPREAD)
+        return
+      }
+      connected = true
+      void chat.sync()
+    })
     client.connect()
   }
 
@@ -59,12 +76,17 @@ export default defineNuxtPlugin(() => {
     )
   })
 
+  window.addEventListener('pagehide', () => chat.reads.flushAll(true))
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !user.id) {
+    if (document.visibilityState !== 'visible') {
+      chat.reads.flushAll(true)
+      return
+    }
+    if (!user.id) {
       return
     }
     if (chat.status === 'ready') {
-      void chat.sync()
+      void chat.wake()
     } else if (chat.status === 'down') {
       disconnect()
       void connect(user.id)
