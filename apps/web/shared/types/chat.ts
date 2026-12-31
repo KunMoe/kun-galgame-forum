@@ -20,16 +20,6 @@ import type {
 
 export type ChatForwardOrigin = KunChatForwardFrom
 
-export interface ChatPoll {
-  options: { id: number; text: string; votes: number }[]
-  total_voters: number
-  multiple: boolean
-  anonymous: boolean
-  closes_at: string | null
-  closed: boolean
-  chosen: number[]
-}
-
 export interface ChatPollDraft {
   options: string[]
   multiple: boolean
@@ -48,7 +38,7 @@ export interface ChatScheduledMessage {
   created_at: string
 }
 
-export type ChatMessage = KunChatMessage & { poll?: ChatPoll | null }
+export type ChatMessage = KunChatMessage
 export type ChatUser = KunChatUser
 
 export interface ChatDraft {

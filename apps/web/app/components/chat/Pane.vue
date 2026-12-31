@@ -701,6 +701,10 @@ const sendTyping = () => {
       @seen-click="(m: ChatMessage) => (readersOf = m)"
       @reaction-click="showReactors"
       @forward-click="openOrigin"
+      @vote="(m: ChatMessage, options: number[]) => act.vote(m.id, options)"
+      @poll-voters="
+        (m: ChatMessage, option: number) => (votersOf = { message: m, option })
+      "
       @jump-mention="jumpToMention"
       @action="onAction"
       @react="
