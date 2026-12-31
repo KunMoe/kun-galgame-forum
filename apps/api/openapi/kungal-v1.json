@@ -13275,6 +13275,72 @@
         ],
         "type": "object"
       },
+      "MoyuPatchDownload": {
+        "properties": {
+          "archive_password": {
+            "description": "The archive's password. null when it has none.",
+            "maxLength": 1007,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bytes": {
+            "description": "Size of the file at url.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "checksum_blake3": {
+            "description": "BLAKE3 of the file at url. null when www.moyu.moe has none.",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filename": {
+            "description": "The name the file was uploaded under. Free text; never use it as a decision input.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "is_plain_zip": {
+            "description": "Whether the file is a zip archive without a password. Every hosted file becomes one minutes after it is uploaded; until then it is what its publisher uploaded, in any format.",
+            "type": "boolean"
+          },
+          "object": {
+            "const": "moyu_patch_download",
+            "description": "Type discriminant. Always moyu_patch_download.",
+            "maxLength": 19,
+            "type": "string"
+          },
+          "resource_id": {
+            "description": "The resource's id on www.moyu.moe.",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[0-9]+$",
+            "type": "string"
+          },
+          "url": {
+            "description": "The file. Accepts Range requests. Ask again rather than keeping it.",
+            "format": "uri",
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "resource_id",
+          "url",
+          "filename",
+          "bytes",
+          "checksum_blake3",
+          "is_plain_zip",
+          "archive_password"
+        ],
+        "type": "object"
+      },
       "MoyuPatchResource": {
         "properties": {
           "download_count": {
@@ -13382,7 +13448,7 @@
             "type": "string"
           },
           "web_url": {
-            "description": "The resource on www.moyu.moe. The only way to its file: no download link, share code or password is carried.",
+            "description": "The resource on www.moyu.moe. No download link, share code or password is carried here.",
             "format": "uri",
             "maxLength": 512,
             "type": "string"
@@ -59785,6 +59851,82 @@
         ]
       }
     },
+    "/moyu-patch-resources/{resource_id}/downloads": {
+      "post": {
+        "description": "Returns the direct link of a patch file that www.moyu.moe hosts itself (storage s3). Never cached. Anonymous callers may use it. Does not count a download on www.moyu.moe.",
+        "operationId": "createMoyuPatchDownload",
+        "parameters": [
+          {
+            "description": "A resource's id on www.moyu.moe.",
+            "in": "path",
+            "name": "resource_id",
+            "required": true,
+            "schema": {
+              "description": "A resource's id on www.moyu.moe.",
+              "maxLength": 19,
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoyuPatchDownload"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when moyu has no visible resource with this id, or its file is a link its publisher hosts elsewhere."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SERVICE_UNAVAILABLE: www.moyu.moe cannot be reached, or this forum's key lacks the moyu:files scope."
+          }
+        },
+        "summary": "Issue the download link of a patch on moyu",
+        "tags": [
+          "works"
+        ]
+      }
+    },
     "/news-archive": {
       "get": {
         "description": "Item counts by year, and by month for the one year asked about, under the same filters as listNewsItems. Years and months are cut on Asia/Shanghai.",
@@ -83150,7 +83292,7 @@
     },
     "/works/{work_id}/moyu-patches": {
       "get": {
-        "description": "Lists the pages www.moyu.moe, the KUN Galgame patch site, holds for the work, each with its live resources. Usually one page: moyu dedupes on the VNDB string, so a game that arrived under two spellings has two, and the page a reader should land on comes first. The whole set in one response; it is never paged. An empty list means moyu has nothing for the work. No download link, share code or password is carried; send a reader to web_url. An answer may be up to 30 minutes old. NOT_FOUND when the work does not exist.",
+        "description": "Lists the pages www.moyu.moe, the KUN Galgame patch site, holds for the work, each with its live resources. Usually one page: moyu dedupes on the VNDB string, so a game that arrived under two spellings has two, and the page a reader should land on comes first. The whole set in one response; it is never paged. An empty list means moyu has nothing for the work. No download link, share code or password is carried; POST /moyu-patch-resources/{resource_id}/downloads issues the link of a file www.moyu.moe hosts, and web_url leads to any other. An answer may be up to 30 minutes old. NOT_FOUND when the work does not exist.",
         "operationId": "listWorkMoyuPatches",
         "parameters": [
           {

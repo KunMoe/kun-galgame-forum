@@ -83,6 +83,7 @@ type moyuFix struct {
 	upstream atomic.Int32
 	status   atomic.Int32
 	gotQuery atomic.Value
+	file     atomic.Value
 }
 
 func newMoyuFix(t *testing.T, works fakeWorks, apiKey string) *moyuFix {
@@ -96,6 +97,14 @@ func newMoyuFix(t *testing.T, works fakeWorks, apiKey string) *moyuFix {
 			w.Header().Set("Content-Type", "application/problem+json")
 			w.WriteHeader(code)
 			_, _ = io.WriteString(w, `{"status":429,"code":"RATE_LIMITED","detail":"slow down"}`)
+			return
+		}
+		if file, _ := f.file.Load().(string); r.URL.Path == "/v2/moyu/resources/10463/file" && file != "" {
+			_, _ = io.WriteString(w, file)
+			return
+		}
+		if r.URL.Path != "/v2/moyu/patches" {
+			w.WriteHeader(http.StatusNotFound)
 			return
 		}
 		_, _ = io.WriteString(w, moyuPatchesPage)
@@ -244,6 +253,85 @@ func TestV1GalgameMoyuPatchesErrors(t *testing.T) {
 	t.Run("catalog down", func(t *testing.T) {
 		f := newMoyuFix(t, fakeWorks{err: legacyErrors.ErrInternal("catalog down")}, "nmk_live_test")
 		resp, body := f.get(t, "61311")
+		if resp.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != "SERVICE_UNAVAILABLE" {
+			t.Errorf("status %d: %s", resp.StatusCode, body)
+		}
+	})
+}
+
+func (f *moyuFix) download(t *testing.T, resourceID string) (*http.Response, []byte) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/moyu-patch-resources/"+resourceID+"/downloads", nil)
+	resp := apitest.Do(f.app.Handler, req)
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.spec.check(t, http.MethodPost, "/moyu-patch-resources/{resource_id}/downloads", resp, body)
+	return resp, body
+}
+
+func TestV1MoyuPatchDownload(t *testing.T) {
+	const (
+		plain  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		repack = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	)
+	type download struct {
+		ResourceID      string  `json:"resource_id"`
+		URL             string  `json:"url"`
+		Bytes           int64   `json:"bytes"`
+		ChecksumBlake3  *string `json:"checksum_blake3"`
+		IsPlainZip      bool    `json:"is_plain_zip"`
+		ArchivePassword *string `json:"archive_password"`
+	}
+	ask := func(t *testing.T, file string) download {
+		t.Helper()
+		f := newMoyuFix(t, fakeWorks{}, "nmk_live_test")
+		f.file.Store(file)
+		resp, body := f.download(t, "10463")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("status %d: %s", resp.StatusCode, body)
+		}
+		var got download
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	t.Run("a normalized file is given as it is", func(t *testing.T) {
+		got := ask(t, `{"object":"patch_resource_file","resource_id":"10463","download_url":"https://files/a.zip","filename":"a.rar","bytes":7,"blake3":"`+plain+`","password":"","normalized":true,"repack":null}`)
+		if got.ResourceID != "10463" || got.URL != "https://files/a.zip" || got.Bytes != 7 || !got.IsPlainZip || got.ArchivePassword != nil ||
+			got.ChecksumBlake3 == nil || *got.ChecksumBlake3 != plain {
+			t.Errorf("got %+v", got)
+		}
+	})
+	t.Run("a repack stands in for the publisher's archive", func(t *testing.T) {
+		got := ask(t, `{"object":"patch_resource_file","resource_id":"10463","download_url":"https://files/a.rar","filename":"a.rar","bytes":7,"blake3":"`+plain+`","password":"pw","normalized":false,"repack":{"download_url":"https://files/b.zip","bytes":9,"blake3":"`+repack+`"}}`)
+		if got.URL != "https://files/b.zip" || got.Bytes != 9 || !got.IsPlainZip || got.ArchivePassword != nil ||
+			got.ChecksumBlake3 == nil || *got.ChecksumBlake3 != repack {
+			t.Errorf("got %+v", got)
+		}
+	})
+	t.Run("a fresh upload comes with its password", func(t *testing.T) {
+		got := ask(t, `{"object":"patch_resource_file","resource_id":"10463","download_url":"https://files/a.rar","filename":"a.rar","bytes":7,"blake3":"","password":"pw","normalized":false,"repack":null}`)
+		if got.URL != "https://files/a.rar" || got.IsPlainZip || got.ChecksumBlake3 != nil ||
+			got.ArchivePassword == nil || *got.ArchivePassword != "pw" {
+			t.Errorf("got %+v", got)
+		}
+	})
+	t.Run("no file on moyu", func(t *testing.T) {
+		f := newMoyuFix(t, fakeWorks{}, "nmk_live_test")
+		resp, body := f.download(t, "10464")
+		if resp.StatusCode != http.StatusNotFound || problemCode(t, body) != "NOT_FOUND" {
+			t.Errorf("status %d: %s", resp.StatusCode, body)
+		}
+	})
+	t.Run("a key without the scope", func(t *testing.T) {
+		f := newMoyuFix(t, fakeWorks{}, "nmk_live_test")
+		f.status.Store(http.StatusForbidden)
+		resp, body := f.download(t, "10463")
 		if resp.StatusCode != http.StatusServiceUnavailable || problemCode(t, body) != "SERVICE_UNAVAILABLE" {
 			t.Errorf("status %d: %s", resp.StatusCode, body)
 		}

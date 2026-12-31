@@ -18,7 +18,7 @@ func (s *Service) Register(api huma.API) {
 		Description: "Lists the pages www.moyu.moe, the KUN Galgame patch site, holds for the work, each with its live resources. " +
 			"Usually one page: moyu dedupes on the VNDB string, so a game that arrived under two spellings has two, and the page a reader should land on comes first. " +
 			"The whole set in one response; it is never paged. An empty list means moyu has nothing for the work. " +
-			"No download link, share code or password is carried; send a reader to web_url. " +
+			"No download link, share code or password is carried; POST /moyu-patch-resources/{resource_id}/downloads issues the link of a file www.moyu.moe hosts, and web_url leads to any other. " +
 			"An answer may be up to 30 minutes old. NOT_FOUND when the work does not exist.",
 		Tags: []string{"works"},
 		Responses: map[string]*huma.Response{
@@ -30,6 +30,20 @@ func (s *Service) Register(api huma.API) {
 			},
 		},
 	}), s.listGalgameMoyuPatches)
+
+	huma.Register(api, httpapi.Public(huma.Operation{
+		OperationID: "createMoyuPatchDownload",
+		Method:      http.MethodPost,
+		Path:        "/moyu-patch-resources/{resource_id}/downloads",
+		Summary:     "Issue the download link of a patch on moyu",
+		Description: "Returns the direct link of a patch file that www.moyu.moe hosts itself (storage s3). Never cached. Anonymous callers may use it. " +
+			"Does not count a download on www.moyu.moe.",
+		Tags: []string{"works"},
+		Responses: httpapi.ProblemResponses(map[int]string{
+			404: "NOT_FOUND when moyu has no visible resource with this id, or its file is a link its publisher hosts elsewhere.",
+			503: "SERVICE_UNAVAILABLE: www.moyu.moe cannot be reached, or this forum's key lacks the moyu:files scope.",
+		}),
+	}), s.createMoyuPatchDownload)
 
 	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "listWorkLetmoeResources",

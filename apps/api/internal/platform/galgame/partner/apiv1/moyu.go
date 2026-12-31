@@ -3,6 +3,7 @@ package apiv1
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"time"
 
@@ -53,9 +54,56 @@ type MoyuPatchResource struct {
 	Languages     []MoyuVocabulary `json:"languages" doc:"Languages, such as zh-Hans, zh-Hant, ja or en. Empty array, never null."`
 	Platforms     []MoyuVocabulary `json:"platforms" doc:"Platforms, such as windows, android or linux. Empty array, never null."`
 	DownloadCount int              `json:"download_count" minimum:"0" doc:"Downloads counted on www.moyu.moe."`
-	WebURL        string           `json:"web_url" format:"uri" maxLength:"512" doc:"The resource on www.moyu.moe. The only way to its file: no download link, share code or password is carried."`
+	WebURL        string           `json:"web_url" format:"uri" maxLength:"512" doc:"The resource on www.moyu.moe. No download link, share code or password is carried here."`
 	UpdatedAt     repr.DateTime    `json:"updated_at" doc:"When the resource last changed."`
 	Publisher     repr.UserRef     `json:"publisher" doc:"Who published it. The account is the same one on this forum."`
+}
+
+type MoyuPatchDownload struct {
+	Object          string         `json:"object" enum:"moyu_patch_download" maxLength:"19" doc:"Type discriminant. Always moyu_patch_download."`
+	ResourceID      repr.DecimalID `json:"resource_id" doc:"The resource's id on www.moyu.moe."`
+	URL             string         `json:"url" format:"uri" maxLength:"2048" doc:"The file. Accepts Range requests. Ask again rather than keeping it."`
+	Filename        string         `json:"filename" maxLength:"1024" doc:"The name the file was uploaded under. Free text; never use it as a decision input."`
+	Bytes           int64          `json:"bytes" minimum:"1" doc:"Size of the file at url."`
+	ChecksumBlake3  *string        `json:"checksum_blake3" pattern:"^[0-9a-f]{64}$" maxLength:"64" doc:"BLAKE3 of the file at url. null when www.moyu.moe has none."`
+	IsPlainZip      bool           `json:"is_plain_zip" doc:"Whether the file is a zip archive without a password. Every hosted file becomes one minutes after it is uploaded; until then it is what its publisher uploaded, in any format."`
+	ArchivePassword *string        `json:"archive_password" maxLength:"1007" doc:"The archive's password. null when it has none."`
+}
+
+type createMoyuPatchDownloadInput struct {
+	ResourceID string `path:"resource_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"A resource's id on www.moyu.moe."`
+}
+
+type createMoyuPatchDownloadOutput struct {
+	Body MoyuPatchDownload
+}
+
+func (s *Service) createMoyuPatchDownload(ctx context.Context, in *createMoyuPatchDownloadInput) (*createMoyuPatchDownloadOutput, error) {
+	if s == nil {
+		return nil, problem.Internal(kernel.ErrUnconfigured)
+	}
+	file, err := s.moyu.File(ctx, in.ResourceID)
+	if errors.Is(err, moyuclient.ErrNotFound) {
+		return nil, httpapi.NotFound()
+	}
+	if err != nil {
+		return nil, problem.Unavailable(err)
+	}
+	out := MoyuPatchDownload{
+		Object:          "moyu_patch_download",
+		ResourceID:      repr.DecimalID(in.ResourceID),
+		URL:             file.DownloadURL,
+		Filename:        file.Filename,
+		Bytes:           file.Bytes,
+		ChecksumBlake3:  kernel.NonEmpty(file.Blake3),
+		IsPlainZip:      file.Normalized,
+		ArchivePassword: kernel.NonEmpty(file.Password),
+	}
+	if r := file.Repack; r != nil {
+		out.URL, out.Bytes, out.ChecksumBlake3 = r.DownloadURL, r.Bytes, kernel.NonEmpty(r.Blake3)
+		out.IsPlainZip, out.ArchivePassword = true, nil
+	}
+	return &createMoyuPatchDownloadOutput{Body: out}, nil
 }
 
 type listGalgameMoyuPatchesInput struct {
