@@ -5,7 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -26,7 +27,7 @@ func TestV1CreateToolsetResourceLink(t *testing.T) {
 	if resp.Header.Get("Location") != "/api/v1/toolsets/"+idStr(g1TSMain)+"/resources/"+id {
 		t.Errorf("Location %s", resp.Header.Get("Location"))
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_contributor WHERE toolset_id = ? AND user_id = ?`, g1TSMain, w3UserOther); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_contributor WHERE toolset_id = $1 AND user_id = $2`, g1TSMain, w3UserOther); n != 1 {
 		t.Errorf("contributor %d", n)
 	}
 	aw := f.snapshotAwards()
@@ -50,7 +51,7 @@ func TestV1CreateToolsetResourceFileUnknownReference(t *testing.T) {
 				"toolset_resource_type": "file", "artifact_id": artifact,
 			})
 	}
-	before := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE toolset_id = ?`, g1TSMain)
+	before := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE toolset_id = $1`, g1TSMain)
 	resp, got := post(g1UpBob)
 	wantCode(t, resp, got, http.StatusUnprocessableEntity, problem.CodeValidationFailed)
 	if e := errorAt(got, "/artifact_id"); e == nil || e["reason"] != "UNKNOWN_REFERENCE" {
@@ -66,7 +67,7 @@ func TestV1CreateToolsetResourceFileUnknownReference(t *testing.T) {
 	if e := errorAt(got, "/artifact_id"); e == nil || e["reason"] != "UNKNOWN_REFERENCE" {
 		t.Errorf("pending %+v", got["errors"])
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE toolset_id = ?`, g1TSMain); n != before {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE toolset_id = $1`, g1TSMain); n != before {
 		t.Error("unknown reference wrote a row")
 	}
 
@@ -140,32 +141,30 @@ func TestV1CreateToolsetDownload(t *testing.T) {
 	if got["extraction_code"] != "ex1" || got["archive_password"] != "pw1" {
 		t.Errorf("secrets %+v", got)
 	}
-	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = ?`, g1ResLink); n != 5 {
+	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = $1`, g1ResLink); n != 5 {
 		t.Errorf("download count %d", n)
 	}
-	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset_resource WHERE id = ?`, g1ResFile)
+	updated := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset_resource WHERE id = $1`, g1ResFile)
 	path = "/api/v1/toolsets/" + idStr(g1TSMain) + "/resources/" + idStr(g1ResFile) + "/downloads"
 	resp, got = f.ts(t, http.MethodPost, path, spec, "", "", nil)
 	if resp.StatusCode != http.StatusOK || got["download_url"] != "https://dl.test/"+g1UpAliceA || got["expires_at"] == nil {
 		t.Errorf("file download %d %+v", resp.StatusCode, got)
 	}
-	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset_resource WHERE id = ?`, g1ResFile); fmt.Sprint(got) != fmt.Sprint(updated) {
+	if got := f.sqlIDs(t, `SELECT updated::text FROM galgame_toolset_resource WHERE id = $1`, g1ResFile); fmt.Sprint(got) != fmt.Sprint(updated) {
 		t.Errorf("download moved updated: %v -> %v", updated, got)
 	}
 	f.art.failDownload[g1UpAliceA] = true
 	resp, got = f.ts(t, http.MethodPost, path, spec, "", "", nil)
 	wantCode(t, resp, got, http.StatusServiceUnavailable, problem.CodeServiceUnavailable)
 
-	if err := f.db.Exec(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, '', 'user', '', 'link: https://pan.example/s/1', '', '1mb', '', 0, ?, ?, now(), now())`, g1ResBareLink, g1TSMain, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
+		VALUES ($1, '', 'user', '', 'link: https://pan.example/s/1', '', '1mb', '', 0, $2, $3, now(), now())`, g1ResBareLink, g1TSMain, w3UserAlice)
 	for _, id := range []int{g1ResEmpty, g1ResBareLink} {
 		resp, got = f.ts(t, http.MethodPost, "/api/v1/toolsets/"+idStr(g1TSMain)+"/resources/"+idStr(id)+"/downloads", spec, "", "", nil)
 		if v, ok := got["download_url"]; resp.StatusCode != http.StatusOK || !ok || v != nil {
 			t.Errorf("resource %d with nothing on record: %d %+v", id, resp.StatusCode, got)
 		}
-		if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = ?`, id); n != 0 {
+		if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = $1`, id); n != 0 {
 			t.Errorf("resource %d with nothing on record counted a download: %d", id, n)
 		}
 	}
@@ -182,12 +181,12 @@ func TestV1GetToolsetResourceSource(t *testing.T) {
 	f := newToolsetFix(t, nil)
 	path := "/api/v1/toolsets/" + idStr(g1TSMain) + "/resources/" + idStr(g1ResLink) + "/source"
 	spec := "/toolsets/{toolset_id}/resources/{resource_id}/source"
-	before := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = ?`, g1ResLink)
+	before := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = $1`, g1ResLink)
 	resp, got := f.ts(t, http.MethodGet, path, spec, "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK || got["object"] != "toolset_resource_source" || got["link_url"] == nil {
 		t.Fatalf("source %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = ?`, g1ResLink); n != before {
+	if n := f.scalar(t, `SELECT download FROM galgame_toolset_resource WHERE id = $1`, g1ResLink); n != before {
 		t.Errorf("reading the source counted a download: %d -> %d", before, n)
 	}
 	resp, got = f.ts(t, http.MethodGet, path, spec, "sess-bob", "", nil)
@@ -195,10 +194,8 @@ func TestV1GetToolsetResourceSource(t *testing.T) {
 	resp, got = f.ts(t, http.MethodGet, path, spec, "", "", nil)
 	wantCode(t, resp, got, http.StatusUnauthorized, problem.CodeMissingCredential)
 
-	if err := f.db.Exec(`INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
-		VALUES (?, '', 'user', '', '', '', '1mb', '', 0, ?, ?, now(), now())`, g1ResBareLink, g1TSMain, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO galgame_toolset_resource (id, content, type, artifact_uuid, code, password, size, note, download, toolset_id, user_id, created, updated)
+		VALUES ($1, '', 'user', '', '', '', '1mb', '', 0, $2, $3, now(), now())`, g1ResBareLink, g1TSMain, w3UserAlice)
 	resp, got = f.ts(t, http.MethodGet, "/api/v1/toolsets/"+idStr(g1TSMain)+"/resources/"+idStr(g1ResBareLink)+"/source", spec, "sess-alice", "", nil)
 	if _, ok := got["link_url"]; resp.StatusCode != http.StatusOK || ok || got["size_label"] != "1mb" {
 		t.Errorf("bare link source %d %+v", resp.StatusCode, got)
@@ -223,7 +220,7 @@ func TestV1DeleteLinkResourceLeavesTheBlobStoreAlone(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete a link with an extraction code %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE id = ?`, asInt(id)); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_resource WHERE id = $1`, asInt(id)); n != 0 {
 		t.Error("link resource not deleted")
 	}
 }

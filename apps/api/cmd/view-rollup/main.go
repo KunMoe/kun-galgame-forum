@@ -1,11 +1,12 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 
 	"kun-galgame-api/internal/infrastructure/database"
-	"kun-galgame-api/internal/infrastructure/viewstats"
+	"kun-galgame-api/internal/platform/viewstats"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
@@ -22,9 +23,9 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	ctx := context.Background()
 
-	if err := viewstats.RunRollup(db); err != nil {
+	if err := viewstats.RunRollup(ctx, database.MustOpen(ctx, cfg.Database)); err != nil {
 		slog.Error("浏览量滚动统计失败", "error", err)
 		os.Exit(1)
 	}

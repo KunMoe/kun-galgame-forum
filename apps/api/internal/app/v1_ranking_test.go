@@ -45,8 +45,8 @@ func TestV1TopicRankingVisibility(t *testing.T) {
 func TestV1TopicRankingTieWalk(t *testing.T) {
 	f := newRankingFix(t)
 	var want []string
-	rows, err := f.db.Raw(`SELECT id::text AS id_text FROM topic WHERE status != 1 AND access_scope = 'public' AND is_nsfw = false
-		AND user_id <> ? ORDER BY view DESC, id DESC`, rkUserBanned).Rows()
+	rows, err := f.db.Query(t.Context(), `SELECT id::text AS id_text FROM topic WHERE status != 1 AND access_scope = 'public' AND is_nsfw = false
+		AND user_id <> $1 ORDER BY view DESC, id DESC`, rkUserBanned)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestV1TopicRankingTieWalk(t *testing.T) {
 		_ = rows.Scan(&id)
 		want = append(want, id)
 	}
-	_ = rows.Close()
+	rows.Close()
 	_, body := f.get(t, "/rankings/topics", url.Values{"limit": {"100"}})
 	if got := rkIDs(rkEntries(body, "topic")); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("order %v, want %v", got, want)
@@ -141,8 +141,8 @@ func TestV1WorkRankingRatingTie(t *testing.T) {
 	now := time.Now().Add(-time.Hour)
 	extra := []int{rkWorkBannedMaker + 3, rkWorkBannedMaker + 1, rkWorkBannedMaker + 4, rkWorkBannedMaker + 2, rkWorkBannedMaker + 5}
 	for _, id := range extra {
-		f.sql(t, `INSERT INTO galgame (id, view, updated, published, content_limit, resource_count) VALUES (?, 0, ?, true, 'sfw', 0)`, id, now)
-		f.sql(t, `INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES (nextval('galgame_rating_id_seq'), 'yes', 10, ?, ?, ?)`, rkUserA, id, now)
+		f.sql(t, `INSERT INTO galgame (id, view, updated, published, content_limit, resource_count) VALUES ($1, 0, $2, true, 'sfw', 0)`, id, now)
+		f.sql(t, `INSERT INTO galgame_rating (id, recommend, overall, user_id, work_id, updated) VALUES (nextval('galgame_rating_id_seq'), 'yes', 10, $1, $2, $3)`, rkUserA, id, now)
 	}
 	_, body = f.get(t, "/rankings/works", url.Values{"sort": {"rating_desc"}, "include_resourceless": {"true"}})
 	want := rkWant(rkWorkBannedMaker+5, rkWorkBannedMaker+4, rkWorkBannedMaker+3, rkWorkBannedMaker+2, rkWorkBannedMaker+1, rkWorkNoCreator, rkWorkTop)

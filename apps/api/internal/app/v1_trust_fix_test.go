@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
-	trustapiv1 "kun-galgame-api/internal/trust/apiv1"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	trustapiv1 "kun-galgame-api/internal/platform/trust/apiv1"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/trustclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -43,12 +43,12 @@ const (
 
 type tsVerifier struct{}
 
-func (tsVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (tsVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	switch raw {
 	case "grantee-bearer":
-		return &oauth.AccessClaims{ID: tsUserGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: tsUserGrantee, Name: "grantee", Roles: []string{"user"}, ClientID: "kungal-app"}, nil
 	case "mod-bearer":
-		return &oauth.AccessClaims{ID: tsUserMod, Name: "mod", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: tsUserMod, Name: "mod", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }
@@ -280,7 +280,6 @@ func newTrustFix(t *testing.T) *trustFix {
 		ImageCDNBase: "https://image.test.example", HTTPTimeout: 2 * time.Second,
 	})
 	f.app = &App{
-		Fiber:   newFiber(),
 		Config:  testConfig(),
 		Redis:   f.rdb,
 		Authn:   middleware.NewAuthenticator(f.rdb, nil, middleware.NewBearer(tsVerifier{}, f.rdb, nil)),
@@ -397,10 +396,7 @@ func (f *trustFix) call(t *testing.T, method, rawURL, specPath, session string, 
 	for k, vs := range hdr {
 		req.Header[k] = vs
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

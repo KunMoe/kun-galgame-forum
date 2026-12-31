@@ -6,10 +6,45 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
+
+func TestV1TopicWithAnExplicitPictureIsNSFW(t *testing.T) {
+	f := newWriteFix(t, nil)
+	f.alice(t)
+	marked := func(method, path, spec string, key int, body map[string]any) (string, any) {
+		t.Helper()
+		resp, raw := f.doJSON(t, method, path, "sess-alice", spec, keyUUID(key), nil, body)
+		if resp.StatusCode/100 != 2 {
+			t.Fatalf("%s %s: %d %s", method, path, resp.StatusCode, raw)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			t.Fatal(err)
+		}
+		return strID(out["id"]), out["is_nsfw"]
+	}
+	create := func(key int, hash string) (string, any) {
+		return marked(http.MethodPost, "/api/v1/topics", "/topics", key, map[string]any{
+			"title": "a picture", "content_markdown": "see /image/" + hash,
+			"category": "galgame", "sections": []string{"news"}, "is_nsfw": false, "access_scope": "public",
+		})
+	}
+	if _, nsfw := create(1, gradedExplicitHash); nsfw != true {
+		t.Errorf("a new topic with an explicit picture: is_nsfw %v", nsfw)
+	}
+	id, nsfw := create(2, w3CoverHash)
+	if nsfw != false {
+		t.Errorf("a new topic with a safe picture: is_nsfw %v", nsfw)
+	}
+	if _, nsfw := marked(http.MethodPatch, "/api/v1/topics/"+id, "/topics/{topic_id}", 3, map[string]any{
+		"content_markdown": "now /image/" + gradedExplicitHash,
+	}); nsfw != true {
+		t.Errorf("an explicit picture added later: is_nsfw %v", nsfw)
+	}
+}
 
 func TestV1CreateTopicSuccess(t *testing.T) {
 	f := newWriteFix(t, nil)
@@ -57,8 +92,7 @@ func TestV1CreateTopicSuccess(t *testing.T) {
 	var title, content, scope, cat string
 	var nsfw bool
 	var coverStored string
-	if err := f.db.Raw(`SELECT title, content, access_scope, category, is_nsfw, cover_images FROM topic WHERE id = ?`, id).
-		Row().Scan(&title, &content, &scope, &cat, &nsfw, &coverStored); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT title, content, access_scope, category, is_nsfw, cover_images FROM topic WHERE id = $1`, id).Scan(&title, &content, &scope, &cat, &nsfw, &coverStored); err != nil {
 		t.Fatal(err)
 	}
 	if title != "hello world" || scope != "public" || cat != "galgame" || !nsfw {
@@ -68,12 +102,12 @@ func TestV1CreateTopicSuccess(t *testing.T) {
 		t.Fatalf("stored covers %q, want %q", coverStored, want)
 	}
 	var nRel int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic_section_relation WHERE topic_id = ?`, id).Scan(&nRel)
+	testdb.Read(t, f.db, &nRel, `SELECT COUNT(*) FROM topic_section_relation WHERE topic_id = $1`, id)
 	if nRel != 1 {
 		t.Fatalf("section rels %d", nRel)
 	}
 	aw := f.snapshotAwards()
-	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != constants.RewardCreateTopic ||
+	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != moemoepoint.RewardCreateTopic ||
 		aw[0].reason != moemoepoint.ReasonContentApproved || aw[0].ref != moemoepoint.Ref("topic", asInt(out["id"])) ||
 		aw[0].key != moemoepoint.Key("topic_created", "topic_"+id) {
 		t.Fatalf("award %+v", aw)
@@ -127,7 +161,7 @@ func TestV1CreateTopicPaidAward(t *testing.T) {
 	_ = json.Unmarshal(raw, &out)
 	id := strID(out["id"])
 	aw := f.snapshotAwards()
-	if len(aw) != 1 || aw[0].delta != -constants.CostConsumeSection ||
+	if len(aw) != 1 || aw[0].delta != -moemoepoint.CostConsumeSection ||
 		aw[0].reason != moemoepoint.ReasonContentRemoved ||
 		aw[0].key != moemoepoint.Key("topic_created", "topic_"+id) {
 		t.Fatalf("paid award %+v", aw)
@@ -153,26 +187,24 @@ func TestV1CreateTopicMentionsCap(t *testing.T) {
 	_ = json.Unmarshal(raw, &out)
 	tid := asInt(out["id"])
 	var recs []struct {
-		Receiver int    `gorm:"column:receiver_id"`
-		Link     string `gorm:"column:link"`
+		ReceiverID int
+		Link       string
 	}
-	if err := f.db.Raw(`SELECT receiver_id, link FROM message WHERE sender_id = ? AND type = 'mentioned' AND link = ? ORDER BY id`,
-		w3UserAlice, fmt.Sprintf("/topic/%d", tid)).Scan(&recs).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &recs, `SELECT receiver_id, link FROM message WHERE sender_id = $1 AND type = 'mentioned' AND link = $2 ORDER BY id`,
+		w3UserAlice, fmt.Sprintf("/topic/%d", tid))
 	if len(recs) != 10 {
 		t.Fatalf("mentions %d %+v", len(recs), recs)
 	}
 	for i, r := range recs {
-		if r.Receiver != w3MentionMin+i {
-			t.Fatalf("order %d got %d", i, r.Receiver)
+		if r.ReceiverID != w3MentionMin+i {
+			t.Fatalf("order %d got %d", i, r.ReceiverID)
 		}
 	}
 	want := make([]string, len(recs))
 	for i := range want {
 		want[i] = notifRef("mentioned", "topic", tid, "topic", tid)
 	}
-	wantNotifRefs(t, f.db, want, "sender_id = ? AND type = 'mentioned'", w3UserAlice)
+	wantNotifRefs(t, f.db, want, "sender_id = $1 AND type = 'mentioned'", w3UserAlice)
 }
 
 func TestV1CreateTopicIdempotentReplay(t *testing.T) {
@@ -195,7 +227,7 @@ func TestV1CreateTopicIdempotentReplay(t *testing.T) {
 		t.Fatalf("ids %v %v", a["id"], b["id"])
 	}
 	var n int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic WHERE user_id = ? AND title = 'idem'`, w3UserAlice).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT COUNT(*) FROM topic WHERE user_id = $1 AND title = 'idem'`, w3UserAlice)
 	if n != 1 {
 		t.Fatalf("rows %d", n)
 	}
@@ -236,7 +268,7 @@ func TestV1CreateTopicUsersScopeDropsAuthor(t *testing.T) {
 	var out map[string]any
 	_ = json.Unmarshal(raw, &out)
 	var vals []string
-	f.db.Raw(`SELECT subject_value FROM topic_access_grant WHERE topic_id = ? ORDER BY ctid`, asInt(out["id"])).Scan(&vals)
+	testdb.Read(t, f.db, &vals, `SELECT subject_value FROM topic_access_grant WHERE topic_id = $1 ORDER BY ctid`, asInt(out["id"]))
 	if len(vals) != 2 || vals[0] != fmt.Sprint(w3UserBob) || vals[1] != fmt.Sprint(w3UserGrant) {
 		t.Fatalf("grants %v", vals)
 	}

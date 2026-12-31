@@ -1,34 +1,30 @@
-# kungal (kun-galgame-forum) — PRODUCTION compose (Dokploy + GHCR images).
+# kungal (kun-galgame-forum) — PRODUCTION compose (GHCR images).
 #
-# Downstream app: owns NO backing services. Joins the shared `dokploy-network`
-# and reaches infra by service name (postgres:5432, redis:6379, oauth:9277,
-# catalog:9281, image:9278). Bring infra up first.
+# Production runs it on the forum's own host, always together with
+# deploy/own-host/compose.site.yml (network, routing, replicas). Its Postgres
+# and Redis, and the link behind the platform's service names (oauth:9277,
+# catalog:9281, image:9278, ...), come from deploy/own-host/compose.base.yml.
 #
 # vs docker-compose.yml (dev): `image:` not `build:`, `expose:` not `ports:`,
-# and **NO `env_file`** — all config is inline `environment:` so Dokploy needs no
-# `docker/*.env` on disk. Non-secret/domains are literal. A panel variable
-# reaches a container ONLY through a ${VAR} line below; one without a line here
+# and **NO `env_file`** — all config is inline `environment:`, with no
+# `docker/*.env` on disk. Non-secret/domains are literal. A variable of the
+# host's .env reaches a container ONLY through a ${VAR} line below; one without a line here
 # is inert. A variable whose value equals the code default is left out.
 #
-# Set in kungal's Dokploy Environment (nothing else):
+# Set in the host's .env, beside this file (nothing else):
 #   POSTGRES_PASSWORD  KUN_CONFIG_KEK  NUXT_OG_SITE_KEY
-# POSTGRES_PASSWORD = infra POSTGRES_PASSWORD. KUN_CONFIG_KEK opens the config
+# POSTGRES_PASSWORD is the forum's own Postgres. KUN_CONFIG_KEK opens the config
 # store (`openssl rand -base64 32`, set once, never rotated in place): every
 # other API secret lives there, sealed in the kungalgame database, edited at
 # /admin/setting (环境变量与密钥) and read once when the API starts; the
 # "in the config store" lines below name them. A variable set here as well
 # wins over the stored value. The web is Nuxt and does not read the store, so
-# its og signing key stays in the panel.
+# its og signing key stays in .env.
 #
-#   docker compose -f docker-compose.prod.yml pull
-#   docker compose -f docker-compose.prod.yml up -d      # migrate auto-runs (gated) before kungal-api
+#   docker compose -f docker-compose.prod.yml -f compose.site.yml up -d      # migrate auto-runs (gated) before kungal-api
 # The migrate service is no longer in the `jobs` profile: a plain `up` runs it
 # first (kungal-api depends_on it: service_completed_successfully) so pending
-# migrations auto-apply and the API never serves an un-migrated schema. Deferred
-# / cross-repo-ordered migrations are still held back by the migrate binary's
-# default `-exclude` list (005/006/007/012/015 today); to add a FUTURE cross-repo
-# migration, append its prefix to that default in cmd/migrate/main.go, then run
-# it manually with `--only=NNN` at the right moment (nextmoe-docs docs/shared/user-migration + 16-data-cutover.md).
+# migrations auto-apply and the API never serves an un-migrated schema.
 name: kungal
 
 # The shared NextMoe image service's public domain (== infra KUN_IMAGE_PUBLIC_BASE_URL).
@@ -43,14 +39,14 @@ x-svc-health: &svc-health
   retries: 5
   start_period: 15s
 
-# ── api / migrate / tools runtime env (literal = non-secret; ${VAR} = panel) ──
+# ── api / migrate / tools runtime env (literal = non-secret; ${VAR} = .env) ──
 x-kungal-api-env: &kungal-api-env
   SERVER_PORT: "2334"
   SERVER_MODE: prod
   CORS_ALLOW_ORIGINS: https://www.kungal.com,https://kungal.com
   # ⚠ POSTGRES_PASSWORD 直接拼进 DSN → 必须 URL-safe(字母数字;勿含 @ : / # % ? &,否则 URL 解析坏)
-  KUN_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Dokploy}@postgres:5432/kungalgame
-  KUN_CONFIG_KEK: ${KUN_CONFIG_KEK:?set KUN_CONFIG_KEK in Dokploy}
+  KUN_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/kungalgame
+  KUN_CONFIG_KEK: ${KUN_CONFIG_KEK:?set KUN_CONFIG_KEK in .env}
   REDIS_HOST: redis
   REDIS_PORT: "6379"
   OAUTH_SERVER_URL: http://oauth:9277/api/v1
@@ -71,8 +67,8 @@ x-kungal-api-env: &kungal-api-env
   KUN_OIDC_ISSUER: https://account.nextmoe.com
   KUN_BEARER_CLIENT_IDS: kungal-app,kungal-app-desktop
   # NextMoe AI assistant site tools (MCP, read-only topic search). Its own port so
-  # no Dokploy domain reaches it: infra-agent calls http://kungal-api:2335/mcp on
-  # dokploy-network with the asking user's token. Keep 2335 out of every domain.
+  # no domain reaches it: infra-agent calls http://kungal-api:2335/mcp, forwarded
+  # over the private link, with the asking user's token. Keep 2335 out of every domain.
   KUN_AGENT_MCP_ADDR: ":2335"
   # The assistant's chat at /chat: /api/v1/agent/* relays here under the user's
   # token and the forum stores nothing. Its on switch is infra's agent.enabled
@@ -253,25 +249,17 @@ services:
 
   # ───────────────────────── schema migrations (auto on `up`) ────────────────
   # Runs on a plain `up` (kungal-api depends_on it) → pending migrations apply
-  # before the API starts. The binary's default `-exclude` still holds back the
-  # deferred/cross-repo migrations (005/006/007/012/015); run those manually with
-  # `--only=NNN` at the right moment. See nextmoe-docs docs/shared/user-migration + 16-data-cutover.md.
+  # before the API starts.
   migrate:
     image: ghcr.io/kunmoe/kungal-migrate:latest
     pull_policy: always
-    # The image bakes migrations at /migrations but its WORKDIR is
-    # /home/nonroot, so the binary's default `-path migrations` (relative)
-    # resolves to a non-existent dir → it silently finds 0 migrations and
-    # exits 0 ("没有待执行的迁移"). Pin CWD to / so `-path migrations` → /migrations.
-    # (Keeps manual `... run --rm migrate --only=NNN` working too, vs hard-coding
-    # the command.) Proper long-term fix is the Dockerfile WORKDIR / COPY path.
-    working_dir: /
+    command: ["up"]
     environment: { <<: *kungal-api-env }
     restart: "no"
 
   # ─────────────────────── one-off jobs (profile: jobs) ──────────────────────
-  # All cmd/* binaries (check-dup-email / backfill-provider-names / migrate --only=…):
-  #   docker compose -f docker-compose.prod.yml --profile jobs run --rm tools backfill-provider-names
+  # All cmd/* binaries (purge-restore / relocate-resources / annual-recap / …):
+  #   docker compose -f docker-compose.prod.yml --profile jobs run --rm tools purge-restore
   tools:
     image: ghcr.io/kunmoe/kungal-tools:latest
     pull_policy: always

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -25,14 +27,12 @@ func newAdminTopicFix(t *testing.T) *writeFix {
 		if id%2 == 0 {
 			hiddenBy = "moderator"
 		}
-		if err := f.db.Exec(`INSERT INTO topic (
+		testdb.Exec(t, f.db, `INSERT INTO topic (
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, 'body', 0, 1, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, ?, 0)`,
-			id, fmt.Sprintf("tied hidden %d", id), tie, tie, tie, w3UserBob, hiddenBy).Error; err != nil {
-			t.Fatal(err)
-		}
+		) VALUES ($1, $2, 'body', 0, 1, 'galgame', $3, $4, $5, $6, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, $7, 0)`,
+			id, fmt.Sprintf("tied hidden %d", id), tie, tie, tie, w3UserBob, hiddenBy)
 	}
 	return f
 }
@@ -54,11 +54,11 @@ func adminItemIDs(body map[string]any) []string {
 
 func (f *writeFix) sqlIDs(t *testing.T, query string, args ...any) []string {
 	t.Helper()
-	rows, err := f.db.Raw(query, args...).Rows()
+	rows, err := f.db.Query(t.Context(), query, args...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = rows.Close() }()
+	defer rows.Close()
 	var out []string
 	for rows.Next() {
 		var id string
@@ -173,7 +173,7 @@ func TestV1AdminTopicFacesNeedTheirPermissions(t *testing.T) {
 			t.Errorf("%s: %d %s", c.name, resp.StatusCode, body)
 		}
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = ?`, w3TopicHidden); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = $1`, w3TopicHidden); n != 1 {
 		t.Fatal("a refused purge deleted the topic")
 	}
 }
@@ -181,7 +181,7 @@ func TestV1AdminTopicFacesNeedTheirPermissions(t *testing.T) {
 func TestV1AdminPurgeRefundsOpenLotteryEscrow(t *testing.T) {
 	f := newAdminTopicFix(t)
 	lottery := f.mustCreateLottery(t, w3TopicPub, "sess-alice", lotteryBody("signup", "manual", pointPrize("fixed", 10, 2)))
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 980 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 980 {
 		t.Fatalf("escrow not taken: %d", got)
 	}
 
@@ -197,13 +197,13 @@ func TestV1AdminPurgeRefundsOpenLotteryEscrow(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("purge %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = ?`, w3TopicPub); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = $1`, w3TopicPub); n != 0 {
 		t.Error("the topic survived its purge")
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE id = ?`, lottery); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_lottery WHERE id = $1`, lottery); n != 0 {
 		t.Error("the lottery survived its topic's purge")
 	}
-	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = ?`, w3UserAlice); got != 1000 {
+	if got := f.scalar(t, `SELECT moemoepoint FROM kungal_user_state WHERE user_id = $1`, w3UserAlice); got != 1000 {
 		t.Errorf("the author's escrow did not come back: %d", got)
 	}
 	var refund *awardCall
@@ -227,15 +227,13 @@ func TestV1AdminPurgeRefundsOpenLotteryEscrow(t *testing.T) {
 func TestV1AdminPurgeWaitsForADraw(t *testing.T) {
 	f := newAdminTopicFix(t)
 	lottery := f.mustCreateLottery(t, w3TopicPub, "sess-alice", lotteryBody("signup", "manual", offlinePrize(1)))
-	if err := f.db.Exec(`UPDATE topic_lottery SET status = 'drawing' WHERE id = ?`, lottery).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_lottery SET status = 'drawing' WHERE id = $1`, lottery)
 	resp, body := f.lotteryCall(t, http.MethodDelete, fmt.Sprintf("/api/v1/admin/topics/%d", w3TopicPub),
 		"/admin/topics/{topic_id}", "sess-admin", "", nil)
 	if resp.StatusCode != http.StatusConflict || body["code"] != "LOTTERY_DRAWN" {
 		t.Fatalf("purge during a draw %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = ?`, w3TopicPub); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic WHERE id = $1`, w3TopicPub); n != 1 {
 		t.Error("the topic was purged while its lottery was being drawn")
 	}
 }

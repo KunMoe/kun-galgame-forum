@@ -19,6 +19,7 @@
     "typecheck": "pnpm -F web run typecheck",
     "vet": "pnpm -F @apps/api run vet",
     "test:api": "pnpm -F @apps/api run test",
+    "generate:api": "pnpm -F @apps/api run generate",
     "migrate": "pnpm -F @apps/api run migrate",
     "migrate:down": "pnpm -F @apps/api run migrate:down",
     "prod:deploy": "./scripts/deploy.sh",

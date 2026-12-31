@@ -23,16 +23,13 @@ onMounted(() => {
         <p class="text-default-500 text-sm">
           这是 {{ kungal.name }} App
           的登录回调页面。看到这里说明登录结果没能交回
-          App：可能这台设备还没有安装 App，或者 App 版本过旧。请安装或更新 App
-          后，在 App 内重新登录。
+          App：可能这台设备还没有安装 App，或者 App 版本过旧。请更新 App 后，在
+          App 内重新登录。
         </p>
       </div>
 
       <div class="flex flex-col gap-3">
-        <KunButton color="primary" size="lg" full-width href="/app">
-          下载 {{ kungal.name }} App
-        </KunButton>
-        <KunButton variant="flat" size="lg" full-width href="/">
+        <KunButton color="primary" size="lg" full-width href="/">
           返回首页
         </KunButton>
       </div>

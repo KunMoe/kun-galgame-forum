@@ -7,12 +7,13 @@ import (
 	"os"
 	"strconv"
 
-	"kun-galgame-api/internal/admin/repository"
+	"kun-galgame-api/internal/infrastructure/database"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/communityclient"
+	"kun-galgame-api/pkg/config"
 
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const stagingDBName = "kungalgame_purge_staging"
@@ -26,10 +27,10 @@ type colCheck struct {
 // Derived from the purge's own coverage list, so a column added there is
 // checked here without a second edit.
 func colChecks() []colCheck {
-	out := make([]colCheck, 0, len(repository.UserColumns))
-	for _, c := range repository.UserColumns {
+	out := make([]colCheck, 0, len(purgeRepo.UserColumns))
+	for _, c := range purgeRepo.UserColumns {
 		mode := "keep"
-		if c.Handling == repository.HandlingDelete || c.Handling == repository.HandlingTransfer {
+		if c.Handling == purgeRepo.HandlingDelete || c.Handling == purgeRepo.HandlingTransfer {
 			mode = "zero"
 		}
 		out = append(out, colCheck{table: c.Table, col: c.Column, mode: mode, why: c.Why})
@@ -84,14 +85,26 @@ func main() {
 		os.Exit(2)
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	ctx := context.Background()
+	pool, err := database.Open(ctx, config.DatabaseConfig{URL: dsn, MaxOpenConns: 4})
 	if err != nil {
 		fmt.Println("connect:", err)
 		os.Exit(1)
 	}
+	one := func(conn database.Conn, sql string, args ...any) int64 {
+		n, err := database.Value[int64](ctx, conn, sql, args...)
+		if err != nil {
+			fmt.Printf("%s: %v\n", sql, err)
+			os.Exit(1)
+		}
+		return n
+	}
 
-	var dbName string
-	db.Raw("SELECT current_database()").Scan(&dbName)
+	dbName, err := database.Value[string](ctx, pool, "SELECT current_database()")
+	if err != nil {
+		fmt.Println("connect:", err)
+		os.Exit(1)
+	}
 	if dbName != stagingDBName {
 		fmt.Printf("REFUSING: connected to %q, not %q\n", dbName, stagingDBName)
 		os.Exit(1)
@@ -99,20 +112,16 @@ func main() {
 	fmt.Printf("== purge-staging-verify on %q, user %d ==\n\n", dbName, userID)
 
 	count := func(table, col string) int64 {
-		var n int64
-		db.Table(table).Where(col+" = ?", userID).Count(&n)
-		return n
+		return one(pool, "SELECT COUNT(*) FROM "+table+" WHERE "+col+" = $1", userID)
 	}
 	counterDrift := func(c counterCheck) int64 {
 		agg := c.agg
 		if agg == "" {
 			agg = "COUNT(*)"
 		}
-		var n int64
-		db.Raw(fmt.Sprintf(
+		return one(pool, fmt.Sprintf(
 			"SELECT COUNT(*) FROM %s p WHERE p.%s <> (SELECT %s FROM %s c WHERE c.%s = p.id)",
-			c.parent, c.countCol, agg, c.child, c.fk)).Scan(&n)
-		return n
+			c.parent, c.countCol, agg, c.child, c.fk))
 	}
 
 	pass := true
@@ -136,20 +145,18 @@ func main() {
 		preDrift[c.parent+"."+c.countCol] = counterDrift(c)
 	}
 	staleLastMsg := func() int64 {
-		var n int64
-		db.Raw("SELECT COUNT(*) FROM chat_room cr WHERE cr.last_message_sender_id IS NOT NULL " +
-			"AND NOT EXISTS (SELECT 1 FROM chat_message m WHERE m.chat_room_id=cr.id AND m.sender_id=cr.last_message_sender_id)").Scan(&n)
-		return n
+		return one(pool, "SELECT COUNT(*) FROM chat_room cr WHERE cr.last_message_sender_id IS NOT NULL "+
+			"AND NOT EXISTS (SELECT 1 FROM chat_message m WHERE m.chat_room_id=cr.id AND m.sender_id=cr.last_message_sender_id)")
 	}
 	preStale := staleLastMsg()
 
 	fmt.Println("\n[2] running PurgeRepository.PurgeUserContent ...")
-	repo := repository.NewPurgeRepository(db)
-	preview, cerr := repo.CountUserContent(userID)
+	repo := purgeRepo.NewPurgeRepository(pool)
+	preview, cerr := repo.CountUserContent(ctx, userID)
 	if cerr != nil {
 		fail("preview count errored: %v", cerr)
 	}
-	receipt, perr := repo.PurgeUserContent(userID, 0)
+	receipt, perr := repo.PurgeUserContent(ctx, userID, 0)
 	if perr != nil {
 		fail("purge returned error: %v", perr)
 		fmt.Println("\nRESULT: FAIL")
@@ -192,9 +199,7 @@ func main() {
 
 	fmt.Println("\n[5] orphan checks:")
 	orphan := func(label, sql string) {
-		var n int64
-		db.Raw(sql).Scan(&n)
-		if n != 0 {
+		if n := one(pool, sql); n != 0 {
 			fail("%s: %d orphan rows", label, n)
 		}
 	}
@@ -216,7 +221,7 @@ func main() {
 	}
 
 	fmt.Println("\n[6] idempotency — re-run purge:")
-	receipt2, perr2 := repo.PurgeUserContent(userID, 0)
+	receipt2, perr2 := repo.PurgeUserContent(ctx, userID, 0)
 	if perr2 != nil {
 		fail("second purge errored: %v", perr2)
 	} else if n := sumArchived(receipt2); n != 0 {
@@ -226,7 +231,7 @@ func main() {
 	}
 
 	fmt.Println("\n[8] restore — user_purge_restore inside a transaction that is rolled back:")
-	verifyRestore(db, fail, receipt, userID, preFootprint)
+	verifyRestore(ctx, pool, one, fail, receipt, userID, preFootprint)
 
 	fmt.Println("\n[7] community purge — author has 0 visible posts:")
 	verifyCommunityPurge(fail, userID)
@@ -237,7 +242,7 @@ func main() {
 	}
 }
 
-func sumArchived(r repository.PurgeReceipt) int64 {
+func sumArchived(r purgeRepo.PurgeReceipt) int64 {
 	var n int64
 	for _, v := range r.Archived {
 		n += v
@@ -245,16 +250,11 @@ func sumArchived(r repository.PurgeReceipt) int64 {
 	return n
 }
 
-func verifyRestore(db *gorm.DB, fail func(string, ...any), receipt repository.PurgeReceipt, userID int, pre map[string]int64) {
+func verifyRestore(ctx context.Context, pool *pgxpool.Pool, one func(database.Conn, string, ...any) int64, fail func(string, ...any), receipt purgeRepo.PurgeReceipt, userID int, pre map[string]int64) {
 	errRollback := errors.New("rollback")
-	err := db.Transaction(func(tx *gorm.DB) error {
-		var report []struct {
-			TableName string
-			Operation string
-			Archived  int64
-			Restored  int64
-		}
-		if err := tx.Raw("SELECT * FROM user_purge_restore(?)", receipt.PurgeID).Scan(&report).Error; err != nil {
+	err := database.InTx(ctx, pool, func(tx pgx.Tx) error {
+		report, err := database.Rows[purgeRepo.RestoreRow](ctx, tx, "SELECT * FROM user_purge_restore($1)", receipt.PurgeID)
+		if err != nil {
 			return err
 		}
 		for _, r := range report {
@@ -266,8 +266,7 @@ func verifyRestore(db *gorm.DB, fail func(string, ...any), receipt repository.Pu
 			if c.mode != "zero" {
 				continue
 			}
-			var got int64
-			tx.Table(c.table).Where(c.col+" = ?", userID).Count(&got)
+			got := one(tx, "SELECT COUNT(*) FROM "+c.table+" WHERE "+c.col+" = $1", userID)
 			if want := pre[c.table+"."+c.col]; got != want {
 				fail("after restore %s.%s has %d rows, want %d", c.table, c.col, got, want)
 			}

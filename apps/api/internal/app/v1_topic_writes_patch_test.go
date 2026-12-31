@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -38,8 +38,7 @@ func TestV1PatchTopicEditedAndBumpCutoff(t *testing.T) {
 	f.alice(t)
 	var oldBump, oldEdited *time.Time
 	var oldUpdated time.Time
-	if err := f.db.Raw(`SELECT status_update_time, edited, updated FROM topic WHERE id = ?`, w3TopicOld).
-		Row().Scan(&oldBump, &oldEdited, &oldUpdated); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time, edited, updated FROM topic WHERE id = $1`, w3TopicOld).Scan(&oldBump, &oldEdited, &oldUpdated); err != nil {
 		t.Fatal(err)
 	}
 	resp, raw := f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/topics/%d", w3TopicOld), "sess-alice", "/topics/{topic_id}", "", nil, map[string]any{
@@ -50,8 +49,7 @@ func TestV1PatchTopicEditedAndBumpCutoff(t *testing.T) {
 	}
 	var bump time.Time
 	var edited *time.Time
-	if err := f.db.Raw(`SELECT status_update_time, edited FROM topic WHERE id = ?`, w3TopicOld).
-		Row().Scan(&bump, &edited); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time, edited FROM topic WHERE id = $1`, w3TopicOld).Scan(&bump, &edited); err != nil {
 		t.Fatal(err)
 	}
 	if !bump.Equal(*oldBump) {
@@ -62,7 +60,7 @@ func TestV1PatchTopicEditedAndBumpCutoff(t *testing.T) {
 	}
 
 	var pubBump time.Time
-	f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicPub).Scan(&pubBump)
+	testdb.Read(t, f.db, &pubBump, `SELECT status_update_time FROM topic WHERE id = $1`, w3TopicPub)
 	resp, raw = f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/topics/%d", w3TopicPub), "sess-alice", "/topics/{topic_id}", "", nil, map[string]any{
 		"content_markdown": "changed-body",
 	})
@@ -70,7 +68,7 @@ func TestV1PatchTopicEditedAndBumpCutoff(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, raw)
 	}
 	var pubBump2 time.Time
-	f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicPub).Scan(&pubBump2)
+	testdb.Read(t, f.db, &pubBump2, `SELECT status_update_time FROM topic WHERE id = $1`, w3TopicPub)
 	if !pubBump2.After(pubBump) {
 		t.Fatalf("recent topic not bumped")
 	}
@@ -81,7 +79,7 @@ func TestV1PatchTopicNoop(t *testing.T) {
 	f.alice(t)
 	var updated, edited *time.Time
 	var updatedAt time.Time
-	if err := f.db.Raw(`SELECT updated, edited FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&updatedAt, &edited); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT updated, edited FROM topic WHERE id = $1`, w3TopicPub).Scan(&updatedAt, &edited); err != nil {
 		t.Fatal(err)
 	}
 	resp, raw := f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/topics/%d", w3TopicPub), "sess-alice", "/topics/{topic_id}", "", nil, map[string]any{})
@@ -90,7 +88,7 @@ func TestV1PatchTopicNoop(t *testing.T) {
 	}
 	var updated2 time.Time
 	var edited2 *time.Time
-	if err := f.db.Raw(`SELECT updated, edited FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&updated2, &edited2); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT updated, edited FROM topic WHERE id = $1`, w3TopicPub).Scan(&updated2, &edited2); err != nil {
 		t.Fatal(err)
 	}
 	if !updated2.Equal(updatedAt) {
@@ -112,7 +110,7 @@ func TestV1PatchTopicSectionDecidesCategory(t *testing.T) {
 	}
 	category := func() string {
 		var cat string
-		f.db.Raw(`SELECT category FROM topic WHERE id = ?`, w3TopicPub).Scan(&cat)
+		testdb.Read(t, f.db, &cat, `SELECT category FROM topic WHERE id = $1`, w3TopicPub)
 		return cat
 	}
 	if code, out := patch(map[string]any{"category": "technique"}); code != 200 || out["category"] != "galgame" || out["section"] != "news" || category() != "galgame" {
@@ -132,10 +130,8 @@ func TestV1PatchTopicSectionDecidesCategory(t *testing.T) {
 	if len(errs) == 0 || fmt.Sprint(errs[0]["pointer"]) != "/sections/0" || fmt.Sprint(errs[0]["reason"]) != problem.ReasonNotAllowedValue {
 		t.Fatalf("%v", errs)
 	}
-	if err := f.db.Exec(`UPDATE topic_section_relation SET topic_section_id = ? WHERE topic_id = ?`,
-		sectionID(t, f.db, "resource-release"), w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_section_relation SET topic_section_id = $1 WHERE topic_id = $2`,
+		sectionID(t, f.db, "resource-release"), w3TopicPub)
 	if code, out := patch(map[string]any{"title": "still archived", "sections": []string{"resource-release"}}); code != 200 || out["section"] != "resource-release" {
 		t.Fatalf("a topic already archived may stay %d %v", code, out)
 	}
@@ -152,8 +148,8 @@ func TestV1PatchTopicScopeDropsGrants(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, raw)
 	}
 	var nRole, nUser int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic_access_grant WHERE topic_id = ? AND subject_type = 'role'`, w3TopicRole).Scan(&nRole)
-	f.db.Raw(`SELECT COUNT(*) FROM topic_access_grant WHERE topic_id = ? AND subject_type = 'user'`, w3TopicRole).Scan(&nUser)
+	testdb.Read(t, f.db, &nRole, `SELECT COUNT(*) FROM topic_access_grant WHERE topic_id = $1 AND subject_type = 'role'`, w3TopicRole)
+	testdb.Read(t, f.db, &nUser, `SELECT COUNT(*) FROM topic_access_grant WHERE topic_id = $1 AND subject_type = 'user'`, w3TopicRole)
 	if nRole != 0 || nUser != 1 {
 		t.Fatalf("grants role=%d user=%d", nRole, nUser)
 	}
@@ -185,7 +181,7 @@ func TestV1PatchTopicPaidFreeAwards(t *testing.T) {
 		aw[1].reason != moemoepoint.ReasonContentRemoved {
 		t.Fatalf("charge %+v", aw)
 	}
-	_ = constants.CostConsumeSection
+	_ = moemoepoint.CostConsumeSection
 }
 
 func TestV1PatchTopicStateTransitions(t *testing.T) {
@@ -206,7 +202,7 @@ func TestV1PatchTopicStateTransitions(t *testing.T) {
 	hide(w3TopicPub, "sess-alice", nil, 200)
 	var hiddenBy string
 	var status int
-	if err := f.db.Raw(`SELECT status, hidden_by FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&status, &hiddenBy); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status, hidden_by FROM topic WHERE id = $1`, w3TopicPub).Scan(&status, &hiddenBy); err != nil {
 		t.Fatal(err)
 	}
 	if status != 1 || hiddenBy != "author" {
@@ -220,7 +216,7 @@ func TestV1PatchTopicStateTransitions(t *testing.T) {
 	}
 
 	hide(w3TopicPub, "sess-staff", nil, 200)
-	if err := f.db.Raw(`SELECT status, hidden_by FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&status, &hiddenBy); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status, hidden_by FROM topic WHERE id = $1`, w3TopicPub).Scan(&status, &hiddenBy); err != nil {
 		t.Fatal(err)
 	}
 	if hiddenBy != "moderator" {
@@ -257,7 +253,7 @@ func TestV1PatchTopicStateTransitions(t *testing.T) {
 		t.Fatalf("mixed edit+hide without hide %d %s", resp.StatusCode, raw)
 	}
 	var title string
-	f.db.Raw(`SELECT title FROM topic WHERE id = ?`, w3TopicOld).Scan(&title)
+	testdb.Read(t, f.db, &title, `SELECT title FROM topic WHERE id = $1`, w3TopicOld)
 	if title != "old" {
 		t.Fatalf("mixed wrote %q", title)
 	}

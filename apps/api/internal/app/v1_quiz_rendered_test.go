@@ -5,14 +5,13 @@ import (
 	"slices"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
 func (f *quizFix) setRendered(t *testing.T, workID int, rendered bool) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE galgame SET catalog_rendered = ? WHERE id = ?`, rendered, workID).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE galgame SET catalog_rendered = $1 WHERE id = $2`, rendered, workID)
 }
 
 func (f *quizFix) listedIDs(t *testing.T, rawURL, spec, session string) ([]string, int) {
@@ -28,12 +27,10 @@ func TestV1QuizzesHideWhileALinkedWorkIsNotRendered(t *testing.T) {
 	f := newQuizFix(t, nil)
 	main := idStr(g2QMain)
 	for _, q := range []string{
-		`UPDATE galgame_quiz SET hide_galgame = false WHERE id = ?`,
-		`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ` + idStr(g2WorkOrphan) + `)`,
+		`UPDATE galgame_quiz SET hide_galgame = false WHERE id = $1`,
+		`INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, ` + idStr(g2WorkOrphan) + `)`,
 	} {
-		if err := f.db.Exec(q, g2QMain).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, q, g2QMain)
 	}
 	all := "/api/v1/quizzes?limit=100"
 	byWork := all + "&work_id=" + idStr(g2WorkSFW)
@@ -74,7 +71,7 @@ func TestV1QuizzesHideWhileALinkedWorkIsNotRendered(t *testing.T) {
 	if items, _ := body["items"].([]any); resp.StatusCode != http.StatusOK || len(items) != 0 {
 		t.Errorf("quiz state while hidden: %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT view FROM galgame_quiz WHERE id = ?`, g2QMain); n != 3 {
+	if n := f.scalar(t, `SELECT view FROM galgame_quiz WHERE id = $1`, g2QMain); n != 3 {
 		t.Errorf("a hidden quiz counted a view: %d", n)
 	}
 

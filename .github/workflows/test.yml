@@ -1,32 +1,26 @@
-# CI test gate for the Go module under apps/api.
+# CI test gate for the Go module under apps/api. build.yml calls it too: no image
+# is built from a commit that fails here.
 #
-#   unit — build + vet + errcheck + `go test ./...`, no external services.
-#   db   — empty Postgres, testdb-bootstrap.sh, then `go test -count=1 -p 1 -timeout 30m ./...`
-#          with TEST_DATABASE_DSN and KUN_REQUIRE_TEST_DB=1 so a skip is a failure.
+#   check — build, vet, errcheck, staticcheck, and the generated files are the
+#           ones their sources produce.
+#   test  — every test, on databases copied from one the migrations made. An
+#           unreachable database fails the job rather than skipping its tests.
 #
 # errcheck is here because `go vet` does not catch a discarded error, and a
-# discarded gorm error is the repo's worst failure mode: the write silently
+# discarded database error is this repo's worst failure mode: the write silently
 # does nothing and the request still answers 200. See apps/api/.errcheck-exclude
 # for the (short) list of calls whose error is genuinely nothing to act on.
 #
-# unit still sets no DSN: DB-backed tests go through internal/testdb and SKIP
-# there. db is the job that actually runs them. The two jobs share triggers
-# and the Go version; they do not share a database.
-#
-# db relies on the psql client shipped on GitHub's ubuntu-latest image. It
-# does not apt-install postgresql-client.
-#
 # The paths include three web files because Go tests read them: the permission
 # tri-mirror (pkg/perm/frontend_mirror_test.go) and the moemoepoint rules mirror
-# (internal/constants/frontend_mirror_test.go) both compare a Go vocabulary
-# against its hand-kept web copy. Filtered on apps/api alone, editing only the
-# web copy skips the very job that would catch the drift.
-#
-# Independent of build.yml on purpose — deploys are not blocked while this
-# gate settles. Add `needs: test` to build.yml once it has proven green.
+# both compare a Go vocabulary against its hand-kept web copy. Filtered on
+# apps/api alone, editing only the web copy skips the very job that would catch
+# the drift.
+name: test
 
 on:
   push:
+    branches-ignore: [master]
     paths: &paths
       - "apps/api/**"
       - "apps/web/app/composables/useCan.ts"
@@ -35,6 +29,7 @@ on:
       - ".github/workflows/test.yml"
   pull_request:
     paths: *paths
+  workflow_call: {}
 
 permissions:
   contents: read
@@ -44,8 +39,7 @@ defaults:
     working-directory: apps/api
 
 jobs:
-  unit:
-    name: unit (build · vet · errcheck · test)
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -53,17 +47,14 @@ jobs:
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
-      - name: ast-grep request-lifetime rules
-        run: |
-          npx --yes --package @ast-grep/cli@0.44.1 ast-grep test --skip-snapshot-tests
-          npx --yes --package @ast-grep/cli@0.44.1 ast-grep scan
       - run: go build ./...
-      - run: go vet ./...
-      - run: go run github.com/kisielk/errcheck@v1.9.0 -exclude .errcheck-exclude ./...
-      - run: go test ./...
+      - run: make lint
+      - name: the generated code and the specification are up to date
+        run: |
+          make generate
+          git diff --exit-code -- .
 
-  db:
-    name: db (bootstrap · go test)
+  test:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -81,14 +72,10 @@ jobs:
           --health-retries 5
     env:
       TEST_DATABASE_DSN: postgres://kun@localhost:5432/kun_test?sslmode=disable
-      KUN_REQUIRE_TEST_DB: "1"
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version-file: apps/api/go.mod
           cache-dependency-path: apps/api/go.sum
-      - run: bash scripts/testdb-bootstrap.sh
-      # internal/app alone runs close to go test's 10-minute default and
-      # crossed it on #315 (600.04s, panic: test timed out).
-      - run: go test -count=1 -p 1 -timeout 30m ./...
+      - run: scripts/test.sh

@@ -42,7 +42,7 @@ This repository is a **pnpm workspace monorepo** containing a Go API and a Nuxt 
 
 | Package    | Responsibility                                                                                                                                                                         |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api` | **Go Fiber v3 BFF and REST API** — owns forum data and interactions, enriches responses, talks to shared services, and runs scheduled synchronization jobs                             |
+| `apps/api` | **Go BFF and REST API** — owns forum data and interactions, enriches responses, talks to shared services, and runs scheduled synchronization jobs                             |
 | `apps/web` | **Nuxt 4 SSR frontend** — Vue pages, components, Pinia state, validation, SEO, and browser interaction; Nitro serves feeds, sitemap data, content-image handling, and legacy redirects |
 
 The forum owns topics, replies, messages, resources, ratings, quizzes, collections, toolsets, local counters, and its PostgreSQL schema. Shared capabilities remain single-sourced in infra:
@@ -69,25 +69,29 @@ The retired Galgame Wiki family is not a contract for new work. Some compatibili
 | Editor               | `@kungal/editor-nuxt`, Milkdown, and CodeMirror                                                                        |
 | Styling              | [Tailwind CSS 4](https://tailwindcss.com/)                                                                             |
 | State management     | [Pinia](https://pinia.vuejs.org/) with persisted state                                                                 |
-| Backend API          | [Go 1.26](https://go.dev/) + [Fiber v3](https://gofiber.io/)                                                           |
-| Database             | PostgreSQL through [GORM](https://gorm.io/), with explicit raw-SQL migrations and no AutoMigrate                       |
+| Backend API          | [Go 1.27](https://go.dev/) `net/http` + [Huma](https://huma.rocks/), published as OpenAPI 3.1                          |
+| Database             | PostgreSQL 18 through [sqlc](https://sqlc.dev/) and [pgx](https://github.com/jackc/pgx); [goose](https://github.com/pressly/goose) migrations |
 | Cache and sessions   | Redis                                                                                                                  |
 | Search               | PostgreSQL for forum content; the shared Catalog service for visual novels and taxonomy                                |
 | Authentication       | OAuth-backed BFF session with a 90-day sliding lifetime                                                                |
 | Shared services      | Catalog, Community, Trust, Image, Artifact, and OAuth clients                                                          |
 | Scheduler            | [robfig/cron](https://github.com/robfig/cron) for daily maintenance and Catalog event synchronization                  |
 | Validation and tests | Zod, Vitest, Vue Test Utils, and Go tests                                                                              |
-| Deployment           | Docker images published to GHCR and deployed with [Dokploy](https://dokploy.com/); legacy PM2 scripts remain available |
+| Deployment           | Docker images published to GHCR and deployed by CI over SSH; legacy PM2 scripts remain available |
 | Analytics            | [Umami](https://umami.is/)                                                                                             |
 
 ## Project Structure
 
 ```text
 ├── apps/
-│   ├── api/                 # Go Fiber v3 BFF / REST API
-│   │   ├── cmd/             # server, migrate, and one-off maintenance tools
-│   │   ├── internal/        # domain handlers, services, repositories, and models
-│   │   ├── migrations/      # explicit .up.sql / .down.sql migrations
+│   ├── api/                 # Go BFF / REST API, a modular monolith
+│   │   ├── cmd/             # server, migrate, openapi, and maintenance tools
+│   │   ├── internal/
+│   │   │   ├── app/            # assembles the modules into one server
+│   │   │   ├── infrastructure/ # database, HTTP, cache, schedule: no business rules
+│   │   │   └── platform/       # one module per part of the forum
+│   │   ├── migrations/      # goose migrations, also the schema sqlc reads
+│   │   ├── openapi/         # the published specification of /api/v1
 │   │   └── pkg/             # shared clients, config, errors, permissions, and utilities
 │   └── web/                 # Nuxt 4 SSR frontend
 │       ├── app/             # pages, components, composables, Pinia stores, and styles
@@ -101,7 +105,7 @@ The retired Galgame Wiki family is not a contract for new work. Some compatibili
 
 ## Getting Started
 
-**Prerequisites:** Node.js 24+ with Corepack, Go 1.26+, PostgreSQL, and Redis. Full local functionality also requires the OAuth, Catalog, Image, Artifact, Community, and Trust services from `nextmoe-infra`.
+**Prerequisites:** Node.js 24+ with Corepack, Go 1.27+, PostgreSQL 18, and Redis. Full local functionality also requires the OAuth, Catalog, Image, Artifact, Community, and Trust services from `nextmoe-infra`.
 
 Start the local shared platform first:
 
@@ -149,7 +153,8 @@ See [docker/README.md](docker/README.md) for the complete container and deployme
 | `pnpm lint` / `pnpm lint:fix`                                    | Check or fix frontend ESLint issues                      |
 | `pnpm typecheck`                                                 | Run the frontend `vue-tsc` check                         |
 | `pnpm -F web test`                                               | Run frontend Vitest tests                                |
-| `pnpm test:api`                                                  | Run Go tests                                             |
+| `pnpm test:api`                                                  | Run Go tests; database tests need `TEST_DATABASE_DSN`    |
+| `pnpm generate:api`                                              | Regenerate the sqlc packages and the OpenAPI document    |
 | `pnpm vet`                                                       | Run `go vet`                                             |
 | `pnpm format`                                                    | Format both applications with Prettier and gofmt         |
 | `pnpm migrate` / `pnpm migrate:down`                             | Apply or roll back this repository's database migrations |
@@ -159,9 +164,9 @@ See [docker/README.md](docker/README.md) for the complete container and deployme
 ## Development Boundaries
 
 - Contract docs live in `nextmoe-infra`. The one mirror here, `docs/oauth/oauth-integration-guide.md`, is generated and read-only: change its source in `nextmoe-infra`, then synchronize it through `nextmoe-docs`. Design docs are kept out of the repository.
-- Database schema changes require a numbered migration in `apps/api/migrations/`; the API never runs GORM AutoMigrate at startup.
+- Database schema changes require a numbered goose migration in `apps/api/migrations/`; the API never changes the schema at startup.
 - Frontend work should use KunUI components before introducing local replacements. KunUI itself is an upstream package and is not modified in this repository.
-- Keep frontend and backend response shapes aligned. The Go API returns a stable `{ code, message, data }` envelope.
+- Keep frontend and backend response shapes aligned. `/api/v1` answers plain representations and `application/problem+json` errors, described by `apps/api/openapi/kungal-v1.json`.
 
 ## Join / Contact Us
 

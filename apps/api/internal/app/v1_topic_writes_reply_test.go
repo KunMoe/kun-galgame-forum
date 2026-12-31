@@ -2,17 +2,13 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"sync"
-	"sync/atomic"
 	"testing"
 
-	"gorm.io/gorm"
-
-	"kun-galgame-api/internal/constants"
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/moemoepoint"
 )
 
 func replyBody(t *testing.T, body []byte) map[string]any {
@@ -37,7 +33,7 @@ func (f *writeFix) createReply(t *testing.T, topicID int, session, idem, content
 func (f *writeFix) floorOf(t *testing.T, replyID int) int {
 	t.Helper()
 	var floor int
-	if err := f.db.Raw(`SELECT floor FROM topic_reply WHERE id = ?`, replyID).Row().Scan(&floor); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT floor FROM topic_reply WHERE id = $1`, replyID).Scan(&floor); err != nil {
 		t.Fatal(err)
 	}
 	return floor
@@ -70,8 +66,7 @@ func TestV1CreateReplyValuesAndSideEffects(t *testing.T) {
 	}
 
 	var replyCount, lastFloor int
-	if err := f.db.Raw(`SELECT reply_count, last_reply_floor FROM topic WHERE id = ?`, w3TopicFloors).
-		Row().Scan(&replyCount, &lastFloor); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT reply_count, last_reply_floor FROM topic WHERE id = $1`, w3TopicFloors).Scan(&replyCount, &lastFloor); err != nil {
 		t.Fatal(err)
 	}
 	if replyCount != 4 || lastFloor != 4 {
@@ -80,19 +75,19 @@ func TestV1CreateReplyValuesAndSideEffects(t *testing.T) {
 
 	var msgType, link string
 	var receiver int
-	if err := f.db.Raw(`SELECT receiver_id, type, link FROM message WHERE sender_id = ? AND type = 'replied' ORDER BY id DESC LIMIT 1`,
-		w3UserBob).Row().Scan(&receiver, &msgType, &link); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT receiver_id, type, link FROM message WHERE sender_id = $1 AND type = 'replied' ORDER BY id DESC LIMIT 1`,
+		w3UserBob).Scan(&receiver, &msgType, &link); err != nil {
 		t.Fatal(err)
 	}
 	if receiver != w3UserAlice || link != fmt.Sprintf("/topic/%d?reply=4", w3TopicFloors) {
 		t.Fatalf("replied message to %d link %q", receiver, link)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("replied", "reply", asInt(out["id"]), "topic", w3TopicFloors)},
-		"sender_id = ? AND type = 'replied'", w3UserBob)
+		"sender_id = $1 AND type = 'replied'", w3UserBob)
 
 	aw := f.snapshotAwards()
 	replyID := asInt(out["id"])
-	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != constants.RewardReply ||
+	if len(aw) != 1 || aw[0].userID != w3UserAlice || aw[0].delta != moemoepoint.RewardReply ||
 		aw[0].reason != moemoepoint.ReasonContentApproved ||
 		aw[0].ref != moemoepoint.Ref("topic_reply", replyID) ||
 		aw[0].key != moemoepoint.Key("replied", fmt.Sprintf("topic_reply_%d", replyID)) {
@@ -111,7 +106,7 @@ func TestV1CreateReplyByTopicAuthorEarnsNothing(t *testing.T) {
 		t.Fatalf("awards %+v", aw)
 	}
 	var n int64
-	f.db.Raw(`SELECT COUNT(*) FROM message WHERE type = 'replied' AND sender_id = ?`, w3UserAlice).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT COUNT(*) FROM message WHERE type = 'replied' AND sender_id = $1`, w3UserAlice)
 	if n != 0 {
 		t.Fatalf("replied messages %d", n)
 	}
@@ -121,14 +116,14 @@ func TestV1CreateReplyBumpsWithinCutoffOnly(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	var before string
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicOld).Row().Scan(&before); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicOld).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
 	if resp, out := f.createReply(t, w3TopicOld, "sess-bob", "11111111-1111-4111-8111-111111111113", "old topic"); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create %d %+v", resp.StatusCode, out)
 	}
 	var after string
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicOld).Row().Scan(&after); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicOld).Scan(&after); err != nil {
 		t.Fatal(err)
 	}
 	if after != before {
@@ -136,14 +131,14 @@ func TestV1CreateReplyBumpsWithinCutoffOnly(t *testing.T) {
 	}
 
 	var pubBefore string
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&pubBefore); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicPub).Scan(&pubBefore); err != nil {
 		t.Fatal(err)
 	}
 	if resp, out := f.createReply(t, w3TopicPub, "sess-bob", "11111111-1111-4111-8111-111111111114", "fresh topic"); resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create %d %+v", resp.StatusCode, out)
 	}
 	var pubAfter string
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&pubAfter); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicPub).Scan(&pubAfter); err != nil {
 		t.Fatal(err)
 	}
 	if pubAfter == pubBefore {
@@ -231,7 +226,7 @@ func TestV1UpdateReplyPermissionsAndEdits(t *testing.T) {
 	}
 
 	var bumpBefore string
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicFloors).Row().Scan(&bumpBefore); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicFloors).Scan(&bumpBefore); err != nil {
 		t.Fatal(err)
 	}
 	resp, raw = f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/replies/%d", reply), "sess-staff",
@@ -241,13 +236,13 @@ func TestV1UpdateReplyPermissionsAndEdits(t *testing.T) {
 	}
 	var content, bumpAfter string
 	var edited *string
-	if err := f.db.Raw(`SELECT content, edited FROM topic_reply WHERE id = ?`, reply).Row().Scan(&content, &edited); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT content, edited::text FROM topic_reply WHERE id = $1`, reply).Scan(&content, &edited); err != nil {
 		t.Fatal(err)
 	}
 	if content != "edited by staff" || edited == nil {
 		t.Fatalf("content %q edited %v", content, edited)
 	}
-	if err := f.db.Raw(`SELECT status_update_time FROM topic WHERE id = ?`, w3TopicFloors).Row().Scan(&bumpAfter); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT status_update_time::text FROM topic WHERE id = $1`, w3TopicFloors).Scan(&bumpAfter); err != nil {
 		t.Fatal(err)
 	}
 	if bumpAfter != bumpBefore {
@@ -259,16 +254,12 @@ func TestV1DeleteReplyPenaltyAndPointers(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	reply := w3ReplyMin // bob's reply, like_count 2
-	if err := f.db.Exec(`INSERT INTO topic_comment (id, content, user_id, target_user_id, topic_id, topic_reply_id, status, created, updated)
-		VALUES (?, 'visible', ?, ?, ?, ?, 0, now(), now()), (?, 'hidden', ?, ?, ?, ?, 1, now(), now())`,
+	testdb.Exec(t, f.db, `INSERT INTO topic_comment (id, content, user_id, target_user_id, topic_id, topic_reply_id, status, created, updated)
+		VALUES ($1, 'visible', $2, $3, $4, $5, 0, now(), now()), ($6, 'hidden', $7, $8, $9, $10, 1, now(), now())`,
 		w3CommMin, w3UserAlice, w3UserBob, w3TopicFloors, reply,
-		w3CommMin+1, w3UserAlice, w3UserBob, w3TopicFloors, reply).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE topic SET best_answer_id = ?, pinned_reply_id = ? WHERE id = ?`,
-		reply, reply, w3TopicFloors).Error; err != nil {
-		t.Fatal(err)
-	}
+		w3CommMin+1, w3UserAlice, w3UserBob, w3TopicFloors, reply)
+	testdb.Exec(t, f.db, `UPDATE topic SET best_answer_id = $1, pinned_reply_id = $2 WHERE id = $3`,
+		reply, reply, w3TopicFloors)
 
 	// 3 * (2 likes + 1 visible comment + 1) = 12, and bob holds 5.
 	resp, raw := f.doJSON(t, http.MethodDelete, fmt.Sprintf("/api/v1/replies/%d", reply), "sess-bob",
@@ -299,10 +290,9 @@ func TestV1DeleteReplyPenaltyAndPointers(t *testing.T) {
 
 	var rows, comments, replyCount int64
 	var best, pinned *int
-	f.db.Raw(`SELECT COUNT(*) FROM topic_reply WHERE id = ?`, reply).Scan(&rows)
-	f.db.Raw(`SELECT COUNT(*) FROM topic_comment WHERE topic_reply_id = ?`, reply).Scan(&comments)
-	if err := f.db.Raw(`SELECT best_answer_id, pinned_reply_id, reply_count FROM topic WHERE id = ?`, w3TopicFloors).
-		Row().Scan(&best, &pinned, &replyCount); err != nil {
+	testdb.Read(t, f.db, &rows, `SELECT COUNT(*) FROM topic_reply WHERE id = $1`, reply)
+	testdb.Read(t, f.db, &comments, `SELECT COUNT(*) FROM topic_comment WHERE topic_reply_id = $1`, reply)
+	if err := f.db.QueryRow(t.Context(), `SELECT best_answer_id, pinned_reply_id, reply_count FROM topic WHERE id = $1`, w3TopicFloors).Scan(&best, &pinned, &replyCount); err != nil {
 		t.Fatal(err)
 	}
 	if rows != 0 || comments != 0 {
@@ -334,9 +324,7 @@ func TestV1DeleteReplyByItsAuthorPaysTheFormula(t *testing.T) {
 func TestV1ReplyWritesVisibility(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
-	if err := f.db.Exec(`UPDATE topic_reply SET status = 1 WHERE id = ?`, w3ReplyMin+2).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_reply SET status = 1 WHERE id = $1`, w3ReplyMin+2)
 	cases := []struct {
 		name    string
 		method  string
@@ -425,14 +413,10 @@ func TestV1ReplySourceAndTopicSource(t *testing.T) {
 func TestV1TopicSourceListsGrantedUsers(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
-	if err := f.db.Exec(`UPDATE topic SET access_scope = 'users' WHERE id = ?`, w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO topic_access_grant (topic_id, subject_type, subject_value)
-		VALUES (?, 'user', ?), (?, 'user', ?)`,
-		w3TopicPub, fmt.Sprint(w3UserGrant), w3TopicPub, fmt.Sprint(w3UserBanned)).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET access_scope = 'users' WHERE id = $1`, w3TopicPub)
+	testdb.Exec(t, f.db, `INSERT INTO topic_access_grant (topic_id, subject_type, subject_value)
+		VALUES ($1, 'user', $2), ($3, 'user', $4)`,
+		w3TopicPub, fmt.Sprint(w3UserGrant), w3TopicPub, fmt.Sprint(w3UserBanned))
 	resp, raw := f.doJSON(t, http.MethodGet, fmt.Sprintf("/api/v1/topics/%d/source", w3TopicPub), "sess-alice",
 		"/topics/{topic_id}/source", "", nil, nil)
 	if resp.StatusCode != http.StatusOK {
@@ -458,16 +442,14 @@ func TestV1PatchTopicKeepsGrantsOfAnAuthorOnlyUsersScope(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	// A users-scoped topic granted to nobody but its author stores no grant row.
-	if err := f.db.Exec(`UPDATE topic SET access_scope = 'users' WHERE id = ?`, w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET access_scope = 'users' WHERE id = $1`, w3TopicPub)
 	resp, raw := f.doJSON(t, http.MethodPatch, fmt.Sprintf("/api/v1/topics/%d", w3TopicPub), "sess-alice",
 		"/topics/{topic_id}", "", nil, map[string]any{"title": "renamed"})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("patch of an author-only users topic %d %s", resp.StatusCode, raw)
 	}
 	var scope, title string
-	if err := f.db.Raw(`SELECT access_scope, title FROM topic WHERE id = ?`, w3TopicPub).Row().Scan(&scope, &title); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT access_scope, title FROM topic WHERE id = $1`, w3TopicPub).Scan(&scope, &title); err != nil {
 		t.Fatal(err)
 	}
 	if scope != "users" || title != "renamed" {
@@ -480,11 +462,9 @@ func TestV1ReplyFloorSkipsAheadOfRowsTheCounterMissed(t *testing.T) {
 	f.alice(t)
 	// Between the migration and the deploy, code that does not bump the counter
 	// can insert a reply; the next floor must clear that row, not collide with it.
-	if err := f.db.Exec(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'stale writer', 9, ?, ?, 0, now(), now())`,
-		w3ReplyMin+50, w3UserBob, w3TopicFloors).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
+		VALUES ($1, 'stale writer', 9, $2, $3, 0, now(), now())`,
+		w3ReplyMin+50, w3UserBob, w3TopicFloors)
 	_, out := f.createReply(t, w3TopicFloors, "sess-bob", "44444444-4444-4444-8444-444444444444", "after the stale row")
 	if got := f.floorOf(t, asInt(out["id"])); got != 10 {
 		t.Fatalf("floor %d, want 10: the counter must catch up to the highest stored floor", got)
@@ -495,21 +475,9 @@ func TestV1ReplyAwardsWaitForTheCommit(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	// A reply to another user's topic writes the "replied" message, queues the
-	// award, and only then writes the mention message. Failing that second
-	// insert rolls the reply back with an award already queued.
-	const cb = "w3_fail_second_message_insert"
-	var inserts atomic.Int32
-	if err := f.db.Callback().Create().Before("gorm:create").Register(cb, func(tx *gorm.DB) {
-		if tx.Statement == nil || tx.Statement.Table != "message" {
-			return
-		}
-		if inserts.Add(1) >= 2 {
-			_ = tx.AddError(errors.New("message insert refused by the test"))
-		}
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = f.db.Callback().Create().Remove(cb) })
+	// award, and only then writes the mention message. Failing that
+	// last insert rolls the reply back with an award already queued.
+	testdb.FailInserts(t, f.db, "message", "NEW.type = 'mentioned'")
 
 	resp, out := f.createReply(t, w3TopicFloors, "sess-bob", "55555555-5555-4555-8555-555555555555",
 		mentionBody(w3MentionMin))
@@ -520,8 +488,8 @@ func TestV1ReplyAwardsWaitForTheCommit(t *testing.T) {
 		t.Fatalf("a rolled-back reply awarded %+v", aw)
 	}
 	var replies, count int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic_reply WHERE topic_id = ?`, w3TopicFloors).Scan(&replies)
-	f.db.Raw(`SELECT reply_count FROM topic WHERE id = ?`, w3TopicFloors).Scan(&count)
+	testdb.Read(t, f.db, &replies, `SELECT COUNT(*) FROM topic_reply WHERE topic_id = $1`, w3TopicFloors)
+	testdb.Read(t, f.db, &count, `SELECT reply_count FROM topic WHERE id = $1`, w3TopicFloors)
 	if replies != 3 || count != 3 {
 		t.Fatalf("rows %d reply_count %d", replies, count)
 	}

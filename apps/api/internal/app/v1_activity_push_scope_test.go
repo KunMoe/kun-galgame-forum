@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -12,9 +13,7 @@ const apTopicKey = "topic_creation:940100101"
 
 func (f *pushFix) setScope(t *testing.T, id int, scope string) {
 	t.Helper()
-	if err := f.db.Exec(`UPDATE topic SET access_scope = ? WHERE id = ?`, scope, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic SET access_scope = $1 WHERE id = $2`, scope, id)
 }
 
 func (f *pushFix) drain(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -100,21 +101,19 @@ func TestV1WallReadMarker(t *testing.T) {
 		t.Fatalf("a wall the caller has no standing on must not be marked upstream: %v", got)
 	}
 
-	if err := f.db.Exec(`INSERT INTO message (type, sender_id, receiver_id, status, updated, community_thread_id, community_post_number)
-		VALUES ('replied', ?, ?, 'unread', now(), ?, 2), ('replied', ?, ?, 'unread', now(), ?, 2)`,
-		rcBob, rcAlice, thread, rcBob, rcOther, thread).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO message (type, sender_id, receiver_id, status, updated, community_thread_id, community_post_number)
+		VALUES ('replied', $1, $2, 'unread', now(), $3, 2), ('replied', $4, $5, 'unread', now(), $6, 2)`,
+		rcBob, rcAlice, thread, rcBob, rcOther, thread)
 	f.wallOp(t, http.MethodPut, "rc-alice", "galgame", rcGalgame, "/follow")
 	resp, body = f.wallOp(t, http.MethodPut, "rc-alice", "galgame", rcGalgame, "/read-marker")
 	wantState(t, resp, body, "galgame", rcGalgame, true)
 	if got := f.readCalls(); len(got) != 1 || got[0] != [2]int64{thread, rcAlice} {
 		t.Errorf("reads %v", got)
 	}
-	if n := f.count(t, `SELECT count(*) FROM message WHERE receiver_id = ? AND community_thread_id = ? AND status = 'read'`, rcAlice, thread); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM message WHERE receiver_id = $1 AND community_thread_id = $2 AND status = 'read'`, rcAlice, thread); n != 1 {
 		t.Errorf("the caller's mirrored notification is read: %d", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM message WHERE receiver_id = ? AND community_thread_id = ? AND status = 'unread'`, rcOther, thread); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM message WHERE receiver_id = $1 AND community_thread_id = $2 AND status = 'unread'`, rcOther, thread); n != 1 {
 		t.Errorf("someone else's notification stays unread: %d", n)
 	}
 }

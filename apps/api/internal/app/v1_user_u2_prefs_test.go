@@ -5,7 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/message/notifytype"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/message/notifytype"
 )
 
 func TestV1GetNotificationPreferencesEmpty(t *testing.T) {
@@ -24,7 +25,7 @@ func TestV1GetNotificationPreferencesEmpty(t *testing.T) {
 
 func TestV1GetNotificationPreferencesNoStateRow(t *testing.T) {
 	f := newMeFix(t)
-	f.execSQL(t, `DELETE FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
+	f.execSQL(t, `DELETE FROM kungal_user_state WHERE user_id = $1`, w3UserAlice)
 	resp, body := f.getMuted(t, "sess-alice")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get muted %d %+v", resp.StatusCode, body)
@@ -37,9 +38,9 @@ func TestV1GetNotificationPreferencesNoStateRow(t *testing.T) {
 func TestV1GetNotificationPreferencesTranslatesFromDB(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
-	f.execSQL(t, `UPDATE kungal_user_state SET muted_notification_types = '["favorite","nope","chat"]' WHERE user_id = ?`, w3UserAlice)
+	f.execSQL(t, `UPDATE kungal_user_state SET muted_notification_types = '["favorite","nope","chat"]' WHERE user_id = $1`, w3UserAlice)
 	resp, body := f.getMuted(t, "sess-alice")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get muted %d %+v", resp.StatusCode, body)
@@ -66,8 +67,8 @@ func TestV1PutNotificationPreferencesUnknownToken(t *testing.T) {
 func TestV1PutNotificationPreferencesStoresDBValues(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`DELETE FROM message WHERE id = ?`, u2MsgFavorite)
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE id = $1`, u2MsgFavorite)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
 	resp, body := f.putMuted(t, "sess-alice", []string{"favorited", "chat"})
 	if resp.StatusCode != http.StatusOK {
@@ -82,7 +83,7 @@ func TestV1PutNotificationPreferencesStoresDBValues(t *testing.T) {
 	}
 
 	f.execSQL(t, `INSERT INTO message (id, type, sender_id, receiver_id, status, updated)
-		VALUES (?, 'favorite', ?, ?, 'unread', now())`, u2MsgFavorite, w3UserBob, w3UserAlice)
+		VALUES ($1, 'favorite', $2, $3, 'unread', now())`, u2MsgFavorite, w3UserBob, w3UserAlice)
 	resp, me := f.call(t, http.MethodGet, mePath, "/me", "sess-alice", "", nil, nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get me %d %+v", resp.StatusCode, me)
@@ -102,9 +103,9 @@ func (f *meFix) setMuted(t *testing.T, method, session, tok string) (*http.Respo
 func TestV1MuteNotificationTypeLeavesTheRestAlone(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
-	f.execSQL(t, `UPDATE kungal_user_state SET muted_notification_types = '["favorite","from-a-newer-build"]' WHERE user_id = ?`, w3UserAlice)
+	f.execSQL(t, `UPDATE kungal_user_state SET muted_notification_types = '["favorite","from-a-newer-build"]' WHERE user_id = $1`, w3UserAlice)
 
 	resp, body := f.setMuted(t, http.MethodPut, "sess-alice", "system_notice")
 	if resp.StatusCode != http.StatusOK || fmt.Sprint(body["muted_types"]) != "[favorited system_notice]" {
@@ -127,7 +128,7 @@ func TestV1MuteNotificationTypeLeavesTheRestAlone(t *testing.T) {
 
 func TestV1MuteNotificationTypeWithoutStateRow(t *testing.T) {
 	f := newMeFix(t)
-	f.execSQL(t, `DELETE FROM kungal_user_state WHERE user_id = ?`, w3UserAlice)
+	f.execSQL(t, `DELETE FROM kungal_user_state WHERE user_id = $1`, w3UserAlice)
 	resp, body := f.setMuted(t, http.MethodPut, "sess-alice", "chat")
 	if resp.StatusCode != http.StatusOK || fmt.Sprint(body["muted_types"]) != "[chat]" {
 		t.Fatalf("mute %d %+v", resp.StatusCode, body)
@@ -148,7 +149,7 @@ func TestV1MuteNotificationTypeRefusesUnknownAndAnonymous(t *testing.T) {
 func TestV1PutNotificationPreferencesTakesTheWholeVocabulary(t *testing.T) {
 	f := newMeFix(t)
 	t.Cleanup(func() {
-		f.db.Exec(`UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = ?`, w3UserAlice)
+		testdb.Exec(t, f.db, `UPDATE kungal_user_state SET muted_notification_types = '[]' WHERE user_id = $1`, w3UserAlice)
 	})
 	all := []string{notifytype.KeyChat}
 	for _, tok := range notifytype.All() {

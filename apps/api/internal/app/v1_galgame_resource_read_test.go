@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -111,7 +112,7 @@ func TestV1ListGalgameResourcesQAndCatalogDown(t *testing.T) {
 
 func TestV1GetGalgameResourceOmitsSecretsAndCountsView(t *testing.T) {
 	f := newResourceFix(t, nil)
-	before := f.scalar(t, `SELECT view FROM galgame_resource WHERE id = ?`, g3ResMain)
+	before := f.scalar(t, `SELECT view FROM galgame_resource WHERE id = $1`, g3ResMain)
 	resp, body := f.rs(t, http.MethodGet, "/api/v1/galgame-resources/"+idStr(g3ResMain), "/galgame-resources/{resource_id}", "", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get %d %+v", resp.StatusCode, body)
@@ -128,8 +129,8 @@ func TestV1GetGalgameResourceOmitsSecretsAndCountsView(t *testing.T) {
 	if asInt(body["view_count"]) != before+1 {
 		t.Errorf("view_count %v want %d", body["view_count"], before+1)
 	}
-	updated := f.scalar(t, `SELECT EXTRACT(EPOCH FROM updated)::int FROM galgame_resource WHERE id = ?`, g3ResMain)
-	created := f.scalar(t, `SELECT EXTRACT(EPOCH FROM created)::int FROM galgame_resource WHERE id = ?`, g3ResMain)
+	updated := f.scalar(t, `SELECT EXTRACT(EPOCH FROM updated)::int FROM galgame_resource WHERE id = $1`, g3ResMain)
+	created := f.scalar(t, `SELECT EXTRACT(EPOCH FROM created)::int FROM galgame_resource WHERE id = $1`, g3ResMain)
 	_ = updated
 	_ = created
 	resp, body = f.rs(t, http.MethodGet, "/api/v1/galgame-resources/"+idStr(g3ResGone), "/galgame-resources/{resource_id}", "", "", nil)
@@ -140,7 +141,7 @@ func TestV1GetGalgameResourceOmitsSecretsAndCountsView(t *testing.T) {
 
 func TestV1CreateGalgameResourceDownload(t *testing.T) {
 	f := newResourceFix(t, nil)
-	before := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = ?`, g3ResMain)
+	before := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = $1`, g3ResMain)
 	resp, body := f.rs(t, http.MethodPost, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/downloads",
 		"/galgame-resources/{resource_id}/downloads", "", "", nil)
 	if resp.StatusCode != http.StatusOK {
@@ -153,7 +154,7 @@ func TestV1CreateGalgameResourceDownload(t *testing.T) {
 	if body["extraction_code"] != "abcd" || body["archive_password"] != "zip" {
 		t.Errorf("secrets %+v", body)
 	}
-	after := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = ?`, g3ResMain)
+	after := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = $1`, g3ResMain)
 	if after != before+1 {
 		t.Errorf("download %d want %d", after, before+1)
 	}
@@ -169,7 +170,7 @@ func TestV1GetGalgameResourceSource(t *testing.T) {
 	if body["extraction_code"] != "abcd" {
 		t.Errorf("source secrets %+v", body)
 	}
-	dl := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = ?`, g3ResMain)
+	dl := f.scalar(t, `SELECT download FROM galgame_resource WHERE id = $1`, g3ResMain)
 	_ = dl
 	resp, body = f.rs(t, http.MethodGet, "/api/v1/galgame-resources/"+idStr(g3ResMain)+"/source",
 		"/galgame-resources/{resource_id}/source", "sess-bob", "", nil)
@@ -264,17 +265,15 @@ func TestV1GetGalgameResourceRelocation(t *testing.T) {
 	f := newResourceFix(t, nil)
 	const movedPublic, movedHeld, snapshotOnly = 943_900_001, 943_900_002, 943_900_003
 	cleanup := func() {
-		f.db.Exec(`DELETE FROM galgame_resource_relocation WHERE resource_id BETWEEN ? AND ?`, movedPublic, snapshotOnly)
+		testdb.Exec(t, f.db, `DELETE FROM galgame_resource_relocation WHERE resource_id BETWEEN $1 AND $2`, movedPublic, snapshotOnly)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if err := f.db.Exec(`INSERT INTO galgame_resource_relocation
+	testdb.Exec(t, f.db, `INSERT INTO galgame_resource_relocation
 			(resource_id, work_id, uploader_id, payload, destination_id, destination_public, pushed_at, retired_at)
-		VALUES (?, ?, 1, '{}', 7001, true, now(), now()), (?, ?, 1, '{}', 7002, false, now(), now()),
-		       (?, ?, 1, '{}', NULL, NULL, NULL, NULL)`,
-		movedPublic, g3WorkSFW, movedHeld, g3WorkSFW, snapshotOnly, g3WorkSFW).Error; err != nil {
-		t.Fatal(err)
-	}
+		VALUES ($1, $2, 1, '{}', 7001, true, now(), now()), ($3, $4, 1, '{}', 7002, false, now(), now()),
+		       ($5, $6, 1, '{}', NULL, NULL, NULL, NULL)`,
+		movedPublic, g3WorkSFW, movedHeld, g3WorkSFW, snapshotOnly, g3WorkSFW)
 	path := func(id int) string { return "/api/v1/galgame-resource-relocations/" + idStr(id) }
 	spec := "/galgame-resource-relocations/{resource_id}"
 

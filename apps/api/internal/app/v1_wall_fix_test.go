@@ -16,23 +16,23 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/apiv1/repr"
-	msgRepo "kun-galgame-api/internal/message/repository"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
-	"kun-galgame-api/internal/user/oauth"
-	wallapiv1 "kun-galgame-api/internal/wall/apiv1"
-	wallRepo "kun-galgame-api/internal/wall/repository"
-	websiteapiv1 "kun-galgame-api/internal/website/apiv1"
-	websiteRepo "kun-galgame-api/internal/website/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/content"
+	msgRepo "kun-galgame-api/internal/platform/message/repository"
+	wallapiv1 "kun-galgame-api/internal/platform/wall/apiv1"
+	wallRepo "kun-galgame-api/internal/platform/wall/repository"
+	websiteapiv1 "kun-galgame-api/internal/platform/website/apiv1"
+	websiteRepo "kun-galgame-api/internal/platform/website/repository"
 	"kun-galgame-api/pkg/communityclient"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -458,16 +458,16 @@ func (c *fakeCommunity) postOp(w http.ResponseWriter, r *http.Request) {
 
 type rcVerifier struct{}
 
-func (rcVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (rcVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if raw == "rc-staff-token" {
-		return &oauth.AccessClaims{ID: rcStaff, Name: "staff", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
+		return &oauthclient.AccessClaims{ID: rcStaff, Name: "staff", Roles: []string{"user"}, SiteRoles: []string{"moderator"}, ClientID: "kungal-app"}, nil
 	}
 	return nil, fmt.Errorf("bad token")
 }
 
 type wallFix struct {
 	app    *App
-	db     *gorm.DB
+	db     *pgxpool.Pool
 	rdb    *redis.Client
 	spec   *specConformance
 	cm     *fakeCommunity
@@ -560,9 +560,8 @@ func newWallFix(t *testing.T) *wallFix {
 		return out, nil
 	}
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     testConfig(),
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Community:  community,
@@ -618,21 +617,19 @@ func (f *wallFix) seed(t *testing.T) {
 	t.Cleanup(func() { f.cleanup(t) })
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	now := time.Now()
-	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES (?, ?, ?)`, rcGalgame, now, rcCreator)
-	run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES (?, ?, ?, 'yes', 8, ?), (?, ?, ?, 'yes', 8, ?)`,
+	run(`INSERT INTO galgame (id, updated, creator_user_id) VALUES ($1, $2, $3)`, rcGalgame, now, rcCreator)
+	run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, updated) VALUES ($1, $2, $3, 'yes', 8, $4), ($5, $6, $7, 'yes', 8, $8)`,
 		rcRating, rcGalgame, rcBob, now, rcRatingBanned, rcGalgame, rcBanned, now)
-	run(`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES (?, ?, ?, ?)`, rcResource, rcGalgame, rcBob, now)
-	run(`INSERT INTO galgame_toolset (id, user_id, updated) VALUES (?, ?, ?), (?, ?, ?)`, rcToolsetA, rcBob, now, rcToolsetB, rcOther, now)
-	run(`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES (?, ?, 'single', 'q', 'none'), (?, ?, 'single', 'q', 'serious')`,
+	run(`INSERT INTO galgame_resource (id, work_id, user_id, updated) VALUES ($1, $2, $3, $4)`, rcResource, rcGalgame, rcBob, now)
+	run(`INSERT INTO galgame_toolset (id, user_id, updated) VALUES ($1, $2, $3), ($4, $5, $6)`, rcToolsetA, rcBob, now, rcToolsetB, rcOther, now)
+	run(`INSERT INTO galgame_quiz (id, user_id, type, question, spoiler_level) VALUES ($1, $2, 'single', 'q', 'none'), ($3, $4, 'single', 'q', 'serious')`,
 		rcQuizOpen, rcBob, rcQuizSpoiler, rcBob)
-	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id) VALUES (?, ?)`, rcQuizSpoiler, rcCarol)
-	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES (?, 'rc', ?)`, rcCategory, now)
-	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES (?, 'rc', ?, '2020', ?, 'r18', ?)`,
+	run(`INSERT INTO galgame_quiz_answer (quiz_id, user_id) VALUES ($1, $2)`, rcQuizSpoiler, rcCarol)
+	run(`INSERT INTO galgame_website_category (id, name, updated) VALUES ($1, 'rc', $2)`, rcCategory, now)
+	run(`INSERT INTO galgame_website (id, name, url, create_time, category_id, age_limit, updated) VALUES ($1, 'rc', $2, '2020', $3, 'r18', $4)`,
 		rcWebsite, rcWebsiteSlug, rcCategory, now)
 }
 
@@ -651,9 +648,7 @@ func (f *wallFix) cleanup(t *testing.T) {
 		`DELETE FROM galgame_website_category WHERE id BETWEEN 950000701 AND 950000799`,
 		`DELETE FROM galgame WHERE id BETWEEN 950000101 AND 950000199`,
 	} {
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Fatalf("cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -681,10 +676,7 @@ func (f *wallFix) do(t *testing.T, method, rawURL, session, specPath, idem strin
 	if idem != "" {
 		req.Header.Set("Idempotency-Key", idem)
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
@@ -720,7 +712,7 @@ func (f *wallFix) onComment(t *testing.T, method, session string, id int64, suff
 func (f *wallFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Row().Scan(&n); err != nil {
+	if err := f.db.QueryRow(t.Context(), q, args...).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n

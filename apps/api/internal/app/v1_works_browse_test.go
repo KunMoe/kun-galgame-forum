@@ -2,13 +2,15 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/galgame/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame/repository"
 )
 
 func TestV1WorksDefaultSFWGateFailsClosedOnNULL(t *testing.T) {
@@ -209,7 +211,7 @@ func TestV1WorkCollectedMonths(t *testing.T) {
 	if len(items) == 0 {
 		t.Fatal("empty collected months")
 	}
-	f.app.GalgameV1.WithCollectedMonths(func(bool) ([]repository.CollectedMonth, error) {
+	f.app.Galgame.Works.WithCollectedMonths(func(context.Context, bool) ([]repository.CollectedMonth, error) {
 		return nil, errScanFailed
 	})
 	resp, body = f.get(t, "/api/v1/works/collected-months", "/works/collected-months")
@@ -237,12 +239,8 @@ func TestV1WorksQueryURLValues(t *testing.T) {
 
 func TestV1WorksLeaveOutOtherOriginalLanguages(t *testing.T) {
 	f := newG5Fix(t)
-	if err := f.db.Exec("UPDATE galgame SET original_language = 'en' WHERE id = ?", g5TieLo).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec("UPDATE galgame SET original_language = 'zh-Hans' WHERE id = ?", g5TieHi).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, "UPDATE galgame SET original_language = 'en' WHERE id = $1", g5TieLo)
+	testdb.Exec(t, f.db, "UPDATE galgame SET original_language = 'zh-Hans' WHERE id = $1", g5TieHi)
 	_, narrow := f.get(t, "/api/v1/works?limit=100", "/works")
 	if g5HasID(narrow, g5TieLo) {
 		t.Fatalf("the default page holds an English-original work: %v", geItemIDs(narrow))

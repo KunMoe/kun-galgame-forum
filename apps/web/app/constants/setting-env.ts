@@ -27,7 +27,7 @@ export const KUN_ENV_ISSUE: Record<
 > = {
   panel_redundant: {
     label: '面板值可删除',
-    hint: '环境变量与存储值一致, 从 Dokploy 删掉后重新部署',
+    hint: '环境变量与存储值一致, 从服务器的 .env 删掉后重新部署',
     color: 'success'
   },
   panel_overrides_store: {

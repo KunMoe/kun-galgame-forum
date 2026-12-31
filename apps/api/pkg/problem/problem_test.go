@@ -1,6 +1,8 @@
 package problem
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +12,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestWireShapeEmptyErrors(t *testing.T) {
@@ -185,15 +185,9 @@ func TestInternalDetailHidesCause(t *testing.T) {
 }
 
 func TestWriteHeadersAndInstance(t *testing.T) {
-	app := fiber.New()
-	app.Get("/x", func(c fiber.Ctx) error {
-		return Write(c, New(CodeNotFound, "missing"))
-	})
-	req := httptest.NewRequest(http.MethodGet, "/x?q=1", nil)
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	answer := New(CodeNotFound, "missing")
+	req := httptest.NewRequest(http.MethodGet, "/a%20b/%2B1?q=1", nil)
+	resp := written(req, answer)
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status %d body %s", resp.StatusCode, raw)
@@ -212,7 +206,7 @@ func TestWriteHeadersAndInstance(t *testing.T) {
 	if err := json.Unmarshal(raw, &body); err != nil {
 		t.Fatalf("%s: %s", err, raw)
 	}
-	if body["instance"] != "/x?q=1" {
+	if body["instance"] != "/a%20b/%2B1?q=1" {
 		t.Fatalf("instance %v", body["instance"])
 	}
 	if resp.Header.Get(HeaderRequestID) != body["request_id"] {
@@ -224,15 +218,9 @@ func TestWriteHeadersAndInstance(t *testing.T) {
 }
 
 func TestWriteWWWAuthenticateOn401(t *testing.T) {
-	app := fiber.New()
-	app.Get("/x", func(c fiber.Ctx) error {
-		return Write(c, New(CodeMissingCredential, "no token"))
-	})
+	answer := New(CodeMissingCredential, "no token")
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := written(req, answer)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
@@ -247,16 +235,10 @@ func TestWriteReusesInboundRequestID(t *testing.T) {
 	if !ValidRequestID(id) {
 		t.Fatalf("fixture id rejected: %s", id)
 	}
-	app := fiber.New()
-	app.Get("/x", func(c fiber.Ctx) error {
-		return Write(c, New(CodeNotFound, "missing"))
-	})
+	answer := New(CodeNotFound, "missing")
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
 	req.Header.Set(HeaderRequestID, id)
-	resp, err := app.Test(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := written(req, answer)
 	raw, _ := io.ReadAll(resp.Body)
 	var body map[string]any
 	if err := json.Unmarshal(raw, &body); err != nil {
@@ -283,14 +265,8 @@ func TestWriteLogsTheInternalCauseUnderTheRequestID(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	defer slog.SetDefault(prev)
 
-	app := fiber.New()
-	app.Get("/x", func(c fiber.Ctx) error {
-		return Write(c, Internal(errors.New("pq: relation topic_secret does not exist")))
-	})
-	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/x", nil))
-	if err != nil {
-		t.Fatal(err)
-	}
+	answer := Internal(errors.New("pq: relation topic_secret does not exist"))
+	resp := written(httptest.NewRequest(http.MethodGet, "/x", nil), answer)
 	raw, _ := io.ReadAll(resp.Body)
 	if strings.Contains(string(raw), "topic_secret") {
 		t.Fatalf("cause reached the body: %s", raw)
@@ -314,14 +290,56 @@ func TestLogCauseLevelFollowsThrottled(t *testing.T) {
 
 	p := Unavailable(fmt.Errorf("wrapped: %w", throttledErr{throttled: true}))
 	p.RequestID = "req_throttled"
-	LogCause(p)
+	LogCause(t.Context(), p)
 	if !strings.Contains(logs.String(), "level=WARN") || strings.Contains(logs.String(), "level=ERROR") || !strings.Contains(logs.String(), "req_throttled") {
 		t.Fatalf("a throttled cause must log one WARN with the request id: %q", logs.String())
 	}
 
 	logs.Reset()
-	LogCause(Unavailable(throttledErr{throttled: false}))
+	LogCause(t.Context(), Unavailable(throttledErr{throttled: false}))
 	if !strings.Contains(logs.String(), "level=ERROR") {
 		t.Fatalf("an unthrottled cause must still log ERROR: %q", logs.String())
+	}
+}
+
+func written(req *http.Request, p *Problem) *http.Response {
+	rec := httptest.NewRecorder()
+	Write(rec, req.WithContext(WithRequestID(req.Context(), req.Header.Get(HeaderRequestID))), p)
+	return rec.Result()
+}
+
+func TestAReaderWhoLeftIsNotAnError(t *testing.T) {
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(prev)
+
+	left, leave := context.WithCancel(t.Context())
+	leave()
+	LogCause(left, Internal(context.Canceled))
+	if logs.Len() > 0 {
+		t.Errorf("logged %s", logs.String())
+	}
+	// Ours was cancelled, not theirs: a deadline or a bug, and worth a line.
+	LogCause(t.Context(), Internal(context.Canceled))
+	if !strings.Contains(logs.String(), "level=ERROR") {
+		t.Errorf("a cancellation the reader did not cause was not logged: %s", logs.String())
+	}
+}
+
+type sqlError string
+
+func (e sqlError) Error() string    { return "ERROR: invalid byte sequence (SQLSTATE " + string(e) + ")" }
+func (e sqlError) SQLState() string { return string(e) }
+
+func TestTextTheDatabaseRefusesIsTheCallersFault(t *testing.T) {
+	for state, want := range map[string]int{
+		"22021": http.StatusBadRequest,
+		"22P05": http.StatusBadRequest,
+		"22001": http.StatusInternalServerError,
+	} {
+		if p := From(fmt.Errorf("search: %w", sqlError(state))); p.Status != want {
+			t.Errorf("SQLSTATE %s answered %d, want %d", state, p.Status, want)
+		}
 	}
 }

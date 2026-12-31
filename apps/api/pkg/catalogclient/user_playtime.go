@@ -153,10 +153,7 @@ func (c *Client) MyPlaytimeSources(ctx context.Context, accessToken string, work
 	rows := out.rows()
 	items := make([]PlaytimeSource, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, PlaytimeSource{
-			ClientID: r.ClientID, AppName: r.AppName, Minutes: r.Minutes,
-			LastPlayedAt: r.LastPlayedAt, UpdatedAt: r.UpdatedAt, Self: r.Self,
-		})
+		items = append(items, PlaytimeSource(r))
 	}
 	return items, nil
 }

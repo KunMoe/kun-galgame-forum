@@ -5,12 +5,13 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func (f *writeFix) moveDirectMessagesToChat(t *testing.T) {
 	t.Helper()
 	f.Config.Chat.Enabled = true
-	f.Fiber = newFiber()
 	f.setupRoutes()
 }
 
@@ -18,8 +19,8 @@ func TestV1DirectMessageWritesAreRefusedOnceMoved(t *testing.T) {
 	f := newMessageFix(t)
 	f.moveDirectMessagesToChat(t)
 	bob := strconv.Itoa(w3UserBob)
-	messages := `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = ? AND is_recall = false`
-	reads := `SELECT COUNT(*) FROM chat_message_read_by WHERE user_id = ?`
+	messages := `SELECT COUNT(*) FROM chat_message WHERE chat_room_id = $1 AND is_recall = false`
+	reads := `SELECT COUNT(*) FROM chat_message_read_by WHERE user_id = $1`
 	beforeMessages, beforeReads := f.scalar(t, messages, mRoomBob), f.scalar(t, reads, w3UserAlice)
 
 	resp, body := f.sendDM(t, "sess-alice", bob, keyUUID(9710), map[string]any{"content_markdown": "after the move"})
@@ -63,9 +64,7 @@ func TestV1GetMeStopsCountingDirectMessagesOnceMoved(t *testing.T) {
 	t.Cleanup(func() { f.cleanupMessageDomain(t) })
 	f.seedConversations(t, func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v", err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}, time.Date(2026, 8, 1, 12, 0, 0, 0, time.UTC))
 
 	unread := func() any {

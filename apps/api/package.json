@@ -5,12 +5,14 @@
     "dev": "air",
     "build": "go build -o ./build/server ./cmd/server",
     "start": "./build/server",
-    "migrate": "go run ./cmd/migrate -dir up",
-    "migrate:down": "go run ./cmd/migrate -dir down -step 1",
-    "migrate:down:all": "go run ./cmd/migrate -dir down",
+    "migrate": "go run ./cmd/migrate up",
+    "migrate:down": "go run ./cmd/migrate down",
+    "migrate:status": "go run ./cmd/migrate status",
     "format": "gofmt -w -s .",
     "vet": "go vet ./...",
+    "generate": "make generate",
     "test": "go test ./...",
+    "test:all": "scripts/test.sh",
     "tidy": "go mod tidy",
     "upgo": "go get -u ./... && go mod tidy && go mod verify"
   }

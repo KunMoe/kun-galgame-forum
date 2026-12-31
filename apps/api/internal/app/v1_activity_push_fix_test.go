@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
-	activitypush "kun-galgame-api/internal/activity/push"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	activitypush "kun-galgame-api/internal/platform/activity/push"
+	pushRepo "kun-galgame-api/internal/platform/activity/push/repository"
 	"kun-galgame-api/pkg/communityclient"
 )
 
@@ -132,7 +134,7 @@ func newPushFix(t *testing.T) *pushFix {
 	base := newWriteFixCommunity(t, nil, cm)
 	base.Config.OAuth.RedirectURI = "https://www.kungal.com/api/auth/callback"
 	origin := activitypush.Origin(base.Config.OAuth.RedirectURI)
-	p := activitypush.New(base.db, base.Community, base.ActivityV1, origin)
+	p := activitypush.New(pushRepo.NewStore(base.db), base.Community, base.ActivityV1, origin)
 	f := &pushFix{writeFix: base, cm: cm, pusher: p}
 	f.resetQueue(t)
 	t.Cleanup(func() { f.cleanupPush(t) })
@@ -141,12 +143,8 @@ func newPushFix(t *testing.T) *pushFix {
 
 func (f *pushFix) resetQueue(t *testing.T) {
 	t.Helper()
-	if err := f.db.Exec(`DELETE FROM activity_push_queue`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`DELETE FROM activity_push_sent`).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `DELETE FROM activity_push_queue`)
+	testdb.Exec(t, f.db, `DELETE FROM activity_push_sent`)
 	f.cm.mu.Lock()
 	f.cm.posts = nil
 	f.cm.mu.Unlock()
@@ -154,12 +152,12 @@ func (f *pushFix) resetQueue(t *testing.T) {
 
 func (f *pushFix) cleanupPush(t *testing.T) {
 	t.Helper()
-	_ = f.db.Exec(`DELETE FROM topic WHERE id BETWEEN ? AND ?`, apTopicA, apTopicB).Error
-	_ = f.db.Exec(`DELETE FROM galgame_resource WHERE id = ?`, apBadRes).Error
-	_ = f.db.Exec(`DELETE FROM galgame WHERE id = ?`, 940100888).Error
-	_ = f.db.Exec(`DELETE FROM feed_activity WHERE source_id BETWEEN ? AND ?`, 940100101, 940100399).Error
-	_ = f.db.Exec(`DELETE FROM activity_push_queue WHERE source_id BETWEEN ? AND ?`, 940100101, 940100399).Error
-	_ = f.db.Exec(`DELETE FROM activity_push_sent WHERE source_id BETWEEN ? AND ?`, 940100101, 940100399).Error
+	testdb.Exec(t, f.db, `DELETE FROM topic WHERE id BETWEEN $1 AND $2`, apTopicA, apTopicB)
+	testdb.Exec(t, f.db, `DELETE FROM galgame_resource WHERE id = $1`, apBadRes)
+	testdb.Exec(t, f.db, `DELETE FROM galgame WHERE id = $1`, 940100888)
+	testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE source_id BETWEEN $1 AND $2`, 940100101, 940100399)
+	testdb.Exec(t, f.db, `DELETE FROM activity_push_queue WHERE source_id BETWEEN $1 AND $2`, 940100101, 940100399)
+	testdb.Exec(t, f.db, `DELETE FROM activity_push_sent WHERE source_id BETWEEN $1 AND $2`, 940100101, 940100399)
 }
 
 func (f *pushFix) topic(t *testing.T, id, user int, nsfw bool, created time.Time, title string) {
@@ -167,33 +165,27 @@ func (f *pushFix) topic(t *testing.T, id, user int, nsfw bool, created time.Time
 	if title == "" {
 		title = fmt.Sprintf("t%d", id)
 	}
-	if err := f.db.Exec(`INSERT INTO topic (
+	testdb.Exec(t, f.db, `INSERT INTO topic (
 		id, title, content, view, status, category, status_update_time, created, updated,
 		user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 		favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-	) VALUES (?, ?, 'body', 0, 0, 'galgame', ?, ?, ?, ?, ?, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
-		id, title, created, created, created, user, nsfw).Error; err != nil {
-		t.Fatalf("topic %d: %v", id, err)
-	}
+	) VALUES ($1, $2, 'body', 0, 0, 'galgame', $3, $4, $5, $6, $7, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		id, title, created, created, created, user, nsfw)
 }
 
 func (f *pushFix) queueCount(t *testing.T) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(`SELECT count(*) FROM activity_push_queue`).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, `SELECT count(*) FROM activity_push_queue`)
 	return n
 }
 
 func (f *pushFix) queueRow(t *testing.T, typ string, source int) (backfill bool, found bool) {
 	t.Helper()
 	var rows []struct {
-		Backfill bool `gorm:"column:backfill"`
+		Backfill bool
 	}
-	if err := f.db.Raw(`SELECT backfill FROM activity_push_queue WHERE type = ? AND source_id = ?`, typ, source).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT backfill FROM activity_push_queue WHERE type = $1 AND source_id = $2`, typ, source)
 	if len(rows) == 0 {
 		return false, false
 	}
@@ -203,14 +195,12 @@ func (f *pushFix) queueRow(t *testing.T, typ string, source int) (backfill bool,
 func (f *pushFix) sentRow(t *testing.T, typ string, source int) (actor int, rev int64, removed bool, found bool) {
 	t.Helper()
 	var rows []struct {
-		ActorID  int   `gorm:"column:actor_id"`
-		Revision int64 `gorm:"column:revision"`
-		Removed  bool  `gorm:"column:removed"`
+		ActorID  int
+		Revision int64
+		Removed  bool
 	}
-	if err := f.db.Raw(`SELECT actor_id, revision, removed FROM activity_push_sent WHERE type = ? AND source_id = ?`,
-		typ, source).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT actor_id, revision, removed FROM activity_push_sent WHERE type = $1 AND source_id = $2`,
+		typ, source)
 	if len(rows) == 0 {
 		return 0, 0, false, false
 	}

@@ -42,7 +42,7 @@
 
 | パッケージ | 役割                                                                                                                                                                                     |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api` | **Go Fiber v3 BFF / REST API** — フォーラムデータと操作を所有し、レスポンスを集約し、共通サービスを呼び出し、定期同期ジョブを実行                                                        |
+| `apps/api` | **Go BFF / REST API** — フォーラムデータと操作を所有し、レスポンスを集約し、共通サービスを呼び出し、定期同期ジョブを実行                                                        |
 | `apps/web` | **Nuxt 4 SSR フロントエンド** — Vue ページ、コンポーネント、Pinia 状態、検証、SEO、ブラウザー操作。Nitro はフィード、サイトマップデータ、コンテンツ画像処理、旧 URL のリダイレクトを提供 |
 
 フォーラムはトピック、返信、メッセージ、リソース、評価、クイズ、コレクション、ツールセット、ローカルカウンター、自身の PostgreSQL schema を所有します。次の共通機能は infra が唯一の正規情報源です。
@@ -69,25 +69,29 @@
 | エディター             | `@kungal/editor-nuxt`、Milkdown、CodeMirror                                                              |
 | スタイル               | [Tailwind CSS 4](https://tailwindcss.com/)                                                               |
 | 状態管理               | [Pinia](https://pinia.vuejs.org/) と永続化状態                                                           |
-| バックエンド API       | [Go 1.26](https://go.dev/) + [Fiber v3](https://gofiber.io/)                                             |
-| データベース           | PostgreSQL + [GORM](https://gorm.io/)。明示的な生 SQL migration を使用し、AutoMigrate は実行しない       |
+| バックエンド API       | [Go 1.27](https://go.dev/) `net/http` + [Huma](https://huma.rocks/)（OpenAPI 3.1 を公開）                |
+| データベース           | PostgreSQL 18 + [sqlc](https://sqlc.dev/) / [pgx](https://github.com/jackc/pgx)、[goose](https://github.com/pressly/goose) migration |
 | キャッシュとセッション | Redis                                                                                                    |
 | 検索                   | フォーラムのコンテンツは PostgreSQL、ゲームと分類語彙は共有 Catalog サービス                             |
 | 認証                   | OAuth を背後に持つ BFF セッション。90 日間のスライディング有効期限                                       |
 | 共通サービス           | Catalog、Community、Trust、Image、Artifact、OAuth クライアント                                           |
 | スケジューラー         | [robfig/cron](https://github.com/robfig/cron) による日次メンテナンスと Catalog イベント同期              |
 | 検証とテスト           | Zod、Vitest、Vue Test Utils、Go tests                                                                    |
-| デプロイ               | Docker イメージを GHCR に公開し、[Dokploy](https://dokploy.com/) でデプロイ。旧 PM2 スクリプトも利用可能 |
+| デプロイ               | Docker イメージを GHCR に公開し、CI が SSH でデプロイ。旧 PM2 スクリプトも利用可能 |
 | アクセス解析           | [Umami](https://umami.is/)                                                                               |
 
 ## プロジェクト構成
 
 ```text
 ├── apps/
-│   ├── api/                 # Go Fiber v3 BFF / REST API
+│   ├── api/                 # Go BFF / REST API（モジュラーモノリス）
 │   │   ├── cmd/             # server、migrate、ワンオフ保守ツール
-│   │   ├── internal/        # ドメイン handler、service、repository、model
-│   │   ├── migrations/      # 明示的な .up.sql / .down.sql migration
+│   │   ├── internal/
+│   │   │   ├── app/            # 全モジュールを一つのサーバーに組み立てる
+│   │   │   ├── infrastructure/ # データベース、HTTP、キャッシュ、定時タスク。業務ルールは置かない
+│   │   │   └── platform/       # フォーラムの機能ごとに一つのモジュール
+│   │   ├── migrations/      # goose migration。sqlc もこの schema を読む
+│   │   ├── openapi/         # 公開している /api/v1 の仕様
 │   │   └── pkg/             # 共通クライアント、設定、エラー、権限、ユーティリティ
 │   └── web/                 # Nuxt 4 SSR フロントエンド
 │       ├── app/             # ページ、コンポーネント、composable、Pinia store、スタイル
@@ -101,7 +105,7 @@
 
 ## はじめに
 
-**前提条件：** Corepack 付き Node.js 24+、Go 1.26+、PostgreSQL、Redis。ローカルですべての機能を使うには、`nextmoe-infra` の OAuth、Catalog、Image、Artifact、Community、Trust サービスも必要です。
+**前提条件：** Corepack 付き Node.js 24+、Go 1.27+、PostgreSQL、Redis。ローカルですべての機能を使うには、`nextmoe-infra` の OAuth、Catalog、Image、Artifact、Community、Trust サービスも必要です。
 
 最初にローカル共通基盤を起動します。
 
@@ -159,9 +163,9 @@ docker compose up -d kungal-api web
 ## 開発上の境界
 
 - `docs/oauth/`、`docs/image_service/`、`docs/artifact/` は生成された読み取り専用の契約ミラーです。原本は `nextmoe-infra` で変更し、`kungal-docs` を通じて同期します。
-- データベース schema の変更には `apps/api/migrations/` の番号付き migration が必要です。API 起動時に GORM AutoMigrate は実行されません。
+- データベース schema の変更には `apps/api/migrations/` の番号付き goose migration が必要です。API は起動時に schema を変更しません。
 - フロントエンドではローカル代替コンポーネントを作る前に KunUI を使用してください。KunUI は上流パッケージであり、本リポジトリでは変更しません。
-- フロントエンドとバックエンドのレスポンス構造を一致させてください。Go API は安定した `{ code, message, data }` envelope を返します。
+- フロントエンドとバックエンドのレスポンス構造を一致させてください。`/api/v1` は素の表現と `application/problem+json` のエラーを返し、その仕様は `apps/api/openapi/kungal-v1.json` にあります。
 
 ## 参加 / お問い合わせ
 

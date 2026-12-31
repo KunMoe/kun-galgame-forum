@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -27,10 +28,8 @@ func TestV1DeleteGalgameResourceByStaffIsRecordedAndTellsTheUploader(t *testing.
 		Note       string
 		Links      string
 	}
-	if err := f.db.Raw(`SELECT uploader_id, actor_id, work_id, reason, snapshot->>'note' AS note, snapshot->>'links' AS links
-		FROM galgame_resource_deletion WHERE resource_id = ?`, g3ResMain).Scan(&rec).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rec, `SELECT uploader_id, actor_id, work_id, reason, snapshot->>'note' AS note, snapshot->>'links' AS links
+		FROM galgame_resource_deletion WHERE resource_id = $1`, g3ResMain)
 	if rec.UploaderID != w3UserAlice || rec.ActorID != w3UserStaff || rec.WorkID != g3WorkSFW {
 		t.Errorf("record %+v", rec)
 	}
@@ -47,10 +46,8 @@ func TestV1DeleteGalgameResourceByStaffIsRecordedAndTellsTheUploader(t *testing.
 		Content  string
 		Link     string
 	}
-	if err := f.db.Raw(`SELECT sender_id, type, content, link FROM message
-		WHERE receiver_id = ? AND subject_kind = 'resource' AND subject_id = ?`, w3UserAlice, g3ResMain).Scan(&msg).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &msg, `SELECT sender_id, type, content, link FROM message
+		WHERE receiver_id = $1 AND subject_kind = 'resource' AND subject_id = $2`, w3UserAlice, g3ResMain)
 	if msg.Type != "resource-removed" || msg.SenderID != 0 || msg.Link != "/galgame/"+idStr(g3WorkSFW) {
 		t.Errorf("notice row %+v", msg)
 	}
@@ -85,10 +82,10 @@ func TestV1DeleteOwnGalgameResourceIsRecordedWithoutNotice(t *testing.T) {
 		t.Fatalf("own delete %d %+v", resp.StatusCode, got)
 	}
 	if n := f.scalar(t, `SELECT count(*) FROM galgame_resource_deletion
-		WHERE resource_id = ? AND uploader_id = ? AND actor_id = ? AND reason IS NULL`, g3ResCount0, w3UserOther, w3UserOther); n != 1 {
+		WHERE resource_id = $1 AND uploader_id = $2 AND actor_id = $3 AND reason IS NULL`, g3ResCount0, w3UserOther, w3UserOther); n != 1 {
 		t.Errorf("own deletion records %d, want 1", n)
 	}
-	if n := f.scalar(t, `SELECT count(*) FROM message WHERE subject_kind = 'resource' AND subject_id = ?`, g3ResCount0); n != 0 {
+	if n := f.scalar(t, `SELECT count(*) FROM message WHERE subject_kind = 'resource' AND subject_id = $1`, g3ResCount0); n != 0 {
 		t.Errorf("deleting one's own resource sent %d notices", n)
 	}
 }
@@ -99,7 +96,7 @@ func TestV1DeleteGalgameResourceReasonIsCapped(t *testing.T) {
 		"/api/v1/galgame-resources/"+idStr(g3ResExpired)+"?reason="+url.QueryEscape(strings.Repeat("因", 141)),
 		"/galgame-resources/{resource_id}", "sess-staff", "", nil)
 	wantCode(t, resp, got, http.StatusBadRequest, problem.CodeInvalidParameter)
-	if n := f.scalar(t, `SELECT count(*) FROM galgame_resource WHERE id = ?`, g3ResExpired); n != 1 {
+	if n := f.scalar(t, `SELECT count(*) FROM galgame_resource WHERE id = $1`, g3ResExpired); n != 1 {
 		t.Error("a refused delete removed the resource")
 	}
 
@@ -109,7 +106,7 @@ func TestV1DeleteGalgameResourceReasonIsCapped(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete with a 140-character reason %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT count(*) FROM message WHERE subject_kind = 'resource' AND subject_id = ? AND content LIKE ?`,
+	if n := f.scalar(t, `SELECT count(*) FROM message WHERE subject_kind = 'resource' AND subject_id = $1 AND content LIKE $2`,
 		g3ResExpired, "%原因："+strings.Repeat("因", 140)); n != 1 {
 		t.Error("the notice does not carry the whole 140-character reason")
 	}

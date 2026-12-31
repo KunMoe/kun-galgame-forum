@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 type subNotice struct {
@@ -57,20 +59,16 @@ func (f *writeFix) mustReply(t *testing.T, topicID int, session string, key int,
 func (f *writeFix) notices(t *testing.T, receiver int, typ string) []subNotice {
 	t.Helper()
 	var out []subNotice
-	if err := f.db.Raw(`SELECT id, sender_id AS sender, link, status, item_count, actor_count, created
-		FROM message WHERE receiver_id = ? AND type = ? ORDER BY id`, receiver, typ).Scan(&out).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &out, `SELECT id, sender_id AS sender, link, status, item_count, actor_count, created
+		FROM message WHERE receiver_id = $1 AND type = $2 ORDER BY id`, receiver, typ)
 	return out
 }
 
 func (f *writeFix) readFloor(t *testing.T, userID, topicID int) (int, bool) {
 	t.Helper()
 	var floors []int
-	if err := f.db.Raw(`SELECT last_read_floor FROM topic_subscription WHERE user_id = ? AND topic_id = ?`,
-		userID, topicID).Scan(&floors).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &floors, `SELECT last_read_floor FROM topic_subscription WHERE user_id = $1 AND topic_id = $2`,
+		userID, topicID)
 	if len(floors) == 0 {
 		return 0, false
 	}
@@ -98,10 +96,8 @@ func TestV1TopicSubscriptionLevels(t *testing.T) {
 	if status != 200 || got["notification_level"] != "watching" || asInt(got["last_read_floor"]) != 3 {
 		t.Fatalf("watch starts at the last floor: %d %v", status, got)
 	}
-	if err := f.db.Exec(`UPDATE topic_subscription SET last_read_floor = 1 WHERE user_id = ? AND topic_id = ?`,
-		w3UserBob, w3TopicFloors).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_subscription SET last_read_floor = 1 WHERE user_id = $1 AND topic_id = $2`,
+		w3UserBob, w3TopicFloors)
 	if _, got = f.setSubscription(t, "sess-bob", w3TopicFloors, "watching"); asInt(got["last_read_floor"]) != 1 {
 		t.Fatalf("watching again reset the position: %v", got)
 	}
@@ -170,7 +166,7 @@ func TestV1SubscriptionFanOutFolds(t *testing.T) {
 		t.Fatalf("the watching author's replied: %+v", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("subscribed-topic", "reply", f.replyAtFloor(t, w3TopicFloors, 4), "topic", w3TopicFloors)},
-		"receiver_id = ? AND type = 'subscribed-topic'", w3UserBob)
+		"receiver_id = $1 AND type = 'subscribed-topic'", w3UserBob)
 	first := bob[0]
 
 	f.mustReply(t, w3TopicFloors, "sess-alice", 2, "second")
@@ -191,9 +187,9 @@ func TestV1SubscriptionFanOutFolds(t *testing.T) {
 		t.Fatalf("other's fold opened on alice's reply: %+v", other)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("subscribed-topic", "reply", f.replyAtFloor(t, w3TopicFloors, 6), "topic", w3TopicFloors)},
-		"receiver_id = ? AND type = 'subscribed-topic'", w3UserBob)
+		"receiver_id = $1 AND type = 'subscribed-topic'", w3UserBob)
 	wantNotifRefs(t, f.db, []string{notifRef("subscribed-topic", "reply", f.replyAtFloor(t, w3TopicFloors, 5), "topic", w3TopicFloors)},
-		"receiver_id = ? AND type = 'subscribed-topic'", w3UserOther)
+		"receiver_id = $1 AND type = 'subscribed-topic'", w3UserOther)
 
 	resp, raw := f.doJSON(t, http.MethodGet, "/api/v1/me/notifications?limit=5", "sess-bob",
 		"/me/notifications", "", nil, nil)
@@ -225,7 +221,7 @@ func TestV1SubscriptionMentionAndMute(t *testing.T) {
 		t.Fatalf("mention %+v", n)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("mentioned", "reply", f.replyAtFloor(t, w3TopicFloors, floor), "topic", w3TopicFloors)},
-		"receiver_id = ? AND type = 'mentioned'", w3UserBob)
+		"receiver_id = $1 AND type = 'mentioned'", w3UserBob)
 	if n := f.notices(t, w3UserBob, "subscribed-topic"); len(n) != 0 {
 		t.Fatalf("a mentioned watcher also got the fold: %+v", n)
 	}
@@ -234,7 +230,7 @@ func TestV1SubscriptionMentionAndMute(t *testing.T) {
 	}
 
 	var reply2 int
-	if err := f.db.Raw(`SELECT id FROM topic_reply WHERE topic_id = ? AND floor = 2`, w3TopicFloors).Row().Scan(&reply2); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT id FROM topic_reply WHERE topic_id = $1 AND floor = 2`, w3TopicFloors).Scan(&reply2); err != nil {
 		t.Fatal(err)
 	}
 	f.setSubscription(t, "sess-alice", w3TopicFloors, "muted")
@@ -271,10 +267,8 @@ func TestV1SubscriptionAuthorAtNormal(t *testing.T) {
 func TestV1SubscriptionRestrictedTopicSendsNoFold(t *testing.T) {
 	f := newWriteFix(t, nil)
 	f.alice(t)
-	if err := f.db.Exec(`INSERT INTO topic_subscription (user_id, topic_id, notification_level) VALUES (?, ?, 'watching')`,
-		w3UserBob, w3TopicRole).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO topic_subscription (user_id, topic_id, notification_level) VALUES ($1, $2, 'watching')`,
+		w3UserBob, w3TopicRole)
 	f.mustReply(t, w3TopicRole, "sess-alice", 1, "role only")
 	if n := f.notices(t, w3UserBob, "subscribed-topic"); len(n) != 0 {
 		t.Fatalf("role topic fanned out: %+v", n)
@@ -365,15 +359,11 @@ func TestV1ListTopicSubscriptions(t *testing.T) {
 		{w3TopicHidden, 0, tie.Add(2 * time.Hour)},
 		{w3TopicRole, 0, tie.Add(3 * time.Hour)},
 	} {
-		if err := f.db.Exec(`INSERT INTO topic_subscription (user_id, topic_id, notification_level, last_read_floor, activity_at)
-			VALUES (?, ?, 'watching', ?, ?)`, w3UserBob, row.topic, row.read, row.at).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO topic_subscription (user_id, topic_id, notification_level, last_read_floor, activity_at)
+			VALUES ($1, $2, 'watching', $3, $4)`, w3UserBob, row.topic, row.read, row.at)
 	}
-	if err := f.db.Exec(`INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
-		VALUES (?, 'own', 1, ?, ?, 0, now(), now())`, w3ReplyMin+50, w3UserBob, w3TopicPub).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, created, updated)
+		VALUES ($1, 'own', 1, $2, $3, 0, now(), now())`, w3ReplyMin+50, w3UserBob, w3TopicPub)
 
 	var ids []string
 	cursor := ""
@@ -431,7 +421,7 @@ func TestV1ListTopicSubscriptions(t *testing.T) {
 func (f *writeFix) replyAtFloor(t *testing.T, topicID, floor int) int {
 	t.Helper()
 	var id int
-	if err := f.db.Raw(`SELECT id FROM topic_reply WHERE topic_id = ? AND floor = ?`, topicID, floor).Row().Scan(&id); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT id FROM topic_reply WHERE topic_id = $1 AND floor = $2`, topicID, floor).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

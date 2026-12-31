@@ -27,7 +27,7 @@ func TestV1AdminWebsiteCreate(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || asInt(detail["score"]) != 13 {
 		t.Errorf("lower-cased host reads back %d %+v", resp.StatusCode, detail)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = ?`, asInt(id)); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = $1`, asInt(id)); n != 1 {
 		t.Errorf("feed card %d", n)
 	}
 
@@ -115,10 +115,10 @@ func TestV1AdminWebsiteDelete(t *testing.T) {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
 	for _, q := range []string{
-		`SELECT COUNT(*) FROM galgame_website WHERE id = ?`,
-		`SELECT COUNT(*) FROM galgame_website_like WHERE website_id = ?`,
-		`SELECT COUNT(*) FROM galgame_website_tag_relation WHERE galgame_website_id = ?`,
-		`SELECT COUNT(*) FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = ?`,
+		`SELECT COUNT(*) FROM galgame_website WHERE id = $1`,
+		`SELECT COUNT(*) FROM galgame_website_like WHERE website_id = $1`,
+		`SELECT COUNT(*) FROM galgame_website_tag_relation WHERE galgame_website_id = $1`,
+		`SELECT COUNT(*) FROM feed_activity WHERE type = 'GALGAME_WEBSITE_CREATION' AND source_id = $1`,
 	} {
 		if n := f.scalar(t, q, wsSiteMain); n != 0 {
 			t.Errorf("%s left %d", q, n)

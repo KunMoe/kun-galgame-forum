@@ -6,6 +6,7 @@ type KunSeoMetaInput = {
   keywords?: string
   ogType?: MetaFlatInput['ogType']
   ogImage?: string
+  ogImageSize?: { width: number; height: number }
   ogCard?: KunOgCardRef
   articleAuthor?: string[]
   articlePublishedTime?: string
@@ -53,9 +54,13 @@ export const useKunSeoMeta = (source: MaybeRefOrGetter<KunSeoMetaInput>) => {
         ? `${kungal.domain.main}${kunOgCardPath(input.ogCard.kind, input.ogCard.id)}`
         : ''
     const image = cardUrl || input.ogImage || site.url
-    // A caller's own image is of unknown size, so the site-wide width/height must be cleared
-    // rather than left to describe a different picture.
-    const size = cardUrl ? KUN_OG_CARD_SIZE : input.ogImage ? null : site
+    // Unless the caller says, its image is of unknown size, so the site-wide width/height
+    // must be cleared rather than left to describe a different picture.
+    const size = cardUrl
+      ? KUN_OG_CARD_SIZE
+      : input.ogImage
+        ? input.ogImageSize
+        : site
     return {
       pageTitle: input.title,
       title,

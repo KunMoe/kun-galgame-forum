@@ -1,10 +1,10 @@
-# Build kungal images and push to GHCR, then trigger a Dokploy redeploy.
+# Build kungal images and push to GHCR, then deploy them to the forum's host.
 # See docs/deploy/13-registry-ci.md.
 #
 # kungal-web is a SINGLE Nuxt app (no APP arg) and is built GENERIC: its
 # browser-facing public config is read at RUNTIME from docker/web.env's
 # NUXT_PUBLIC_* names, so one image works in any environment — set the real
-# https domains in Dokploy / web.env, not here.
+# https domains in docker-compose.prod.yml, not here.
 name: build-and-push
 
 on:
@@ -24,7 +24,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -66,25 +70,13 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Dokploy redeploy
+      - name: Deploy to the forum's host
         env:
-          WEBHOOK: ${{ secrets.DOKPLOY_WEBHOOK_KUNGAL }}
-          TITLE: ${{ github.event.head_commit.message || github.sha }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
         run: |
-          if [ -z "$WEBHOOK" ]; then
-            echo "DOKPLOY_WEBHOOK_KUNGAL not set — images pushed to GHCR, skipping redeploy trigger."
-            exit 0
-          fi
-          # The compose is sourceType=github, so Dokploy branch-matches the
-          # request as a GitHub push event. The bodyless POST this step sent
-          # until 2026-09-23 got {"message":"Branch Not Match"} on every run,
-          # which `curl -f` counted as success: no merge was ever deployed by
-          # CI, and the host's compose checkout froze at the last panel deploy.
-          # Masquerade as a push (as nextmoe-infra does) and require a 200.
-          body=$(jq -n --arg ref "$GITHUB_REF" --arg sha "$GITHUB_SHA" --arg title "$TITLE" \
-            '{ref: $ref, head_commit: {id: $sha, message: $title}}')
-          code=$(curl -sS -o response.json -w '%{http_code}' -X POST "$WEBHOOK" \
-            -H 'content-type: application/json' -H 'x-github-event: push' \
-            --data-raw "$body")
-          cat response.json; echo
-          [ "$code" = "200" ]
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" > ~/.ssh/deploy)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes "$TARGET" "$GITHUB_SHA"

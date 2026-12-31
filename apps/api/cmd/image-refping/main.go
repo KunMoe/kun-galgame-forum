@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"os"
 
-	"kun-galgame-api/internal/infrastructure/cron"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/image/refping"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/logger"
@@ -31,9 +31,9 @@ func main() {
 		ClientID:     cfg.ImageClient.ClientID,
 		ClientSecret: cfg.ImageClient.ClientSecret,
 	})
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	ctx := context.Background()
 
-	distinct, updated, err := cron.RunReferencePing(context.Background(), db, imgCli)
+	distinct, updated, err := refping.Run(ctx, database.MustOpen(ctx, cfg.Database), imgCli)
 	if err != nil {
 		slog.Error("内容图 reference-ping 失败", "distinct", distinct, "updated", updated, "error", err)
 		os.Exit(1)

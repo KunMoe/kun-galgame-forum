@@ -1,13 +1,13 @@
 package problem
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/gofiber/fiber/v3"
 )
 
 const ContentType = "application/problem+json"
@@ -102,9 +102,29 @@ func New(code, detail string, fields ...FieldError) *Problem {
 // Internal builds INTERNAL_ERROR. The wrapped text must not appear in detail;
 // Write logs the cause with request_id.
 func Internal(err error) *Problem {
+	if notText(err) {
+		return New(CodeInvalidParameter, "The request holds text with a character that cannot be stored, such as NUL.")
+	}
 	p := New(CodeInternalError, internalDetail)
 	p.cause = err
 	return p
+}
+
+// notText recognises PostgreSQL refusing bytes that are no text, a NUL or broken
+// UTF-8: 22021, or 22P05 inside jsonb. What was sent is at fault, not the server.
+func notText(err error) bool {
+	var pg interface{ SQLState() string }
+	return errors.As(err, &pg) && (pg.SQLState() == "22021" || pg.SQLState() == "22P05")
+}
+
+// From is the problem err carries, or INTERNAL_ERROR for any other error. err
+// must not be nil.
+func From(err error) *Problem {
+	var p *Problem
+	if errors.As(err, &p) {
+		return p
+	}
+	return Internal(err)
 }
 
 func Unavailable(err error) *Problem {
@@ -116,8 +136,12 @@ func Unavailable(err error) *Problem {
 // An upstream 429 is an expected quota state (g-plan ②), but it logged ERROR
 // until 2026-09-24. A cause marks itself with Throttled, so this package does
 // not import the clients.
-func LogCause(p *Problem) {
-	if p == nil || p.cause == nil {
+//
+// A reader who left cancelled the work themselves, so there is nothing to log:
+// after the first deploy that stopped reads with their reader, closed tabs were
+// the only ERROR lines of the day.
+func LogCause(ctx context.Context, p *Problem) {
+	if p == nil || p.cause == nil || errors.Is(ctx.Err(), context.Canceled) {
 		return
 	}
 	var t interface{ Throttled() bool }
@@ -204,31 +228,4 @@ func (p *Problem) MarshalJSON() ([]byte, error) {
 		obj[k] = ev
 	}
 	return json.Marshal(obj)
-}
-
-func Write(c fiber.Ctx, p *Problem) error {
-	if p == nil {
-		p = New(CodeInternalError, internalDetail)
-	}
-	if p.Errors == nil {
-		p.Errors = []FieldError{}
-	}
-	p.RequestID = RequestID(c)
-	p.Instance = Instance(c)
-	LogCause(p)
-	c.Set(HeaderRequestID, p.RequestID)
-	c.Set("Cache-Control", "no-store")
-	if p.Status == http.StatusUnauthorized {
-		c.Set("WWW-Authenticate", `Bearer realm="kungal"`)
-	}
-	// c.JSON overwrites Content-Type; pass it as the second argument.
-	return c.Status(p.Status).JSON(p, ContentType)
-}
-
-func Instance(c fiber.Ctx) string {
-	path := c.Path()
-	if raw := string(c.Request().URI().QueryString()); raw != "" {
-		return path + "?" + raw
-	}
-	return path
 }

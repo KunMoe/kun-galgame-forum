@@ -1,0 +1,198 @@
+package apiv1
+
+import (
+	"strconv"
+	"strings"
+	"unicode"
+
+	"kun-galgame-api/internal/infrastructure/httpapi/repr"
+	"kun-galgame-api/internal/infrastructure/markdown"
+	"kun-galgame-api/internal/platform/moemoepoint"
+	"kun-galgame-api/internal/platform/topic/model"
+	"kun-galgame-api/pkg/problem"
+)
+
+const mentionCap = 10
+
+func trimTitle(s string) string {
+	return strings.TrimFunc(s, unicode.IsSpace)
+}
+
+func TooShort(pointer string) problem.FieldError {
+	min := 1
+	return problem.AtPointer(pointer, problem.ReasonTooShort, "must contain at least 1 character after trimming whitespace", &problem.FieldParams{MinLength: &min})
+}
+
+func dailyLimitReached(limit int) *problem.Problem {
+	p := problem.New(problem.CodeTopicDailyLimitReached, "The caller has created as many topics in the last 24 hours as their moemoepoint balance allows.")
+	p.SetExtension("limit", limit)
+	return p
+}
+
+func MoemoepointInsufficient(required int) *problem.Problem {
+	p := problem.New(problem.CodeMoemoepointInsufficient, "The caller's moemoepoint balance, as this forum last cached it, is below what the operation costs.")
+	p.SetExtension("required", required)
+	return p
+}
+
+func sectionArchived(pointer string) problem.FieldError {
+	return problem.AtPointer(pointer, problem.ReasonNotAllowedValue, "the section is archived and takes no new topics", nil)
+}
+
+func CoversFromHashes(hashes []ImageHash) model.ImageTokens {
+	if len(hashes) == 0 {
+		return model.ImageTokens{}
+	}
+	out := make(model.ImageTokens, len(hashes))
+	for i, h := range hashes {
+		out[i] = "/image/" + string(h)
+	}
+	return out
+}
+
+func deriveCovers(body string) model.ImageTokens {
+	tokens := markdown.ExtractCoverImages(body, 9)
+	if len(tokens) == 0 {
+		return model.ImageTokens{}
+	}
+	return model.ImageTokens(tokens)
+}
+
+func topicSectionFootprint(consume bool) int {
+	if consume {
+		return -moemoepoint.CostConsumeSection
+	}
+	return moemoepoint.RewardCreateTopic
+}
+
+func topicModerationText(title, content string) string {
+	return title + "\n\n" + content
+}
+
+type accessFields struct {
+	scope string
+	roles *[]AccessRole
+	users *[]repr.DecimalID
+	// A users-scoped topic granted only to its author stores no grant row at
+	// all, so "the scope needs grants" cannot be answered from the stored rows:
+	// every PATCH of such a topic answered 422 REQUIRED.
+	keepStored bool
+}
+
+func accessErrors(a accessFields) []problem.FieldError {
+	var fields []problem.FieldError
+	if a.keepStored {
+		return nil
+	}
+	switch a.scope {
+	case "public", "login":
+		if a.roles != nil {
+			fields = append(fields, problem.AtPointer("/access_roles", problem.ReasonInconsistentWith, "/access_scope", nil))
+		}
+		if a.users != nil {
+			fields = append(fields, problem.AtPointer("/access_user_ids", problem.ReasonInconsistentWith, "/access_scope", nil))
+		}
+	case "role":
+		if a.roles == nil {
+			fields = append(fields, problem.AtPointer("/access_roles", problem.ReasonRequired, "required when access_scope is role", nil))
+		}
+		if a.users != nil {
+			fields = append(fields, problem.AtPointer("/access_user_ids", problem.ReasonInconsistentWith, "/access_scope", nil))
+		}
+	case "users":
+		if a.users == nil {
+			fields = append(fields, problem.AtPointer("/access_user_ids", problem.ReasonRequired, "required when access_scope is users", nil))
+		}
+		if a.roles != nil {
+			fields = append(fields, problem.AtPointer("/access_roles", problem.ReasonInconsistentWith, "/access_scope", nil))
+		}
+	}
+	return fields
+}
+
+func grantsFromAccess(a accessFields, authorID int) []model.TopicAccessGrant {
+	switch a.scope {
+	case "role":
+		if a.roles == nil {
+			return nil
+		}
+		seen := map[string]bool{}
+		out := make([]model.TopicAccessGrant, 0, len(*a.roles))
+		for _, role := range *a.roles {
+			v := string(role)
+			if seen[v] {
+				continue
+			}
+			seen[v] = true
+			out = append(out, model.TopicAccessGrant{SubjectType: "role", SubjectValue: v})
+		}
+		return out
+	case "users":
+		if a.users == nil {
+			return nil
+		}
+		seen := map[string]bool{}
+		out := make([]model.TopicAccessGrant, 0, len(*a.users))
+		for _, raw := range *a.users {
+			id, ok := repr.ParseID(raw)
+			if !ok || id == authorID {
+				continue
+			}
+			v := strconv.Itoa(id)
+			if seen[v] {
+				continue
+			}
+			seen[v] = true
+			out = append(out, model.TopicAccessGrant{SubjectType: "user", SubjectValue: v})
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+func splitGrants(rows []model.TopicAccessGrant) (roles []AccessRole, users []repr.DecimalID) {
+	roles = []AccessRole{}
+	users = []repr.DecimalID{}
+	for _, g := range rows {
+		switch g.SubjectType {
+		case "role":
+			roles = append(roles, AccessRole(g.SubjectValue))
+		case "user":
+			users = append(users, repr.DecimalID(g.SubjectValue))
+		}
+	}
+	return roles, users
+}
+
+func mergeAccess(storedScope string, stored []model.TopicAccessGrant, patch TopicPatch) accessFields {
+	out := accessFields{scope: storedScope}
+	storedRoles, storedUsers := splitGrants(stored)
+	scopeChanged := patch.AccessScope != nil && *patch.AccessScope != storedScope
+	if patch.AccessScope != nil {
+		out.scope = *patch.AccessScope
+	}
+	if scopeChanged {
+		out.roles = patch.AccessRoles
+		out.users = patch.AccessUserIDs
+		return out
+	}
+	if patch.AccessRoles != nil {
+		out.roles = patch.AccessRoles
+	} else if storedScope == "role" {
+		cp := append([]AccessRole(nil), storedRoles...)
+		out.roles = &cp
+		out.keepStored = true
+	}
+	if patch.AccessUserIDs != nil {
+		out.users = patch.AccessUserIDs
+	} else if storedScope == "users" {
+		cp := append([]repr.DecimalID(nil), storedUsers...)
+		out.users = &cp
+		out.keepStored = true
+	}
+	if patch.AccessRoles != nil || patch.AccessUserIDs != nil {
+		out.keepStored = false
+	}
+	return out
+}

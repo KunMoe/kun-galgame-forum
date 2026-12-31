@@ -200,13 +200,27 @@ type CORSConfig struct {
 	AllowOrigins string
 }
 
+// LoadDatabase reads where the database is, which is all a migration needs.
+func LoadDatabase() (DatabaseConfig, error) {
+	url := lookupEnvOnly(DatabaseURLEnv)
+	if url == "" {
+		return DatabaseConfig{}, fmt.Errorf("环境变量 %s 未设置", DatabaseURLEnv)
+	}
+	return DatabaseConfig{
+		URL:             url,
+		MaxOpenConns:    envOrDefaultInt("DB_MAX_OPEN_CONNS", 25),
+		MaxIdleConns:    envOrDefaultInt("DB_MAX_IDLE_CONNS", 10),
+		ConnMaxLifetime: envOrDefaultInt("DB_CONN_MAX_LIFETIME", 300),
+	}, nil
+}
+
 func Load() (*Config, error) {
 	if err := loadStore(); err != nil {
 		return nil, err
 	}
-	dbURL := lookupEnvOnly(DatabaseURLEnv)
-	if dbURL == "" {
-		return nil, fmt.Errorf("环境变量 %s 未设置", DatabaseURLEnv)
+	db, err := LoadDatabase()
+	if err != nil {
+		return nil, err
 	}
 	oauthServerURL, err := requireEnv("OAUTH_SERVER_URL")
 	if err != nil {
@@ -241,12 +255,7 @@ func Load() (*Config, error) {
 			Port: envOrDefault("SERVER_PORT", "2334"),
 			Mode: envOrDefault("SERVER_MODE", "dev"),
 		},
-		Database: DatabaseConfig{
-			URL:             dbURL,
-			MaxOpenConns:    envOrDefaultInt("DB_MAX_OPEN_CONNS", 25),
-			MaxIdleConns:    envOrDefaultInt("DB_MAX_IDLE_CONNS", 10),
-			ConnMaxLifetime: envOrDefaultInt("DB_CONN_MAX_LIFETIME", 300),
-		},
+		Database: db,
 		Redis: RedisConfig{
 			Host:     envOrDefault("REDIS_HOST", "127.0.0.1"),
 			Port:     envOrDefault("REDIS_PORT", "6379"),

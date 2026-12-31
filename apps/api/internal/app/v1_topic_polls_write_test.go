@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func pollBody(options ...string) map[string]any {
@@ -25,7 +27,7 @@ func pollBody(options ...string) map[string]any {
 func TestV1CreatePollValuesAndSideEffects(t *testing.T) {
 	f := newPollFix(t, nil)
 
-	before := f.scalar(t, `SELECT EXTRACT(EPOCH FROM status_update_time)::int FROM topic WHERE id = ?`, w3TopicPub)
+	before := f.scalar(t, `SELECT EXTRACT(EPOCH FROM status_update_time)::int FROM topic WHERE id = $1`, w3TopicPub)
 	body := pollBody("a", "b", "c")
 	body["description"] = " and why "
 	body["closes_at"] = "2027-01-02T03:04:05Z"
@@ -67,16 +69,16 @@ func TestV1CreatePollValuesAndSideEffects(t *testing.T) {
 
 	var updated any
 	pollID, _ := strconv.Atoi(id)
-	if err := f.db.Raw(`SELECT updated FROM topic_poll WHERE id = ?`, pollID).Row().Scan(&updated); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT updated FROM topic_poll WHERE id = $1`, pollID).Scan(&updated); err != nil {
 		t.Fatal(err)
 	}
 	if updated == nil {
 		t.Fatal("topic_poll.updated is NOT NULL with no default; the insert must set it")
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_option WHERE poll_id = ?`, pollID); n != 3 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_option WHERE poll_id = $1`, pollID); n != 3 {
 		t.Fatalf("options stored %d", n)
 	}
-	after := f.scalar(t, `SELECT EXTRACT(EPOCH FROM status_update_time)::int FROM topic WHERE id = ?`, w3TopicPub)
+	after := f.scalar(t, `SELECT EXTRACT(EPOCH FROM status_update_time)::int FROM topic WHERE id = $1`, w3TopicPub)
 	if after <= before {
 		t.Fatalf("creating a poll bumps the topic: %d then %d", before, after)
 	}
@@ -102,7 +104,7 @@ func TestV1CreatePollChecksTopicVisibilityAndPermission(t *testing.T) {
 	if resp.StatusCode != http.StatusNotFound || out["code"] != "NOT_FOUND" {
 		t.Fatalf("create into a topic the caller cannot read %d %+v", resp.StatusCode, out)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll WHERE topic_id = ?`, w3TopicRole); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll WHERE topic_id = $1`, w3TopicRole); n != 1 {
 		t.Fatalf("the role topic gained a poll: %d", n)
 	}
 
@@ -178,7 +180,7 @@ func TestV1CreatePollRejectsADeadlineItCannotParse(t *testing.T) {
 			t.Fatalf("%s: errors %v", c.name, out["errors"])
 		}
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll WHERE topic_id = ? AND deadline IS NULL`, w3TopicPub); n != 6 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll WHERE topic_id = $1 AND deadline IS NULL`, w3TopicPub); n != 6 {
 		t.Fatalf("a poll was created with a silently null deadline: %d null-deadline polls", n)
 	}
 }
@@ -217,12 +219,10 @@ func TestV1CreatePollStopsAtTheTopicCap(t *testing.T) {
 	at := time.Date(2026, 7, 9, 10, 0, 0, 0, time.UTC)
 	// Six polls already sit on this topic; fill the rest of the 30.
 	for i := range 24 {
-		if err := f.db.Exec(`INSERT INTO topic_poll (title, description, type, min_choice, max_choice, status,
+		testdb.Exec(t, f.db, `INSERT INTO topic_poll (title, description, type, min_choice, max_choice, status,
 			result_visibility, is_anonymous, can_change_vote, topic_id, user_id, created, updated)
-			VALUES (?, '', 'single', 1, 1, 'open', 'always', false, true, ?, ?, ?, ?)`,
-			fmt.Sprintf("filler %d", i), w3TopicPub, w3UserAlice, at, at).Error; err != nil {
-			t.Fatal(err)
-		}
+			VALUES ($1, '', 'single', 1, 1, 'open', 'always', false, true, $2, $3, $4, $5)`,
+			fmt.Sprintf("filler %d", i), w3TopicPub, w3UserAlice, at, at)
 	}
 	resp, out := f.pollCreate(t, w3TopicPub, "sess-alice", keyUUID(560), pollBody("a", "b"))
 	if resp.StatusCode != http.StatusUnprocessableEntity || out["code"] != "VALIDATION_FAILED" {
@@ -361,7 +361,7 @@ func TestV1UpdatePollRemovesAVotedOptionWithItsVotes(t *testing.T) {
 	if asInt(results["total_vote_count"]) != 1 || asInt(results["voter_count"]) != 1 {
 		t.Fatalf("results after removal %+v", results)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_vote WHERE option_id = ?`, w5bOptAlwaysA); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_vote WHERE option_id = $1`, w5bOptAlwaysA); n != 0 {
 		t.Fatalf("%d votes outlived their option", n)
 	}
 
@@ -380,11 +380,8 @@ func TestV1UpdatePollRemovesAVotedOptionWithItsVotes(t *testing.T) {
 		Content    string
 		SubjectID  int
 	}
-	if err := f.db.Raw(`SELECT receiver_id, content, subject_id FROM message
-		WHERE type = 'poll-option-removed' AND sender_id = ? AND subject_kind = 'poll_option'`, w3UserAlice).
-		Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT receiver_id, content, subject_id FROM message
+		WHERE type = 'poll-option-removed' AND sender_id = $1 AND subject_kind = 'poll_option'`, w3UserAlice)
 	for _, r := range rows {
 		if r.SubjectID != w5bOptAlwaysA {
 			t.Errorf("notice to %d names option %d", r.ReceiverID, r.SubjectID)
@@ -421,7 +418,7 @@ func TestV1UpdatePollOptionsListSetsTheOrder(t *testing.T) {
 	if ids := pollOptionIDs(t, poll); ids[0] != c || ids[2] != a {
 		t.Fatalf("a kept option keeps its id: %v", ids)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_option WHERE id = ?`, w5bOptAlwaysB); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM topic_poll_option WHERE id = $1`, w5bOptAlwaysB); n != 0 {
 		t.Fatal("an option left out of the list was kept")
 	}
 	if got := pollVoteCounts(t, poll)[a]; got != 1 {
@@ -501,7 +498,7 @@ func TestV1UpdatePollKeepsAnonymityAndChoiceTypeOnceVoted(t *testing.T) {
 	if e["pointer"] != "/is_anonymous" || e["reason"] != "IMMUTABLE" {
 		t.Fatalf("errors[0] %v", e)
 	}
-	if !f.boolScalar(t, `SELECT is_anonymous FROM topic_poll WHERE id = ?`, w5bPollAnon) {
+	if !f.boolScalar(t, `SELECT is_anonymous FROM topic_poll WHERE id = $1`, w5bPollAnon) {
 		t.Fatal("the stored flag was flipped anyway")
 	}
 
@@ -574,9 +571,9 @@ func TestV1DeletePoll(t *testing.T) {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
 	for _, q := range []string{
-		`SELECT COUNT(*) FROM topic_poll WHERE id = ?`,
-		`SELECT COUNT(*) FROM topic_poll_option WHERE poll_id = ?`,
-		`SELECT COUNT(*) FROM topic_poll_vote WHERE poll_id = ?`,
+		`SELECT COUNT(*) FROM topic_poll WHERE id = $1`,
+		`SELECT COUNT(*) FROM topic_poll_option WHERE poll_id = $1`,
+		`SELECT COUNT(*) FROM topic_poll_vote WHERE poll_id = $1`,
 	} {
 		if n := f.scalar(t, q, w5bPollAlways); n != 0 {
 			t.Fatalf("%s left %d rows", q, n)
@@ -605,8 +602,6 @@ func hasFieldError(t *testing.T, out map[string]any, pointer, reason string) boo
 func (f *writeFix) boolScalar(t *testing.T, query string, args ...any) bool {
 	t.Helper()
 	var b bool
-	if err := f.db.Raw(query, args...).Scan(&b).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &b, query, args...)
 	return b
 }

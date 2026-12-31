@@ -26,6 +26,9 @@ const systemVoicedTypes = new Set<Notification['notification_type']>([
 const isSystemNotice = computed(() =>
   systemVoicedTypes.has(props.notification.notification_type)
 )
+const isRecapNotice = computed(() =>
+  props.notification.path.startsWith('/annual-recap/')
+)
 const actorUser = computed<KunUser>(() =>
   isSystemNotice.value
     ? { id: 0, name: '系统通知', avatar: '/apple-touch-icon.png' }
@@ -116,6 +119,13 @@ const handleDeleteMessage = async () => {
           >{{ contentPreview }}</pre
         >
       </KunLink>
+    </div>
+
+    <div v-if="isRecapNotice">
+      <KunButton :href="notification.path" size="sm" variant="flat">
+        <KunIcon name="lucide:party-popper" />
+        查看年终总结
+      </KunButton>
     </div>
 
     <div class="flex justify-between">

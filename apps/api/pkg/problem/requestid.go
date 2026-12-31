@@ -1,19 +1,17 @@
 package problem
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/binary"
 	"regexp"
 	"time"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 const (
-	HeaderRequestID   = "X-Request-ID"
-	requestIDPrefix   = "req_"
-	requestIDLocalKey = "request_id"
-	crockford         = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	HeaderRequestID = "X-Request-ID"
+	requestIDPrefix = "req_"
+	crockford       = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 )
 
 var requestIDPattern = regexp.MustCompile(`^req_[0-9A-HJKMNP-TV-Z]{26}$`)
@@ -26,17 +24,22 @@ func NewRequestID() string {
 	return requestIDPrefix + newULID()
 }
 
-func RequestID(c fiber.Ctx) string {
-	if v, ok := c.Locals(requestIDLocalKey).(string); ok && ValidRequestID(v) {
-		return v
+type requestIDKey struct{}
+
+// WithRequestID names the request: by the caller's own id when it is well
+// formed, or by a new one.
+func WithRequestID(ctx context.Context, offered string) context.Context {
+	if !ValidRequestID(offered) {
+		offered = NewRequestID()
 	}
-	if v := c.Get(HeaderRequestID); ValidRequestID(v) {
-		c.Locals(requestIDLocalKey, v)
-		return v
+	return context.WithValue(ctx, requestIDKey{}, offered)
+}
+
+func RequestID(ctx context.Context) string {
+	if id, ok := ctx.Value(requestIDKey{}).(string); ok {
+		return id
 	}
-	id := NewRequestID()
-	c.Locals(requestIDLocalKey, id)
-	return id
+	return NewRequestID()
 }
 
 func newULID() string {

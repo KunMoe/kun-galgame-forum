@@ -44,32 +44,32 @@ func TestAnchorPresentationTriggers(t *testing.T) {
 	}
 
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame_website WHERE id = ?`, apnSite)
+	f.runSQL(t, `DELETE FROM galgame_website WHERE id = $1`, apnSite)
 	if !f.queueHas(t, 2, "website:960200501") {
 		t.Fatal("website delete")
 	}
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame_toolset WHERE id = ?`, apnTool)
+	f.runSQL(t, `DELETE FROM galgame_toolset WHERE id = $1`, apnTool)
 	if !f.queueHas(t, 2, "toolset:960200401") {
 		t.Fatal("toolset delete")
 	}
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame_quiz WHERE id = ?`, apnQuiz)
+	f.runSQL(t, `DELETE FROM galgame_quiz WHERE id = $1`, apnQuiz)
 	if !f.queueHas(t, 2, "quiz:960200301") {
 		t.Fatal("quiz delete")
 	}
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame_rating WHERE id = ?`, apnRating)
+	f.runSQL(t, `DELETE FROM galgame_rating WHERE id = $1`, apnRating)
 	if !f.queueHas(t, 2, "rating:960200201") {
 		t.Fatal("rating delete")
 	}
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame_resource WHERE id = ?`, apnRes)
+	f.runSQL(t, `DELETE FROM galgame_resource WHERE id = $1`, apnRes)
 	if !f.queueHas(t, 2, "resource:960200101") {
 		t.Fatal("resource delete")
 	}
 	f.resetQueue(t)
-	f.runSQL(t, `DELETE FROM galgame WHERE id = ?`, apnWork)
+	f.runSQL(t, `DELETE FROM galgame WHERE id = $1`, apnWork)
 	if !f.queueHas(t, 1, strconv.Itoa(apnWork)) {
 		t.Fatal("galgame delete")
 	}
@@ -80,24 +80,24 @@ func TestAnchorPresentationTriggers(t *testing.T) {
 	f.insertQuiz(t, apnQuiz, w3UserAlice, "q", false)
 	f.linkQuiz(t, apnQuiz, apnWork)
 	f.resetQueue(t)
-	f.runSQL(t, `UPDATE galgame SET view = view + 1 WHERE id = ?`, apnWork)
+	f.runSQL(t, `UPDATE galgame SET view = view + 1 WHERE id = $1`, apnWork)
 	if f.queueCount(t) != 0 {
 		t.Fatalf("view update enqueued %d", f.queueCount(t))
 	}
-	f.runSQL(t, `UPDATE galgame SET published = false WHERE id = ?`, apnWork)
+	f.runSQL(t, `UPDATE galgame SET published = false WHERE id = $1`, apnWork)
 	if !f.queueHas(t, 1, strconv.Itoa(apnWork)) || !f.queueHas(t, 2, "resource:960200101") ||
 		!f.queueHas(t, 2, "rating:960200201") || !f.queueHas(t, 2, "quiz:960200301") {
 		t.Fatal("published flip did not enqueue work and children")
 	}
 	f.resetQueue(t)
 	f.runSQL(t, `UPDATE galgame SET catalog_checked_at = now(), catalog_rendered = catalog_rendered,
-		content_limit = content_limit, published = published WHERE id = ?`, apnWork)
+		content_limit = content_limit, published = published WHERE id = $1`, apnWork)
 	if f.queueCount(t) != 0 {
 		t.Fatalf("a mirror poll that changed nothing enqueued %d", f.queueCount(t))
 	}
 	for _, change := range []string{
-		`UPDATE galgame SET catalog_rendered = NOT COALESCE(catalog_rendered, false) WHERE id = ?`,
-		`UPDATE galgame SET content_limit = CASE WHEN content_limit = 'nsfw' THEN 'sfw' ELSE 'nsfw' END WHERE id = ?`,
+		`UPDATE galgame SET catalog_rendered = NOT COALESCE(catalog_rendered, false) WHERE id = $1`,
+		`UPDATE galgame SET content_limit = CASE WHEN content_limit = 'nsfw' THEN 'sfw' ELSE 'nsfw' END WHERE id = $1`,
 	} {
 		f.resetQueue(t)
 		f.runSQL(t, change, apnWork)
@@ -108,21 +108,21 @@ func TestAnchorPresentationTriggers(t *testing.T) {
 	}
 
 	f.resetQueue(t)
-	f.runSQL(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, apnQuiz, apnWorkB)
+	f.runSQL(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, apnQuiz, apnWorkB)
 	if !f.queueHas(t, 2, "quiz:960200301") {
 		t.Fatal("quiz_galgame insert")
 	}
 
 	f.resetQueue(t)
 	f.runSQL(t, `INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, created)
-		VALUES ('GALGAME_COMMENT_CREATION', ?, ?, ?, '', '/galgame/960200009', ?)`,
+		VALUES ('GALGAME_COMMENT_CREATION', $1, $2, $3, '', '/galgame/960200009', $4)`,
 		apnFeedSID, w3UserAlice, apnFeedWork, now)
 	if !f.queueHas(t, 1, strconv.Itoa(apnFeedWork)) {
 		t.Fatal("comment feed without galgame row")
 	}
 
 	f.resetQueue(t)
-	f.runSQL(t, `UPDATE galgame_resource SET note = 'x' WHERE id = ?`, apnRes)
+	f.runSQL(t, `UPDATE galgame_resource SET note = 'x' WHERE id = $1`, apnRes)
 	if f.queueCount(t) != 0 {
 		t.Fatalf("resource note update enqueued %d", f.queueCount(t))
 	}
@@ -410,7 +410,7 @@ func TestAnchorPresentationLiveness(t *testing.T) {
 		t.Fatal("omitted galgame sent live")
 	}
 	f.seedSent(t, 1, strconv.Itoa(apnWorkC), 1, false)
-	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, ?)`, strconv.Itoa(apnWorkC))
+	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, $1)`, strconv.Itoa(apnWorkC))
 	if _, err := f.presenter.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func TestAnchorPresentationSending(t *testing.T) {
 	f.insertGalgame(t, apnWorkC, true)
 	f.seedWork(t, apnWorkC, "sfw")
 	f.resetQueue(t)
-	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, ?), (1, ?)`,
+	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, $1), (1, $2)`,
 		strconv.Itoa(apnWork), strconv.Itoa(apnWorkC))
 	if _, err := f.presenter.RunOnce(context.Background()); err == nil {
 		t.Fatal("short results accepted")
@@ -502,7 +502,7 @@ func TestAnchorPresentationSending(t *testing.T) {
 	f.cm.outcome[apnKey(1, strconv.Itoa(apnWorkC))] = "invalid"
 	f.cm.mu.Unlock()
 	f.resetQueue(t)
-	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, ?)`, strconv.Itoa(apnWorkC))
+	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, $1)`, strconv.Itoa(apnWorkC))
 	if _, err := f.presenter.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +520,7 @@ func TestAnchorPresentationSending(t *testing.T) {
 	f.cm.mu.Lock()
 	f.cm.outcome[apnKey(1, strconv.Itoa(apnWork))] = "stale"
 	f.cm.mu.Unlock()
-	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, ?)
+	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, $1)
 		ON CONFLICT (anchor_kind, anchor_id) DO UPDATE SET enqueued = clock_timestamp()`, strconv.Itoa(apnWork))
 	if _, err := f.presenter.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
@@ -533,7 +533,7 @@ func TestAnchorPresentationSending(t *testing.T) {
 	f.cm.mu.Lock()
 	delete(f.cm.outcome, apnKey(1, strconv.Itoa(apnWorkC)))
 	f.cm.mu.Unlock()
-	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, ?)`, strconv.Itoa(apnWorkC))
+	f.runSQL(t, `INSERT INTO anchor_presentation_queue (anchor_kind, anchor_id) VALUES (1, $1)`, strconv.Itoa(apnWorkC))
 	if _, err := f.presenter.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -657,8 +657,8 @@ func TestAnchorPresentationReconcile(t *testing.T) {
 	f.cm.mu.Unlock()
 	f.presenter.Reconcile(context.Background())
 	var enqueued time.Time
-	if err := f.db.Raw(`SELECT enqueued FROM anchor_presentation_queue WHERE anchor_kind = 1 AND anchor_id = ?`,
-		strconv.Itoa(apnWork)).Row().Scan(&enqueued); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT enqueued FROM anchor_presentation_queue WHERE anchor_kind = 1 AND anchor_id = $1`,
+		strconv.Itoa(apnWork)).Scan(&enqueued); err != nil {
 		t.Fatalf("drifted row was not enqueued: %v", err)
 	}
 	tombs := map[string]communityclient.AnchorPresentationItem{}

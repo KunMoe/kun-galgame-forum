@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )
@@ -435,10 +436,8 @@ func g6feedRows(t *testing.T, f *g6Fix, folderID int64) map[string]int {
 		Type   string
 		WorkID int
 	}
-	if err := f.db.Raw(`SELECT type, work_id FROM feed_activity WHERE link = ?`,
-		"/collection/"+strconv.FormatInt(folderID, 10)).Scan(&rows).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &rows, `SELECT type, work_id FROM feed_activity WHERE link = $1`,
+		"/collection/"+strconv.FormatInt(folderID, 10))
 	out := map[string]int{}
 	for _, r := range rows {
 		out[r.Type] = r.WorkID
@@ -455,7 +454,7 @@ func TestV1CollectionViewsAndRecentWorks(t *testing.T) {
 	f.user.folders[g6FolderAlicePub] = pub
 	f.user.mu.Unlock()
 	clearViews := func() {
-		_ = f.db.Exec(`DELETE FROM galgame_collection_view WHERE catalog_folder_id = ?`, g6FolderAlicePub).Error
+		testdb.Exec(t, f.db, `DELETE FROM galgame_collection_view WHERE catalog_folder_id = $1`, g6FolderAlicePub)
 	}
 	clearViews()
 	t.Cleanup(clearViews)
@@ -523,7 +522,7 @@ func TestV1CollectionFeed(t *testing.T) {
 	}
 	id, _ := strconv.ParseInt(strID(body["id"]), 10, 64)
 	t.Cleanup(func() {
-		_ = f.db.Exec(`DELETE FROM feed_activity WHERE link = ?`, "/collection/"+strconv.FormatInt(id, 10)).Error
+		testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE link = $1`, "/collection/"+strconv.FormatInt(id, 10))
 	})
 	if _, ok := g6feedRows(t, f, id)["COLLECTION_CREATION"]; !ok {
 		t.Fatalf("no creation row for a public collection")

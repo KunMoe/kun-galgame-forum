@@ -12,6 +12,7 @@ import { settle } from '../../shared/utils/api/problem'
 import { documentPlainText } from '../../shared/utils/content/plainText'
 import { truncateRunes } from '../../shared/utils/format'
 import type { KunOgCardKind } from '../../shared/utils/ogCard'
+import { buildAnnualRecap } from './annualRecapOgCard'
 import { resourceTypeLabel } from '../../shared/utils/galgameResourceVocab'
 
 export interface KunOgCard {
@@ -40,8 +41,10 @@ export const kunOgSignedUrl = (card: KunOgCard): string | null => {
   const sig = createHmac('sha256', ogSiteKey)
     .update(`${card.template}\n${d}`)
     .digest('base64url')
+  // Only an `ogk_<id>.<secret>` key has a public half; splitting an older key would publish it.
+  const keyId = ogSiteKey.startsWith('ogk_') ? `&k=${ogSiteKey.split('.')[0]}` : ''
   // eslint-disable-next-line no-restricted-syntax -- the OG card service's API, not the forum's
-  return `${ogBaseUrl}/v1/og/${card.template}?d=${d}&sig=${sig}`
+  return `${ogBaseUrl}/v1/og/${card.template}?d=${d}${keyId}&sig=${sig}`
 }
 
 export const kunOgSiteCard = (origin: string): KunOgCard => ({
@@ -254,7 +257,8 @@ const builders: Record<
   galgame: buildGalgame,
   character: buildCharacter,
   staff: buildStaff,
-  official: buildOfficial
+  official: buildOfficial,
+  'annual-recap': buildAnnualRecap
 }
 
 /**

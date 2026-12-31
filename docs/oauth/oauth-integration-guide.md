@@ -12,7 +12,9 @@
 
 ### 1.1 注册 OAuth 客户端
 
-在 NextMoe·未萌 管理台创建 OAuth 客户端，必须正确配置以下字段（**任何一项错配都会导致 refresh 后用户被踢回登录页**）：
+**第三方网站和应用在开发者平台自助创建**，不需要管理台权限：登录 <https://developer.nextmoe.dev/dashboard>，创建应用，再到应用详情页的「用户登录」卡片填回调地址。完整步骤、可运行的示例和报错对照见 <https://developer.nextmoe.dev/docs/oauth-login>。开启用户登录时可以选要不要 `client_secret`：有自己服务端的网站选带密钥的类型，本文的写法直接适用；桌面和手机应用选不带密钥的类型，强制 PKCE。
+
+管理台（`admin.nextmoe.dev`）只由平台运营使用，用来给一方站点建客户端，必须正确配置以下字段（**任何一项错配都会导致 refresh 后用户被踢回登录页**）：
 
 | 字段 | 说明 | 错配的后果 |
 |------|------|----------|
@@ -26,6 +28,8 @@
 
 ### 1.2 confidential 还是 public？
 
+> 开发者平台的自助应用在「用户登录」里选类型，对应的就是下面这两种。
+
 **这个决策直接影响 token 流程，错了 refresh 直接挂。**
 
 | 你的部署形态 | client 类型 | client_secret 用法 |
@@ -34,8 +38,6 @@
 | 纯浏览器 SPA / 手机 App（galgame wiki 的 admin UI）| **public（`is_public=true`）**| **没有 secret**；改用 PKCE |
 
 **判别一句话**：浏览器看得到 token 流转 → public；只在服务端流转 → confidential。kungal / moyu 是 SSR 后端代理用户 token，**应该是 confidential**。
-
-### 1.3 OAuth Server 地址
 
 ### 1.3 OAuth Server 地址
 
@@ -787,7 +789,7 @@ OAuth 是单一用户身份源（single source of truth）。kungal / moyu / gal
 
 OAuth 这边**不发布 SDK 代码** —— API 是契约，每个 consumer 自己实现一个薄客户端。原因和实现指南详见：
 
-> [docs/migration/user/08-downstream-integration.md §4 客户端实现指南](../../migration/user/08-downstream-integration.md#4-客户端实现指南)
+> [18-user-client.md 用户信息客户端实现指南](./18-user-client.md)
 
 文档里有：
 

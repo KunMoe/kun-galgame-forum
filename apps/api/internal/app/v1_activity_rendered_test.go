@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -21,15 +23,15 @@ const (
 func (f *activityFix) seedSubjectsOfShownWork(t *testing.T) {
 	t.Helper()
 	clean := func() {
-		_ = f.db.Exec(`DELETE FROM galgame_quiz WHERE id IN (?, ?)`, acQuizOnShown, acQuizNoRow).Error
+		testdb.Exec(t, f.db, `DELETE FROM galgame_quiz WHERE id IN ($1, $2)`, acQuizOnShown, acQuizNoRow)
 	}
 	clean()
 	t.Cleanup(clean)
 	at := acTie.Add(8 * time.Hour)
 	for _, q := range []struct{ id, work int }{{acQuizOnShown, acWorkShown}, {acQuizNoRow, acWorkNoRow}} {
 		f.run(t, `INSERT INTO galgame_quiz (id, user_id, type, question, status_update_time, created, updated)
-			VALUES (?, ?, 'single', 'Which route', ?, ?, ?)`, q.id, acUserAlice, at, at, at)
-		f.run(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES (?, ?)`, q.id, q.work)
+			VALUES ($1, $2, 'single', 'Which route', $3, $4, $5)`, q.id, acUserAlice, at, at, at)
+		f.run(t, `INSERT INTO galgame_quiz_galgame (quiz_id, work_id) VALUES ($1, $2)`, q.id, q.work)
 	}
 	for _, c := range []struct {
 		typ    string
@@ -42,7 +44,7 @@ func (f *activityFix) seedSubjectsOfShownWork(t *testing.T) {
 		{"GALGAME_QUIZ_COMMENT_CREATION", acQuizNoRowCmt, fmt.Sprintf("/galgame-quiz/%d", acQuizNoRow)},
 	} {
 		f.run(t, `INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, is_nsfw, created)
-			VALUES (?, ?, ?, 0, 'a comment', ?, false, ?)`, c.typ, c.source, acUserBob, c.link, at)
+			VALUES ($1, $2, $3, 0, 'a comment', $4, false, $5)`, c.typ, c.source, acUserBob, c.link, at)
 	}
 }
 
@@ -57,8 +59,8 @@ func TestV1ActivitiesHideWhileTheirWorkIsNotRendered(t *testing.T) {
 		f.rowID(t, "GALGAME_QUIZ_COMMENT_CREATION", acQuizComment),
 	}
 	var onWork []int64
-	if err := f.db.Raw(`SELECT id FROM feed_activity WHERE work_id = ?`, acWorkShown).Scan(&onWork).Error; err != nil || len(onWork) < 3 {
-		t.Fatalf("rows carrying the work id: %v %v", onWork, err)
+	if testdb.Read(t, f.db, &onWork, `SELECT id FROM feed_activity WHERE work_id = $1`, acWorkShown); len(onWork) < 3 {
+		t.Fatalf("rows carrying the work id: %v", onWork)
 	}
 	for _, id := range onWork {
 		tied = append(tied, fmt.Sprint(id))
@@ -69,7 +71,7 @@ func TestV1ActivitiesHideWhileTheirWorkIsNotRendered(t *testing.T) {
 		f.rowID(t, "TOPIC_CREATION", acTopicNormal),
 	}
 	setRendered := func(rendered bool) {
-		f.run(t, `UPDATE galgame SET catalog_rendered = ? WHERE id = ?`, rendered, acWorkShown)
+		f.run(t, `UPDATE galgame SET catalog_rendered = $1 WHERE id = $2`, rendered, acWorkShown)
 	}
 	stream := func(limit int) []string {
 		return activityIDs(f.walk(t, url.Values{}, limit), mine)

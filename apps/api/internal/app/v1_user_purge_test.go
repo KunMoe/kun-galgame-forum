@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	adminRepo "kun-galgame-api/internal/admin/repository"
-	adminService "kun-galgame-api/internal/admin/service"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/communityclient"
 )
@@ -93,10 +94,9 @@ func newPurgeFix(t *testing.T) *purgeFix {
 	}))
 	t.Cleanup(catalog.Close)
 
-	f.AdminPurge = adminService.NewPurgeService(adminRepo.NewPurgeRepository(f.db), f.UserClient,
+	f.AdminPurge = purge.NewPurgeService(purgeRepo.NewPurgeRepository(f.db), f.UserClient,
 		communityclient.New(communityclient.Config{BaseURL: community.URL, ClientID: "c", ClientSecret: "s"}),
 		catalogclient.New(catalogclient.Config{BaseURL: catalog.URL, AppKey: "k"}))
-	f.Fiber = newFiber()
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 
@@ -116,33 +116,29 @@ func (f *purgeFix) cleanupPurge(t *testing.T) {
 		`DELETE FROM kungal_user_state WHERE user_id BETWEEN 930450000 AND 930450999`,
 		`DELETE FROM feed_activity WHERE user_id BETWEEN 930450000 AND 930450999`,
 	} {
-		if err := f.db.Exec(q).Error; err != nil {
-			t.Errorf("u3c cleanup: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q)
 	}
 }
 
 func (f *purgeFix) seedPurge(t *testing.T) {
 	t.Helper()
 	at := time.Now().AddDate(0, 0, -3)
-	f.run(t, `INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, 10, ?, ?)`, u3cTarget, at, at)
+	f.run(t, `INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, 10, $2, $3)`, u3cTarget, at, at)
 	f.run(t, `INSERT INTO topic (
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, 'u3c spam', 'body', 0, 0, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, 'u3c spam', 'body', 0, 0, 'galgame', $2, $3, $4, $5, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 		u3cTopic, at, at, at, u3cTarget)
 	f.run(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-		VALUES (?, 'spam reply', 9, ?, ?, 0, 0, ?, ?)`, u3cReply, u3cTarget, w3TopicPub, at, at)
+		VALUES ($1, 'spam reply', 9, $2, $3, 0, 0, $4, $5)`, u3cReply, u3cTarget, w3TopicPub, at, at)
 	f.run(t, `INSERT INTO message (sender_id, receiver_id, type, content, created, updated)
-		VALUES (?, ?, 'liked', 'm', ?, ?)`, u3cTarget, w3UserAlice, at, at)
+		VALUES ($1, $2, 'liked', 'm', $3, $4)`, u3cTarget, w3UserAlice, at, at)
 }
 
 func (f *purgeFix) run(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("u3c seed: %v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
 func (f *purgeFix) setOAuthRoles(id int, roles []string) {
@@ -181,19 +177,17 @@ func problemOrObject(t *testing.T, body []byte) map[string]any {
 func (f *purgeFix) count(t *testing.T, q string, args ...any) int {
 	t.Helper()
 	var n int
-	if err := f.db.Raw(q, args...).Scan(&n).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &n, q, args...)
 	return n
 }
 
 func (f *purgeFix) intact(t *testing.T) {
 	t.Helper()
-	if f.count(t, `SELECT count(*) FROM topic WHERE id = ?`, u3cTopic) != 1 ||
-		f.count(t, `SELECT count(*) FROM topic_reply WHERE id = ?`, u3cReply) != 1 {
+	if f.count(t, `SELECT count(*) FROM topic WHERE id = $1`, u3cTopic) != 1 ||
+		f.count(t, `SELECT count(*) FROM topic_reply WHERE id = $1`, u3cReply) != 1 {
 		t.Error("the target's content is gone")
 	}
-	if n := f.count(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = ?`, u3cTarget); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = $1`, u3cTarget); n != 0 {
 		t.Errorf("%d archive rows for a purge that did not happen", n)
 	}
 	if f.communityPurge.Load() != 0 || f.folderPurge.Load() != 0 {
@@ -270,9 +264,11 @@ func TestV1UserContentPreview(t *testing.T) {
 
 func TestV1PurgeUserContent(t *testing.T) {
 	f := newPurgeFix(t)
-	t.Cleanup(func() { f.db.Exec(`DELETE FROM message WHERE subject_kind = 'user' AND subject_id = ?`, u3cTarget) })
+	t.Cleanup(func() {
+		testdb.Exec(t, f.db, `DELETE FROM message WHERE subject_kind = 'user' AND subject_id = $1`, u3cTarget)
+	})
 	f.run(t, `INSERT INTO message (sender_id, receiver_id, type, content, link, subject_kind, subject_id, root_kind, root_id, created, updated)
-		VALUES (?, ?, 'followee-activity', 'about the target', ?, 'user', ?, 'user', ?, now(), now())`,
+		VALUES ($1, $2, 'followee-activity', 'about the target', $3, 'user', $4, 'user', $5, now(), now())`,
 		w3UserBob, w3UserAlice, "/user/"+strconv.Itoa(u3cTarget), u3cTarget, u3cTarget)
 	resp, body := f.purge(t, "sess-admin", strconv.Itoa(u3cTarget), nil)
 	if resp.StatusCode != http.StatusNoContent {
@@ -293,9 +289,7 @@ func TestV1PurgeUserContent(t *testing.T) {
 		TableName  string
 		OperatorID int
 	}
-	if err := f.db.Raw(`SELECT table_name, operator_id FROM user_purge_archive WHERE target_user_id = ?`, u3cTarget).Scan(&archived).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &archived, `SELECT table_name, operator_id FROM user_purge_archive WHERE target_user_id = $1`, u3cTarget)
 	tables := map[string]bool{}
 	for _, a := range archived {
 		tables[a.TableName] = true
@@ -371,10 +365,10 @@ func TestV1PurgeRemoteFailureIsRetried(t *testing.T) {
 	if resp.StatusCode != http.StatusServiceUnavailable || body["code"] != "SERVICE_UNAVAILABLE" {
 		t.Fatalf("purge with community down %d %+v", resp.StatusCode, body)
 	}
-	if f.count(t, `SELECT count(*) FROM topic WHERE id = ?`, u3cTopic) != 0 {
+	if f.count(t, `SELECT count(*) FROM topic WHERE id = $1`, u3cTopic) != 0 {
 		t.Error("the local part did not run before the community failed")
 	}
-	if f.count(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = ?`, u3cTarget) == 0 {
+	if f.count(t, `SELECT count(*) FROM user_purge_archive WHERE target_user_id = $1`, u3cTarget) == 0 {
 		t.Error("the local part left no archive")
 	}
 
@@ -398,7 +392,7 @@ func TestV1PurgeRemoteFailureIsRetried(t *testing.T) {
 
 func TestV1PurgeWaitsForADraw(t *testing.T) {
 	f := newPurgeFix(t)
-	f.run(t, `INSERT INTO topic_lottery (id, topic_id, user_id, title, status, created, updated) VALUES (?, ?, ?, 'u3c', 'drawing', now(), now())`,
+	f.run(t, `INSERT INTO topic_lottery (id, topic_id, user_id, title, status, created, updated) VALUES ($1, $2, $3, 'u3c', 'drawing', now(), now())`,
 		u3cLottery, u3cTopic, u3cTarget)
 	resp, body := f.purge(t, "sess-admin", strconv.Itoa(u3cTarget), nil)
 	if resp.StatusCode != http.StatusConflict || body["code"] != "LOTTERY_DRAWN" {

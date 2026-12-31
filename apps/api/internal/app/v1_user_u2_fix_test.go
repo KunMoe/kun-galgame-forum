@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -43,9 +45,7 @@ func (f *meFix) putMuted(t *testing.T, session string, types []string) (*http.Re
 
 func (f *meFix) execSQL(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("sql: %v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
 func (f *meFix) insertTopic(t *testing.T, id, user, status int, created time.Time) {
@@ -54,16 +54,14 @@ func (f *meFix) insertTopic(t *testing.T, id, user, status int, created time.Tim
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, ?, 0, ?, 'galgame', ?, ?, ?, ?, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
+		) VALUES ($1, $2, $3, 0, $4, 'galgame', $5, $6, $7, $8, false, 'public', '', 0, 0, 0, 0, 0, 0, 0, 0, '', 0)`,
 		id, "u2-"+strconv.Itoa(id), "body", status, created, created, created, user)
 }
 
 func (f *meFix) mutedStored(t *testing.T, userID int) []string {
 	t.Helper()
 	var raw string
-	if err := f.db.Raw(`SELECT muted_notification_types::text FROM kungal_user_state WHERE user_id = ?`, userID).Scan(&raw).Error; err != nil {
-		t.Fatalf("muted stored: %v", err)
-	}
+	testdb.Read(t, f.db, &raw, `SELECT muted_notification_types::text FROM kungal_user_state WHERE user_id = $1`, userID)
 	var keys []string
 	if err := json.Unmarshal([]byte(raw), &keys); err != nil {
 		t.Fatalf("muted json %q: %v", raw, err)

@@ -3,8 +3,8 @@
 // container, which carries the API's environment, so neither the database nor
 // the S2S credentials appear on a command line:
 //
-//	docker compose -f docker-compose.prod.yml -p kun-visual-novel-forum-iunwa9 \
-//	  run --rm tools purge-restore [-commit] <purge_id>
+//	docker compose -f docker-compose.prod.yml -f compose.site.yml \
+//	  --profile jobs run --rm tools purge-restore [-commit] <purge_id>
 //
 // Without -commit the forum restore is rolled back after its report is printed
 // and community is not called. See refs/docs/proj/api-v1/waves/u3c-purge.md §6.
@@ -17,9 +17,9 @@ import (
 	"os"
 	"time"
 
-	"kun-galgame-api/internal/admin/repository"
-	"kun-galgame-api/internal/admin/service"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/purge"
+	purgeRepo "kun-galgame-api/internal/platform/purge/repository"
 	"kun-galgame-api/pkg/communityclient"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
@@ -48,13 +48,13 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Init(cfg.Server.Mode)
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
+	pool := database.MustOpen(context.Background(), cfg.Database)
 
 	community := communityclient.New(communityclient.Config{
 		BaseURL: cfg.Community.BaseURL, ClientID: cfg.Community.ClientID, ClientSecret: cfg.Community.ClientSecret,
 	})
 
-	svc := service.NewPurgeService(repository.NewPurgeRepository(db), nil, community, nil)
+	svc := purge.NewPurgeService(purgeRepo.NewPurgeRepository(pool), nil, community, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	report, err := svc.Restore(ctx, purgeID, *commit)
@@ -65,7 +65,7 @@ func main() {
 	}
 }
 
-func printReport(purgeID uuid.UUID, commit bool, r service.PurgeRestoreReport) {
+func printReport(purgeID uuid.UUID, commit bool, r purge.PurgeRestoreReport) {
 	if r.Local.TargetUserID == 0 {
 		return
 	}

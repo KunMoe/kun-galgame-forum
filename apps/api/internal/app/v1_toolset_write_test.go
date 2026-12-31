@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -31,7 +31,7 @@ func TestV1CreateToolset(t *testing.T) {
 		aw[0].ref != moemoepoint.Ref("toolset", asInt(got["id"])) || aw[0].key != moemoepoint.Key("toolset_create", id) {
 		t.Errorf("award %+v", aw)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_contributor WHERE toolset_id = ? AND user_id = ?`, asInt(id), w3UserAlice); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset_contributor WHERE toolset_id = $1 AND user_id = $2`, asInt(id), w3UserAlice); n != 1 {
 		t.Errorf("contributor %d", n)
 	}
 
@@ -106,7 +106,7 @@ func TestV1UpdateToolsetTrustOnlyChangedText(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || got["toolset_type"] != "launcher" {
 		t.Fatalf("type-only patch %d %+v", resp.StatusCode, got)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE id = ? AND type = 'launcher'`, g1TSMain); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE id = $1 AND type = 'launcher'`, g1TSMain); n != 1 {
 		t.Error("type was not written")
 	}
 	resp, got = f.ts(t, http.MethodPatch, "/api/v1/toolsets/"+idStr(g1TSMain), "/toolsets/{toolset_id}", "sess-alice", "",
@@ -140,7 +140,7 @@ func TestV1DeleteToolset(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete %d", resp.StatusCode)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE id = ?`, g1TSBob); n != 0 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM galgame_toolset WHERE id = $1`, g1TSBob); n != 0 {
 		t.Error("row remained")
 	}
 	aw := f.snapshotAwards()

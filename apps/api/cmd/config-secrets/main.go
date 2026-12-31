@@ -16,8 +16,8 @@ import (
 	"sort"
 	"strings"
 
-	"kun-galgame-api/internal/envconfig"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/envconfig"
 	"kun-galgame-api/pkg/config"
 
 	"github.com/joho/godotenv"
@@ -62,8 +62,8 @@ func run(in io.Reader, out io.Writer, keys string, apply bool) error {
 	if config.StoreKey() == nil {
 		return envconfig.ErrStoreOff
 	}
-	store := envconfig.New(database.NewPostgres(cfg.Database, cfg.Server.Mode), config.StoreKey())
 	ctx := context.Background()
+	store := envconfig.New(database.MustOpen(ctx, cfg.Database), config.StoreKey())
 	stored, err := store.All(ctx)
 	if err != nil {
 		return err

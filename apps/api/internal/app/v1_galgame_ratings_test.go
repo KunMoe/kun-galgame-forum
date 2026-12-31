@@ -182,7 +182,7 @@ func TestV1RatingsDetail(t *testing.T) {
 		t.Errorf("work_summary %v", ws)
 	}
 	f.onRating(t, http.MethodGet, "", grRatingAlice, "", nil)
-	if n := f.count(t, `SELECT view FROM galgame_rating WHERE id = ?`, grRatingAlice); n != 4 {
+	if n := f.count(t, `SELECT view FROM galgame_rating WHERE id = $1`, grRatingAlice); n != 4 {
 		t.Errorf("stored view %d after two reads, want 4", n)
 	}
 
@@ -203,7 +203,7 @@ func TestV1RatingsDetail(t *testing.T) {
 	}
 
 	for i := range 60 {
-		f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, created, updated) VALUES (?, ?, now() + (? * interval '1 second'), now())`,
+		f.run(t, `INSERT INTO galgame_rating_like (galgame_rating_id, user_id, created, updated) VALUES ($1, $2, now() + ($3 * interval '1 second'), now())`,
 			grRatingAlice, grLiker+i, i)
 	}
 	_, out = f.onRating(t, http.MethodGet, "", grRatingAlice, "", nil)

@@ -12,7 +12,7 @@
 #
 # Quick start (infra must be up first → its network exists):
 #   docker compose build
-#   docker compose run --rm migrate     # ⚠ see docker/migrate runbook for the ORDER
+#   docker compose run --rm migrate
 #   docker compose up -d api web
 name: kungal
 
@@ -30,7 +30,7 @@ services:
     build:
       context: .
       dockerfile: docker/go.Dockerfile
-      args: { CMD: server, GO_VERSION: "1.26" }
+      args: { CMD: server, GO_VERSION: "1.27" }
     image: kungal/api
     env_file: [./docker/api.env]
     ports: ["15012:2334"]
@@ -73,17 +73,13 @@ services:
     restart: unless-stopped
 
   # ─────────────────────── one-off jobs (profile: jobs) ──────────────────────
-  # Not started by `up`. The kungal migration ORDER is non-trivial (005/006/007/
-  # 012/015 are deferred and must run AFTER oauth's migrate-users). For a fresh
-  # cross-repo bootstrap follow nextmoe-docs docs/shared/user-migration; routine deploys run the default
-  # set:
-  #   docker compose run --rm migrate                 # default (excludes 005/006/007/012/015)
-  #   docker compose run --rm migrate --only=015      # e.g. after 007 exists
+  # Not started by `up`; applies every pending migration:
+  #   docker compose run --rm migrate
   migrate:
     build:
       context: .
       dockerfile: docker/go.Dockerfile
-      args: { CMD: migrate, GO_VERSION: "1.26" }
+      args: { CMD: migrate, GO_VERSION: "1.27" }
     image: kungal/migrate
     env_file: [./docker/api.env]
     profiles: ["jobs"]

@@ -14,21 +14,21 @@ import (
 	"testing"
 	"time"
 
-	activityapiv1 "kun-galgame-api/internal/activity/apiv1"
-	activityRepo "kun-galgame-api/internal/activity/repository"
-	"kun-galgame-api/internal/apiv1"
-	"kun-galgame-api/internal/apiv1/content"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	activityapiv1 "kun-galgame-api/internal/platform/activity/apiv1"
+	activityRepo "kun-galgame-api/internal/platform/activity/repository"
+	"kun-galgame-api/internal/platform/content"
+	"kun-galgame-api/internal/platform/galgame/client"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/imageclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"gorm.io/gorm"
 )
 
 const (
@@ -104,7 +104,7 @@ func catalogItem(t *testing.T, id int, limit string) client.CatalogWorkListItem 
 
 type activityFix struct {
 	app     *App
-	db      *gorm.DB
+	db      *pgxpool.Pool
 	spec    *specConformance
 	catalog *fakeActivityCatalog
 	failOA  atomic.Bool
@@ -150,11 +150,10 @@ func newActivityFix(t *testing.T) *activityFix {
 	t.Cleanup(func() { _ = rdb.Close() })
 
 	images := func([]string) map[string]imageclient.ImageMeta { return map[string]imageclient.ImageMeta{} }
-	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: apiv1.SiteOrigin, Images: images, Users: uc.Users}
+	convert := &content.Converter{CDNBase: "https://image.test.example", SiteBase: httpapi.SiteOrigin, Images: images, Users: uc.Users}
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     testConfig(),
-		DB:         db,
+		Pool:       db,
 		Redis:      rdb,
 		UserClient: uc,
 		Authn:      middleware.NewAuthenticator(rdb, nil, nil),
@@ -168,88 +167,87 @@ func newActivityFix(t *testing.T) *activityFix {
 
 func (f *activityFix) run(t *testing.T, q string, args ...any) {
 	t.Helper()
-	if err := f.db.Exec(q, args...).Error; err != nil {
-		t.Fatalf("seed: %v\n%s", err, q)
-	}
+	testdb.Exec(t, f.db, q, args...)
 }
 
-func (f *activityFix) cleanup() {
+func (f *activityFix) cleanup(t *testing.T) {
+	t.Helper()
 	lo, hi := 950000001, 950000999
-	_ = f.db.Exec(`DELETE FROM topic_reaction WHERE topic_id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_upvote WHERE topic_id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_comment WHERE topic_id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`UPDATE topic SET best_answer_id = NULL WHERE id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_reply WHERE topic_id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic_section_relation WHERE topic_id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM topic WHERE id BETWEEN ? AND ?`, acTopicMin, acTopicMax).Error
-	_ = f.db.Exec(`DELETE FROM galgame_resource WHERE work_id BETWEEN ? AND ?`, lo, hi).Error
-	_ = f.db.Exec(`DELETE FROM galgame_activity WHERE work_id BETWEEN ? AND ?`, lo, hi).Error
-	_ = f.db.Exec(`DELETE FROM galgame_rating WHERE work_id BETWEEN ? AND ?`, lo, hi).Error
-	_ = f.db.Exec(`DELETE FROM galgame WHERE id BETWEEN ? AND ?`, lo, hi).Error
-	_ = f.db.Exec(`DELETE FROM feed_activity WHERE user_id BETWEEN ? AND ? OR source_id BETWEEN ? AND ? OR work_id BETWEEN ? AND ?`,
-		lo, hi, lo, hi, lo, hi).Error
+	testdb.Exec(t, f.db, `DELETE FROM topic_reaction WHERE topic_id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_upvote WHERE topic_id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_comment WHERE topic_id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `UPDATE topic SET best_answer_id = NULL WHERE id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_reply WHERE topic_id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic_section_relation WHERE topic_id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM topic WHERE id BETWEEN $1 AND $2`, acTopicMin, acTopicMax)
+	testdb.Exec(t, f.db, `DELETE FROM galgame_resource WHERE work_id BETWEEN $1 AND $2`, lo, hi)
+	testdb.Exec(t, f.db, `DELETE FROM galgame_activity WHERE work_id BETWEEN $1 AND $2`, lo, hi)
+	testdb.Exec(t, f.db, `DELETE FROM galgame_rating WHERE work_id BETWEEN $1 AND $2`, lo, hi)
+	testdb.Exec(t, f.db, `DELETE FROM galgame WHERE id BETWEEN $1 AND $2`, lo, hi)
+	testdb.Exec(t, f.db, `DELETE FROM feed_activity WHERE user_id BETWEEN $1 AND $2 OR source_id BETWEEN $3 AND $4 OR work_id BETWEEN $5 AND $6`,
+		lo, hi, lo, hi, lo, hi)
 }
 
 func (f *activityFix) seed(t *testing.T) {
 	t.Helper()
-	f.cleanup()
-	t.Cleanup(f.cleanup)
+	f.cleanup(t)
+	t.Cleanup(func() { f.cleanup(t) })
 	chatID, seekID := sectionID(t, f.db, "galgame-discussion"), sectionID(t, f.db, "resource-seeking")
 	topic := func(id, user int, title string, nsfw bool, created time.Time) {
 		f.run(t, `INSERT INTO topic (
 			id, title, content, view, status, category, status_update_time, created, updated,
 			user_id, is_nsfw, access_scope, cover_images, like_count, dislike_count, reply_count, comment_count,
 			favorite_count, upvote_count, view_7d, view_30d, hidden_by, last_reply_floor
-		) VALUES (?, ?, ?, 0, 0, 'galgame', ?, ?, ?, ?, ?, 'public', '', 0, 0, 3, 1, 2, 1, 0, 0, '', 0)`,
+		) VALUES ($1, $2, $3, 0, 0, 'galgame', $4, $5, $6, $7, $8, 'public', '', 0, 0, 3, 1, 2, 1, 0, 0, '', 0)`,
 			id, title, title+" body", acTie, created, created, user, nsfw)
 	}
 	topic(acTopicNormal, acUserAlice, "normal", false, acTie)
 	topic(acTopicHelp, acUserBob, "help", false, acTie)
 	topic(acTopicNSFW, acUserAlice, "adult", true, acTie.Add(time.Hour))
 	topic(acTopicBanned, acUserBanned, "banned", false, acTie)
-	f.run(t, `INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	f.run(t, `INSERT INTO topic_section_relation (topic_id, topic_section_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		acTopicNormal, chatID, acTie, acTie, acTopicHelp, seekID, acTie, acTie)
 	fileUnsectionedTopics(t, f.db, acTopicMin, acTopicMax)
 
 	reply := func(id, user, floor, status, likes int, body string) {
 		f.run(t, `INSERT INTO topic_reply (id, content, floor, user_id, topic_id, status, like_count, created, updated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, body, floor, user, acTopicNormal, status, likes, acTie, acTie)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, id, body, floor, user, acTopicNormal, status, likes, acTie, acTie)
 	}
 	reply(acReplyLiked, acUserBob, 1, 0, 5, "the liked reply")
 	reply(acReplyQuote, acUserAlice, 2, 0, 0, fmt.Sprintf("[@bob](kungal-user:%d) [#1](kungal-reply:%d) agreed", acUserBob, acReplyLiked))
 	reply(acReplyHidden, acUserBob, 3, 1, 99, "hidden but loved")
 	reply(acReplyBanned, acUserBanned, 4, 0, 0, "from a banned account")
 	f.run(t, `INSERT INTO topic_comment (id, topic_id, topic_reply_id, user_id, target_user_id, content, status, created, updated)
-		VALUES (?, ?, ?, ?, ?, 'nice', 0, ?, ?)`, acComment, acTopicNormal, acReplyLiked, acUserBob, acUserBob, acTie, acTie)
-	f.run(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated) VALUES (?, ?, ?, 'push', ?, ?)`,
+		VALUES ($1, $2, $3, $4, $5, 'nice', 0, $6, $7)`, acComment, acTopicNormal, acReplyLiked, acUserBob, acUserBob, acTie, acTie)
+	f.run(t, `INSERT INTO topic_upvote (id, topic_id, user_id, description, created, updated) VALUES ($1, $2, $3, 'push', $4, $5)`,
 		acUpvote, acTopicNormal, acUserBob, acTie.Add(2*time.Hour), acTie.Add(2*time.Hour))
-	f.run(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction) VALUES (?, ?, 'heart'), (?, ?, 'heart')`,
+	f.run(t, `INSERT INTO topic_reaction (topic_id, user_id, reaction) VALUES ($1, $2, 'heart'), ($3, $4, 'heart')`,
 		acTopicNormal, acUserBanned, acTopicNormal, acUserBob)
-	f.run(t, `UPDATE topic SET best_answer_id = ? WHERE id = ?`, acReplyLiked, acTopicNormal)
+	f.run(t, `UPDATE topic SET best_answer_id = $1 WHERE id = $2`, acReplyLiked, acTopicNormal)
 	feed := func(typ string, source, user int, body, link string, created time.Time) {
 		f.run(t, `INSERT INTO feed_activity (type, source_id, user_id, work_id, content, link, is_nsfw, created)
-			VALUES (?, ?, ?, 0, ?, ?, false, ?) ON CONFLICT (type, source_id) DO NOTHING`, typ, source, user, body, link, created)
+			VALUES ($1, $2, $3, 0, $4, $5, false, $6) ON CONFLICT (type, source_id) DO NOTHING`, typ, source, user, body, link, created)
 	}
 	feed("MESSAGE_UPVOTE", acMsgUpvote, acUserBob, "normal", fmt.Sprintf("/topic/%d", acTopicNormal), acTie.Add(2*time.Hour))
 	feed("MESSAGE_SOLUTION", acMsgSolved, acUserAlice, "the liked reply", fmt.Sprintf("/topic/%d?reply=1", acTopicNormal), acTie.Add(3*time.Hour))
 
 	for _, w := range []int{acWorkShown, acWorkGone, acWorkAdult} {
 		f.run(t, `INSERT INTO galgame (id, published, creator_user_id, resource_count, like_count, favorite_count, created, updated)
-			VALUES (?, true, ?, 1, 4, 5, ?, ?)`, w, acUserAlice, acTie.Add(4*time.Hour), acTie.Add(4*time.Hour))
+			VALUES ($1, true, $2, 1, 4, 5, $3, $4)`, w, acUserAlice, acTie.Add(4*time.Hour), acTie.Add(4*time.Hour))
 	}
 	for i, w := range []int{acWorkShown, acWorkGone, acWorkAdult} {
 		f.run(t, `INSERT INTO galgame_resource (id, work_id, user_id, type, language, platform, languages, platforms, size, note, created, updated)
-			VALUES (?, ?, ?, 'game', 'zh-cn', 'windows', '["ja-jp","zh-cn"]', '["and","win"]', '1.7GB', 'note', ?, ?)`,
+			VALUES ($1, $2, $3, 'game', 'zh-cn', 'windows', '["ja-jp","zh-cn"]', '["and","win"]', '1.7GB', 'note', $4, $5)`,
 			acResShown+i, w, acUserBob, acTie.Add(5*time.Hour), acTie.Add(5*time.Hour))
 	}
 	f.run(t, `INSERT INTO galgame_rating (id, recommend, overall, author_state, author_completion, short_summary, short_summary_text, spoiler_level, user_id, work_id, written_here, created, updated)
-		VALUES (?, 'yes', 7, 'on_hold', NULL, 'worth a second try', 'worth a second try', 'none', ?, ?, true, ?, ?),
-		       (?, 'no', 4, 'done', 'all', 'the twist is', 'the twist is', 'serious', ?, ?, true, ?, ?)`,
+		VALUES ($1, 'yes', 7, 'on_hold', NULL, 'worth a second try', 'worth a second try', 'none', $2, $3, true, $4, $5),
+		       ($6, 'no', 4, 'done', 'all', 'the twist is', 'the twist is', 'serious', $7, $8, true, $9, $10)`,
 		acRatingHold, acUserAlice, acWorkShown, acTie.Add(7*time.Hour), acTie.Add(7*time.Hour),
 		acRatingSpoiler, acUserBob, acWorkShown, acTie.Add(7*time.Hour), acTie.Add(7*time.Hour))
 	f.run(t, `INSERT INTO galgame_activity (id, wiki_revision_id, work_id, user_id, type, created, wiki_revision_number, edit_revision_id, edit_changed_fields)
-		VALUES (?, NULL, ?, ?, 'GALGAME_EDIT', ?, 3, ?, '["catalog.work.titles","catalog.work.covers.suppressed"]'),
-		       (?, 950000877, ?, ?, 'GALGAME_EDIT', ?, NULL, NULL, NULL), (?, NULL, ?, ?, 'GALGAME_EDIT', ?, NULL, NULL, NULL)`,
+		VALUES ($1, NULL, $2, $3, 'GALGAME_EDIT', $4, 3, $5, '["catalog.work.titles","catalog.work.covers.suppressed"]'),
+		       ($6, 950000877, $7, $8, 'GALGAME_EDIT', $9, NULL, NULL, NULL), ($10, NULL, $11, $12, 'GALGAME_EDIT', $13, NULL, NULL, NULL)`,
 		acEditEngine, acWorkShown, acUserBob, acTie.Add(6*time.Hour), acEditEngine,
 		acEditWiki, acWorkShown, acUserBob, acTie.Add(6*time.Hour),
 		acEditBare, acWorkShown, acUserBob, acTie.Add(6*time.Hour))
@@ -261,10 +259,7 @@ func (f *activityFix) call(t *testing.T, q url.Values) (*http.Response, map[stri
 	if f.session != "" {
 		req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: f.session})
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {
@@ -304,20 +299,15 @@ func (f *activityFix) walk(t *testing.T, q url.Values, limit int) []map[string]a
 
 func (f *activityFix) rowID(t *testing.T, typ string, source int) string {
 	t.Helper()
-	var id int64
-	if err := f.db.Raw(`SELECT id FROM feed_activity WHERE type = ? AND source_id = ?`, typ, source).Scan(&id).Error; err != nil || id == 0 {
-		t.Fatalf("no feed row %s/%d: %v", typ, source, err)
-	}
+	id := testdb.Get[int64](t, f.db, `SELECT id FROM feed_activity WHERE type = $1 AND source_id = $2`, typ, source)
 	return strconv.FormatInt(id, 10)
 }
 
 func (f *activityFix) ourRows(t *testing.T) map[string]bool {
 	t.Helper()
 	var ids []int64
-	if err := f.db.Raw(`SELECT id FROM feed_activity WHERE user_id BETWEEN 950000001 AND 950000999
-		OR source_id BETWEEN 950000001 AND 950000999 OR work_id BETWEEN 950000001 AND 950000999`).Scan(&ids).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Read(t, f.db, &ids, `SELECT id FROM feed_activity WHERE user_id BETWEEN 950000001 AND 950000999
+		OR source_id BETWEEN 950000001 AND 950000999 OR work_id BETWEEN 950000001 AND 950000999`)
 	out := map[string]bool{}
 	for _, id := range ids {
 		out[strconv.FormatInt(id, 10)] = true

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kun-galgame-api/internal/apiv1/gates"
+	"kun-galgame-api/internal/infrastructure/httpapi/gates"
 )
 
 func TestV1Gates(t *testing.T) {

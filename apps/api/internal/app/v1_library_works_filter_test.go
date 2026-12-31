@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/client"
 )
 
 func lastFilter(t *testing.T, f *g5Fix) string {

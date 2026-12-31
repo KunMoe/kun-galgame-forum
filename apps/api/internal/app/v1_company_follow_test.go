@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"kun-galgame-api/internal/galgame/client"
+	"kun-galgame-api/internal/platform/galgame/client"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
 )

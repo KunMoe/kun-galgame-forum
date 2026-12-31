@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"os"
 
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/repository"
-	"kun-galgame-api/internal/galgame/service"
 	"kun-galgame-api/internal/infrastructure/cache"
 	"kun-galgame-api/internal/infrastructure/database"
+	"kun-galgame-api/internal/platform/galgame/client"
+	mergeRepo "kun-galgame-api/internal/platform/galgame/merge/repository"
+	mergeService "kun-galgame-api/internal/platform/galgame/merge/service"
 	"kun-galgame-api/pkg/config"
 	"kun-galgame-api/pkg/logger"
 
@@ -34,17 +34,16 @@ func main() {
 	}
 	logger.Init(cfg.Server.Mode)
 
-	db := database.NewPostgres(cfg.Database, cfg.Server.Mode)
 	rdb := cache.NewRedis(cfg.Redis)
 	gc := client.New(cfg.NextMoeAPI.BaseURL, cfg.NextMoeAPI.APIKey, cfg.NextMoeAPI.ImageCDNBase)
 
 	if *replay {
-		if err := rdb.Del(context.Background(), service.MergeCursorKey).Err(); err != nil {
+		if err := rdb.Del(context.Background(), mergeService.MergeCursorKey).Err(); err != nil {
 			slog.Error("清除合并游标失败", "error", err)
 			os.Exit(1)
 		}
 		slog.Info("已清除合并游标, 本次将重放全部合并历史")
 	}
 
-	service.NewGalgameMergeSync(gc, repository.NewGalgameMergeRepository(db), rdb).Run()
+	mergeService.NewSync(gc, mergeRepo.NewFolds(database.MustOpen(context.Background(), cfg.Database)), rdb).Run(context.Background())
 }

@@ -194,6 +194,14 @@ describe('collectEntityUrls', () => {
           return jsonResponse(200, paged([{ id: '7', edited_at: null }], 1))
         case '/characters':
           return jsonResponse(200, paged([{ id: '8' }], 1))
+        case '/annual-recaps':
+          return jsonResponse(
+            200,
+            paged(
+              [{ owner: { id: '5' }, updated_at: '2027-01-01T00:00:00Z' }],
+              1
+            )
+          )
         case '/news-items': {
           const cursor = url.searchParams.get('cursor')
           return jsonResponse(200, {
@@ -230,6 +238,7 @@ describe('collectEntityUrls', () => {
         '/galgame/series/9',
         '/toolset/9',
         '/galgame-quiz/9',
+        '/annual-recap/share/5',
         '/news/1',
         '/news/2',
         '/doc/rules',

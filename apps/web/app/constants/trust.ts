@@ -95,8 +95,8 @@ export const trustThreadLabel = (post: ReviewThreadPost) => {
 }
 
 // What each action does is decided by the enforcement callback
-// (apps/api/internal/trust/enforce): only hide and remove touch content, and
-// only for the kinds registered in internal/app/app.go plus community posts.
+// (apps/api/internal/platform/trust/enforce): only hide and remove touch content, and
+// only for the kinds registered in internal/app/moderation.go plus community posts.
 const AUTO_KINDS = new Set([
   'forum_topic',
   'forum_reply',

@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/galgame"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/trust/gate"
 	legacyErrors "kun-galgame-api/pkg/errors"
 	"kun-galgame-api/pkg/linkcheck"
 )
@@ -92,8 +93,9 @@ func newResourceFix(t *testing.T, checker gate.Checker) *resourceFix {
 	f.ResourceCatalog = cat
 	f.ResourceClaim = claim.call
 	f.ResourceChecker = shares
-	f.GalgameV1 = galgameapiv1.New(cat, nil, f.UserClient, f.rdb, geCDN).WithWork(f.db, nil, nil, f.recordAward)
-	f.Fiber = newFiber()
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: cat, Users: f.UserClient, Award: f.recordAward, Pool: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	rf := &resourceFix{writeFix: f, cat: cat, claim: claim, shares: shares}
@@ -156,7 +158,7 @@ func (f *resourceFix) cleanupResources(t *testing.T) {
 		`DELETE FROM galgame WHERE id BETWEEN 943000001 AND 943000099`,
 		`DELETE FROM kungal_user_state WHERE user_id IN (930004101, 930004102)`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -164,20 +166,18 @@ func (f *resourceFix) seedResources(t *testing.T) {
 	t.Helper()
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("resource seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	tied := time.Date(2026, 9, 10, 8, 0, 0, 0, time.UTC)
-	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES (?, 7, ?, ?), (?, 7, ?, ?)
+	run(`INSERT INTO kungal_user_state (user_id, moemoepoint, created, updated) VALUES ($1, 7, $2, $3), ($4, 7, $5, $6)
 		ON CONFLICT (user_id) DO NOTHING`, g3HiddenA, base, base, g3HiddenB, base, base)
 	run(`INSERT INTO galgame (id, view, created, updated, published, content_limit, resource_update_time, resource_count, resource_publish_banned)
-		VALUES (?, 0, ?, ?, true, 'sfw', ?, 8, false),
-		       (?, 0, ?, ?, true, 'nsfw', ?, 1, false),
-		       (?, 0, ?, ?, false, 'sfw', ?, 0, false),
-		       (?, 0, ?, ?, true, 'sfw', ?, 1, true),
-		       (?, 0, ?, ?, true, 'sfw', ?, 0, false)`,
+		VALUES ($1, 0, $2, $3, true, 'sfw', $4, 8, false),
+		       ($5, 0, $6, $7, true, 'nsfw', $8, 1, false),
+		       ($9, 0, $10, $11, false, 'sfw', $12, 0, false),
+		       ($13, 0, $14, $15, true, 'sfw', $16, 1, true),
+		       ($17, 0, $18, $19, true, 'sfw', $20, 0, false)`,
 		g3WorkSFW, base, base, base,
 		g3WorkNSFW, base, base, base,
 		g3WorkUnpub, base, base, base,
@@ -189,32 +189,32 @@ func (f *resourceFix) seedResources(t *testing.T) {
 	for i := 0; i < 7; i++ {
 		id := g3ResTied + i
 		run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-			VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', ?, 0, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+			VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', $2, 0, $3, $4, 0, 0, 0, 0, '[]'::jsonb, $5, $6)`,
 			id, note, g3WorkSFW, authors[i], tied, tied)
 	}
 
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', 'Main pack', '官方最新', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '2.5 GB', 'abcd', 'zip', 'A **note**', 0, ?, ?, 0, 0, 3, 1, '["Example"]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', 'Main pack', '官方最新', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '2.5 GB', 'abcd', 'zip', 'A **note**', 0, $2, $3, 0, 0, 3, 1, '["Example"]'::jsonb, $4, $5)`,
 		g3ResMain, g3WorkSFW, w3UserAlice, base.Add(time.Hour), base)
-	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES ($1, $2, $3, $4), ($5, $6, $7, $8)`,
 		g3SecretURL, g3ResMain, base, base, g3OtherURL, g3ResMain, base, base)
 
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'expired pack', 1, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'expired pack', 1, $2, $3, 0, 0, 0, 0, '[]'::jsonb, $4, $5)`,
 		g3ResExpired, g3WorkSFW, w3UserBob, base, base)
-	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES (?, ?, ?, ?)`,
+	run(`INSERT INTO galgame_resource_link (url, galgame_resource_id, created, updated) VALUES ($1, $2, $3, $4)`,
 		"https://dead.example.invalid/x", g3ResExpired, base, base)
 
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'count zero', 0, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'count zero', 0, $2, $3, 0, 0, 0, 0, '[]'::jsonb, $4, $5)`,
 		g3ResCount0, g3WorkCount0, w3UserOther, base, base)
 
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'nsfw pack', 0, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'nsfw pack', 0, $2, $3, 0, 0, 0, 0, '[]'::jsonb, $4, $5)`,
 		g3ResNSFW, g3WorkNSFW, w3UserBob, base, base)
 
 	run(`INSERT INTO galgame_resource (id, type, language, platform, title, version_label, languages, platforms, runtimes, size, code, password, note, status, work_id, user_id, like_count, comment_count, view, download, provider_name, created, updated)
-		VALUES (?, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'banned work pack', 0, ?, ?, 0, 0, 0, 0, '[]'::jsonb, ?, ?)`,
+		VALUES ($1, 'game', 'zh-cn', 'windows', '', '', '["zh-cn"]'::jsonb, '["win"]'::jsonb, '["native-win"]'::jsonb, '1 GB', '', '', 'banned work pack', 0, $2, $3, 0, 0, 0, 0, '[]'::jsonb, $4, $5)`,
 		g3ResBanned, g3WorkBanned, w3UserGrant, base, base)
 }
 

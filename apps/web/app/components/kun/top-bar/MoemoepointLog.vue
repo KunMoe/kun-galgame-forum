@@ -53,7 +53,8 @@ const BEHAVIOR_LABEL: Record<string, string> = {
   'content_removed:topic_upvote': '推话题消耗',
   'content_removed:topic_lottery_escrow': '抽奖奖池托管',
   'content_approved:topic_lottery_escrow': '抽奖奖池退回',
-  'content_approved:topic_lottery': '抽奖中奖'
+  'content_approved:topic_lottery': '抽奖中奖',
+  'content_approved:annual_recap': '年终总结扭蛋'
 }
 
 const refKindOf = (ref: string) => ref.split(':')[0] ?? ''
@@ -110,7 +111,9 @@ const fetchPage = async (more = false) => {
     return
   }
 
-  entries.value = more ? [...entries.value, ...page.data.items] : page.data.items
+  entries.value = more
+    ? [...entries.value, ...page.data.items]
+    : page.data.items
   nextCursor.value = page.data.next_cursor
   status.value = 'idle'
 }
@@ -200,7 +203,9 @@ watch(isOpen, (open) => {
         </KunButton>
       </div>
 
-      <div class="border-default-200 flex items-center justify-center border-t pt-2">
+      <div
+        class="border-default-200 flex items-center justify-center border-t pt-2"
+      >
         <KunLink
           to="/point"
           class="text-primary text-sm underline underline-offset-4"

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const (
@@ -54,9 +56,7 @@ func newWebsiteFix(t *testing.T) *writeFix {
 
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	base := time.Date(2025, 7, 20, 22, 3, 23, 0, time.UTC)
 	for _, c := range []struct {
@@ -64,11 +64,11 @@ func newWebsiteFix(t *testing.T) *writeFix {
 		slug  string
 		order int
 	}{{wsCatMain, "wt-main", 10}, {wsCatTieA, "wt-tie-a", 20}, {wsCatTieB, "wt-tie-b", 20}, {wsCatEmpty, "wt-empty", 30}} {
-		run(`INSERT INTO galgame_website_category (id, name, label, description, sort_order, created, updated) VALUES (?, ?, ?, '', ?, ?, ?)`,
+		run(`INSERT INTO galgame_website_category (id, name, label, description, sort_order, created, updated) VALUES ($1, $2, $3, '', $4, $5, $6)`,
 			c.id, c.slug, "label "+c.slug, c.order, base, base)
 	}
 	run(`INSERT INTO galgame_website_tag_group (id, name, label, description, sort_order, multi_select, created, updated)
-		VALUES (?, 'wt-single', 'single', '', 10, false, ?, ?), (?, 'wt-multi', 'multi', '', 20, true, ?, ?)`,
+		VALUES ($1, 'wt-single', 'single', '', 10, false, $2, $3), ($4, 'wt-multi', 'multi', '', 20, true, $5, $6)`,
 		wsGroupSingle, base, base, wsGroupMulti, base, base)
 	for _, tg := range []struct {
 		id, level int
@@ -78,7 +78,7 @@ func newWebsiteFix(t *testing.T) *writeFix {
 		{wsTagA, 10, "wt-a", ptr(wsGroupSingle)}, {wsTagB, 5, "wt-b", ptr(wsGroupSingle)},
 		{wsTagMulti, 3, "wt-multi-tag", ptr(wsGroupMulti)}, {wsTagLoose, -5, "wt-loose", nil},
 	} {
-		run(`INSERT INTO galgame_website_tag (id, level, name, label, description, group_id, created, updated) VALUES (?, ?, ?, ?, '', ?, ?, ?)`,
+		run(`INSERT INTO galgame_website_tag (id, level, name, label, description, group_id, created, updated) VALUES ($1, $2, $3, $4, '', $5, $6, $7)`,
 			tg.id, tg.level, tg.slug, "label "+tg.slug, tg.group, base, base)
 	}
 
@@ -86,7 +86,7 @@ func newWebsiteFix(t *testing.T) *writeFix {
 		t.Helper()
 		run(`INSERT INTO galgame_website (id, name, url, create_time, description, icon, icon_image_hash, language, age_limit, domain,
 			category_id, user_id, created, updated, status)
-			VALUES (?, ?, ?, '2014-05-01', 'a description long enough', '', '', 'zh-cn', ?, ?, ?, ?, ?, ?, 'normal')`,
+			VALUES ($1, $2, $3, '2014-05-01', 'a description long enough', '', '', 'zh-cn', $4, $5, $6, $7, $8, $9, 'normal')`,
 			id, fmt.Sprintf("Site %d", id), wsHost(id), ageLimit, fmt.Sprintf(`["https://%s"]`, wsHost(id)),
 			cat, w3UserStaff, created, created)
 	}
@@ -104,10 +104,10 @@ func newWebsiteFix(t *testing.T) *writeFix {
 		}
 		site(wsSiteTie+i, cat, age, base.Add(123456*time.Microsecond))
 	}
-	run(`UPDATE galgame_website SET icon_image_hash = ? WHERE id = ?`, wsIconHash, wsSiteIcon)
-	run(`UPDATE galgame_website SET icon = 'https://favicon.example/f.ico' WHERE id = ?`, wsSiteMain)
+	run(`UPDATE galgame_website SET icon_image_hash = $1 WHERE id = $2`, wsIconHash, wsSiteIcon)
+	run(`UPDATE galgame_website SET icon = 'https://favicon.example/f.ico' WHERE id = $1`, wsSiteMain)
 	for _, rel := range [][2]int{{wsSiteMain, wsTagA}, {wsSiteMain, wsTagMulti}, {wsSiteMain, wsTagLoose}, {wsSiteTie, wsTagB}, {wsSiteTie + 1, wsTagB}} {
-		run(`INSERT INTO galgame_website_tag_relation (galgame_website_id, galgame_website_tag_id, created, updated) VALUES (?, ?, ?, ?)`,
+		run(`INSERT INTO galgame_website_tag_relation (galgame_website_id, galgame_website_tag_id, created, updated) VALUES ($1, $2, $3, $4)`,
 			rel[0], rel[1], base, base)
 	}
 	return f
@@ -127,7 +127,7 @@ func (f *writeFix) cleanupWebsites(t *testing.T) {
 		`DELETE FROM galgame_website_tag_group WHERE id BETWEEN 930000711 AND 930000719 OR name LIKE 'wt-%'`,
 		`DELETE FROM galgame_website_category WHERE id BETWEEN 930000701 AND 930000709 OR name LIKE 'wt-%'`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 

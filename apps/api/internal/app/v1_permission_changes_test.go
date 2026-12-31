@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"testing"
 	"time"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 func (f *permFix) seedChanges(t *testing.T) {
@@ -16,18 +18,14 @@ func (f *permFix) seedChanges(t *testing.T) {
 		if i%2 == 1 {
 			subjectKind, subject = "user", fmt.Sprint(pmModTarget)
 		}
-		if err := f.db.Exec(`INSERT INTO permission_audit_log (operator_id, subject_kind, subject, action, before_rows, after_rows, created_at)
-			VALUES (?, ?, ?, 'replace', '[]', '[{"permission":"doc.edit","effect":"revoke"}]', ?)`,
-			pmAdmin, subjectKind, subject, tie).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO permission_audit_log (operator_id, subject_kind, subject, action, before_rows, after_rows, created_at)
+			VALUES ($1, $2, $3, 'replace', '[]', '[{"permission":"doc.edit","effect":"revoke"}]', $4)`,
+			pmAdmin, subjectKind, subject, tie)
 	}
 	for i := 1; i <= 3; i++ {
-		if err := f.db.Exec(`INSERT INTO permission_audit_log (operator_id, subject_kind, subject, action, before_rows, after_rows, created_at)
-			VALUES (?, 'role', 'creator', 'reset', '[{"permission":"topic.hide","effect":"grant"}]', '[]', ?)`,
-			pmRen, tie.Add(time.Duration(i)*time.Hour)).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO permission_audit_log (operator_id, subject_kind, subject, action, before_rows, after_rows, created_at)
+			VALUES ($1, 'role', 'creator', 'reset', '[{"permission":"topic.hide","effect":"grant"}]', '[]', $2)`,
+			pmRen, tie.Add(time.Duration(i)*time.Hour))
 	}
 }
 
@@ -40,7 +38,7 @@ func TestV1PermChangesWalk(t *testing.T) {
 	f := newPermFix(t)
 	f.seedChanges(t)
 	var want []string
-	rows, err := f.db.Raw(`SELECT id::text AS id_text FROM permission_audit_log ORDER BY created_at DESC, id DESC`).Rows()
+	rows, err := f.db.Query(t.Context(), `SELECT id::text AS id_text FROM permission_audit_log ORDER BY created_at DESC, id DESC`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +49,7 @@ func TestV1PermChangesWalk(t *testing.T) {
 		}
 		want = append(want, id)
 	}
-	_ = rows.Close()
+	rows.Close()
 	for _, limit := range []int{2, 3} {
 		var got []string
 		for page := 1; page <= 20; page++ {

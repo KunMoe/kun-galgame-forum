@@ -9,9 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/setting"
-	topicapiv1 "kun-galgame-api/internal/topic/apiv1"
-	topicRepo "kun-galgame-api/internal/topic/repository"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/platform/setting"
+	"kun-galgame-api/internal/platform/topic/ai"
+	aiRepo "kun-galgame-api/internal/platform/topic/ai/repository"
 	"kun-galgame-api/pkg/aiclient"
 )
 
@@ -50,15 +51,15 @@ func newTopicAIFix(t *testing.T, classify bool) (*writeFix, *fakeModel) {
 	srv := httptest.NewServer(model)
 	t.Cleanup(srv.Close)
 	f := newWriteFixCommunity(t, nil, nil, func(a *App) {
-		store := setting.NewStore(a.DB)
-		if classify {
-			if err := store.Set(map[string]any{setting.TopicAIClassifyEnabled: true}, w3UserAlice); err != nil {
-				t.Fatal(err)
-			}
+		store := setting.NewStore(a.Pool)
+		// The client waits 2 s before its first retry, so a model that is down
+		// costs a test this timeout rather than the 10 s default.
+		if err := store.Set(t.Context(), map[string]any{setting.TopicAIClassifyEnabled: classify, setting.TopicAITimeoutMs: 1500}, w3UserAlice); err != nil {
+			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = a.DB.Exec(`DELETE FROM site_setting`).Error })
+		t.Cleanup(func() { testdb.Exec(t, a.Pool, `DELETE FROM site_setting`) })
 		a.Settings = store
-		a.TopicAI = topicapiv1.NewTopicAI(aiclient.New(srv.URL, "test"), store, topicRepo.NewAIRepository(a.DB))
+		a.TopicAI = ai.NewTopicAI(aiclient.New(srv.URL, "test"), store, aiRepo.NewAIRepository(a.Pool))
 	})
 	f.alice(t)
 	f.putSession(t, "sess-admin", w3UserGrant, "user", "admin")
@@ -77,7 +78,7 @@ func newTopicBody(title string, sections ...string) map[string]any {
 
 func (f *writeFix) classification(t *testing.T, id string) (section, source string) {
 	t.Helper()
-	if err := f.db.Raw(`SELECT section, source FROM topic_classification WHERE topic_id = ?`, id).Row().Scan(&section, &source); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT section, source FROM topic_classification WHERE topic_id = $1`, id).Scan(&section, &source); err != nil {
 		t.Fatalf("classification of %s: %v", id, err)
 	}
 	return section, source
@@ -98,7 +99,7 @@ func TestV1TopicClassifyIsUnavailableWhileOff(t *testing.T) {
 		t.Fatalf("model called %d times while classification is off", model.calls)
 	}
 	var n int64
-	f.db.Raw(`SELECT COUNT(*) FROM topic_classification WHERE topic_id = ?`, strID(out["id"])).Scan(&n)
+	testdb.Read(t, f.db, &n, `SELECT COUNT(*) FROM topic_classification WHERE topic_id = $1`, strID(out["id"]))
 	if n != 0 {
 		t.Fatalf("classification rows %d while off", n)
 	}
@@ -174,17 +175,15 @@ func TestV1TopicRecheckFilesARequestWhenTheModelDisagrees(t *testing.T) {
 		t.Fatalf("create %d %v", resp.StatusCode, out)
 	}
 	id := strID(out["id"])
-	if err := f.db.Exec(`UPDATE topic_classification SET created = now() - interval '5 minutes' WHERE topic_id = ?`, id).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE topic_classification SET created = now() - interval '5 minutes' WHERE topic_id = $1`, id)
 	model.set(http.StatusOK, `{"section":"game-running","reason":"运行问题"}`)
-	f.App.TopicAI.Sweep()
+	f.App.TopicAI.Sweep(t.Context())
 	if sec, src := f.classification(t, id); sec != "game-running" || src != "model" {
 		t.Fatalf("after recheck %s %s", sec, src)
 	}
 	var to string
 	var requester *int
-	if err := f.db.Raw(`SELECT to_section, requested_by FROM topic_section_request WHERE topic_id = ? AND state = 'pending'`, id).Row().Scan(&to, &requester); err != nil {
+	if err := f.db.QueryRow(t.Context(), `SELECT to_section, requested_by FROM topic_section_request WHERE topic_id = $1 AND state = 'pending'`, id).Scan(&to, &requester); err != nil {
 		t.Fatalf("no request filed: %v", err)
 	}
 	if to != "game-running" || requester != nil {
@@ -256,7 +255,7 @@ func TestV1TopicSectionRequests(t *testing.T) {
 		t.Fatalf("after approval section %v category %v", topic["section"], topic["category"])
 	}
 	var notices int64
-	f.db.Raw(`SELECT COUNT(*) FROM message WHERE receiver_id = ? AND type = 'notice'`, w3UserAlice).Scan(&notices)
+	testdb.Read(t, f.db, &notices, `SELECT COUNT(*) FROM message WHERE receiver_id = $1 AND type = 'notice'`, w3UserAlice)
 	if notices == 0 {
 		t.Fatal("the author was not notified")
 	}
@@ -341,7 +340,7 @@ func (f *writeFix) waitSummary(t *testing.T, id, want string) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		var got *string
-		if err := f.db.Raw(`SELECT ai_summary FROM topic WHERE id = ?`, id).Row().Scan(&got); err != nil {
+		if err := f.db.QueryRow(t.Context(), `SELECT ai_summary FROM topic WHERE id = $1`, id).Scan(&got); err != nil {
 			t.Fatal(err)
 		}
 		if got != nil && *got == want {
@@ -356,7 +355,7 @@ func (f *writeFix) waitSummary(t *testing.T, id, want string) {
 
 func TestV1TopicSummaryIsWrittenAndRewrittenAfterEdits(t *testing.T) {
 	f, model := newTopicAIFix(t, false)
-	if err := f.App.Settings.Set(map[string]any{
+	if err := f.App.Settings.Set(t.Context(), map[string]any{
 		setting.TopicAISummaryEnabled:           true,
 		setting.TopicSummaryMinLength:           10,
 		setting.TopicSummaryRegenerateThreshold: 20,
@@ -384,7 +383,7 @@ func TestV1TopicSummaryIsWrittenAndRewrittenAfterEdits(t *testing.T) {
 		t.Fatalf("small edit %d", resp.StatusCode)
 	}
 	var drift int
-	f.db.Raw(`SELECT ai_summary_drift FROM topic WHERE id = ?`, id).Scan(&drift)
+	testdb.Read(t, f.db, &drift, `SELECT ai_summary_drift FROM topic WHERE id = $1`, id)
 	if drift != 6 {
 		t.Fatalf("drift after a three-rune rewrite is %d, want 6", drift)
 	}
@@ -397,7 +396,7 @@ func TestV1TopicSummaryIsWrittenAndRewrittenAfterEdits(t *testing.T) {
 		t.Fatalf("large edit %d", resp.StatusCode)
 	}
 	f.waitSummary(t, id, "第二版摘要")
-	f.db.Raw(`SELECT ai_summary_drift FROM topic WHERE id = ?`, id).Scan(&drift)
+	testdb.Read(t, f.db, &drift, `SELECT ai_summary_drift FROM topic WHERE id = $1`, id)
 	if drift != 0 {
 		t.Fatalf("drift after rewriting the summary is %d", drift)
 	}

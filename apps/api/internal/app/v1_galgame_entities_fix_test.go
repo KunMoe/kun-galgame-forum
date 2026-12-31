@@ -18,14 +18,14 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/galgame/calendarapiv1"
-	"kun-galgame-api/internal/galgame/client"
-	"kun-galgame-api/internal/galgame/entityapiv1"
-	"kun-galgame-api/internal/testdb"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	calendarapiv1 "kun-galgame-api/internal/platform/galgame/calendar/apiv1"
+	"kun-galgame-api/internal/platform/galgame/client"
+	entityapiv1 "kun-galgame-api/internal/platform/galgame/entity/apiv1"
 	legacyErrors "kun-galgame-api/pkg/errors"
 
-	"github.com/gofiber/fiber/v3"
-	"gorm.io/gorm"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -749,7 +749,7 @@ var _ calendarapiv1.Catalog = (*fakeCatalog)(nil)
 
 type geFix struct {
 	app  *App
-	db   *gorm.DB
+	db   *pgxpool.Pool
 	cat  *fakeCatalog
 	spec *specConformance
 }
@@ -771,7 +771,7 @@ func newGEFix(t *testing.T) *geFix {
 	f.seedLocal(t)
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = geCDN
-	f.app = &App{Fiber: newFiber(), Config: cfg, DB: db, GalgameEntityV1: entityapiv1.New(cat, db, geCDN)}
+	f.app = &App{Config: cfg, Pool: db, GalgameEntityV1: entityapiv1.New(cat, db, geCDN)}
 	f.app.setupRoutes()
 	f.spec = newSpecConformance(t)
 	return f
@@ -922,32 +922,28 @@ func (f *geFix) seedLocal(t *testing.T) {
 	t.Helper()
 	wipe := func() {
 		for _, q := range []string{
-			`DELETE FROM galgame_rating WHERE work_id BETWEEN ? AND ?`,
-			`DELETE FROM galgame_resource WHERE work_id BETWEEN ? AND ?`,
-			`DELETE FROM galgame WHERE id BETWEEN ? AND ?`,
+			`DELETE FROM galgame_rating WHERE work_id BETWEEN $1 AND $2`,
+			`DELETE FROM galgame_resource WHERE work_id BETWEEN $1 AND $2`,
+			`DELETE FROM galgame WHERE id BETWEEN $1 AND $2`,
 		} {
-			if err := f.db.Exec(q, geWorkMin, geWorkMax).Error; err != nil {
-				t.Fatal(err)
-			}
+			testdb.Exec(t, f.db, q, geWorkMin, geWorkMax)
 		}
 	}
 	wipe()
 	t.Cleanup(wipe)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	for _, w := range f.cat.works {
 		if !w.local {
 			continue
 		}
-		run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES (?, ?, ?, ?, ?, true, ?, ?)`,
+		run(`INSERT INTO galgame (id, view, created, updated, like_count, published, content_limit, resource_update_time) VALUES ($1, $2, $3, $4, $5, true, $6, $7)`,
 			w.id, w.view, w.created, w.created, w.view*2, w.limit, w.created.Add(24*time.Hour))
 		plat, _ := json.Marshal(w.platforms)
 		lang, _ := json.Marshal(w.languages)
-		run(`INSERT INTO galgame_resource (work_id, user_id, type, platform, language, platforms, languages, runtimes, updated) VALUES (?, ?, 'game', ?, 'zh-cn', ?::jsonb, ?::jsonb, ?::jsonb, now())`,
+		run(`INSERT INTO galgame_resource (work_id, user_id, type, platform, language, platforms, languages, runtimes, updated) VALUES ($1, $2, 'game', $3, 'zh-cn', $4::jsonb, $5::jsonb, $6::jsonb, now())`,
 			w.id, geUser, w.legacyPlat, string(plat), string(lang), geJSONKeys(w.runtimes))
 		gameTypes := w.gameTypes
 		if gameTypes == nil {
@@ -955,12 +951,12 @@ func (f *geFix) seedLocal(t *testing.T) {
 		}
 		for i, overall := range w.ratings {
 			gt, _ := json.Marshal(gameTypes)
-			run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, galgame_type, updated) VALUES (nextval('galgame_rating_id_seq'), ?, ?, 'yes', ?, ?::jsonb, now())`,
+			run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, galgame_type, updated) VALUES (nextval('galgame_rating_id_seq'), $1, $2, 'yes', $3, $4::jsonb, now())`,
 				w.id, geUser+i, overall, string(gt))
 		}
 		if len(w.ratings) == 0 && len(w.gameTypes) > 0 {
 			gt, _ := json.Marshal(w.gameTypes)
-			run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, galgame_type, updated) VALUES (nextval('galgame_rating_id_seq'), ?, ?, 'yes', 6, ?::jsonb, now())`,
+			run(`INSERT INTO galgame_rating (id, work_id, user_id, recommend, overall, galgame_type, updated) VALUES (nextval('galgame_rating_id_seq'), $1, $2, 'yes', 6, $3::jsonb, now())`,
 				w.id, geUser, string(gt))
 		}
 	}
@@ -969,10 +965,7 @@ func (f *geFix) seedLocal(t *testing.T) {
 func (f *geFix) get(t *testing.T, rawURL, specPath string) (*http.Response, map[string]any) {
 	t.Helper()
 	req := httptest.NewRequest(http.MethodGet, rawURL, nil)
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 15 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

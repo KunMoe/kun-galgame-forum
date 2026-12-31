@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"kun-galgame-api/internal/moemoepoint"
+	"kun-galgame-api/internal/platform/moemoepoint"
 	"kun-galgame-api/pkg/problem"
 )
 
@@ -23,7 +23,7 @@ func TestV1ReplyLikeSetRepeatRemove(t *testing.T) {
 	if eng["like_count"] != float64(1) || eng["dislike_count"] != float64(0) {
 		t.Fatalf("counts after like %+v", eng)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ? AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2 AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 1 {
 		t.Fatal("like row missing")
 	}
 	if f.replyInt(t, e1ReplyDave, "like_count") != 1 {
@@ -43,7 +43,7 @@ func TestV1ReplyLikeSetRepeatRemove(t *testing.T) {
 		t.Fatalf("liked message %+v", msgs)
 	}
 	wantNotifRefs(t, f.db, []string{notifRef("liked", "reply", e1ReplyDave, "topic", e1TopicPublic)},
-		"receiver_id = ? AND type = 'liked'", e1UserDave)
+		"receiver_id = $1 AND type = 'liked'", e1UserDave)
 
 	resp, body = f.do(t, http.MethodPut, path, sess, spec, nil, nil)
 	if resp.StatusCode != 200 {
@@ -71,7 +71,7 @@ func TestV1ReplyLikeSetRepeatRemove(t *testing.T) {
 	if calls[1] != (engageAward{e1UserDave, -1, moemoepoint.ReasonLiked, moemoepoint.Ref("topic_reply", e1ReplyDave), unliked}) {
 		t.Fatalf("unliked %+v want key %s", calls[1], unliked)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ? AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2 AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 0 {
 		t.Fatal("like row still present")
 	}
 	if f.replyInt(t, e1ReplyDave, "like_count") != 0 {
@@ -100,10 +100,10 @@ func TestV1ReplyLikeDislikeSwitch(t *testing.T) {
 	if eng["like_count"] != float64(0) || eng["dislike_count"] != float64(1) {
 		t.Fatalf("switch counts %+v", eng)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ? AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2 AND reaction = 'like'`, e1ReplyDave, e1UserBob) != 0 {
 		t.Fatal("like row still present after switch")
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ? AND reaction = 'dislike'`, e1ReplyDave, e1UserBob) != 1 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2 AND reaction = 'dislike'`, e1ReplyDave, e1UserBob) != 1 {
 		t.Fatal("dislike row missing")
 	}
 	if f.replyInt(t, e1ReplyDave, "like_count") != 0 || f.replyInt(t, e1ReplyDave, "dislike_count") != 1 {
@@ -134,7 +134,7 @@ func TestV1ReplyEmojiAlongsideLike(t *testing.T) {
 	if jsonObj(t, body)["like_count"] != float64(1) {
 		t.Fatalf("heart changed like_count %s", body)
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ? AND user_id = ?`, e1ReplyDave, e1UserBob) != 2 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1 AND user_id = $2`, e1ReplyDave, e1UserBob) != 2 {
 		t.Fatal("want like and heart")
 	}
 }
@@ -150,7 +150,7 @@ func TestV1ReplySelfLikeForbiddenSelfDislikeOK(t *testing.T) {
 	if jsonObj(t, body)["code"] != problem.CodeSelfLikeForbidden {
 		t.Fatalf("code %v", jsonObj(t, body)["code"])
 	}
-	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = ?`, e1ReplyAlice) != 0 {
+	if f.count(t, `SELECT COUNT(*) FROM topic_reply_reaction WHERE topic_reply_id = $1`, e1ReplyAlice) != 0 {
 		t.Fatal("self-like wrote a row")
 	}
 	resp, body = f.do(t, http.MethodPut, "/api/v1/replies/"+strID(e1ReplyAlice)+"/reactions/dislike", sess, spec, nil, nil)

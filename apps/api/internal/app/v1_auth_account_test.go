@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/user/oauth"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/pkg/oauthclient"
 	"kun-galgame-api/pkg/userclient"
 
 	"github.com/alicebob/miniredis/v2"
-	"github.com/gofiber/fiber/v3"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -34,9 +34,9 @@ const (
 
 type acctVerifier struct{}
 
-func (acctVerifier) Verify(_ context.Context, raw string) (*oauth.AccessClaims, error) {
+func (acctVerifier) Verify(_ context.Context, raw string) (*oauthclient.AccessClaims, error) {
 	if raw == "acct-bearer" {
-		return &oauth.AccessClaims{
+		return &oauthclient.AccessClaims{
 			ID: acctBearer, Name: "bearer", Roles: []string{"user"},
 			SiteRoles: []string{"moderator"}, ClientID: "kungal-app",
 		}, nil
@@ -95,7 +95,6 @@ func newAcctFix(t *testing.T) *acctFix {
 	cfg := testConfig()
 	cfg.NextMoeAPI.ImageCDNBase = acctCDN
 	f.app = &App{
-		Fiber:      newFiber(),
 		Config:     cfg,
 		Redis:      f.rdb,
 		UserClient: uc,
@@ -137,10 +136,7 @@ func (f *acctFix) account(t *testing.T, session, bearer string) (*http.Response,
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	resp, err := f.app.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.app.Handler, req)
 	body, err := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if err != nil {

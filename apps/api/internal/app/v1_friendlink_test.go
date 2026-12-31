@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/perm"
 )
 
@@ -34,19 +35,15 @@ func newFriendLinkFix(t *testing.T) *writeFix {
 	f := newWriteFix(t, nil)
 	f.alice(t)
 	wipe := func() {
-		if err := f.db.Exec(`DELETE FROM friend_link`).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `DELETE FROM friend_link`)
 	}
 	wipe()
 	t.Cleanup(wipe)
 	for i, s := range linkSeeds {
-		if err := f.db.Exec(`INSERT INTO friend_link (id, category, name, link, description, banner, banner_image_hash, status, sort_order)
-			VALUES (?, ?, ?, ?, 'blurb', '', ?, ?, ?)`,
+		testdb.Exec(t, f.db, `INSERT INTO friend_link (id, category, name, link, description, banner, banner_image_hash, status, sort_order)
+			VALUES ($1, $2, $3, $4, 'blurb', '', $5, $6, $7)`,
 			linkSeedMin+i, s.category, fmt.Sprintf("site %d", i), fmt.Sprintf("https://site%d.example", i),
-			strings.Repeat("ab", 32), s.status, s.order).Error; err != nil {
-			t.Fatal(err)
-		}
+			strings.Repeat("ab", 32), s.status, s.order)
 	}
 	return f
 }
@@ -131,9 +128,7 @@ func TestV1FriendLinksShelfAndCursor(t *testing.T) {
 
 func TestV1FriendLinkUnknownStatusIsNotNormal(t *testing.T) {
 	f := newFriendLinkFix(t)
-	if err := f.db.Exec(`UPDATE friend_link SET status = 'essential' WHERE id = ?`, linkSeedMin).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `UPDATE friend_link SET status = 'essential' WHERE id = $1`, linkSeedMin)
 	if resp, body := f.docCall(t, http.MethodGet, "/api/v1/friend-links", "/friend-links", "", "", nil, nil); resp.StatusCode != http.StatusInternalServerError {
 		t.Errorf("essential row: %d %+v", resp.StatusCode, body)
 	}
@@ -286,7 +281,7 @@ func TestV1AppVersion(t *testing.T) {
 
 	body := version()
 	downloads, _ := body["downloads"].(map[string]any)
-	if body["min_version"] != "0.1.0" || body["latest_version"] != "0.1.0" || downloads["android"] != "https://www.kungal.com/app" {
+	if body["min_version"] != "0.1.0" || body["latest_version"] != "0.1.0" || downloads["android"] != "https://www.kungal.com" {
 		t.Errorf("defaults %+v", body)
 	}
 
@@ -298,7 +293,7 @@ func TestV1AppVersion(t *testing.T) {
 	body = version()
 	downloads, _ = body["downloads"].(map[string]any)
 	if body["min_version"] != "1.2.0" || body["latest_version"] != "1.3.4" ||
-		downloads["windows"] != "https://dl.example/kungal.exe" || downloads["ios"] != "https://www.kungal.com/app" {
+		downloads["windows"] != "https://dl.example/kungal.exe" || downloads["ios"] != "https://www.kungal.com" {
 		t.Errorf("after publish %+v", body)
 	}
 	if pkg, has := body["android_package"]; !has || pkg != nil {

@@ -5,13 +5,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"kun-galgame-api/internal/middleware"
+	"kun-galgame-api/internal/infrastructure/httpapi/apitest"
+	"kun-galgame-api/internal/infrastructure/middleware"
 	"kun-galgame-api/pkg/catalogclient"
 	"kun-galgame-api/pkg/problem"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 func TestV1CreateCollection(t *testing.T) {
@@ -143,7 +141,7 @@ func TestV1CollectionMembership(t *testing.T) {
 	f := newG6Fix(t)
 	path := g6col(g6FolderAlicePub) + "/works/" + idStr(g6WorkLive)
 	spec := "/collections/{collection_id}/works/{work_id}"
-	before := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkLive)
+	before := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkLive)
 	resp, body := f.call(t, http.MethodPut, path, spec, "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("put member %d %+v", resp.StatusCode, body)
@@ -152,7 +150,7 @@ func TestV1CollectionMembership(t *testing.T) {
 	if v["has_work"] != true {
 		t.Errorf("has_work %+v", v)
 	}
-	if f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkLive) != before {
+	if f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkLive) != before {
 		t.Error("second-folder add moved favorite_count")
 	}
 
@@ -238,10 +236,7 @@ func TestV1NoBulkMembershipRoute(t *testing.T) {
 		strings.NewReader(`{"collection_ids":[]}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.AddCookie(&http.Cookie{Name: middleware.SessionCookieName, Value: "sess-alice"})
-	resp, err := f.Fiber.Test(req, fiber.TestConfig{Timeout: 30 * time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	resp := apitest.Do(f.Handler, req)
 	_ = resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
 		t.Fatal("bulk membership route exists")
@@ -338,12 +333,12 @@ func TestV1CollectionWorkSlotsLeaveOwnershipToCatalog(t *testing.T) {
 		return f.user.folderReads, f.user.containRead, f.user.holdReads
 	}
 
-	before := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkExtra)
+	before := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkExtra)
 	resp, body := f.call(t, http.MethodPut, slot(g6FolderAlicePub, g6WorkExtra), spec, "sess-alice", "", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("put %d %+v", resp.StatusCode, body)
 	}
-	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkExtra); got != before+1 {
+	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkExtra); got != before+1 {
 		t.Errorf("first add into the library: favorite_count %d, want %d", got, before+1)
 	}
 	if folders, containing, holdings := counts(); folders != 0 || containing != 0 || holdings != 1 {
@@ -354,7 +349,7 @@ func TestV1CollectionWorkSlotsLeaveOwnershipToCatalog(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("delete %d %+v", resp.StatusCode, body)
 	}
-	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkExtra); got != before {
+	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkExtra); got != before {
 		t.Errorf("last removal from the library: favorite_count %d, want %d", got, before)
 	}
 
@@ -403,8 +398,8 @@ func TestV1DeleteCollectionReadsHoldingsNotEveryFolder(t *testing.T) {
 			t.Fatalf("seed %d: %d %+v", w, resp.StatusCode, body)
 		}
 	}
-	liveBefore := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkLive)
-	extraBefore := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkExtra)
+	liveBefore := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkLive)
+	extraBefore := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkExtra)
 	f.user.mu.Lock()
 	f.user.myReads, f.user.folderLists, f.user.holdReads = 0, 0, 0
 	f.user.mu.Unlock()
@@ -419,10 +414,10 @@ func TestV1DeleteCollectionReadsHoldingsNotEveryFolder(t *testing.T) {
 	if itemReads != 1 || lists != 0 || holdings != 1 {
 		t.Errorf("want the deleted folder's items + one holdings read; got item reads=%d folder lists=%d holdings=%d", itemReads, lists, holdings)
 	}
-	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkExtra); got != extraBefore-1 {
+	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkExtra); got != extraBefore-1 {
 		t.Errorf("the work only this folder held left the library: favorite_count %d, want %d", got, extraBefore-1)
 	}
-	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = ?`, g6WorkLive); got != liveBefore {
+	if got := f.scalar(t, `SELECT favorite_count FROM galgame WHERE id = $1`, g6WorkLive); got != liveBefore {
 		t.Errorf("the work the default folder still holds: favorite_count %d, want %d", got, liveBefore)
 	}
 }

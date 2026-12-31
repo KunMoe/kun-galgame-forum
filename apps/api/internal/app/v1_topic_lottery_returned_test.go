@@ -4,7 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	topicService "kun-galgame-api/internal/topic/service"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	lotteryService "kun-galgame-api/internal/platform/topic/lottery/service"
 )
 
 func (f *writeFix) revealReturned(t *testing.T, id, session string) (*http.Response, map[string]any) {
@@ -27,7 +28,7 @@ func returnedItems(t *testing.T, body map[string]any) []map[string]any {
 func (f *writeFix) returnedNotices(t *testing.T, id string, senderID int) int {
 	t.Helper()
 	return f.scalar(t, `SELECT COUNT(*) FROM message WHERE type = 'lottery-returned'
-		AND receiver_id = ? AND sender_id = ? AND subject_kind = 'lottery' AND subject_id = ?`,
+		AND receiver_id = $1 AND sender_id = $2 AND subject_kind = 'lottery' AND subject_id = $3`,
 		w3UserAlice, senderID, asInt(id))
 }
 
@@ -83,11 +84,9 @@ func TestV1LotteryReturnsAnExpiredCodeToTheAuthor(t *testing.T) {
 	if n := f.returnedNotices(t, id, 0); n != 0 {
 		t.Errorf("a full draw sent %d leftover notices", n)
 	}
-	if err := f.db.Exec(`UPDATE topic_lottery_entry SET claim_deadline = now() - interval '1 minute'
-		WHERE lottery_id = ? AND code_id <> 0`, asInt(id)).Error; err != nil {
-		t.Fatal(err)
-	}
-	topicService.NewLotteryDrawer(f.LotteryService).Run()
+	testdb.Exec(t, f.db, `UPDATE topic_lottery_entry SET claim_deadline = now() - interval '1 minute'
+		WHERE lottery_id = $1 AND code_id <> 0`, asInt(id))
+	lotteryService.NewLotteryDrawer(f.LotteryService).Run(t.Context())
 
 	_, body := f.revealReturned(t, id, "sess-alice")
 	items := returnedItems(t, body)

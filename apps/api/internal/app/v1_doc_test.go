@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 	"kun-galgame-api/pkg/perm"
 )
 
@@ -102,9 +103,7 @@ func TestV1DocGetCountsViewsWithoutTouchingUpdated(t *testing.T) {
 	slug := docSlug(docSeedMin + 1)
 	updated := func() string {
 		var s string
-		if err := f.db.Raw(`SELECT updated::text FROM doc_article WHERE slug = ?`, slug).Scan(&s).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Read(t, f.db, &s, `SELECT updated::text FROM doc_article WHERE slug = $1`, slug)
 		return s
 	}
 	before := updated()
@@ -117,7 +116,7 @@ func TestV1DocGetCountsViewsWithoutTouchingUpdated(t *testing.T) {
 	if after := updated(); after != before {
 		t.Errorf("a view moved updated from %s to %s", before, after)
 	}
-	if n := f.scalar(t, `SELECT view FROM doc_article WHERE slug = ?`, slug); n != 7 {
+	if n := f.scalar(t, `SELECT view FROM doc_article WHERE slug = $1`, slug); n != 7 {
 		t.Errorf("stored view %d", n)
 	}
 }
@@ -168,12 +167,8 @@ func TestV1DocGetShape(t *testing.T) {
 
 func TestV1DocUnknownCategoryIsNotFiledElsewhere(t *testing.T) {
 	f := newDocFix(t)
-	if err := f.db.Exec(`INSERT INTO doc_category (slug, title, updated) VALUES ('help', 'Help', now())`).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`UPDATE doc_article SET category_id = (SELECT id FROM doc_category WHERE slug = 'help') WHERE id = ?`, docSeedMin).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO doc_category (slug, title, updated) VALUES ('help', 'Help', now())`)
+	testdb.Exec(t, f.db, `UPDATE doc_article SET category_id = (SELECT id FROM doc_category WHERE slug = 'help') WHERE id = $1`, docSeedMin)
 	if resp, body := f.listDocs(t, url.Values{}); resp.StatusCode != http.StatusInternalServerError {
 		t.Errorf("list %d %+v", resp.StatusCode, body)
 	}
@@ -238,7 +233,7 @@ func TestV1AdminDocCreate(t *testing.T) {
 	if loc := resp.Header.Get("Location"); loc != "/api/v1/admin/docs/"+id {
 		t.Errorf("Location %q", loc)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM doc_article WHERE id = ? AND path = '/doc/fresh-doc' AND author_id = ? AND status = 1`, id, w3UserStaff); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM doc_article WHERE id = $1 AND path = '/doc/fresh-doc' AND author_id = $2 AND status = 1`, id, w3UserStaff); n != 1 {
 		t.Errorf("stored row is off")
 	}
 	walk := f.walkDocs(t, url.Values{"limit": {"4"}})
@@ -286,7 +281,7 @@ func TestV1AdminDocPatch(t *testing.T) {
 		body["banner"] != nil || body["edited_at"] == nil {
 		t.Fatalf("edit %d %+v", resp.StatusCode, body)
 	}
-	if n := f.scalar(t, `SELECT COUNT(*) FROM doc_article WHERE id = ? AND path = '/doc/renamed-doc'`, id); n != 1 {
+	if n := f.scalar(t, `SELECT COUNT(*) FROM doc_article WHERE id = $1 AND path = '/doc/renamed-doc'`, id); n != 1 {
 		t.Errorf("path did not follow the slug")
 	}
 	if resp, _ := f.docCall(t, http.MethodGet, "/api/v1/docs/renamed-doc", "/docs/{doc_slug}", "", "", nil, nil); resp.StatusCode != http.StatusOK {

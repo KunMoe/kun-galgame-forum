@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	galgameapiv1 "kun-galgame-api/internal/galgame/apiv1"
-	"kun-galgame-api/internal/galgame/client"
-	galgameRepo "kun-galgame-api/internal/galgame/repository"
-	"kun-galgame-api/internal/middleware"
-	"kun-galgame-api/internal/trust/gate"
+	"kun-galgame-api/internal/infrastructure/database/testdb"
+	"kun-galgame-api/internal/infrastructure/middleware"
+	"kun-galgame-api/internal/platform/galgame"
+	"kun-galgame-api/internal/platform/galgame/client"
+	"kun-galgame-api/internal/platform/trust/gate"
 	"kun-galgame-api/pkg/catalogclient"
 )
 
@@ -56,6 +56,7 @@ type g6Fix struct {
 }
 
 type g6User struct {
+	fakeTagBlocks
 	mu              sync.Mutex
 	folders         map[int64]catalogclient.Folder
 	items           map[int64][]catalogclient.FolderItem
@@ -147,11 +148,10 @@ func newG6FixWith(t *testing.T, checker gate.Checker) *g6Fix {
 	cat.details[g6WorkLive] = g6LiveDetail(t)
 
 	user := newG6User()
-	repo := galgameRepo.NewGalgameCollectionRepository(f.db)
-	f.GalgameV1 = galgameapiv1.New(cat, nil, f.UserClient, f.rdb, geCDN).
-		WithWork(f.db, user, nil, f.recordAward).
-		WithUserPlane(f.TrustCheck, nil, repo)
-	f.Fiber = newFiber()
+	f.Galgame = galgame.New(galgame.Deps{
+		Works: cat, Votes: user, Folders: user, Reader: user, Users: f.UserClient, Award: f.recordAward,
+		Check: f.TrustCheck, Pool: f.db, Redis: f.rdb, CDN: geCDN,
+	})
 	f.setupRoutes()
 	f.spec = newSpecConformance(t)
 	gf := &g6Fix{writeFix: f, cat: cat, user: user}
@@ -205,7 +205,7 @@ func (f *g6Fix) cleanupG6(t *testing.T) {
 		`DELETE FROM galgame WHERE id BETWEEN 947000001 AND 947000099`,
 		`DELETE FROM galgame_view_daily WHERE entity_id BETWEEN 947000001 AND 947000099`,
 	} {
-		_ = f.db.Exec(q).Error
+		testdb.Exec(t, f.db, q)
 	}
 }
 
@@ -214,20 +214,18 @@ func (f *g6Fix) seedG6(t *testing.T) {
 	base := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	run := func(q string, args ...any) {
 		t.Helper()
-		if err := f.db.Exec(q, args...).Error; err != nil {
-			t.Fatalf("g6 seed: %v\n%s", err, q)
-		}
+		testdb.Exec(t, f.db, q, args...)
 	}
 	run(`INSERT INTO galgame (id, view, like_count, favorite_count, created, updated, published, content_limit, creator_user_id, resource_update_time, resource_publish_banned)
-		VALUES (?, 0, 0, 0, ?, ?, true, 'sfw', ?, ?, false),
-		       (?, 0, 0, 2, ?, ?, true, 'sfw', ?, ?, false),
-		       (?, 0, 0, 0, ?, ?, true, 'nsfw', NULL, ?, false)`,
+		VALUES ($1, 0, 0, 0, $2, $3, true, 'sfw', $4, $5, false),
+		       ($6, 0, 0, 2, $7, $8, true, 'sfw', $9, $10, false),
+		       ($11, 0, 0, 0, $12, $13, true, 'nsfw', NULL, $14, false)`,
 		g6WorkLive, base, base, w3UserBob, base,
 		g6WorkOwner, base, base, w3UserAlice, base,
 		g6WorkNSFW, base, base, base)
 	run(`INSERT INTO galgame_collection (id, user_id, name, description, visibility, is_default, item_count, catalog_folder_id, created, updated)
-		VALUES (?, ?, '', '', 'public', true, 0, ?, ?, ?),
-		       (?, ?, '', '', 'private', false, 0, ?, ?, ?)`,
+		VALUES ($1, $2, '', '', 'public', true, 0, $3, $4, $5),
+		       ($6, $7, '', '', 'private', false, 0, $8, $9, $10)`,
 		g6AliasAlice, w3UserAlice, int64(g6FolderAliceDef), base, base,
 		g6AliasBob, w3UserBob, int64(g6FolderBobPriv), base, base)
 }
@@ -583,7 +581,7 @@ func (u *g6User) ListMyPlaytime(_ context.Context, token, _ string, _ int) ([]ca
 	u.playSweeps++
 	var out []catalogclient.PlaytimeRecord
 	for _, row := range u.play[token] {
-		out = append(out, catalogclient.PlaytimeRecord{WorkID: row.WorkID, Minutes: row.Minutes})
+		out = append(out, catalogclient.PlaytimeRecord(row))
 	}
 	return out, "", nil
 }

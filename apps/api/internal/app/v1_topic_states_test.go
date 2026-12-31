@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"kun-galgame-api/internal/infrastructure/database/testdb"
 )
 
 const statesPath = "/api/v1/me/topic-states"
@@ -50,15 +52,11 @@ func missingIDs(body map[string]any) []string {
 func TestV1TopicStatesMixedRequest(t *testing.T) {
 	f := newStateFix(t)
 
-	if err := f.db.Exec(`INSERT INTO topic_favorite (topic_id, user_id, updated) VALUES (?, ?, NOW())`,
-		w3TopicPub, w3UserAlice).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO topic_favorite (topic_id, user_id, updated) VALUES ($1, $2, NOW())`,
+		w3TopicPub, w3UserAlice)
 	for _, token := range []string{"like", "heart"} {
-		if err := f.db.Exec(`INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, ?, NOW())`,
-			w3TopicFloors, w3UserAlice, token).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, $3, NOW())`,
+			w3TopicFloors, w3UserAlice, token)
 	}
 
 	pub := strconv.Itoa(w3TopicPub)
@@ -103,14 +101,10 @@ func TestV1TopicStatesMixedRequest(t *testing.T) {
 func TestV1TopicStatesAreTheCallersOwn(t *testing.T) {
 	f := newStateFix(t)
 
-	if err := f.db.Exec(`INSERT INTO topic_favorite (topic_id, user_id, updated) VALUES (?, ?, NOW())`,
-		w3TopicPub, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := f.db.Exec(`INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, 'clap', NOW())`,
-		w3TopicPub, w3UserBob).Error; err != nil {
-		t.Fatal(err)
-	}
+	testdb.Exec(t, f.db, `INSERT INTO topic_favorite (topic_id, user_id, updated) VALUES ($1, $2, NOW())`,
+		w3TopicPub, w3UserBob)
+	testdb.Exec(t, f.db, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, 'clap', NOW())`,
+		w3TopicPub, w3UserBob)
 
 	pub := strconv.Itoa(w3TopicPub)
 	_, body := f.topicStates(t, "sess-alice", pub)
@@ -133,10 +127,8 @@ func TestV1TopicStatesReturnsReactionsInOrder(t *testing.T) {
 	f := newStateFix(t)
 
 	for _, token := range []string{"heart", "like", "clap"} {
-		if err := f.db.Exec(`INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES (?, ?, ?, NOW())`,
-			w3TopicPub, w3UserAlice, token).Error; err != nil {
-			t.Fatal(err)
-		}
+		testdb.Exec(t, f.db, `INSERT INTO topic_reaction (topic_id, user_id, reaction, created) VALUES ($1, $2, $3, NOW())`,
+			w3TopicPub, w3UserAlice, token)
 	}
 	pub := strconv.Itoa(w3TopicPub)
 	_, body := f.topicStates(t, "sess-alice", pub)
