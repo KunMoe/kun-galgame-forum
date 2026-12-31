@@ -18,6 +18,10 @@ services:
       traefik.http.services.kungal-api.loadbalancer.server.port: "2334"
   web:
     logging: *logging
+    # One Node process renders on one thread; on this host it sat at 90% of a
+    # core on a quiet afternoon.
+    deploy:
+      replicas: 3
     networks: [default, proxy]
     labels:
       traefik.enable: "true"
