@@ -96,7 +96,7 @@ const composerOf = (wrapper: Awaited<ReturnType<typeof mountPane>>) =>
 const sendButton = (wrapper: Awaited<ReturnType<typeof mountPane>>) =>
   composerOf(wrapper)
     .findAll('button')
-    .find((b) => /发送|send/i.test(b.attributes('aria-label') ?? ''))!
+    .find((b) => /^(发送|send)/i.test(b.attributes('aria-label') ?? ''))!
 
 const image = () => new File(['x'], 'a.png', { type: 'image/png' })
 
