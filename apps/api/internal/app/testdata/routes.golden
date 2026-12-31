@@ -184,6 +184,7 @@ GET    /api/v1/me/work-submission-reviews                           required
 GET    /api/v1/me/work-submissions                                  required
 GET    /api/v1/me/works                                             required
 GET    /api/v1/me/works/{work_id}/collections                       required
+GET    /api/v1/moyu-patch-resources/{resource_id}                   public
 GET    /api/v1/news-archive                                         public
 GET    /api/v1/news-archive/{year}/{month}                          public
 GET    /api/v1/news-archive/{year}/{month}/items                    public
@@ -362,6 +363,7 @@ POST   /api/v1/me/news-submission-images                            required
 POST   /api/v1/me/news-submissions                                  required
 POST   /api/v1/me/shop/orders                                       required
 POST   /api/v1/me/topic-drafts                                      required
+POST   /api/v1/moyu-patch-resources/{resource_id}/downloads         public
 POST   /api/v1/quizzes                                              required
 POST   /api/v1/quizzes/{quiz_id}/answers                            required
 POST   /api/v1/ratings                                              required

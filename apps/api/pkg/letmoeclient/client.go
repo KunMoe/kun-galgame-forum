@@ -72,6 +72,7 @@ type Resource struct {
 	Platform       []string  `json:"platform"`
 	Runtime        []string  `json:"runtime"`
 	Size           string    `json:"size"`
+	Blake3         string    `json:"blake3"`
 	Description    string    `json:"description"`
 	InstallNote    string    `json:"install_note"`
 	ContentWarning string    `json:"content_warning"`
