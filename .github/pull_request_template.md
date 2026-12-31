@@ -48,6 +48,6 @@ Mutation commit:
 Merging deploys. One at a time.
 
 - [ ] Migration: rides the deploy / deploy-then-drop (four-step dance) / none
-- [ ] Deployment verified — a 2xx from the Dokploy webhook does not mean it deployed
+- [ ] Deployment verified — a green build does not mean it deployed: check the `deploy` job
 - [ ] Board, CHANGELOG and wave doc updated
 - [ ] Worktree, branch and throwaway database removed

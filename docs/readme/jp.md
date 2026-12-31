@@ -77,7 +77,7 @@
 | 共通サービス           | Catalog、Community、Trust、Image、Artifact、OAuth クライアント                                           |
 | スケジューラー         | [robfig/cron](https://github.com/robfig/cron) による日次メンテナンスと Catalog イベント同期              |
 | 検証とテスト           | Zod、Vitest、Vue Test Utils、Go tests                                                                    |
-| デプロイ               | Docker イメージを GHCR に公開し、[Dokploy](https://dokploy.com/) でデプロイ。旧 PM2 スクリプトも利用可能 |
+| デプロイ               | Docker イメージを GHCR に公開し、CI が SSH でデプロイ。旧 PM2 スクリプトも利用可能 |
 | アクセス解析           | [Umami](https://umami.is/)                                                                               |
 
 ## プロジェクト構成

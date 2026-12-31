@@ -63,7 +63,7 @@ const remove = async (variable: EnvVariable) => {
         v-if="!data.is_store_enabled"
         color="warning"
         title="配置中心未开启"
-        description="kungal-api 启动时没有 KUN_CONFIG_KEK, 不读取也不能写入配置中心。在 Dokploy 面板设置它并重新部署"
+        description="kungal-api 启动时没有 KUN_CONFIG_KEK, 不读取也不能写入配置中心。在服务器的 .env 里设置它并重新部署"
       />
       <KunInfo
         v-else
