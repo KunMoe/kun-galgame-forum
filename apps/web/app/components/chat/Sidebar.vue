@@ -66,7 +66,7 @@ const quiet = (c: ChatConversation) =>
 
 const statusOf = (c: ChatConversation) => {
   const m = c.last_message
-  if (!m || c.kind === 'group' || m.sender_id !== chat.model.me) {
+  if (!m || m.kind === 'service' || m.sender_id !== chat.model.me) {
     return undefined
   }
   return m.seq <= c.peer_read_seq ? 'read' : 'sent'

@@ -114,12 +114,32 @@ const persistDraft = async (id: string) => {
   )
 }
 
+const enter = async (id: string) => {
+  await chat.open(id)
+  const c = chat.model.conversations[id]
+  missing.value = !c && props.id === id
+  openedReadSeq.value = c?.me.last_read_seq ?? 0
+  draft.value = c?.me.draft
+    ? formatKunChatMarkdown(c.me.draft.text, c.me.draft.entities)
+    : ''
+  savedDraft = draft.value
+  // The list only reports messages it has not shown before, so a mark made by
+  // hand on a conversation read to its end was never taken off.
+  if (c?.me.marked_unread && props.id === id) {
+    void act.read(id, Math.max(1, c.me.last_read_seq))
+  }
+  if (c && props.at && props.id === id) {
+    await nextTick()
+    await show(props.at)
+  }
+}
+
 watch(
   () => props.id,
   async (id, previous) => {
     if (previous) {
       void persistDraft(previous)
-      chat.reads.flush(previous)
+      void chat.reads.flush(previous)
     }
     openedReadSeq.value = null
     missing.value = false
@@ -129,29 +149,25 @@ watch(
     quote.value = null
     editing.value = null
     attachments.value = []
-    await chat.open(id)
-    const c = chat.model.conversations[id]
-    missing.value = !c && props.id === id
-    openedReadSeq.value = c?.me.last_read_seq ?? 0
-    draft.value = c?.me.draft
-      ? formatKunChatMarkdown(c.me.draft.text, c.me.draft.entities)
-      : ''
-    savedDraft = draft.value
-    // The list only reports messages it has not shown before, so a mark made by
-    // hand on a conversation read to its end was never taken off.
-    if (c?.me.marked_unread && props.id === id) {
-      void act.read(id, Math.max(1, c.me.last_read_seq))
-    }
-    if (c && props.at && props.id === id) {
-      await nextTick()
-      await show(props.at)
-    }
+    await enter(id)
   },
   { immediate: true }
 )
+// Joining from the group's own address changes no route, so nothing else
+// would open it.
+watch(
+  () => missing.value && !!conv.value,
+  (joined) => {
+    if (joined) {
+      missing.value = false
+      openedReadSeq.value = null
+      void enter(props.id)
+    }
+  }
+)
 onBeforeUnmount(() => {
   void persistDraft(props.id)
-  chat.reads.flush(props.id)
+  void chat.reads.flush(props.id)
 })
 onMounted(() => void chat.loadReactions())
 

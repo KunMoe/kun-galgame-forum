@@ -33,6 +33,8 @@ const setDialog = (patch: Record<string, unknown>) =>
 
 // Staying in the conversation would read it again at once.
 const markUnread = async () => {
+  // Leaving reports what was read, which would take the mark off again.
+  await useChatStore().reads.flush(props.conversation.id)
   const r = await setDialog({ marked_unread: true })
   if (r.ok) {
     await navigateTo('/messages')
