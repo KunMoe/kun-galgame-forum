@@ -3432,6 +3432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/moyu-patch-resources/{resource_id}/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue the download link of a patch on moyu
+         * @description Returns the direct link of a patch file that www.moyu.moe hosts itself (storage s3). Never cached. Anonymous callers may use it. Does not count a download on www.moyu.moe.
+         */
+        post: operations["createMoyuPatchDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/news-archive": {
         parameters: {
             query?: never;
@@ -6350,7 +6370,7 @@ export interface paths {
         };
         /**
          * List a work's patches on moyu
-         * @description Lists the pages www.moyu.moe, the KUN Galgame patch site, holds for the work, each with its live resources. Usually one page: moyu dedupes on the VNDB string, so a game that arrived under two spellings has two, and the page a reader should land on comes first. The whole set in one response; it is never paged. An empty list means moyu has nothing for the work. No download link, share code or password is carried; send a reader to web_url. An answer may be up to 30 minutes old. NOT_FOUND when the work does not exist.
+         * @description Lists the pages www.moyu.moe, the KUN Galgame patch site, holds for the work, each with its live resources. Usually one page: moyu dedupes on the VNDB string, so a game that arrived under two spellings has two, and the page a reader should land on comes first. The whole set in one response; it is never paged. An empty list means moyu has nothing for the work. No download link, share code or password is carried; POST /moyu-patch-resources/{resource_id}/downloads issues the link of a file www.moyu.moe hosts, and web_url leads to any other. An answer may be up to 30 minutes old. NOT_FOUND when the work does not exist.
          */
         get: operations["listWorkMoyuPatches"];
         put?: never;
@@ -10234,6 +10254,8 @@ export interface components {
             url: string;
         };
         LetmoeResource: {
+            /** @description BLAKE3 of letmoe's own file, the one a hosted mirror downloads. null when letmoe has none, and for a resource without such a file. */
+            checksum_blake3: string | null;
             /**
              * Format: int64
              * @description Merged downloads (this resource plus a www.moyu.moe patch) offered alongside.
@@ -11431,6 +11453,33 @@ export interface components {
              */
             web_url: string;
         };
+        MoyuPatchDownload: {
+            /** @description The archive's password. null when it has none. */
+            archive_password: string | null;
+            /**
+             * Format: int64
+             * @description Size of the file at url.
+             */
+            bytes: number;
+            /** @description BLAKE3 of the file at url. null when www.moyu.moe has none. */
+            checksum_blake3: string | null;
+            /** @description The name the file was uploaded under. Free text; never use it as a decision input. */
+            filename: string;
+            /** @description Whether the file is a zip archive without a password. Every hosted file becomes one minutes after it is uploaded; until then it is what its publisher uploaded, in any format. */
+            is_plain_zip: boolean;
+            /**
+             * @description Type discriminant. Always moyu_patch_download.
+             * @constant
+             */
+            object: "moyu_patch_download";
+            /** @description The resource's id on www.moyu.moe. */
+            resource_id: string;
+            /**
+             * Format: uri
+             * @description The file. Accepts Range requests. Ask again rather than keeping it.
+             */
+            url: string;
+        };
         MoyuPatchResource: {
             /**
              * Format: int64
@@ -11469,7 +11518,7 @@ export interface components {
             updated_at: string;
             /**
              * Format: uri
-             * @description The resource on www.moyu.moe. The only way to its file: no download link, share code or password is carried.
+             * @description The resource on www.moyu.moe. No download link, share code or password is carried here.
              */
             web_url: string;
         };
@@ -37043,6 +37092,65 @@ export interface operations {
                 };
             };
             /** @description SERVICE_UNAVAILABLE when the catalog cannot be reached. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createMoyuPatchDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A resource's id on www.moyu.moe. */
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoyuPatchDownload"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when moyu has no visible resource with this id, or its file is a link its publisher hosts elsewhere. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SERVICE_UNAVAILABLE: www.moyu.moe cannot be reached, or this forum's key lacks the moyu:files scope. */
             503: {
                 headers: {
                     [name: string]: unknown;
