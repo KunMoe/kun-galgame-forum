@@ -4,6 +4,7 @@ import {
   parseKunChatMarkdown,
   type KunChatFormattedText,
   type KunChatMessageAction,
+  type KunChatReactionClickDetail,
   type KunChatReplyQuote
 } from '@kungal/ui-vue'
 import type {
@@ -368,8 +369,8 @@ const onPicked = (key: string) => {
   }
 }
 
-const showReactors = (message: ChatMessage, d: { reaction: string }) => {
-  reactorsOf.value = { message, reaction: d.reaction }
+const showReactors = (message: ChatMessage, d: KunChatReactionClickDetail) => {
+  reactorsOf.value = { message, reaction: d.reaction.reaction }
 }
 
 const openOrigin = (from: ChatForwardOrigin) =>
