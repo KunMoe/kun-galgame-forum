@@ -122,6 +122,8 @@ var publicWrites = map[string]string{
 		"anonymous readers have always been given; it moves only that resource's download counter",
 	"POST /api/v1/letmoe-resources/{resource_id}/downloads": "relays a www.letmoe.com resource's links, which " +
 		"letmoe gives anonymous readers too; it moves only that resource's download counter on letmoe",
+	"POST /api/v1/moyu-patch-resources/{resource_id}/downloads": "issues the link of a file www.moyu.moe hosts, which " +
+		"moyu gives anonymous readers too; it changes nothing",
 }
 
 // A Deps.Mount route is no huma operation and so has no tier to check here.

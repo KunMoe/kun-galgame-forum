@@ -44,6 +44,7 @@ type LetmoeResource struct {
 	Platforms         []LetmoeVocabulary `json:"platforms" doc:"Catalog platform keys, such as win or and. Empty array, never null."`
 	Runtimes          []LetmoeVocabulary `json:"runtimes" doc:"What it runs on, such as native-win or kirikiroid2. Empty array, never null."`
 	Size              string             `json:"size" maxLength:"64" doc:"Size as its publisher gave it, such as 1.2 GB. Empty when unknown. Free text; never use it as a decision input."`
+	ChecksumBlake3    *string            `json:"checksum_blake3" pattern:"^[0-9a-f]{64}$" maxLength:"64" doc:"BLAKE3 of letmoe's own file, the one a hosted mirror downloads. null when letmoe has none, and for a resource without such a file."`
 	NoteMarkdown      *string            `json:"note_markdown" maxLength:"20000" doc:"Its publisher's description as Markdown source written on www.letmoe.com. Not a forum body, so it is not a content document. null when there is none. Free text; never use it as a decision input."`
 	ContentWarning    *string            `json:"content_warning" maxLength:"2000" doc:"A warning its publisher attached. null when none. Free text; never use it as a decision input."`
 	Providers         []LetmoeVocabulary `json:"providers" doc:"Where its mirrors live; direct is letmoe's own hosted file. Empty array, never null."`
@@ -250,6 +251,7 @@ func (s *Service) letmoeResource(r letmoeclient.Resource, users map[int]userclie
 		Platforms:         letmoeVocabulary(r.Platform),
 		Runtimes:          letmoeVocabulary(r.Runtime),
 		Size:              r.Size,
+		ChecksumBlake3:    kernel.NonEmpty(r.Blake3),
 		NoteMarkdown:      kernel.NonEmpty(r.Description),
 		ContentWarning:    kernel.NonEmpty(r.ContentWarning),
 		Providers:         letmoeVocabulary(r.Providers),

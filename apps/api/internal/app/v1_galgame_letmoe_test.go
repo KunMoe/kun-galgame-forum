@@ -23,7 +23,7 @@ const (
 	letmoeResourcesPage = `{"object":"list","next_cursor":null,"total":null,"items":[
 		{"object":"letmoe_resource","id":"1024","work_id":"61311","title":"心跳 Windows 电脑版 简体中文游戏本体资源下载",
 		 "type":"game","origin":"repost","version":"","applicable_game_version":"","language":["zh-cn"],"platform":["win"],
-		 "runtime":["native-win"],"engine_id":null,"size":"1.2 GB","bytes":null,"blake3":"","prerequisites":"",
+		 "runtime":["native-win"],"engine_id":null,"size":"1.2 GB","bytes":null,"blake3":"5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e","prerequisites":"",
 		 "description":"","install_note":"","content_warning":"","content_limit":"nsfw","providers":["direct","baidu"],
 		 "mirror_count":2,"direct_download":true,"composite_count":1,
 		 "rating":{"quality":null,"stability":null,"compatibility":null,"count":0},"download_count":7,"view_count":30,
@@ -106,6 +106,7 @@ func TestV1GalgameLetmoeResources(t *testing.T) {
 		Items []struct {
 			ID                  string   `json:"id"`
 			Version             *string  `json:"version_text"`
+			ChecksumBlake3      *string  `json:"checksum_blake3"`
 			DescriptionMarkdown *string  `json:"note_markdown"`
 			Providers           []string `json:"providers"`
 			DirectDownload      bool     `json:"has_direct_download"`
@@ -131,7 +132,13 @@ func TestV1GalgameLetmoeResources(t *testing.T) {
 		t.Errorf("publisher must come from this forum's account service: %s", body)
 	}
 
-	f.do(t, http.MethodGet, "/api/v1/works/61311/letmoe-resources", letmoeListPath)
+	if r.ChecksumBlake3 == nil || *r.ChecksumBlake3 != strings.Repeat("5e", 32) {
+		t.Errorf("checksum_blake3 = %v", r.ChecksumBlake3)
+	}
+
+	if _, cached := f.do(t, http.MethodGet, "/api/v1/works/61311/letmoe-resources", letmoeListPath); string(cached) != string(body) {
+		t.Errorf("the cached answer differs: %s", cached)
+	}
 	if n := f.upstream.Load(); n != 1 {
 		t.Errorf("upstream calls = %d, want 1: the second read must come from the cache", n)
 	}
