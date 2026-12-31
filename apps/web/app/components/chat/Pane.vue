@@ -6,9 +6,18 @@ import {
   type KunChatMessageAction,
   type KunChatReplyQuote
 } from '@kungal/ui-vue'
-import type { ChatMessage, ChatPollDraft, ChatUser } from '#shared/types/chat'
+import type {
+  ChatForwardOrigin,
+  ChatMessage,
+  ChatPollDraft,
+  ChatUser
+} from '#shared/types/chat'
 import type { ApiResult } from '#shared/utils/api/problem'
 import { chatProblemMessage } from '#shared/utils/api/chat'
+import {
+  KUN_CHAT_PICKED_ACTIONS,
+  KUN_CHAT_QUICK_REACTIONS
+} from '~/constants/chatGroup'
 import { isChatAdmin } from '~/utils/chatGroupModel'
 import type { ChatGroupInfoTab } from '~/components/chat/group/InfoModal.vue'
 
@@ -88,6 +97,8 @@ const deleting = ref<ChatMessage[]>([])
 const missing = ref(false)
 const selecting = ref(false)
 const selected = ref<number[]>([])
+const recent = useChatRecentReactions()
+const sendMenu = ref<{ x: number; y: number } | null>(null)
 const searchOpen = ref(false)
 const pollOpen = ref(false)
 const scheduleOpen = ref(false)
@@ -190,11 +201,7 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
   const age = Date.now() - Date.parse(m.created_at)
   const out: KunChatMessageAction[] = may.write ? ['reply', 'quote'] : []
   if (m.reply_count) {
-    out.push({
-      key: 'replies',
-      label: `查看 ${m.reply_count} 条回复`,
-      icon: 'lucide:messages-square'
-    })
+    out.push({ key: 'replies', count: m.reply_count })
   }
   if (own && m.text && !m.poll && may.write && age < EDIT_WINDOW) {
     out.push('edit')
@@ -206,13 +213,13 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
     out.push('copy')
   }
   if (isGroup.value) {
-    out.push({ key: 'copy-link', label: '复制消息链接', icon: 'lucide:link' })
+    out.push('copy-link')
   }
   if (m.poll && !m.poll.closed && (own || may.deleteFor(false))) {
     out.push({ key: 'close-poll', label: '结束投票', icon: 'lucide:lock' })
   }
   if (conv.value?.me.member !== false && !m.poll) {
-    out.push({ key: 'forward', label: '转发', icon: 'lucide:forward' })
+    out.push('forward')
   }
   if (m.reactions.length) {
     out.push({ key: 'reactors', label: '谁回应了', icon: 'lucide:smile' })
@@ -220,7 +227,7 @@ const actions = (m: ChatMessage, own: boolean): KunChatMessageAction[] => {
   if (may.deleteFor(own)) {
     out.push('delete')
   }
-  out.push({ key: 'select', label: '多选', icon: 'lucide:circle-check' })
+  out.push('select')
   if (!own) {
     out.push('report')
   }
@@ -336,6 +343,41 @@ const copyPicked = async () => {
   useMessage('已复制', 'success')
   endSelecting()
 }
+
+const pickedActions = computed(() =>
+  [
+    { key: 'copy', disabled: !picked.value.some((m) => m.text) },
+    ...(conv.value?.me.member === false
+      ? []
+      : [
+          {
+            key: 'forward',
+            disabled: !picked.value.length || picked.value.some((m) => m.poll)
+          }
+        ]),
+    { key: 'delete', disabled: !mayDeletePicked.value }
+  ].map((a) => ({ ...KUN_CHAT_PICKED_ACTIONS[a.key]!, ...a }))
+)
+const onPicked = (key: string) => {
+  if (key === 'copy') {
+    void copyPicked()
+  } else if (key === 'forward') {
+    forwarding.value = [...selected.value]
+  } else if (key === 'delete') {
+    deleting.value = picked.value
+  }
+}
+
+const showReactors = (message: ChatMessage, d: { reaction: string }) => {
+  reactorsOf.value = { message, reaction: d.reaction }
+}
+
+const openOrigin = (from: ChatForwardOrigin) =>
+  from.conversation_id && from.seq
+    ? navigateTo(`/messages/${from.conversation_id}?seq=${from.seq}`)
+    : from.user_id
+      ? openProfile(from.user_id)
+      : undefined
 
 // Who read the message whose menu is open. Asked for the caller's own
 // messages in a group small enough to keep it.
@@ -648,10 +690,23 @@ const sendTyping = () => {
       :loading-older="loadingOlder"
       :loading-newer="loadingNewer"
       :mention-count="mentions"
+      :quick-reactions="KUN_CHAT_QUICK_REACTIONS"
+      :recent-reactions="recent.keys.value"
+      :selecting="selecting"
+      v-model:selected="selected"
+      :seen="seen"
+      @menu-open="loadSeen"
+      @menu-close="seen = null"
+      @seen-click="(m: ChatMessage) => (readersOf = m)"
+      @reaction-click="showReactors"
+      @forward-click="openOrigin"
       @jump-mention="jumpToMention"
       @action="onAction"
       @react="
-        (m: ChatMessage, r: string | null) => act.react(m, r).then(notify)
+        (m: ChatMessage, r: string | null) => {
+          recent.use(r)
+          void act.react(m, r).then(notify)
+        }
       "
       @retry="(m: ChatMessage) => act.retry(m)?.then(notify)"
       @read="(seq: number) => act.read(conv!.id, seq)"
@@ -681,53 +736,74 @@ const sendTyping = () => {
       慢速模式：{{ may.waitSeconds }} 秒后可以发言
     </p>
 
-    <KunChatComposer
+    <KunChatSelectionBar
       v-if="!isGroup || conv.me.accepted"
-      ref="composer"
-      v-model="draft"
-      v-model:reply-to="replyTo"
-      v-model:quote="quote"
-      v-model:editing="editing"
-      :users="chat.users"
-      :mention-items="isGroup ? mentionItems : undefined"
-      :mention-loading="mentionLoading"
-      :attachments="attachments"
-      accept="image/*"
-      :disabled="!!blocked"
-      :disabled-text="blocked"
-      @send="(body: KunChatFormattedText) => send(body)"
-      @edit="edit"
-      @edit-last="editLast"
-      @attach="attach"
-      @remove-attachment="removeAttachment"
-      @retry-attachment="retryAttachment"
-      @typing="sendTyping"
-      @mention-query="searchMembers"
+      :visible="selecting"
+      :count="selected.length"
+      :actions="pickedActions"
+      @close="endSelecting"
+      @action="onPicked"
     >
-      <template #prefix>
-        <ChatEmojiPicker
-          @emoji="(text: string) => composer?.insertText(text)"
-          @sticker="sendSticker"
-        />
-        <KunDropdown
-          :items="extras"
-          position="top-start"
-          @select="(item) => onExtra(item.key)"
-        >
-          <template #trigger>
-            <KunButton
-              :is-icon-only="true"
-              variant="light"
-              rounded="full"
-              class="size-10 shrink-0"
-              aria-label="更多发送方式"
-            >
-              <KunIcon name="lucide:plus" class="text-xl" />
-            </KunButton>
-          </template>
-        </KunDropdown>
-      </template>
-    </KunChatComposer>
+      <KunChatComposer
+        ref="composer"
+        v-model="draft"
+        v-model:reply-to="replyTo"
+        v-model:quote="quote"
+        v-model:editing="editing"
+        :users="chat.users"
+        :mention-items="isGroup ? mentionItems : undefined"
+        :mention-loading="mentionLoading"
+        :attachments="attachments"
+        accept="image/*"
+        :disabled="!!blocked"
+        :disabled-text="blocked"
+        @send="(body: KunChatFormattedText) => send(body)"
+        @edit="edit"
+        @edit-last="editLast"
+        @attach="attach"
+        @remove-attachment="removeAttachment"
+        @retry-attachment="retryAttachment"
+        @typing="sendTyping"
+        @mention-query="searchMembers"
+        @send-menu="
+          (_: Event, button: HTMLElement) => {
+            const at = button.getBoundingClientRect()
+            sendMenu = { x: at.right, y: at.top }
+          }
+        "
+      >
+        <template #prefix>
+          <ChatEmojiPicker
+            @emoji="(text: string) => composer?.insertText(text)"
+            @sticker="sendSticker"
+          />
+          <KunDropdown
+            :items="extras"
+            position="top-start"
+            @select="(item) => onExtra(item.key)"
+          >
+            <template #trigger>
+              <KunButton
+                :is-icon-only="true"
+                variant="light"
+                rounded="full"
+                class="size-10 shrink-0"
+                aria-label="更多发送方式"
+              >
+                <KunIcon name="lucide:plus" class="text-xl" />
+              </KunButton>
+            </template>
+          </KunDropdown>
+        </template>
+      </KunChatComposer>
+    </KunChatSelectionBar>
+    <KunContextMenu
+      :visible="!!sendMenu"
+      :position="sendMenu ?? undefined"
+      :items="extras.filter((i) => i.key !== 'poll')"
+      @select="(item) => onExtra(item.key)"
+      @close="sendMenu = null"
+    />
 
     <ChatDeleteModal
       :messages="deleting"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ChatConversation, ChatFolder } from '#shared/types/chat'
+import { chatProblemMessage } from '#shared/utils/api/chat'
 import { chatFolderOf, chatMuted } from '~/utils/chatModel'
 
 const props = defineProps<{ openId: string | null }>()
@@ -74,6 +75,65 @@ const statusOf = (c: ChatConversation) => {
     return undefined
   }
   return m.seq <= c.peer_read_seq ? 'read' : 'sent'
+}
+
+const act = useChatActions()
+const menu = ref<{ id: string; x: number; y: number } | null>(null)
+const openMenu = (c: ChatConversation, e: MouseEvent) => {
+  if (c.me.accepted && c.me.member !== false) {
+    menu.value = { id: c.id, x: e.clientX, y: e.clientY }
+  }
+}
+const closeMenu = () => (menu.value = null)
+const menuItems = computed(() => {
+  const c = menu.value && chat.model.conversations[menu.value.id]
+  if (!c) {
+    return []
+  }
+  const unread = c.me.unread_count > 0 || c.me.marked_unread
+  return [
+    unread
+      ? { key: 'read', label: '标为已读', icon: 'lucide:check-check' }
+      : { key: 'unread', label: '标为未读', icon: 'lucide:mail' },
+    c.me.pinned_rank !== null
+      ? { key: 'unpin', label: '取消置顶', icon: 'lucide:pin-off' }
+      : { key: 'pin', label: '置顶', icon: 'lucide:pin' },
+    chatMuted(c)
+      ? { key: 'unmute', label: '取消静音', icon: 'lucide:bell' }
+      : { key: 'mute', label: '静音', icon: 'lucide:bell-off' },
+    c.me.archived
+      ? { key: 'unarchive', label: '移出归档', icon: 'lucide:archive-restore' }
+      : { key: 'archive', label: '归档', icon: 'lucide:archive' }
+  ]
+})
+const PATCH: Record<string, Record<string, boolean>> = {
+  pin: { pinned: true },
+  unpin: { pinned: false },
+  mute: { muted: true },
+  unmute: { muted: false },
+  archive: { archived: true },
+  unarchive: { archived: false },
+  unread: { marked_unread: true }
+}
+const onMenu = async (key: string) => {
+  const id = menu.value?.id
+  const c = id && chat.model.conversations[id]
+  if (!c) {
+    return
+  }
+  if (key === 'read') {
+    await act.read(id, Math.max(1, c.last_seq))
+    return
+  }
+  if (key === 'unread') {
+    await chat.reads.flush(id)
+  }
+  const r = await act.setDialog(id, PATCH[key]!)
+  if (!r.ok) {
+    useMessage(chatProblemMessage(r.problem), 'warn')
+  } else if (key === 'unread' && id === props.openId) {
+    await navigateTo('/messages')
+  }
 }
 
 const emptyText = computed(() => {
@@ -168,6 +228,7 @@ const emptyText = computed(() => {
         :pinned="c.me.pinned_rank !== null"
         :status="statusOf(c)"
         :selected="c.id === props.openId"
+        @contextmenu="(e: MouseEvent) => openMenu(c, e)"
       />
 
       <KunNull
@@ -187,6 +248,13 @@ const emptyText = computed(() => {
       </KunButton>
     </div>
 
+    <KunContextMenu
+      :visible="!!menu"
+      :position="menu ? { x: menu.x, y: menu.y } : undefined"
+      :items="menuItems"
+      @select="(item) => onMenu(item.key)"
+      @close="closeMenu"
+    />
     <ChatSettingsModal v-model="showSettings" />
     <ChatGroupCreateModal v-model="showCreate" />
   </div>

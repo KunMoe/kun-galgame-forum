@@ -97,6 +97,38 @@ export const KUN_CHAT_ADMIN_ACTION_LABEL: Record<ChatAdminActionKind, string> =
     join_declined: '拒绝了入群申请'
   }
 
+// The owner's own Telegram row.
+export const KUN_CHAT_QUICK_REACTIONS = [
+  'heart',
+  'love',
+  'sob',
+  'like',
+  'dislike',
+  'fire',
+  'clap'
+]
+
+export const KUN_CHAT_REACTION_CATEGORY: Record<string, string> = {
+  smileys: '笑脸',
+  people: '人物',
+  nature: '动物和自然',
+  food: '食物',
+  activity: '活动',
+  travel: '出行',
+  objects: '物品',
+  symbols: '符号',
+  flags: '旗帜'
+}
+
+export const KUN_CHAT_PICKED_ACTIONS: Record<
+  string,
+  { label: string; icon: string; color?: 'danger' }
+> = {
+  copy: { label: '复制', icon: 'lucide:copy' },
+  forward: { label: '转发', icon: 'lucide:forward' },
+  delete: { label: '删除', icon: 'lucide:trash-2', color: 'danger' }
+}
+
 export const KUN_CHAT_POLL_QUESTION_LIMIT = 300
 export const KUN_CHAT_POLL_OPTION_LIMIT = 100
 export const KUN_CHAT_POLL_OPTIONS = 12

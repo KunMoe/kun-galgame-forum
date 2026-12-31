@@ -1,5 +1,6 @@
 import type {
   KunChatEntity,
+  KunChatForwardFrom,
   KunChatMessage,
   KunChatReaction,
   KunChatReactionOption,
@@ -17,12 +18,7 @@ import type {
 // generated schema marks every list nullable (none ever is) and no object
 // nullable (last_message, draft, media and the rest are).
 
-export interface ChatForwardOrigin {
-  user_id: string
-  conversation_id: string | null
-  seq: number | null
-  sent_at: string
-}
+export type ChatForwardOrigin = KunChatForwardFrom
 
 export interface ChatPoll {
   options: { id: number; text: string; votes: number }[]
@@ -52,14 +48,7 @@ export interface ChatScheduledMessage {
   created_at: string
 }
 
-export type ChatMessage = Omit<KunChatMessage, 'forward_from'> & {
-  sender_role?: 'owner' | 'admin' | 'member' | null
-  sender_tag?: string | null
-  reply_count?: number
-  forward_from?: ChatForwardOrigin | null
-  poll?: ChatPoll | null
-  expires_at?: string | null
-}
+export type ChatMessage = KunChatMessage & { poll?: ChatPoll | null }
 export type ChatUser = KunChatUser
 
 export interface ChatDraft {

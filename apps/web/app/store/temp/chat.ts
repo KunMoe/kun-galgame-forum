@@ -36,6 +36,7 @@ import {
   mergeGroupStates,
   peerReadTo
 } from '~/utils/chatGroupModel'
+import { KUN_CHAT_REACTION_CATEGORY } from '~/constants/chatGroup'
 import { createChatGroupSync } from '~/utils/chatGroupSync'
 import { createChatOwnSync } from '~/utils/chatOwnSync'
 import { createChatReadReporter } from '~/utils/chatReadReporter'
@@ -405,7 +406,16 @@ export const useChatStore = defineStore('chat', () => {
       .get<ChatReactionList>('/reactions?all=true')
       .then((v) => {
         if (v.ok) {
+          // The server puts the usual 33 first; the picker shows its sections in
+          // the order it meets them.
+          const order = Object.keys(KUN_CHAT_REACTION_CATEGORY)
+          const at = (c?: string) => order.indexOf(c ?? '')
           reactions.value = v.data.items
+            .toSorted((a, b) => at(a.category) - at(b.category))
+            .map((r) => ({
+              ...r,
+              category: KUN_CHAT_REACTION_CATEGORY[r.category ?? '']
+            }))
         } else {
           reactionsLoad = null
         }
