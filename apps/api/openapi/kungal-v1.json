@@ -13288,12 +13288,9 @@
       "MoyuPatchDownload": {
         "properties": {
           "archive_password": {
-            "description": "The archive's password. null when it has none.",
+            "description": "Archive password. Empty string when none. Free text; never use it as a decision input.",
             "maxLength": 1007,
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "bytes": {
             "description": "Size of the file at url.",
@@ -59858,6 +59855,82 @@
         "summary": "List the caller's collections against one work",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/moyu-patch-resources/{resource_id}": {
+      "get": {
+        "description": "One live www.moyu.moe resource, without its download link. Not cached here.",
+        "operationId": "getMoyuPatchResource",
+        "parameters": [
+          {
+            "description": "A resource's id on www.moyu.moe.",
+            "in": "path",
+            "name": "resource_id",
+            "required": true,
+            "schema": {
+              "description": "A resource's id on www.moyu.moe.",
+              "maxLength": 19,
+              "pattern": "^[1-9][0-9]{0,18}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoyuPatchResource"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND when moyu has no visible resource with this id."
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SERVICE_UNAVAILABLE: www.moyu.moe or the account service cannot be reached."
+          }
+        },
+        "summary": "Get one patch on moyu",
+        "tags": [
+          "works"
         ]
       }
     },

@@ -3432,6 +3432,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/moyu-patch-resources/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one patch on moyu
+         * @description One live www.moyu.moe resource, without its download link. Not cached here.
+         */
+        get: operations["getMoyuPatchResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/moyu-patch-resources/{resource_id}/downloads": {
         parameters: {
             query?: never;
@@ -11454,8 +11474,8 @@ export interface components {
             web_url: string;
         };
         MoyuPatchDownload: {
-            /** @description The archive's password. null when it has none. */
-            archive_password: string | null;
+            /** @description Archive password. Empty string when none. Free text; never use it as a decision input. */
+            archive_password: string;
             /**
              * Format: int64
              * @description Size of the file at url.
@@ -37092,6 +37112,65 @@ export interface operations {
                 };
             };
             /** @description SERVICE_UNAVAILABLE when the catalog cannot be reached. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getMoyuPatchResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A resource's id on www.moyu.moe. */
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoyuPatchResource"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND when moyu has no visible resource with this id. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SERVICE_UNAVAILABLE: www.moyu.moe or the account service cannot be reached. */
             503: {
                 headers: {
                     [name: string]: unknown;

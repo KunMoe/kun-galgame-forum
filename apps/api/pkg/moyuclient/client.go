@@ -121,6 +121,17 @@ type Repack struct {
 	Blake3      string `json:"blake3"`
 }
 
+func (c *Client) Resource(ctx context.Context, resourceID string) (*Resource, error) {
+	if !c.Configured() {
+		return nil, ErrNotConfigured
+	}
+	var resource Resource
+	if err := c.get(ctx, "/v2/moyu/resources/"+url.PathEscape(resourceID)+"?include=publisher", &resource); err != nil {
+		return nil, err
+	}
+	return &resource, nil
+}
+
 // File needs the moyu:files scope on this forum's key.
 func (c *Client) File(ctx context.Context, resourceID string) (*File, error) {
 	if !c.Configured() {

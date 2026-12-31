@@ -32,6 +32,19 @@ func (s *Service) Register(api huma.API) {
 	}), s.listGalgameMoyuPatches)
 
 	huma.Register(api, httpapi.Public(huma.Operation{
+		OperationID: "getMoyuPatchResource",
+		Method:      http.MethodGet,
+		Path:        "/moyu-patch-resources/{resource_id}",
+		Summary:     "Get one patch on moyu",
+		Description: "One live www.moyu.moe resource, without its download link. Not cached here.",
+		Tags:        []string{"works"},
+		Responses: httpapi.ProblemResponses(map[int]string{
+			404: "NOT_FOUND when moyu has no visible resource with this id.",
+			503: "SERVICE_UNAVAILABLE: www.moyu.moe or the account service cannot be reached.",
+		}),
+	}), s.getMoyuPatchResource)
+
+	huma.Register(api, httpapi.Public(huma.Operation{
 		OperationID: "createMoyuPatchDownload",
 		Method:      http.MethodPost,
 		Path:        "/moyu-patch-resources/{resource_id}/downloads",

@@ -67,18 +67,40 @@ type MoyuPatchDownload struct {
 	Bytes           int64          `json:"bytes" minimum:"1" doc:"Size of the file at url."`
 	ChecksumBlake3  *string        `json:"checksum_blake3" pattern:"^[0-9a-f]{64}$" maxLength:"64" doc:"BLAKE3 of the file at url. null when www.moyu.moe has none."`
 	IsPlainZip      bool           `json:"is_plain_zip" doc:"Whether the file is a zip archive without a password. Every hosted file becomes one minutes after it is uploaded; until then it is what its publisher uploaded, in any format."`
-	ArchivePassword *string        `json:"archive_password" maxLength:"1007" doc:"The archive's password. null when it has none."`
+	ArchivePassword string         `json:"archive_password" maxLength:"1007" doc:"Archive password. Empty string when none. Free text; never use it as a decision input."`
 }
 
-type createMoyuPatchDownloadInput struct {
+type moyuResourceIDInput struct {
 	ResourceID string `path:"resource_id" pattern:"^[1-9][0-9]{0,18}$" maxLength:"19" doc:"A resource's id on www.moyu.moe."`
+}
+
+type getMoyuPatchResourceOutput struct {
+	Body MoyuPatchResource
 }
 
 type createMoyuPatchDownloadOutput struct {
 	Body MoyuPatchDownload
 }
 
-func (s *Service) createMoyuPatchDownload(ctx context.Context, in *createMoyuPatchDownloadInput) (*createMoyuPatchDownloadOutput, error) {
+func (s *Service) getMoyuPatchResource(ctx context.Context, in *moyuResourceIDInput) (*getMoyuPatchResourceOutput, error) {
+	if s == nil {
+		return nil, problem.Internal(kernel.ErrUnconfigured)
+	}
+	r, err := s.moyu.Resource(ctx, in.ResourceID)
+	if errors.Is(err, moyuclient.ErrNotFound) {
+		return nil, httpapi.NotFound()
+	}
+	if err != nil {
+		return nil, problem.Unavailable(err)
+	}
+	publishers, err := s.publishers(ctx, []moyuclient.Patch{{Resources: []moyuclient.Resource{*r}}})
+	if err != nil {
+		return nil, problem.Unavailable(err)
+	}
+	return &getMoyuPatchResourceOutput{Body: s.resource(*r, publishers)}, nil
+}
+
+func (s *Service) createMoyuPatchDownload(ctx context.Context, in *moyuResourceIDInput) (*createMoyuPatchDownloadOutput, error) {
 	if s == nil {
 		return nil, problem.Internal(kernel.ErrUnconfigured)
 	}
@@ -97,11 +119,11 @@ func (s *Service) createMoyuPatchDownload(ctx context.Context, in *createMoyuPat
 		Bytes:           file.Bytes,
 		ChecksumBlake3:  kernel.NonEmpty(file.Blake3),
 		IsPlainZip:      file.Normalized,
-		ArchivePassword: kernel.NonEmpty(file.Password),
+		ArchivePassword: file.Password,
 	}
 	if r := file.Repack; r != nil {
 		out.URL, out.Bytes, out.ChecksumBlake3 = r.DownloadURL, r.Bytes, kernel.NonEmpty(r.Blake3)
-		out.IsPlainZip, out.ArchivePassword = true, nil
+		out.IsPlainZip, out.ArchivePassword = true, ""
 	}
 	return &createMoyuPatchDownloadOutput{Body: out}, nil
 }
