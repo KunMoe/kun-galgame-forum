@@ -10139,6 +10139,15 @@
       },
       "LetmoeResource": {
         "properties": {
+          "checksum_blake3": {
+            "description": "BLAKE3 of letmoe's own file, the one a hosted mirror downloads. null when letmoe has none, and for a resource without such a file.",
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "composite_count": {
             "description": "Merged downloads (this resource plus a www.moyu.moe patch) offered alongside.",
             "format": "int64",
@@ -10287,6 +10296,7 @@
           "platforms",
           "runtimes",
           "size",
+          "checksum_blake3",
           "note_markdown",
           "content_warning",
           "providers",
