@@ -25,5 +25,11 @@ export const untilFrom = (duration: number): string | undefined =>
 export const chatInviteUrl = (code: string): string =>
   `${window.location.origin}/messages/join/${code}`
 
+export const isChatHandle = (v: string): boolean =>
+  /^[a-z][a-z0-9_]{2,31}$/i.test(v)
+
+export const chatGroupUrl = (handleOrId: string): string =>
+  `${window.location.origin}/groups/${handleOrId}`
+
 export const chatMessageUrl = (id: string, seq: number): string =>
   `${window.location.origin}/messages/${id}?seq=${seq}`

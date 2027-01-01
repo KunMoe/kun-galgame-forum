@@ -52,7 +52,7 @@ watch(
     <div class="flex h-[65dvh] max-h-[620px] flex-col gap-3">
       <KunInput
         v-model="keyword"
-        placeholder="搜索群名或简介"
+        placeholder="搜索群名、简介或群链接"
         aria-label="搜索公开群"
       />
       <KunSwitch

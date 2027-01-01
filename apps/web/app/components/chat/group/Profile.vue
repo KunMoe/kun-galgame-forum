@@ -35,6 +35,9 @@ const mayTag = computed(
       staff.value ||
       !!c.value.group?.permissions.edit_tag)
 )
+const address = computed(() =>
+  chatGroupUrl(c.value.group?.handle ?? c.value.id)
+)
 const tagging = ref(false)
 
 const editing = ref(false)
@@ -213,6 +216,17 @@ const goodbye = async () => {
         />
       </div>
     </template>
+
+    <div
+      v-if="conversation.group?.visibility === 'public'"
+      class="border-default-200 flex items-center justify-between gap-3 rounded-lg border p-3"
+    >
+      <div class="min-w-0">
+        <p class="text-sm font-medium">群链接</p>
+        <p class="text-default-500 text-sm break-all">{{ address }}</p>
+      </div>
+      <KunCopy :text="address" name="复制" size="sm" variant="flat" />
+    </div>
 
     <div
       v-if="mayTag"
