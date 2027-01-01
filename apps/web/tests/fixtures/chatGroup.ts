@@ -33,6 +33,7 @@ export const dialog = (patch: Partial<ChatDialog> = {}): ChatDialog => ({
 
 export const info = (patch: Partial<ChatGroupInfo> = {}): ChatGroupInfo => ({
   visibility: 'private',
+  handle: null,
   join_requires_approval: false,
   history_visible_to_new_members: true,
   new_member_limits: true,

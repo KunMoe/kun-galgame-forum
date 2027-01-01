@@ -74,6 +74,7 @@ const chatMessages: Record<string, string> = {
   CHAT_RESTRICTED: '你在这个群里被禁言了',
   CHAT_BANNED: '你已被这个群封禁，无法加入',
   CHAT_SLOW_MODE: '这个群开启了慢速模式，请稍后再发',
+  CHAT_HANDLE_TAKEN: '这个群链接已经被占用了，请换一个',
   CHAT_GROUP_SUSPENDED: '这个群已被停用，只能查看和退出',
   SCOPE_REQUIRED: '这次登录还没有授权私信，请重新登录'
 }

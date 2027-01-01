@@ -8,6 +8,7 @@ import type {
 export const KUN_CHAT_GROUP_TITLE_LIMIT = 128
 export const KUN_CHAT_GROUP_ABOUT_LIMIT = 255
 export const KUN_CHAT_INVITE_BATCH = 100
+export const KUN_CHAT_HANDLE_LIMIT = 32
 
 export const KUN_CHAT_ROLE_LABEL: Record<ChatRole, string> = {
   owner: '群主',
@@ -96,6 +97,21 @@ export const KUN_CHAT_ADMIN_ACTION_LABEL: Record<ChatAdminActionKind, string> =
     join_approved: '通过了入群申请',
     join_declined: '拒绝了入群申请'
   }
+
+export const KUN_CHAT_SETTING_SWITCH: Record<string, string> = {
+  join_requires_approval: '加入需要管理员审核',
+  history_visible_to_new_members: '新成员可以看到以前的消息',
+  new_member_limits: '新成员入群 10 分钟内不能发图片和链接'
+}
+
+// Entries from before chat 1.5.0 name only what kind of setting changed.
+export const KUN_CHAT_OLD_LOG_FIELD: Record<string, string> = {
+  title: '修改了群名',
+  about: '修改了群简介',
+  photo_image_hash: '修改了群头像',
+  message_ttl_seconds: '修改了自动删除',
+  group: '修改了加入方式、成员权限或发言限制（这条旧记录没有保存具体内容）'
+}
 
 // The owner's own Telegram row.
 export const KUN_CHAT_QUICK_REACTIONS = [

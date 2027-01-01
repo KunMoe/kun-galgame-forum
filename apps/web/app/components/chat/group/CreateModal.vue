@@ -12,6 +12,7 @@ const act = useChatGroupActions()
 const title = ref('')
 const about = ref('')
 const visibility = ref<ChatGroupVisibility>('private')
+const handle = ref('')
 const people = ref<KunUser[]>([])
 const busy = ref(false)
 
@@ -37,9 +38,14 @@ watch(open, (v) => {
     title.value = ''
     about.value = ''
     visibility.value = 'private'
+    handle.value = ''
     people.value = []
   }
 })
+
+const address = computed(() =>
+  visibility.value === 'public' ? handle.value.trim() : ''
+)
 
 const submit = async () => {
   busy.value = true
@@ -47,6 +53,7 @@ const submit = async () => {
     title: title.value.trim(),
     ...(about.value.trim() ? { about: about.value.trim() } : {}),
     visibility: visibility.value,
+    ...(address.value ? { handle: address.value } : {}),
     member_ids: people.value.map((u) => String(u.id))
   })
   busy.value = false
@@ -82,6 +89,7 @@ const submit = async () => {
         variant="card"
         aria-label="群类型"
       />
+      <ChatGroupHandleInput v-if="visibility === 'public'" v-model="handle" />
       <ChatGroupPeoplePicker
         v-model="people"
         :limit="KUN_CHAT_INVITE_BATCH"
@@ -93,7 +101,7 @@ const submit = async () => {
           color="primary"
           type="submit"
           :loading="busy"
-          :disabled="!title.trim()"
+          :disabled="!title.trim() || (!!address && !isChatHandle(address))"
         >
           创建
         </KunButton>

@@ -45,6 +45,15 @@ const setPermission = (key: keyof ChatGroupPermissions, on: boolean) =>
   save({ permissions: { [key]: on } })
 
 const setVisibility = async (visibility: ChatGroupVisibility) => {
+  if (visibility === 'private' && group.value?.handle) {
+    const sure = await useComponentMessageStore().alert(
+      '把这个群设为私密？',
+      `群链接 ${chatGroupUrl(group.value.handle)} 会立即失效，别的群也可以用走这个名字。`
+    )
+    if (!sure) {
+      return
+    }
+  }
   if (visibility === 'public') {
     const sure = await useComponentMessageStore().alert(
       '把这个群设为公开？',
@@ -82,6 +91,11 @@ const setVisibility = async (visibility: ChatGroupVisibility) => {
         @update:model-value="
           (v: boolean) => setVisibility(v ? 'public' : 'private')
         "
+      />
+      <ChatGroupHandle
+        v-if="group.visibility === 'public' && commands"
+        :conversation="conversation"
+        :disabled="locked"
       />
       <KunSwitch
         v-if="group.visibility === 'public'"

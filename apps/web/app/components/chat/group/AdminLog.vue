@@ -33,6 +33,13 @@ onMounted(load)
         <span v-if="i.data.staff" class="text-default-500 text-xs">
           （网站管理员）
         </span>
+        <span
+          v-for="(line, n) in chatAdminActionDetails(i)"
+          :key="n"
+          class="text-default-600 block"
+        >
+          {{ line }}
+        </span>
       </span>
       <span class="text-default-500 shrink-0 text-xs">
         {{ formatTimeDifference(i.created_at) }}

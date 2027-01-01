@@ -32,6 +32,7 @@ export interface ChatAdminRights {
 
 export interface ChatGroupInfo {
   visibility: ChatGroupVisibility
+  handle: string | null
   join_requires_approval: boolean
   history_visible_to_new_members: boolean
   new_member_limits: boolean
@@ -100,6 +101,7 @@ export interface ChatGroupPreview {
   photo_url: string | null
   member_count: number
   visibility: ChatGroupVisibility
+  handle: string | null
   requires_approval: boolean
   standing: ChatGroupStanding
   suspended?: boolean
@@ -131,6 +133,7 @@ export interface ChatGroupSettingsPatch {
   about?: string
   photo_image_hash?: string
   visibility?: ChatGroupVisibility
+  handle?: string
   join_requires_approval?: boolean
   history_visible_to_new_members?: boolean
   new_member_limits?: boolean
@@ -200,6 +203,12 @@ export type ChatAdminActionKind =
   | 'invite_link_revoked'
   | 'join_approved'
   | 'join_declined'
+
+export interface ChatSettingChange {
+  field: string
+  from: unknown
+  to: unknown
+}
 
 export type ChatAdminLog = ListOf<{
   id: string
